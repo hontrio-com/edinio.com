@@ -202,6 +202,20 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["*.localhost"],
 
   /*
+   * ⚠ FARA JURNALUL ACTIUNILOR DE SERVER IN `next dev` (25.10.2026).
+   *
+   * Next 16 scrie implicit, in terminalul de dezvoltare, fiecare actiune de server CU
+   * ARGUMENTELE ei. Pentru `login` asta inseamna emailul si parola, in clar: vazut pe
+   * 25.10.2026, la o logare pe baza DEMO. Terminalul ajunge in capturi de ecran, in
+   * istoricul consolei si in uneltele care il citesc, deci o parola de acolo e o parola
+   * scapata. Productia nu e atinsa (jurnalul e numai de dezvoltare), dar nici nu pierde
+   * nimic: durata si numele actiunilor se vad oricum in liniile `POST`.
+   */
+  logging: {
+    serverFunctions: false,
+  },
+
+  /*
    * `/roadmap` a devenit `/blog` (2026-08-09).
    *
    * Redirectul nu e politete: pagina veche e in productie de luni de zile, deci

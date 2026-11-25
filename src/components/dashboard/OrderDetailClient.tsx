@@ -85,6 +85,7 @@ import { detaliileDeLaCheckout } from "@/lib/cont/detalii-checkout";
 import type { Database } from "@/types/database.types";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils/cn";
+import { INLOCUIESTE_BARA_DE_JOS } from "@/lib/navigatie-panou";
 import {
   ATINGERE, BUTON_CONTUR, BUTON_MIC, BUTON_PERICOL, BUTON_PERICOL_PLIN, BUTON_PLIN, ButonSigla, ETICHETA, INEL,
   LEGATURA, NOTA, NOTA_PERICOL, PunctStare, SECTIUNE, TITLU,
@@ -1686,7 +1687,8 @@ export function OrderDetailClient({
   }
 
   return (
-    <div className="p-4 pb-24 text-sm sm:p-6 lg:pb-6">
+    /* Locul de sub pagina il lasa cadrul panoului (`CadruPanou`): ajunge si pentru bara de navigare, si pentru bara pasului urmator. */
+    <div className="p-4 text-sm sm:p-6">
       {/* ── Antet: numarul, starea (de unde se si schimba), cand si de unde a venit ── */}
       <header className="mb-5">
         <button type="button" onClick={() => router.push(adresaListei)}
@@ -2659,9 +2661,14 @@ export function OrderDetailClient({
         </div>
       )}
 
-      {/* ── Bara lipita jos pe telefon (deasupra barei de navigare): pasul urmator ── */}
+      {/*
+        ── Bara lipita jos pe telefon: pasul urmator ──
+        ⚠ IA LOCUL barei de navigare (25.11.2026), nu sta deasupra ei: cu bara de navigare plutitoare, doua bare
+        una peste alta ar fi acoperit un sfert de ecran. Clasa `inlocuieste-bara-de-jos` o ascunde pe aceea cat e
+        asta pe ecran (vezi `BottomNav`); la celelalte sectiuni se ajunge din meniul de sus.
+      */}
       {mobileAction && (
-        <div className="fixed inset-x-0 bottom-16 z-30 border-t border-border bg-background px-4 py-3 lg:hidden">
+        <div className={cn("fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden", INLOCUIESTE_BARA_DE_JOS)}>
           <button type="button" onClick={mobileAction.onClick} disabled={mobileAction.disabled} className={cn(BUTON_PLIN, "h-11 w-full max-lg:h-11")}>
             <Package className="h-4 w-4" />{mobileAction.label}
           </button>

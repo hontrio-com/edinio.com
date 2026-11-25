@@ -49,7 +49,12 @@ export function CadruPanou({ banda, laterala, sus, jos, children }: {
       <Fragment key="laterala">{laterala}</Fragment>
       <div className="lg:pl-[var(--sidebar-width)]">
         {sus}
-        <main className="min-h-screen pb-20 lg:pb-0">{children}</main>
+        {/*
+          Locul de sub pagina, pe telefon: bara de jos pluteste (64 de puncte, la 10 de margine sau deasupra zonei
+          sigure) si are in mijloc un buton care iese 22 deasupra ei. 104 + zona sigura lasa ultimul rand al paginii
+          sa urce cu totul deasupra barei. Vezi `BottomNav`.
+        */}
+        <main className="min-h-screen pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0">{children}</main>
       </div>
       <Fragment key="jos">{jos}</Fragment>
     </>

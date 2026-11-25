@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Package, Plus, Sparkles, Ticket } from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { DE_ADAUGAT } from "@/lib/navigatie-panou";
 
 /*
   Butonul „Adauga" din bara de sus: cele trei lucruri pe care un comerciant le
@@ -14,24 +15,18 @@ import {
   butonul de acolo; la un discount, si mai departe, fiindca formularul se
   deschidea doar dintr-un buton din pagina.
 
-  ⚠ Discountul nu are pagina proprie: formularul lui e o fereastra care se
-  deschide din lista. De aceea legatura duce la `?nou=1`, iar lista o citeste la
-  prima randare (vezi `DiscountsClient`). Fara asta, „Adauga discount" ar fi
-  lasat omul in fata listei, cautand acelasi buton ca inainte.
+  ⚠ PE TELEFON NU SE VEDE AICI (25.11.2026): acelasi „Adauga" e butonul rotund din
+  mijlocul barei de jos (`BottomNav`), la indemana degetului. Doua butoane cu plus pe
+  acelasi ecran ar fi fost unul in plus, iar bara de sus castiga loc pentru cautare.
+  Lista e una singura, `DE_ADAUGAT`, langa meniul comun.
 */
-
-const DE_ADAUGAT = [
-  { href: "/dashboard/products/new", icon: Package, titlu: "Produs", detaliu: "Un produs nou in catalog" },
-  { href: "/dashboard/discounts?nou=1", icon: Ticket, titlu: "Discount", detaliu: "Un cod promotional" },
-  { href: "/dashboard/offers/new", icon: Sparkles, titlu: "Oferta", detaliu: "O reducere pe produse" },
-];
 
 export function ButonAdauga() {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger aria-label="Adaugă" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-foreground px-3 text-xs font-semibold text-background transition-colors hover:bg-foreground/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+      <DropdownMenuTrigger aria-label="Adaugă" className="hidden h-8 items-center gap-1.5 rounded-lg bg-foreground px-3 text-xs font-semibold text-background transition-colors hover:bg-foreground/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:inline-flex">
         <Plus className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">Adaugă</span>
+        <span>Adaugă</span>
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" sideOffset={8} className="w-64 p-1.5">

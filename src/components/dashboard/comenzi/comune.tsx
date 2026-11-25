@@ -30,6 +30,7 @@ import type { CurierPropriu } from "@/lib/orders/awb-propriu";
 import { siglaCurierului, type CasaFacturare } from "@/lib/integrari/parteneri";
 import type { Sigla } from "@/lib/integrari/sigle";
 import { cn } from "@/lib/utils/cn";
+import { INLOCUIESTE_BARA_DE_JOS } from "@/lib/navigatie-panou";
 import { pluralRo } from "@/lib/utils/format";
 import {
   ATINGERE, BUTON_CONTUR, BUTON_PERICOL_PLIN, BUTON_PLIN, ButonSigla, INEL, PunctStare, type MarimeSigla,
@@ -482,7 +483,8 @@ export function BaraSelectie({ comenzi, cuToate = true }: { comenzi: readonly Co
       <div
         role="region"
         aria-label="Acțiuni pentru comenzile alese"
-        className="fixed inset-x-0 bottom-0 z-40 bg-foreground text-background lg:hidden"
+        /* `inlocuieste-bara-de-jos`: cat sta bara asta pe ecran, bara de navigare nu se deseneaza (vezi `BottomNav`). */
+        className={cn("fixed inset-x-0 bottom-0 z-40 bg-foreground text-background lg:hidden", INLOCUIESTE_BARA_DE_JOS)}
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <div className="flex items-center gap-1 pl-4 pr-1.5 pt-1.5">

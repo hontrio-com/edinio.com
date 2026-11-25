@@ -239,7 +239,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
       >
         {children}
       </CadruPanou>
-      <NotificariToast />
+      {/* Pe telefon, mesajele apar deasupra barei de jos. */}
+      <NotificariToast pesteBaraDeJos />
       {/* `Suspense`: fereastra citeste `?tur=actualizare` din adresa (`useSearchParams`). */}
       <Suspense fallback={null}>
         <TurActualizare laIntrare={turLaIntrare} />

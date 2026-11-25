@@ -112,3 +112,40 @@ export function intrareActiva(intrare: IntrarePanou, caleaCurenta: string): bool
   if (caleaCurenta.startsWith(intrare.href)) return true;
   return (intrare.children ?? []).some((c) => caleaCurenta.startsWith(c.href));
 }
+
+/*
+  ═══════════════════════════════════════════════════════════════════════════
+  BARA DE JOS, PE TELEFON
+  ═══════════════════════════════════════════════════════════════════════════
+
+  Nu e o oglinda a meniului: e o alegere de patru sectiuni, in ordinea ceruta de proprietar pe 20.09.2026
+  (Acasa, Comenzi, Produse, Statistici). „Editor” a ramas pe dinafara: pe telefon nu se editeaza design.
+  Sta aici, langa meniu, ca o sectiune redenumita sa nu lase in bara o legatura catre nicaieri.
+*/
+export const BARA_DE_JOS: { href: string; icon: LucideIcon; label: string }[] = [
+  { href: "/dashboard", icon: LayoutDashboard, label: "Acasă" },
+  { href: "/dashboard/orders", icon: ShoppingCart, label: "Comenzi" },
+  { href: "/dashboard/products", icon: Package, label: "Produse" },
+  { href: "/dashboard/analytics", icon: BarChart2, label: "Statistici" },
+];
+
+/**
+ * „Adauga”: cele trei lucruri pe care un comerciant le face cel mai des, la o apasare distanta din orice pagina.
+ * Pe ecran lat e butonul din bara de sus (`ButonAdauga`); pe telefon, butonul rotund din mijlocul barei de jos
+ * (`BottomNav`). O singura lista, ca cele doua sa nu ajunga sa ofere lucruri diferite.
+ *
+ * ⚠ Discountul nu are pagina proprie: formularul lui e o fereastra care se deschide din lista. De aceea legatura
+ * duce la `?nou=1`, iar lista o citeste la prima randare (vezi `DiscountsClient`). Fara asta, „Adauga discount” ar
+ * fi lasat omul in fata listei, cautand acelasi buton ca inainte.
+ */
+export const DE_ADAUGAT: { href: string; icon: LucideIcon; titlu: string; detaliu: string }[] = [
+  { href: "/dashboard/products/new", icon: Package, titlu: "Produs", detaliu: "Un produs nou în catalog" },
+  { href: "/dashboard/discounts?nou=1", icon: Ticket, titlu: "Discount", detaliu: "Un cod promoțional" },
+  { href: "/dashboard/offers/new", icon: Sparkles, titlu: "Ofertă", detaliu: "O reducere pe produse" },
+];
+
+/**
+ * Clasa pe care o poarta o bara lipita de marginea de jos care IA LOCUL barei de navigare (selectia de comenzi,
+ * pasul urmator al unei comenzi). Cat exista una in pagina, bara de navigare nu se deseneaza: vezi `BottomNav`.
+ */
+export const INLOCUIESTE_BARA_DE_JOS = "inlocuieste-bara-de-jos";

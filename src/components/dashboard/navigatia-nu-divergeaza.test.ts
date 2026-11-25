@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { MENIU_PANOU, meniuPentru } from "../../lib/navigatie-panou";
+import { BARA_DE_JOS, MENIU_PANOU, meniuPentru } from "../../lib/navigatie-panou";
 
 /**
  * Meniul panoului: UN SINGUR LOC, si nimeni nu-si mai face copie.
@@ -92,12 +92,17 @@ test("⚠ bara de jos de pe telefon nu trimite nicaieri in afara meniului", () =
    * legatura catre o sectiune care nu exista in meniu ar fi o cale pe care nimeni n-o poate
    * gasi altfel, si care s-ar rupe tacut la prima redenumire de pagina.
    */
-  const bara = sursa("BottomNav.tsx");
-  const caiBara = [...bara.matchAll(/href:\s*"(\/dashboard[^"]*)"/g)].map((m) => m[1]);
-  assert.ok(caiBara.length >= 4, `am citit doar ${caiBara.length} intrari — cititorul s-a rupt`);
+  /* Din 25.11.2026 lista barei sta langa meniu (`BARA_DE_JOS`), iar bara o citeste de acolo. */
+  const caiBara = BARA_DE_JOS.map((i) => i.href);
+  assert.equal(caiBara.length, 4, "bara de jos are patru sectiuni, cu butonul „Adaugă” intre ele");
 
   const caiMeniu = new Set(MENIU_PANOU.flatMap((i) => [i.href, ...(i.children ?? []).map((c) => c.href)]));
   for (const cale of caiBara) {
     assert.ok(caiMeniu.has(cale), `bara de jos duce la ${cale}, care nu exista in meniu`);
   }
+
+  /* Si nu si-a facut la loc o lista a ei: ar fi a treia copie a meniului. */
+  const bara = sursa("BottomNav.tsx");
+  assert.match(bara, /import \{ BARA_DE_JOS, DE_ADAUGAT \} from "@\/lib\/navigatie-panou";/);
+  assert.doesNotMatch(bara, /href:\s*"\/dashboard/, "bara de jos si-a facut din nou lista ei de sectiuni");
 });

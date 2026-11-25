@@ -34,10 +34,18 @@ import { Toaster } from "sonner";
   Fără plasa aia, greșeala e TĂCUTĂ — `toast.error(...)` nu aruncă nimic când
   nu există niciun `<Toaster>` montat, pur și simplu nu se vede nimic pe ecran.
 */
-export function NotificariToast() {
+export function NotificariToast({ pesteBaraDeJos = false }: {
+  /**
+   * In panou, pe telefon, mesajele apar DEASUPRA barei de jos, nu peste ea (25.11.2026): bara pluteste si are un
+   * buton rotund care iese deasupra ei, iar un mesaj pus peste ea o acoperea pe jumatate. Pe ecran lat nu se
+   * schimba nimic.
+   */
+  pesteBaraDeJos?: boolean;
+} = {}) {
   return (
     <Toaster
       position="bottom-right"
+      mobileOffset={pesteBaraDeJos ? { bottom: "calc(6.75rem + env(safe-area-inset-bottom))" } : undefined}
       toastOptions={{
         duration: 1800,
         classNames: {

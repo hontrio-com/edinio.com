@@ -1177,7 +1177,8 @@ export function ProductForm({ businessId, product, categories, brands = [], back
   const previewPrice = form.price ? formatPrice(parseFloat(form.price.replace(",", ".")) || 0) : null;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 pb-28 lg:pb-6">
+    /* Locul de sub formular, pe telefon, il lasa cadrul panoului (`CadruPanou`): acopera si bara de salvare de mai jos. */
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
       {/* Header */}
       <div className="flex items-center gap-4 mb-6 flex-wrap">
         <button type="button" onClick={() => router.push(backHref)}

@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { COLOANE_MAGAZIN_CIORNA } from "@/lib/storefront/design/continut-ciorna";
 import { SETARI_EDITOR } from "@/lib/editor-magazin/setari";
+import { SECTIUNI } from "@/lib/dashboard/setari-sectiuni";
 
 /*
  * ⚠ O SETARE ARE UN SINGUR ECRAN.
@@ -58,10 +59,8 @@ test("⚠⚠ setarile mutate au un singur ecran: fila „Setări” a editorului
 });
 
 test("⚠ Setarile nu mai au filele mutate, iar „General” trimite in editor", () => {
-  const setari = sursa(SETARI);
-  const navStart = setari.indexOf("const NAV_SECTIONS");
-  const nav = setari.slice(navStart, setari.indexOf("];", navStart));
-  const file = new Set([...nav.matchAll(/id: "([a-z-]+)"/g)].map((m) => m[1]));
+  /* Lista sectiunilor sta din 26.11.2026 in `setari-sectiuni.ts` (din ea se deseneaza navigarea paginii). */
+  const file = new Set<string>(SECTIUNI.map((sectiune) => sectiune.id));
   for (const mutata of ["catalog", "formular-comanda"]) assert.ok(!file.has(mutata), `fila „${mutata}” e inca in Setari`);
   assert.ok(file.has("general"), "„General” (cu „Contul tău”) trebuie sa ramana");
   // Prin `cn`, ca `<Button>`: fara el, `border-transparent` din baza butonului batea conturul (proba din 27.10).
@@ -96,14 +95,11 @@ test("⚠⚠ editorul scrie in `businesses`: prin ciorna doar cele patru coloane
 
 test("trimiterile editorului spre Setari duc la file care exista; cele mutate se deschid pe loc, in editor", () => {
   /* O fila necunoscuta nu da eroare: Setarile deschid tacut „General”. */
-  const setari = sursa(SETARI);
-  const navStart = setari.indexOf("const NAV_SECTIONS");
-  const nav = setari.slice(navStart, setari.indexOf("];", navStart));
-  const file = new Set([...nav.matchAll(/id: "([a-z-]+)"/g)].map((m) => m[1]));
+  const file = new Set<string>(SECTIUNI.map((sectiune) => sectiune.id));
   const editor = codEditor();
   const tinte = [...new Set([...editor.matchAll(/\/dashboard\/settings\?sectiune=([a-z-]+)/g)].map((m) => m[1]))];
   assert.ok(tinte.includes("livrare"), "editorul nu mai trimite la „Livrare”");
-  for (const t of tinte) assert.ok(file.has(t), `fila „${t}” nu exista in NAV_SECTIONS`);
+  for (const t of tinte) assert.ok(file.has(t), `fila „${t}” nu exista in lista sectiunilor (setari-sectiuni.ts)`);
   // FIECARE nota care numeste o setare mutata o deschide chiar pe ea, pe loc (`setare=`), nu doar una
   // dintre ele. ⚠ Eticheta contine „>”: atributele se citesc pe valori intregi, nu pana la primul „>”.
   const deMutat = new Map<string, string>(SETARI_EDITOR.map((s) => [s.titlu, s.cheie]));

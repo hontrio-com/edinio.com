@@ -318,6 +318,9 @@ export async function verifyAndEnableMfaEmail(code: string): Promise<{ error: st
   await scrieCampuriMfa(user.id, { mfa_email_enabled: true });
   await confirmaSesiuneaMfa(user.id, idSesiune);
   uitaStareaMfa(user.id, idSesiune);
+  /* Lista sectiunilor din Setari arata starea SALVATA („Verificare în doi pași pornită”), socotita pe server:
+     fara reimprospatare, randul ar fi ramas pe „oprită” pana la reincarcarea paginii. */
+  revalidatePath("/dashboard/settings");
   return { success: true };
 }
 
@@ -340,6 +343,8 @@ export async function verifyAndDisableMfaEmail(code: string): Promise<{ error: s
     mfa_sesiuni_confirmate: [],
   });
   uitaStareaMfa(user.id, await idSesiuneCurenta(supabase));
+  /* La fel ca la pornire: randul „Securitate” din lista Setarilor trebuie sa spuna ce e salvat acum. */
+  revalidatePath("/dashboard/settings");
   return { success: true };
 }
 

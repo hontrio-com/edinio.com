@@ -8,10 +8,10 @@ import Link from "next/link";
    intoarce linistit pentru orice altceva. Vezi de ce e nevoie de el la butonul de stergere. */
 import { unstable_rethrow } from "next/navigation";
 import {
-  Loader2, Save, FileText, Settings, Zap, Receipt,
-  Truck, Percent, Globe, Bell, Lock, Clock, Eye, EyeOff,
+  Loader2, Save, FileText, Zap,
+  Truck, Percent, Bell, Clock, Eye, EyeOff,
   Check, Sparkles, Crown, Rocket, Search, MessageSquare, ExternalLink, Phone,
-  ShieldCheck, ShieldOff, Mail, CreditCard, Wallet, ArrowUp, ArrowDown, Cookie, BarChart2, Package, UserRound, Link2,
+  ShieldCheck, ShieldOff, Mail, CreditCard, Wallet, ArrowUp, ArrowDown, Cookie, BarChart2,
   AlertTriangle, Infinity as InfinityIcon, CalendarClock,
 } from "lucide-react";
 import { RichTextEditor } from "@/components/ui/RichTextEditor";
@@ -46,6 +46,9 @@ import { TIPURI_POLITICI } from "@/lib/storefront/policy-index";
 import { GooglePreview, CharCounter } from "@/components/dashboard/SeoFields";
 import { type StoreMode } from "@/lib/storefront/store-mode";
 import { usePlataAbonament } from "@/components/dashboard/PlataAbonament";
+import { CadruSetari } from "@/components/dashboard/setari/CadruSetari";
+import { esteSectiune, type IdSectiuneSetari } from "@/lib/dashboard/setari-sectiuni";
+import type { RezumateSetari } from "@/lib/dashboard/setari-rezumate";
 
 /**
  * DOAR campurile de care are nevoie ecranul, nu randul intreg. Pagina trimite
@@ -58,32 +61,11 @@ type UserProfile = Pick<
 >;
 
 /*
- * ⚠ „Catalog” si „Formular de comanda” s-au mutat in fila „Setări” a editorului (etapa 8, lista lui de
- * pe 27.10.2026), la fel datele magazinului din „General”. Adresele vechi duc acolo (`settings/page.tsx`).
+ * Lista sectiunilor, cu numele, zonele si cautarea lor, sta in `lib/dashboard/setari-sectiuni.ts`, iar navigarea
+ * intre ele in `setari/CadruSetari.tsx`. Aici e CORPUL fiecarei sectiuni (`corpulSectiunii`) si toata starea lor.
+ * ⚠ O sectiune noua se adauga in amandoua locurile; o proba (`setari-sectiuni.test.ts`) le tine la un loc.
  */
-type SectionId =
-  | "general" | "tip-magazin" | "plan" | "facturare" | "livrare"
-  | "taxe" | "plati" | "domeniu" | "seo" | "email" | "notificari" | "politici" | "cookies"
-  | "conturi-clienti" | "permalinkuri" | "securitate";
-
-const NAV_SECTIONS: { id: SectionId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: "general",    label: "General",     icon: Settings  },
-  { id: "tip-magazin", label: "Tip magazin", icon: Package  },
-  { id: "plan",       label: "Plan",        icon: Zap       },
-  { id: "facturare",  label: "Facturare",   icon: Receipt   },
-  { id: "livrare",    label: "Livrare",     icon: Truck     },
-  { id: "taxe",       label: "Taxe",        icon: Percent   },
-  { id: "plati",      label: "Metode de plata", icon: Wallet },
-  { id: "domeniu",    label: "Domeniu",     icon: Globe     },
-  { id: "seo",        label: "SEO",         icon: Search    },
-  { id: "permalinkuri", label: "Permalink-uri", icon: Link2 },
-  { id: "email",      label: "Email",       icon: Mail      },
-  { id: "notificari", label: "Notificari",  icon: Bell      },
-  { id: "politici",   label: "Politici",    icon: FileText  },
-  { id: "cookies",    label: "Banner Cookies", icon: Cookie },
-  { id: "conturi-clienti", label: "Conturi clienti", icon: UserRound },
-  { id: "securitate", label: "Securitate",  icon: Lock      },
-];
+type SectionId = IdSectiuneSetari;
 
 const COOKIE_POSITIONS: { id: CookieBannerPosition; label: string; desc: string }[] = [
   { id: "bottom-bar",   label: "Bara jos (subtil)", desc: "Bara discreta pe toata latimea, jos. Ocupa minim de spatiu." },
@@ -387,6 +369,8 @@ interface Props {
   planSuccess?: boolean;
   /** Fila cerută din adresă, când cineva e trimis direct la ea. */
   sectiuneCeruta?: string;
+  /** Starea salvata a fiecarei sectiuni, intr-un rand, pentru lista sectiunilor (`setari-rezumate.ts`). */
+  rezumate: RezumateSetari;
   domainSuccess?: boolean;
   /** Prefixele adreselor (Setari > Permalink-uri). */
   permalinkuri: Permalinkuri;
@@ -406,15 +390,13 @@ function ComingSoon({ title }: { title: string }) {
   );
 }
 
-export function SettingsClient({ profile, email, businessId, businessData, storePolicies, vatSettings, notificationsConfig, shippingConfig, activeCourierIds, paymentMethods, paymentReadiness, cardDiscount, codDiscount, codFee, cookieBanner, cookieCategories, areGoogleAds, furnizorChat, stareaConturilor, storeSeo, seoDefaults, seoPreviewUrl, emailInitial, storeMode, oneProductId, products, shippingCategories, mfaEmailEnabled, planSuccess, domainSuccess, sectiuneCeruta, permalinkuri, adresaMagazin }: Props) {
+export function SettingsClient({ profile, email, businessId, businessData, storePolicies, vatSettings, notificationsConfig, shippingConfig, activeCourierIds, paymentMethods, paymentReadiness, cardDiscount, codDiscount, codFee, cookieBanner, cookieCategories, areGoogleAds, furnizorChat, stareaConturilor, storeSeo, seoDefaults, seoPreviewUrl, emailInitial, storeMode, oneProductId, products, shippingCategories, mfaEmailEnabled, planSuccess, domainSuccess, sectiuneCeruta, permalinkuri, adresaMagazin, rezumate }: Props) {
   /*
     ⚠ `sectiuneCeruta` se verifică față de lista adevărată, nu se turnă orbește.
     Un `?sectiune=orice` din bara de adrese ar fi pus o filă care nu există, iar
     ecranul ar fi rămas gol fără nicio eroare.
   */
-  const cerutaValida = NAV_SECTIONS.some((s) => s.id === sectiuneCeruta)
-    ? (sectiuneCeruta as SectionId)
-    : null;
+  const cerutaValida = esteSectiune(sectiuneCeruta) ? sectiuneCeruta : null;
   const [activeSection, setActiveSection] = useState<SectionId>(
     cerutaValida ?? (planSuccess ? "plan" : domainSuccess ? "domeniu" : "general"),
   );
@@ -452,7 +434,7 @@ export function SettingsClient({ profile, email, businessId, businessData, store
       facturare: "facturare",
       plan: "plan",
     };
-    const mapped = hashMap[hash] ?? (NAV_SECTIONS.some(s => s.id === hash) ? hash as SectionId : null);
+    const mapped = hashMap[hash] ?? (esteSectiune(hash) ? hash : null);
     if (mapped) setActiveSection(mapped);
   }, [planSuccess, domainSuccess]);
 
@@ -1070,65 +1052,15 @@ export function SettingsClient({ profile, email, businessId, businessData, store
     });
   }
 
-  const current = NAV_SECTIONS.find(s => s.id === activeSection)!;
-
-  return (
-    <div className="flex min-h-[calc(100vh-3.5rem)]">
-      {plataAbonament.fereastra}
-      {/* Left nav */}
-      <aside className="hidden lg:flex flex-col flex-shrink-0 w-52 border-r border-border py-6">
-        <p className="px-4 mb-2 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Setari</p>
-        <nav className="flex-1 px-2 space-y-0.5">
-          {NAV_SECTIONS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setActiveSection(id)}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-left transition-all ${
-                activeSection === id
-                  ? "bg-primary/10 text-primary"
-                  : "text-muted-foreground hover:bg-accent hover:text-foreground"
-              }`}
-            >
-              <Icon className="h-4 w-4 flex-shrink-0" />
-              {label}
-            </button>
-          ))}
-        </nav>
-      </aside>
-
-      {/* Content */}
-      <main className="flex-1 min-w-0">
-        {/* Mobile nav — sticky under the topbar, in normal flow so it respects the
-            trial / grace-period banner above the topbar instead of overlapping it. */}
-        <div className="lg:hidden sticky top-14 z-20 bg-background/95 backdrop-blur-sm border-b border-border px-3 py-2 flex gap-1 overflow-x-auto">
-          {NAV_SECTIONS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setActiveSection(id)}
-              className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                activeSection === id
-                  ? "bg-primary text-white"
-                  : "text-muted-foreground hover:bg-accent"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {/* ⚠ `px-8` la orice latime lua 64px din 360, adica 17,8% din ecranul unui telefon, si
-            inaspreste tot ce e inauntru. Pe ecran mare ramane neschimbat. */}
-        <div className="max-w-2xl px-4 py-6 sm:px-8 sm:py-8">
-          {/* Section heading */}
-          <div className="flex items-center gap-2.5 mb-6">
-            <current.icon className="h-5 w-5 text-foreground" />
-            <h1 className="text-xl font-semibold text-foreground">{current.label}</h1>
-          </div>
-
+  /*
+    Corpul unei sectiuni: formularele ei, cu starea si salvarile de mai sus. E o functie, nu un sir de blocuri
+    legate de `activeSection`, ca navigarea (`setari/CadruSetari.tsx`) sa ceara corpul sectiunii deschise si sa-l
+    aseze unde vrea ea, dupa ecran.
+  */
+  const corpulSectiunii = (sectiune: SectionId) => (
+    <>
           {/* ── General ── */}
-          {activeSection === "general" && (
+          {sectiune === "general" && (
             <div className="space-y-4">
               {/* Card 1: Cont */}
               <div className="bg-card ring-1 ring-foreground/10 rounded-xl overflow-hidden">
@@ -1186,7 +1118,7 @@ export function SettingsClient({ profile, email, businessId, businessData, store
           )}
 
           {/* ── Tip magazin (One Product Store) ── */}
-          {activeSection === "tip-magazin" && (
+          {sectiune === "tip-magazin" && (
             <div className="space-y-4">
               <div className="bg-card ring-1 ring-foreground/10 rounded-xl overflow-hidden">
                 <div className="px-5 py-4 border-b border-border">
@@ -1255,7 +1187,7 @@ export function SettingsClient({ profile, email, businessId, businessData, store
           )}
 
           {/* ── Plan ── */}
-          {activeSection === "plan" && (
+          {sectiune === "plan" && (
             <div className="space-y-5">
               {/* Plan curent */}
               <div className="bg-card ring-1 ring-foreground/10 rounded-xl px-5 py-4 flex items-center justify-between gap-4">
@@ -1418,10 +1350,10 @@ export function SettingsClient({ profile, email, businessId, businessData, store
           )}
 
           {/* ── Facturare ── */}
-          {activeSection === "facturare" && (
+          {sectiune === "facturare" && (
             <BillingSection plan={profile.plan as "basic" | "premium" | "ultra" | "trial" | "free"} planExpiresAt={profile.plan_expires_at} interval={currentInterval} paymentFailed={!!profile.payment_failed_at} />
           )}
-          {activeSection === "livrare" && (
+          {sectiune === "livrare" && (
             <div className="space-y-6">
               {!businessId && (
                 <Callout variant="warning">Nu ai un magazin activ. Finalizeaza onboarding-ul mai intai.</Callout>
@@ -1721,7 +1653,7 @@ export function SettingsClient({ profile, email, businessId, businessData, store
           )}
 
           {/* ── Taxe / TVA ── */}
-          {activeSection === "taxe" && (
+          {sectiune === "taxe" && (
             <div className="space-y-6">
               <Callout variant="warning" icon={Percent}>
                 Daca esti platitor de TVA, activeaza aceasta sectiune. TVA-ul va fi aplicat la totalul comenzii si afisat clientilor. Daca nu esti platitor de TVA, lasa aceasta sectiune dezactivata.
@@ -1877,7 +1809,7 @@ export function SettingsClient({ profile, email, businessId, businessData, store
               </div>
             </div>
           )}
-          {activeSection === "cookies" && (
+          {sectiune === "cookies" && (
             <div className="space-y-6">
               <Callout variant="info" icon={Cookie}>
                 Bannerul de cookie-uri este obligatoriu prin lege (GDPR). Apare automat pe magazinul tău, în culoarea magazinului, și cere acordul vizitatorilor înainte ca instrumentele de analiză și marketing să pornească. Conținutul se actualizează singur după integrările pe care le ai active.
@@ -2011,7 +1943,7 @@ export function SettingsClient({ profile, email, businessId, businessData, store
               </div>
             </div>
           )}
-          {activeSection === "plati" && (
+          {sectiune === "plati" && (
             <div className="space-y-4">
               <div className="bg-card ring-1 ring-foreground/10 rounded-xl overflow-hidden">
                 <div className="px-5 py-4 border-b border-border">
@@ -2268,7 +2200,7 @@ export function SettingsClient({ profile, email, businessId, businessData, store
             </div>
           )}
 
-          {activeSection === "domeniu" && (
+          {sectiune === "domeniu" && (
             <DomainSection
               businessId={businessId}
               businessName={businessData?.business_name ?? ""}
@@ -2283,7 +2215,7 @@ export function SettingsClient({ profile, email, businessId, businessData, store
           )}
 
           {/* ── Notificari ── */}
-          {activeSection === "seo" && (
+          {sectiune === "seo" && (
             <div className="space-y-6">
               <div className="p-4 bg-primary/5 border border-primary/20 rounded-xl flex items-start gap-3">
                 <Search className="h-4 w-4 text-primary mt-0.5 flex-shrink-0" />
@@ -2519,11 +2451,11 @@ export function SettingsClient({ profile, email, businessId, businessData, store
             </div>
           )}
 
-          {activeSection === "email" && (
+          {sectiune === "email" && (
             <EmailSettingsClient businessId={businessId} initial={emailInitial} />
           )}
 
-          {activeSection === "notificari" && (
+          {sectiune === "notificari" && (
             <div className="space-y-6">
               <div className="p-4 bg-primary/5 border border-primary/20 rounded-xl flex items-start gap-3">
                 <Bell className="h-4 w-4 text-primary mt-0.5 flex-shrink-0" />
@@ -2605,7 +2537,7 @@ export function SettingsClient({ profile, email, businessId, businessData, store
           )}
 
           {/* ── Politici ── */}
-          {activeSection === "politici" && (
+          {sectiune === "politici" && (
             <div className="space-y-4">
               <div className="p-4 bg-primary/5 border border-primary/20 rounded-xl flex items-start gap-3">
                 <FileText className="h-4 w-4 text-primary mt-0.5 flex-shrink-0" />
@@ -2684,27 +2616,27 @@ export function SettingsClient({ profile, email, businessId, businessData, store
             rupt in bucati. O sectiune noua scrisa inauntru l-ar fi facut si mai
             greu de atins pentru urmatorul.
           */}
-          {activeSection === "conturi-clienti" && stareaConturilor && businessId && (
+          {sectiune === "conturi-clienti" && stareaConturilor && businessId && (
             <div className="bg-card ring-1 ring-foreground/10 rounded-xl p-5">
               <ContClientiSetari businessId={businessId} initial={stareaConturilor} />
             </div>
           )}
           {/* ⚠ Fara stare (citirea a cazut), fila nu ramane goala: se spune de ce. */}
-          {activeSection === "conturi-clienti" && !stareaConturilor && (
+          {sectiune === "conturi-clienti" && !stareaConturilor && (
             <div className="bg-card ring-1 ring-foreground/10 rounded-xl p-5 text-sm text-muted-foreground">
               Nu am putut încărca setările conturilor de client. Reîncarcă pagina; dacă se repetă, scrie-ne la suport.
             </div>
           )}
 
           {/* ── Permalink-uri: corpul sta in `setari/PermalinkuriSetari.tsx`, ca la conturi. ── */}
-          {activeSection === "permalinkuri" && businessId && (
+          {sectiune === "permalinkuri" && businessId && (
             <div className="bg-card ring-1 ring-foreground/10 rounded-xl p-5">
               <PermalinkuriSetari businessId={businessId} initial={permalinkuri} adresaMagazin={adresaMagazin} />
             </div>
           )}
 
           {/* ── Securitate ── */}
-          {activeSection === "securitate" && (
+          {sectiune === "securitate" && (
             <div className="space-y-4">
               {/* Schimba parola */}
               <div className="bg-card ring-1 ring-foreground/10 rounded-xl overflow-hidden">
@@ -2965,8 +2897,14 @@ export function SettingsClient({ profile, email, businessId, businessData, store
               </div>
             </div>
           )}
-        </div>
-      </main>
-    </div>
+    </>
+  );
+
+  /* Navigarea si asezarea sunt ale cadrului; fereastra de plata a abonamentului ramane la radacina. */
+  return (
+    <>
+      {plataAbonament.fereastra}
+      <CadruSetari activa={activeSection} alege={setActiveSection} corp={corpulSectiunii} rezumate={rezumate} />
+    </>
   );
 }

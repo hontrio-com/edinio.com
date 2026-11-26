@@ -21,6 +21,7 @@ import { permalinkuriDin } from "@/lib/storefront/permalinkuri";
 import { curieraGata, type CurieraConfig } from "@/lib/curiera/client";
 import { epacketGata, type EpacketConfig } from "@/lib/epacket/client";
 import { adresaSetarii, FILE_MUTATE_IN_EDITOR } from "@/lib/editor-magazin/setari";
+import { rezumateSetari } from "@/lib/dashboard/setari-rezumate";
 
 interface Props {
   searchParams: Promise<{ plan_success?: string; domain_success?: string; sectiune?: string }>;
@@ -102,31 +103,32 @@ export default async function SettingsPage({ searchParams }: Props) {
   );
 }
 
+/*
+ * Tine locul paginii cat se incarca datele, in asezarea din `CadruSetari`: pe ecran lat (de la 1280 de puncte),
+ * lista din stanga si sectiunea din dreapta; sub 1280, o singura coloana (cuprinsul sau sectiunea ceruta).
+ */
 function ScheletSetari() {
   return (
-    <div className="flex min-h-[calc(100vh-3.5rem)]">
-      {/* coloana din stanga tine locul celor 16 file din NAV_SECTIONS */}
-      <aside className="hidden lg:flex flex-col flex-shrink-0 w-52 border-r border-border py-6 px-2 space-y-1">
-        {Array.from({ length: 16 }).map((_, i) => (
-          <Skeleton key={i} className="h-9" />
-        ))}
+    <div className="xl:grid xl:min-h-[calc(100dvh-3.5rem)] xl:grid-cols-[20rem_minmax(0,1fr)]">
+      <aside className="hidden border-r border-border bg-card px-4 pt-5 xl:block">
+        <Skeleton className="h-6 w-20" />
+        <Skeleton className="mt-3 h-10 rounded-xl" />
+        <div className="mt-5 space-y-2">
+          {Array.from({ length: 10 }).map((_, i) => (
+            <Skeleton key={i} className="h-11 rounded-xl" />
+          ))}
+        </div>
       </aside>
-      <div className="flex-1 p-6 max-w-3xl space-y-6">
+      <div className="mx-auto w-full max-w-3xl px-4 pt-6 pb-10 sm:px-8 xl:pt-8">
         <div className="space-y-2">
-          <Skeleton className="h-6 w-24" />
-          <Skeleton className="h-4 w-48" />
+          <Skeleton className="h-7 w-28" />
+          <Skeleton className="h-4 w-64 max-w-full" />
         </div>
-        <div className="flex gap-2 lg:hidden">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-8 w-24" />
+        <div className="mt-8 space-y-3">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-[4.5rem] rounded-2xl" />
           ))}
         </div>
-        <div className="space-y-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-20 rounded-xl" />
-          ))}
-        </div>
-        <Skeleton className="h-10 w-32 rounded-xl" />
       </div>
     </div>
   );
@@ -406,9 +408,34 @@ async function ContinutSetari({
   const stareConturi = await stareConturiPromisa;
   const stareaConturilor = stareConturi && !("error" in stareConturi) ? stareConturi : undefined;
 
+  /* Starea salvata a fiecarei sectiuni, intr-un rand, pentru lista sectiunilor (vezi `setari-rezumate.ts`). */
+  const notificari = (storeSettings?.notifications_config as Record<string, unknown> | null) ?? {};
+  const rezumate = rezumateSetari({
+    numeCont: profile.full_name,
+    plan: profile.plan,
+    planAnual: profile.plan_interval === "annual",
+    urmatoareaPlata: profile.plan_expires_at,
+    plataRestanta: !!profile.payment_failed_at,
+    verificareInDoiPasi: profile.mfa_email_enabled ?? false,
+    unSingurProdus: storeMode.mode === "one_product",
+    produsUnic: opsProducts.find((p) => p.id === storeMode.productId)?.name ?? null,
+    domeniu: business?.custom_domain ?? null,
+    seo: storeSeo,
+    permalinkuri: permalinkuriDin(storeSettings?.page_content),
+    livrare: { pornita: storeSettings?.shipping_enabled ?? false, gratuitDeLa: storeSettings?.free_shipping_threshold ?? null },
+    tva: { platitor: storeSettings?.vat_enabled ?? false, cota: storeSettings?.vat_rate ?? 19, inclus: storeSettings?.prices_include_vat ?? true },
+    plati: paymentMethods,
+    smtp: { pornit: emailInitial.enabled, dePe: emailInitial.from_email },
+    notificari: { comenziNoi: notificari.new_order !== false, adresa: typeof notificari.notification_email === "string" ? notificari.notification_email : "" },
+    politici: (storeSettings?.store_policies as Record<string, unknown> | null) ?? {},
+    banner: parseCookieBannerConfig(storeSettings?.cookie_banner_config),
+    conturi: stareaConturilor ? { pornite: stareaConturilor.config.enabled, obligatorii: stareaConturilor.config.obligatoriu } : null,
+  });
+
   return (
     <SettingsClient
       sectiuneCeruta={sectiuneCeruta}
+      rezumate={rezumate}
       profile={profile}
       email={email}
       businessId={business?.id ?? null}

@@ -11,6 +11,9 @@ import { permalinkuriDin } from "@/lib/storefront/permalinkuri";
 import { citestePaginaAcasa } from "@/lib/pages/pagina-acasa";
 import { aplicaPaginaAcasa } from "@/lib/storefront/design/pagina-acasa";
 import { aplicaTipulComenzii, tipComandaDinPageContent } from "@/lib/storefront/design/tip-comanda";
+/* PROTOTIP (26.11.2026), NECOMIS: variantele de design ale sectiunii. Vezi `variante-pagini/Variante.tsx`. */
+import { VariantePagini } from "@/components/pages/variante-pagini/Variante";
+import { acumCatTimp } from "@/lib/utils/format";
 
 // Titlul filei (sablonul radacinii adauga „ | Edinio”); pana acum fila arata textul generic al site-ului.
 export const metadata = { title: "Pagini" };
@@ -77,7 +80,7 @@ function ScheletPagini() {
 async function ListaPagini({ business }: { business: BusinessPagini }) {
   const supabase = await createClient();
 
-  const [{ data: pages }, { data: ss }] = await Promise.all([
+  const [{ data: pages }, { data: ss }, { count: numarFormulare }, { count: mesajeNecitite }] = await Promise.all([
     supabase
       .from("custom_pages")
       .select("id, slug, title, is_published, updated_at")
@@ -89,6 +92,9 @@ async function ListaPagini({ business }: { business: BusinessPagini }) {
       .select("page_content, storefront_design")
       .eq("business_id", business.id)
       .single(),
+    /* PROTOTIP: pentru filele sectiunii din variante (cate formulare, cate mesaje necitite). */
+    supabase.from("forms").select("id", { count: "exact", head: true }).eq("business_id", business.id),
+    supabase.from("page_form_submissions").select("id", { count: "exact", head: true }).eq("business_id", business.id).eq("is_read", false),
   ]);
 
   const pc = ss?.page_content as { menu?: MenuItem[]; menu_fara_acasa?: boolean } | null;
@@ -106,9 +112,12 @@ async function ListaPagini({ business }: { business: BusinessPagini }) {
   }), ss?.page_content), tipComandaDinPageContent(ss?.page_content));
 
   return (
-    <PagesListClient
+    <VariantePagini
       business={business}
-      pages={pages ?? []}
+      /* „acum 3 zile” se scrie pe server: in browser n-ar fi acelasi text la hidratare. */
+      pages={(pages ?? []).map((p) => ({ ...p, modificata: acumCatTimp(p.updated_at) }))}
+      numarFormulare={numarFormulare ?? 0}
+      mesajeNecitite={mesajeNecitite ?? 0}
       initialMenu={menu}
       faraAcasaInitial={pc?.menu_fara_acasa === true}
       catalogPePagina={shopOnPage(design)}

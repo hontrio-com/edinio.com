@@ -7,8 +7,8 @@ Planul: `PLAN.md`, in acelasi folder. Ramura: `magazine-si-roluri` (LOCALA, din 
 
 | Etapa | Ce | Stare | Comituri |
 |---|---|---|---|
-| E0 | Pregatire si plasa de siguranta | IN LUCRU (pornita 29.11.2026) | - |
-| E1 | Poarta unica pe server | neinceputa | - |
+| E0 | Pregatire si plasa de siguranta | GATA (29.11.2026) | `6b001b69`, urmatorul |
+| E1 | Poarta unica pe server | IN LUCRU (pornita 29.11.2026) | - |
 | E2 | Magazinul curent | neinceputa | - |
 | E3 | Abonament pe magazin | neinceputa | - |
 | E4 | Datele de pe cont, pe magazin | neinceputa | - |
@@ -67,7 +67,73 @@ scrie ultimul pas facut si urmatorul.
 
 ## E. Masuratori (reperele de la pornire)
 
-Se completeaza in E0: cifrele din productie, cifrele din baza demo, reperul probei „proprietarul de ieri”.
+### E.1 Productia, 29.11.2026 (doar citire: structura si numere)
+
+| Ce | Cat |
+|---|---|
+| Tabele | 174 (145 `public`, 29 `privat`); 111 din `public` au `business_id`; niciun tabel din `public` fara RLS |
+| Politici | 128, niciuna restrictiva |
+| Politici „doar proprietarul” | 96 pe 82 de tabele: 69 SELECT, 13 ALL, 6 UPDATE, 5 DELETE, 3 INSERT. IDENTIC cu schema din depozit. |
+| Cele 13 `ALL` | brands, categories, custom_pages, customer_segment_members, customer_segments, discounts, forms, media_library, notice_inbox, orders, products, sms_templates, privat.store_settings |
+| Functii chemabile de un utilizator logat | 94 |
+| Depozite de fisiere | avatars, business-images, covers, gallery, images, logos, products, support-attachments (publice); course-videos (privat) |
+| Politici pe fisiere | 6: incarcare in dosarul propriu (`upload_imagini_dosar_propriu`, `business_images_upload_propriu`, `support_attachments_upload_propriu`), stergere proprie (2), citire proprie la atasamentele de suport |
+| Conturi / magazine | 207 / 181 (toate de tip `ministore`) |
+| Conturi dupa numarul de magazine | 55 fara magazin, 151 cu unul, **1 cont cu 30 de magazine** (contul tehnic al demo-urilor de teme, cu plan platit) |
+| Conturi pe plan | free 177, basic 25, ultra 3, premium 2 |
+| Plan platit si fara magazin | 1 cont |
+| Interval la planurile platite | lunar 19, anual 1, nespus 10 |
+| Stripe | 24 de conturi cu client Stripe; 7 cu plata esuata acum; 10 cu plan platit expirat |
+| Suspendari | 3 conturi; niciun magazin |
+| Administratori ai platformei | 1 |
+| Randuri pe tabelele tinute pe cont | notifications 265, invoices 95, email_automations 1.154; NICIUNUL nu e al unui cont cu mai multe magazine, deci `business_id` se poate completa fara dubii |
+
+**Ce schimba in plan:** contul cu 30 de magazine arata ca un cont cu mai multe magazine exista deja in productie.
+Copierea abonamentului (E3) trebuie sa puna planul contului pe FIECARE magazin al lui, nu pe „magazinul contului”.
+
+### E.2 Baza demo (`krycmubsiojipwslxrka`), 29.11.2026
+
+158 de tabele (142 `public`, 16 `privat`): lipsesc doar tabelele de siguranta facute de mana in productie
+(`zz_backup_*`, `privat.esafe_*`). Politicile sunt IDENTICE cu productia (128; 96 de proprietar pe 82 de tabele, cu
+aceeasi impartire), la fel functiile (317, 94 chemabile) si politicile pe fisiere. 15 conturi, 42 de magazine; contul
+„Temele Edinio” (`de000000-0001-4000-8000-000000000010`) are 31 de magazine si e bun pentru probele cu mai multe magazine.
+
+### E.3 Proba de acces si reperul „proprietarul de ieri”
+
+Unealta: `scripts/tests/proba-acces-rls.sql`, instalata DOAR in baza demo, in schema `proba`. Pentru o persoana si un
+magazin, pe fiecare tabel cu politica (98), noteaza cu drepturile acelei persoane: cate randuri vede, cate ar modifica,
+cate ar sterge si daca un rand copiat din magazin trece de regula de acces. Nimic nu ramane scris: fiecare incercare e
+intr-un bloc care se anuleaza mereu. Verificat: numarul de comenzi, produse, magazine, conturi, discounturi si setari e
+acelasi inainte si dupa (545 / 495 / 42 / 15 / 16 / 42).
+
+Rularea de reper se numeste `reper-e0` si sta in `proba.rulari`, in baza demo. Amprentele ei:
+
+| Persoana | Cont | Magazinul probat | Amprenta |
+|---|---|---|---|
+| proprietar-lumen (si admin) | `...0001` | Casa Lumen | `dd2dbec05b14dc2eb8b2dd3a39a597aa` |
+| proprietar-cris | `...0005` | Cris Jewels | `4007f7ff145862ef449262c64f6cdb90` |
+| proprietar-popa | `...0004` | Popa Moto Parts | `fa101006aa0b9e7c67def3ac428dc30a` |
+| strain-popa-la-lumen | `...0004` | Casa Lumen | `4c5560de12f2b3d90d5bac0f8bd5beff` |
+| strain-popa-la-cris | `...0004` | Cris Jewels | `4a92c873076f418a9dc2b1ed6afb65fd` |
+| multi-teme-jupiter | `...0010` | Jupiter Bricolaj | `36eb5c5930cc772378a344a2be59bb94` |
+| fara-magazin-la-lumen | `...0009` | Casa Lumen | `b91d3861d2f5ca025cd942adfcbfec6e` |
+| anonim-la-lumen | fara cont | Casa Lumen | `a61c6cb441ea934140527288f45bc149` |
+
+Ce spune reperul: proprietarul Casei Lumen vede randuri in 71 de tabele, modifica in 23, sterge in 24; un alt
+comerciant vede din magazinul ei doar ce e public (produse, categorii) si nu poate schimba nimic; la fel un vizitator
+nelogat.
+
+Cum se foloseste dupa o schimbare de schema:
+
+    select proba.acces('<nume>', '<persoana>', 'authenticated', '<cont>', '<magazin>');   -- pentru fiecare persoana
+    select * from proba.diferente('reper-e0', '<nume>');                                   -- zero randuri = neschimbat
+    select * from proba.amprente('<nume>');
+
+Probata si puterea ei: cu politica `discounts_owner_all` scoasa intr-o tranzactie anulata, proba a aratat 5 diferente
+la proprietar; o rulare repetata fara nicio schimbare a aratat zero.
+
+⚠ Conectorul de baza cere confirmarea proprietarului pentru un `DELETE` scris direct si o lasa sa expire in 10 minute
+daca el nu e de fata. Curatenia din `proba.rulari` se face dintr-o functie sau dintr-un bloc `DO`, nu cu `DELETE` direct.
 
 ## Jurnalul etapelor
 
@@ -75,5 +141,8 @@ Se completeaza in E0: cifrele din productie, cifrele din baza demo, reperul prob
 
 - 29.11.2026: plan aprobat. Ramura `magazine-si-roluri` deschisa din `main` (`92f10bbb`, cu cele 2 comituri locale
   nepusate dedesubt). Prototipul de Pagini pus deoparte (vezi D). Registrul deschis.
-- Urmeaza: remasurarea in productie (doar citire), compararea schemei demo cu productia, persoanele de proba in
-  demo, proba „proprietarul de ieri” si reperul ei.
+- 29.11.2026: productia remasurata (E.1), demo comparat cu ea (E.2), proba de acces scrisa, instalata in demo,
+  verificata (nu lasa urme, e stabila, prinde o politica scoasa) si reperul `reper-e0` luat pentru 8 persoane (E.3).
+- Persoanele pentru ROLURI (membri pe fiecare rol) se fac in E6, cand exista tabelele de membri. Pana atunci reperul
+  acopera tot ce exista azi: proprietari, un cont cu mai multe magazine, un strain, un cont fara magazin, un vizitator.
+- E0 e gata. Urmeaza E1: poarta unica pe server.

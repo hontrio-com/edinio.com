@@ -22,6 +22,7 @@ import { pozeleVitrinei } from "@/lib/marketplace/vitrina";
 import { acumCatTimp, pluralRo } from "@/lib/utils/format";
 import { EtichetaStare } from "@/components/ui/eticheta-stare";
 import { Skeleton } from "@/components/ui/skeleton";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /**
  * ⚠ NEDECLARAT, PAGINA SE TAIA LA IMPLICIT (24.08.2026)
@@ -70,8 +71,7 @@ export default async function EmagPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("user_id", user.id).eq("type", "ministore").limit(1).single();
+  const { data: biz } = await magazinulCurent(supabase, user.id);
   if (!biz) redirect("/dashboard");
 
   return (

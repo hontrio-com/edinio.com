@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { createClient } from "./server";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /**
  * Cached user lookup — deduplicated per request via React.cache.
@@ -49,13 +50,7 @@ export const getCachedUser = cache(async () => {
  */
 export const getCachedBusinessWithSettings = cache(async (userId: string) => {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("businesses")
-    .select("id, store_settings(*)")
-    .eq("user_id", userId)
-    .order("created_at")
-    .limit(1)
-    .single();
+  const { data } = await magazinulCurent(supabase, userId, "id, store_settings(*)");
   if (!data) return { business: null, settings: null };
   const settings = Array.isArray(data.store_settings)
     ? (data.store_settings[0] ?? null)

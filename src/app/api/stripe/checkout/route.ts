@@ -8,6 +8,7 @@ import {
   areCuiDeFacturare, firmaDinAnaf, firmaFaraAnaf, metadataFacturare,
   type FirmaFacturare, type FirmaManuala,
 } from "@/lib/billing/firma-abonament";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 export async function POST(req: NextRequest) {
   const supabase = await createClient();
@@ -34,13 +35,7 @@ export async function POST(req: NextRequest) {
     fereastra doar arata datele, nu le hotaraste. Reinnoirile automate nu trec pe
     aici, deci nu cer nimic nimanui.
   */
-  const { data: magazin } = await supabase
-    .from("businesses")
-    .select("id, business_name, store_name, cui")
-    .eq("user_id", user.id)
-    .eq("type", "ministore")
-    .limit(1)
-    .maybeSingle();
+  const { data: magazin } = await magazinulCurent(supabase, user.id, "id, business_name, store_name, cui");
 
   let firma: FirmaFacturare | null = null;
   if (!areCuiDeFacturare(magazin?.cui)) {

@@ -8,7 +8,8 @@ import { magazinulMeu, magazinulMeuSauNimic } from "./magazin";
 import { DOVADA_MAGAZIN, pozitiaDovezii } from "./dovada-in-sursa";
 
 /*
- * POARTA UNICA: „am voie in magazinul acesta?” se intreaba intr-un singur loc, `./magazin`.
+ * POARTA UNICA: „am voie in magazinul acesta?” se intreaba intr-un singur loc, `./magazin`, iar „in ce magazin
+ * lucrez acum?” in `./magazin-curent`.
  *
  * Lucrarea „un cont, mai multe magazine + echipa si roluri” (docs/magazine-si-roluri/PLAN.md) schimba raspunsul la
  * intrebare: azi „magazinul e al contului”, la roluri „e al contului SAU contul e membru cu permisiunea ceruta”. Un
@@ -21,82 +22,30 @@ const RADACINA = process.cwd();
 /* ── Ce a mai ramas scris de mana, si pana cand ───────────────────────────────────────────────────────────────────── */
 
 /*
- * „Magazinul contului”: `.from("businesses") ... .eq("user_id", ...)` FARA `.eq("id", ...)`. Presupun ca un cont
- * are un singur magazin. Trec pe „magazinul curent” in etapa E2. Cand muti unul, scade-l de aici.
+ * „Magazinul contului”: `.from("businesses") ... .eq("user_id", ...)` FARA `.eq("id", ...)`, un singur rand. Presupunea
+ * ca un cont are un singur magazin. GOLITA in etapa E2: toate cele 56 au trecut pe `magazinulCurent` (contul logat)
+ * sau pe `magazinulContului` (webhook, Admin). Sa ramana goala.
  */
-const MAGAZINUL_CONTULUI: Record<string, number> = {
-  "src/app/(dashboard)/dashboard/abandoned/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/analytics/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/customers/conturi/[id]/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/customers/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/discounts/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/editor/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/editor/teme/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/features/aboutyou/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/features/compari/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/features/easysales/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/features/emag/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/features/facebook-catalog/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/features/google-analytics/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/features/google-merchant/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/features/hontrio/autorizare/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/features/hontrio/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/features/olx/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/features/pepita/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/features/trendyol/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/offers/[offerId]/edit/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/offers/new/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/offers/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/orders/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/pages/forms/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/pages/messages/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/pages/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/products/[productId]/edit/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/products/brands/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/products/bundles/[bundleId]/edit/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/products/bundles/new/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/products/bundles/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/products/categories/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/products/import/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/products/new/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/products/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/returns/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/settings/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/settlements/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/sms/page.tsx": 1,
-  "src/app/api/admin/invoices/[id]/route.ts": 1,
-  "src/app/api/products/export/route.ts": 1,
-  "src/app/api/stripe/checkout/route.ts": 1,
-  "src/app/api/stripe/connect/disconnect/route.ts": 1,
-  "src/app/api/stripe/webhook/route.ts": 1,
-  "src/lib/actions/business.actions.ts": 1,
-  "src/lib/actions/category.actions.ts": 1,
-  "src/lib/actions/compari.actions.ts": 1,
-  "src/lib/actions/customer-import.actions.ts": 1,
-  "src/lib/actions/facebook-feeds.actions.ts": 1,
-  "src/lib/actions/hontrio.actions.ts": 1,
-  "src/lib/actions/import.actions.ts": 1,
-  "src/lib/actions/media.actions.ts": 1,
-  "src/lib/actions/stock-feed-sources.actions.ts": 1,
-  "src/lib/actions/stock-feed.actions.ts": 1,
-  "src/lib/supabase/cached-queries.ts": 1,
-};
+const MAGAZINUL_CONTULUI: Record<string, number> = {};
 
-/* Lista magazinelor unui cont (fara „un singur rand”). Tot in E2: din ele se face comutatorul de magazin. */
+/*
+ * Liste si numaratori ale magazinelor unui cont, ramase de mana:
+ *  - `plan-limits.ts`: limita de produse se numara azi pe CONT; trece pe magazin in etapa E3 (abonament pe magazin);
+ *  - `middleware.ts`: „are contul vreun magazin?”, pentru pasii de inscriere; se schimba in etapa E8, cand un cont
+ *    poate fi doar membru, fara magazin al lui.
+ * Celelalte liste folosesc `magazineleContului`.
+ */
 const LISTE: Record<string, number> = {
-  "src/app/(admin)/admin/utilizatori/[id]/page.tsx": 1,
-  "src/app/(dashboard)/dashboard/suport/page.tsx": 1,
-  "src/app/(dashboard)/layout.tsx": 1,
-  "src/app/api/stripe/connect/create/route.ts": 1,
-  "src/app/reactivare/page.tsx": 1,
   "src/lib/plan-limits.ts": 1,
   "src/lib/supabase/middleware.ts": 1,
 };
 
 /*
- * Scrieri pe `businesses` pazite de filtrul `user_id`: aici filtrul E autorizarea, pe o modificare. Trec prin poarta
- * in etapa E7, cand un membru cu drept pe setari trebuie sa le poata face si el.
+ * Scrieri pe `businesses` in care filtrul `user_id` E autorizarea:
+ *  - ale proprietarului, pe magazinul lui (`business.actions`, `store-design.actions`, `domains/connect`): trec prin
+ *    poarta in etapa E7, cand un membru cu drept pe setari trebuie sa le poata face si el;
+ *  - pe TOATE magazinele unui cont, la plata si la neplata (`stripe/webhook`, `reconcile-subscriptions`): trec pe
+ *    magazin in etapa E3.
  */
 const SCRIERI: Record<string, number> = {
   "src/app/api/cron/reconcile-subscriptions/route.ts": 1,
@@ -221,11 +170,11 @@ test("⚠⚠ nicio verificare de proprietate scrisa de mana in afara portii (doa
   );
 });
 
-test("numaratoarea de pornire a etapei E1: 56 + 7 + 9 locuri ramase", () => {
+test("numaratoarea: 0 citiri „magazinul contului”, 2 liste si 9 scrieri ramase de mana (pot doar sa scada)", () => {
   const suma = (o: Record<string, number>) => Object.values(o).reduce((a, n) => a + n, 0);
-  /* Cifrele pot doar sa SCADA. Daca le schimbi in sus, citeste intai mesajul probei de mai sus. */
-  assert.ok(suma(MAGAZINUL_CONTULUI) <= 56, "au aparut citiri noi „magazinul contului”");
-  assert.ok(suma(LISTE) <= 7, "au aparut liste noi");
+  /* Dupa E1 erau 56 + 7 + 9. Dupa E2: 0 + 2 + 9. Daca le schimbi in sus, citeste intai mesajul probei de mai sus. */
+  assert.equal(suma(MAGAZINUL_CONTULUI), 0, "o citire „magazinul contului” scrisa de mana alege tacut un magazin oarecare");
+  assert.ok(suma(LISTE) <= 2, "au aparut liste noi scrise de mana");
   assert.ok(suma(SCRIERI) <= 9, "au aparut scrieri noi pazite doar de filtru");
 });
 
@@ -254,6 +203,8 @@ test("dovada din sursa: se potriveste pe chemarea portii cu clientul de sesiune,
     "const { data: biz } = await magazinulMeu(supabase, user.id, businessId);",
     'const { data } = await magazinulMeuSauNimic(supabase, userId, page.business_id, "id, slug");',
     "const { data: biz } = await magazinulVerificat(supabase, user.id, businessId);",
+    "const { data: business } = await magazinulCurent(supabase, user.id);",
+    'const { data } = await magazinulCurent(supabase, userId, "id, slug");',
   ]) assert.match(bun, DOVADA_MAGAZIN, bun);
 
   for (const rau of [
@@ -261,6 +212,8 @@ test("dovada din sursa: se potriveste pe chemarea portii cu clientul de sesiune,
     "const { data } = await magazinulMeu(admin, user.id, businessId);",
     "const { data } = await magazinulMeu(createAdminClient(), user.id, businessId);",
     "const { data } = await magazinulMeu(supabase, businessId, user.id);",
+    "const { data } = await magazinulCurent(admin, user.id);",
+    "const { data } = await magazinulContului(admin, userId);",
   ]) assert.doesNotMatch(rau, DOVADA_MAGAZIN, rau);
 
   const text = 'import { magazinulMeu } from "@/lib/acces/magazin";\n\nawait citeste();\nawait magazinulMeu(supabase, user.id, id);';

@@ -268,13 +268,10 @@ describe("Cine cheama regula", () => {
      */
     const cr = viu("src/app/api/stripe/connect/create/route.ts");
     assert.match(cr, /corp\?\.businessId/, "magazinul nu se mai citeste din cerere");
-    assert.match(cr, /\.eq\("id", cerut\)/, "magazinul cerut nu se mai foloseste");
-    /* ⚠ Si `eq("user_id")` ramane, fiindca ELE e autorizarea: fara el, un id strain ar trece. */
-    assert.match(cr, /\.eq\("user_id", user\.id\)/, "un businessId strain ar fi acceptat");
-    assert.ok(
-      cr.indexOf('.eq("user_id", user.id)') < cr.indexOf('.eq("id", cerut)'),
-      "apartenenta se verifica dupa ce s-a ales magazinul",
-    );
+    /* ⚠ Poarta E autorizarea: cere magazinul CERUT impreuna cu contul logat, deci un id strain nu intoarce nimic. */
+    assert.match(cr, /\? await magazinulMeu\(supabase, user\.id, cerut\)/, "magazinul cerut nu se mai foloseste, sau un businessId strain ar fi acceptat");
+    /* Fara magazin in cerere (apel vechi), ruta cade pe magazinul IN CARE lucreaza omul, nu pe primul creat. */
+    assert.match(cr, /: await magazinulCurent\(supabase, user\.id\);/, "fara magazin cerut, ruta nu mai cade pe magazinul curent");
     /* ⚠ Si panoul chiar il trimite, altfel reparatia e pe jumatate. */
     assert.match(
       viu("src/components/dashboard/StripeConnectClient.tsx"),
@@ -288,9 +285,7 @@ describe("Cine cheama regula", () => {
     const rute = ["create", "refresh", "return", "disconnect"];
     for (const r of rute) {
       const s = viu(`src/app/api/stripe/connect/${r}/route.ts`);
-      /* `refresh` si `return` trec prin poarta; `create` si `disconnect` cer inca „magazinul contului” de mana
-         (trec pe „magazinul curent” in etapa E2 din docs/magazine-si-roluri/PLAN.md). Oricare forma e dovada. */
-      assert.ok(DOVADA_MAGAZIN.test(s) || /\.eq\("user_id", user\.id\)/.test(s), `ruta ${r} nu verifica proprietarul magazinului`);
+      assert.match(s, DOVADA_MAGAZIN, `ruta ${r} nu verifica proprietarul magazinului`);
     }
   });
 

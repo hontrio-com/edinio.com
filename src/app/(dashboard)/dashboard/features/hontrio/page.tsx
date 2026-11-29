@@ -9,6 +9,7 @@ import { HontrioClient } from "@/components/dashboard/HontrioClient";
 import { conexiuneaActiva, type StareConexiune } from "@/lib/hontrio/conexiuni";
 import { SITE_HONTRIO } from "@/lib/parteneri/hontrio";
 import { formatDateTime } from "@/lib/utils/format";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /** Hontrio: starea legaturii si deconectarea. Conectarea porneste din Hontrio (vezi `HontrioClient`). */
 export default async function HontrioPage() {
@@ -17,9 +18,7 @@ export default async function HontrioPage() {
 
   const supabase = await createClient();
   /* ⚠ O citire cazuta nu e „n-ai magazin": vezi aceeasi nota in pagina Pepita. */
-  const { data: biz, error } = await supabase
-    .from("businesses").select("id").eq("user_id", user.id).eq("type", "ministore")
-    .order("created_at").limit(1).maybeSingle();
+  const { data: biz, error } = await magazinulCurent(supabase, user.id);
   if (error) throw new Error("Nu am putut citi magazinul. Încearcă din nou peste câteva momente.");
   if (!biz) redirect("/dashboard");
 

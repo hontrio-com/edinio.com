@@ -1,19 +1,14 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 export async function POST() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { data: business } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("user_id", user.id)
-    .order("created_at")
-    .limit(1)
-    .single();
+  const { data: business } = await magazinulCurent(supabase, user.id);
 
   if (!business) return NextResponse.json({ error: "No business found" }, { status: 400 });
 

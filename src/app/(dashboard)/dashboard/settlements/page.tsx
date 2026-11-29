@@ -9,6 +9,7 @@ import {
 } from "@/components/dashboard/decontari/date";
 import { filtreDinAdresa, PE_PAGINA, type FiltreDecont } from "@/components/dashboard/decontari/filtre";
 import { ListaDecontari } from "@/components/dashboard/decontari/ListaDecontari";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 export const metadata = { title: "Decontări" };
 
@@ -80,9 +81,7 @@ export default async function SettlementsPage({
   if (!user) redirect("/login");
 
   const [{ data: business }, sp] = await Promise.all([
-    supabase
-      .from("businesses").select("id").eq("user_id", user.id)
-      .order("created_at", { ascending: false }).limit(1).single(),
+    magazinulCurent(supabase, user.id),
     searchParams,
   ]);
   if (!business) redirect("/dashboard");

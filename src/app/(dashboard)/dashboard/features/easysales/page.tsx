@@ -6,6 +6,7 @@ import { getCachedUser } from "@/lib/supabase/cached-queries";
 import { PaginaIntegrare } from "@/components/dashboard/integrare/PaginaIntegrare";
 import { EasySalesConfigClient } from "@/components/dashboard/EasySalesConfigClient";
 import { getEasySalesStatus } from "@/lib/actions/easysales.actions";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /**
  * easySales: comenzile magazinului se proceseaza in easySales (factura, AWB), iar starea se
@@ -19,8 +20,7 @@ export default async function EasySalesPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("user_id", user.id).eq("type", "ministore").limit(1).single();
+  const { data: biz } = await magazinulCurent(supabase, user.id);
   if (!biz) redirect("/dashboard");
 
   /*

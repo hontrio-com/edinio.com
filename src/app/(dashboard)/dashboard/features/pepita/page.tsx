@@ -15,6 +15,7 @@ import { getStarePepita, type StarePepita } from "@/lib/actions/pepita.actions";
 import { PIETE, type PiataPepita } from "@/lib/pepita/types";
 import { pozeleVitrinei } from "@/lib/marketplace/vitrina";
 import { acumCatTimp, formatDateShort, pluralRo } from "@/lib/utils/format";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /**
  * Pepita, refacuta „premium” pe 15.11.2026 ca eMAG (cerut de proprietar: „fa si la restul”): antet cu sigla
@@ -42,8 +43,7 @@ export default async function PepitaPage() {
    * se intampla daca magazinul chiar nu exista. `maybeSingle`, fiindca `single`
    * face din zero randuri o eroare.
    */
-  const { data: biz, error } = await supabase
-    .from("businesses").select("id").eq("user_id", user.id).eq("type", "ministore").limit(1).maybeSingle();
+  const { data: biz, error } = await magazinulCurent(supabase, user.id);
   if (error) throw new Error("Nu am putut citi magazinul. Încearcă din nou peste câteva momente.");
   if (!biz) redirect("/dashboard");
 

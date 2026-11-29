@@ -6,6 +6,7 @@ import { firstParam, pageParam } from "@/lib/orders/pagination";
 import { CODURI_PE_PAGINA, filtruValid, sortareValida } from "@/lib/discounts/filtre";
 import type { FiltruStare } from "@/lib/discounts/filtre";
 import type { CodDinLista } from "@/lib/discounts/lista";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -38,13 +39,7 @@ export default async function DiscountsPage({
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: row } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("user_id", user.id)
-    .eq("type", "ministore")
-    .limit(1)
-    .single();
+  const { data: row } = await magazinulCurent(supabase, user.id);
 
   if (!row) redirect("/dashboard");
 

@@ -237,6 +237,7 @@
 @source "../lib/abandoned/suprimare.ts";
 @source "../lib/aboutyou/queue.ts";
 @source "../lib/aboutyou/types.ts";
+@source "../lib/acces/magazin-curent.ts";
 @source "../lib/acces/magazin.ts";
 @source "../lib/actions/abandoned-cart.actions.ts";
 @source "../lib/actions/anaf.actions.ts";

@@ -7,6 +7,7 @@ import { aplicaFiltreProduse, citesteFiltreProduse, ordoneazaProduse, PRODUSE_PE
 import { ProductsClient } from "@/components/dashboard/ProductsClient";
 import { getProductLimit } from "@/lib/plan-limits";
 import { Skeleton } from "@/components/ui/skeleton";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /**
  * Cadrul pleaca imediat; catalogul curge dupa el.
@@ -27,13 +28,7 @@ export default async function ProductsPage({
   if (!user) redirect("/login");
 
   const [{ data: bizRow }, sp, { data: profile }] = await Promise.all([
-    supabase
-      .from("businesses")
-      .select("id, store_settings(olx_config, trendyol_config, emag_config)")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .single(),
+    magazinulCurent(supabase, user.id, "id, store_settings(olx_config, trendyol_config, emag_config)"),
     searchParams,
     supabase.from("users_profile").select("plan").eq("id", user.id).single(),
   ]);

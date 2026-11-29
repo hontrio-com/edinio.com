@@ -6,6 +6,7 @@ import { parseShippingClasses } from "@/lib/shipping/rules";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { storeBaseUrl } from "@/lib/seo";
 import { permalinkuriDin } from "@/lib/storefront/permalinkuri";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 export default async function NewProductPage() {
   const supabase = await createClient();
@@ -13,7 +14,7 @@ export default async function NewProductPage() {
   if (!user) redirect("/login");
 
   const [{ data: business }, ] = await Promise.all([
-    supabase.from("businesses").select("id, slug, custom_domain, store_settings(google_merchant_config, shipping_classes, permalinks:page_content->permalinks)").eq("user_id", user.id).order("created_at").limit(1).single(),
+    magazinulCurent(supabase, user.id, "id, slug, custom_domain, store_settings(google_merchant_config, shipping_classes, permalinks:page_content->permalinks)"),
   ]);
   if (!business) redirect("/dashboard");
 

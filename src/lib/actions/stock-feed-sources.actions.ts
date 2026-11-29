@@ -16,6 +16,7 @@ import {
   DEFAULT_STOCK_OPTIONS,
   type StockFeedMapping, type StockFeedOptions, type StockMatchKey,
 } from "@/lib/import/stock-feed/types";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /**
  * Sursele de feed citite automat.
@@ -28,13 +29,7 @@ import {
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
 async function getOwnedBusinessId(supabase: ServerClient, userId: string): Promise<string | null> {
-  const { data } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("user_id", userId)
-    .order("created_at")
-    .limit(1)
-    .single();
+  const { data } = await magazinulCurent(supabase, userId);
   return data?.id ?? null;
 }
 

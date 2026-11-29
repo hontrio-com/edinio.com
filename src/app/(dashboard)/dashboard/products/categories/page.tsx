@@ -4,19 +4,14 @@ import { getCachedUser } from "@/lib/supabase/cached-queries";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { citesteDescrierileCategoriilor } from "@/lib/categories/descrieri-panou";
 import { CategoriesClient } from "@/components/dashboard/CategoriesClient";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 export default async function CategoriesPage() {
   const supabase = await createClient();
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: business } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("user_id", user.id)
-    .order("created_at")
-    .limit(1)
-    .single();
+  const { data: business } = await magazinulCurent(supabase, user.id);
 
   if (!business) redirect("/dashboard");
 

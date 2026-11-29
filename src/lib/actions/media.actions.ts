@@ -7,6 +7,7 @@ import { logError } from "@/lib/error-logger";
 import { collectMediaUrls, parseMediaUrl, inferMediaType, inferFolder } from "@/lib/media/scan";
 import { fetchAllRowsStrict } from "@/lib/supabase/fetch-all";
 import type { Database } from "@/types/database.types";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 export type MediaRow = Database["public"]["Tables"]["media_library"]["Row"];
 
@@ -27,13 +28,7 @@ async function resolveBusiness(): Promise<BizCtx> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Nu esti autentificat." };
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const { data: biz } = await magazinulCurent(supabase, user.id);
   if (!biz) return { ok: false, error: "Magazin negasit." };
   return { ok: true, supabase, userId: user.id, businessId: biz.id };
 }

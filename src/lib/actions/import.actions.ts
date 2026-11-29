@@ -25,6 +25,7 @@ import {
   type StagedProduct,
   type ValidationSummary,
 } from "@/lib/import/types";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const SAMPLE_SIZE = 5;
@@ -32,13 +33,7 @@ const SAMPLE_SIZE = 5;
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
 async function getOwnedBusinessId(supabase: ServerClient, userId: string): Promise<string | null> {
-  const { data } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("user_id", userId)
-    .order("created_at")
-    .limit(1)
-    .single();
+  const { data } = await magazinulCurent(supabase, userId);
   return data?.id ?? null;
 }
 

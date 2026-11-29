@@ -21,6 +21,7 @@ import { pozeleVitrinei } from "@/lib/marketplace/vitrina";
 import { acumCatTimp, pluralRo } from "@/lib/utils/format";
 import { EtichetaStare } from "@/components/ui/eticheta-stare";
 import { Skeleton } from "@/components/ui/skeleton";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /**
  * About You Marketplace, refacuta „premium” pe 15.11.2026 ca eMAG (cerut de proprietar: „fa si la
@@ -58,8 +59,7 @@ export default async function AboutYouPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("user_id", user.id).eq("type", "ministore").limit(1).single();
+  const { data: biz } = await magazinulCurent(supabase, user.id);
   if (!biz) redirect("/dashboard");
 
   return (

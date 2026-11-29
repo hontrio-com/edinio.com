@@ -3,6 +3,7 @@ import { requireAdminApi } from "@/lib/admin-guard";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { emiteFacturaPlatforma } from "@/lib/billing/factura-platforma";
 import { logAudit } from "@/lib/audit";
+import { magazinulContului } from "@/lib/acces/magazin-curent";
 
 // PATCH: update invoice status (cancel = void)
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -57,7 +58,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
   // Fetch client info
   const [{ data: bizData }, { data: profileData }, { data: authData }] = await Promise.all([
-    adminClient.from("businesses").select("business_name, address, city, county, cui").eq("user_id", invoice.user_id).maybeSingle(),
+    magazinulContului(adminClient, invoice.user_id, "business_name, address, city, county, cui"),
     adminClient.from("users_profile").select("full_name").eq("id", invoice.user_id).maybeSingle(),
     adminClient.auth.admin.getUserById(invoice.user_id),
   ]);

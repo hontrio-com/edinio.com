@@ -4,19 +4,14 @@ import { getCachedUser } from "@/lib/supabase/cached-queries";
 import { StatisticiClient } from "@/components/dashboard/StatisticiClient";
 import fs from "fs";
 import path from "path";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 export default async function AnalyticsPage() {
   const supabase = await createClient();
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: business } = await supabase
-    .from("businesses")
-    .select("id, primary_color")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .single();
+  const { data: business } = await magazinulCurent(supabase, user.id, "id, primary_color");
 
   if (!business) redirect("/dashboard");
 

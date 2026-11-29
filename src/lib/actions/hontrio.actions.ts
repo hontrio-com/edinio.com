@@ -20,6 +20,7 @@ import { logError } from "@/lib/error-logger";
 import { adreseleDeIntoarcere, hontrioConfigurat } from "@/lib/hontrio/config";
 import { COOKIE_CERERE, adresaCuCod, adresaCuEroare, cerereaDinCookie } from "@/lib/hontrio/cerere";
 import { creeazaCod, revocaConexiunileMagazinului } from "@/lib/hontrio/conexiuni";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 const CALE = "/dashboard/features/hontrio";
 
@@ -33,10 +34,7 @@ async function magazinulMeu(): Promise<{ userId: string; businessId: string } | 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data, error } = await supabase
-    .from("businesses").select("id")
-    .eq("user_id", user.id).eq("type", "ministore")
-    .order("created_at").limit(1).maybeSingle();
+  const { data, error } = await magazinulCurent(supabase, user.id);
   /* ⚠ O citire cazuta nu e „n-ai magazin": mesajele trebuie sa fie diferite. */
   if (error) return { error: "Nu am putut verifica magazinul. Încearcă din nou." };
   if (!data) return { error: "Nu ai un magazin Edinio pe care să-l conectezi." };

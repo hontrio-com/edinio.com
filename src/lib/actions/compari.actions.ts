@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { rezumatulFeeduluiCompari } from "@/lib/compari/feed";
 import { magazinulPentruCompari, produselePentruCompari } from "@/lib/compari/server";
 import type { RezumatCompari } from "@/lib/compari/lasate-afara";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /*
  * Intrebarea pe care si-o pune pagina „Compari.ro” din panou: ce pleaca in feed si ce ramane afara.
@@ -28,9 +29,7 @@ export async function rezumatulFeeduluiCompariAlMeu(): Promise<RezumatCompari | 
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: "Neautorizat" };
-    const { data: biz } = await supabase
-      .from("businesses").select("id").eq("user_id", user.id)
-      .order("created_at").limit(1).single();
+    const { data: biz } = await magazinulCurent(supabase, user.id);
     if (!biz) return { error: "Neautorizat" };
 
     /* ⚠ De aici se citeste cu cheia de serviciu: `biz.id`, luat cu clientul omului, e singura granita. */

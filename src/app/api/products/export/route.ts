@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { refuzaDacaMfaNeconfirmat } from "@/lib/auth/cere-mfa";
 import { parseShippingClasses } from "@/lib/shipping/rules";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 // Complete product catalogue export → CSV.
 // Column headers intentionally match the import auto-mapper synonyms (see
@@ -92,13 +93,7 @@ export async function GET() {
   const refuz = await refuzaDacaMfaNeconfirmat(user.id);
   if (refuz) return refuz;
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id, slug")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .single();
+  const { data: biz } = await magazinulCurent(supabase, user.id, "id, slug");
   if (!biz) return NextResponse.json({ error: "Magazin negasit" }, { status: 404 });
 
   // Shipping classes live as JSON on store_settings; map id -> name so the export

@@ -845,7 +845,7 @@ test("ruta editorului aduce setarile si citeste `?fila=setari&setare=...`", () =
   assert.match(e, /const \[fila, setFila\] = useState<FilaEditor>\(filaInitiala\);/);
   assert.match(e, /const \[setareDeschisa, setSetareDeschisa\] = useState<CheieSetare \| null>\(setareInitiala\);/);
   // Coloanele noi din select (contactul, firma, retelele) sunt ale proprietarului: selectul cere `user_id`.
-  assert.match(p, /\.eq\("user_id", userId\)/);
+  assert.match(p, /magazinulCurent\(supabase, userId, /);
 });
 
 test("⚠ „are modificari?” compara designul cu amprenta canonica, nu cu `JSON.stringify` (recitirea probei 9.5)", () => {

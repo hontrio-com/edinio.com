@@ -19,6 +19,7 @@ import { vitrinaSuport, type SetariSuportBrute } from "@/lib/suport/config";
 import { formularDinPageContent } from "@/lib/dashboard/formular-comanda";
 import { EditorMagazin } from "@/components/editor-magazin/EditorMagazin";
 import { ScheletEditor } from "@/components/editor-magazin/ScheletEditor";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 export const metadata = { title: "Editează magazinul" };
 
@@ -76,13 +77,7 @@ async function ContinutEditor({ userId, paginaCeruta, sectiuneCeruta, iesire, se
    * Din etapa 8 si datele filei „Setări” (contactul, adresele, retelele, firma, numerotarea comenzilor):
    * le vede doar proprietarul, ca in Setari, de unde au venit.
    */
-  const { data: rand } = await supabase
-    .from("businesses")
-    .select("id, slug, custom_domain, is_published, logo_url, cover_url, primary_color, tagline, description, features, gallery, store_name, business_name, phone, whatsapp, email, store_address, store_city, store_county, social, cui, reg_com, address, city, county, store_settings(page_content, storefront_design, storefront_design_draft, order_number_format, sp_activ:suport_config->activ, sp_furnizor:suport_config->>furnizor, sp_conturi:suport_config->conturi, sp_aspect:suport_config->aspect, sp_date:suport_config->date)")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .single();
+  const { data: rand } = await magazinulCurent(supabase, userId, "id, slug, custom_domain, is_published, logo_url, cover_url, primary_color, tagline, description, features, gallery, store_name, business_name, phone, whatsapp, email, store_address, store_city, store_county, social, cui, reg_com, address, city, county, store_settings(page_content, storefront_design, storefront_design_draft, order_number_format, sp_activ:suport_config->activ, sp_furnizor:suport_config->>furnizor, sp_conturi:suport_config->conturi, sp_aspect:suport_config->aspect, sp_date:suport_config->date)");
   if (!rand) redirect("/dashboard");
 
   const { store_settings: brut, ...magazin } = rand;

@@ -4,6 +4,7 @@ import { getCachedUser } from "@/lib/supabase/cached-queries";
 import { getBundleEligibleProducts } from "@/lib/actions/bundle.actions";
 import { BundleForm } from "@/components/dashboard/BundleForm";
 import { readBundleConfig } from "@/lib/bundles";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 export default async function EditBundlePage({ params, searchParams }: { params: Promise<{ bundleId: string }>; searchParams: Promise<{ page?: string }> }) {
   const { bundleId } = await params;
@@ -14,8 +15,7 @@ export default async function EditBundlePage({ params, searchParams }: { params:
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id, categories(id, name)").eq("user_id", user.id).eq("type", "ministore").limit(1).single();
+  const { data: biz } = await magazinulCurent(supabase, user.id, "id, categories(id, name)");
   if (!biz) redirect("/dashboard");
 
   const { data: row } = await supabase

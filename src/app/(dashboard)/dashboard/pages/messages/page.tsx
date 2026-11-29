@@ -5,6 +5,7 @@ import { MessagesClient } from "@/components/pages/MessagesClient";
 import { pageParam } from "@/lib/orders/pagination";
 import { fereastraPaginii } from "@/lib/paginare";
 import { rezumatulPaginii } from "@/lib/dashboard/paginare";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 // Titlul filei (sablonul radacinii adauga „ | Edinio”); pana acum fila arata textul generic al site-ului.
 export const metadata = { title: "Mesaje" };
@@ -45,8 +46,7 @@ export default async function PageMessagesPage({
   if (!user) redirect("/login");
 
   const [{ data: business }, sp] = await Promise.all([
-    supabase
-      .from("businesses").select("id").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).single(),
+    magazinulCurent(supabase, user.id),
     searchParams,
   ]);
   if (!business) redirect("/dashboard");

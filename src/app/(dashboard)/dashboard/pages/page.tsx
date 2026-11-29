@@ -11,6 +11,7 @@ import { permalinkuriDin } from "@/lib/storefront/permalinkuri";
 import { citestePaginaAcasa } from "@/lib/pages/pagina-acasa";
 import { aplicaPaginaAcasa } from "@/lib/storefront/design/pagina-acasa";
 import { aplicaTipulComenzii, tipComandaDinPageContent } from "@/lib/storefront/design/tip-comanda";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 // Titlul filei (sablonul radacinii adauga „ | Edinio”); pana acum fila arata textul generic al site-ului.
 export const metadata = { title: "Pagini" };
@@ -31,13 +32,7 @@ export default async function PagesPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: business } = await supabase
-    .from("businesses")
-    .select("id, slug, custom_domain, store_name, business_name")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .single();
+  const { data: business } = await magazinulCurent(supabase, user.id, "id, slug, custom_domain, store_name, business_name");
   if (!business) redirect("/dashboard");
 
   return (

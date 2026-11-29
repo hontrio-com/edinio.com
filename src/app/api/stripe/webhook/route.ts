@@ -11,6 +11,7 @@ import { puneLaCoada } from "@/lib/edinio-marketing/server/coada-conversii";
 import { destinatiiActive } from "@/lib/edinio-marketing/server/destinatii-active";
 import { validVid } from "@/lib/edinio-marketing/consimtamant/stare";
 import { monedaDeIncredere } from "@/lib/edinio-marketing/moneda-incasata";
+import { magazinulContului } from "@/lib/acces/magazin-curent";
 
 function capitalize(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -91,7 +92,7 @@ async function emitSubscriptionInvoice(
 
   const [{ data: authUserData }, { data: bizData }, { data: profileData }] = await Promise.all([
     admin.auth.admin.getUserById(userId),
-    admin.from("businesses").select("business_name, address, city, county, cui").eq("user_id", userId).maybeSingle(),
+    magazinulContului(admin, userId, "business_name, address, city, county, cui"),
     admin.from("users_profile").select("full_name").eq("id", userId).maybeSingle(),
   ]);
 

@@ -9,6 +9,7 @@ import type { OfertaDinLista } from "@/lib/offers/lista";
 import {
   isOfferType, parseOfferTrigger, parseOfferConfig, parseOfferDisplay, type OfferType,
 } from "@/lib/offers/offer.types";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -39,8 +40,7 @@ export default async function OffersPage({
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("user_id", user.id).eq("type", "ministore").limit(1).single();
+  const { data: biz } = await magazinulCurent(supabase, user.id);
   if (!biz) redirect("/dashboard");
 
   const sp = await searchParams;

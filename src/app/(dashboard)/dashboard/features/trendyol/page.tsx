@@ -17,6 +17,7 @@ import { getTrendyolStatus, type TrendyolStatus } from "@/lib/actions/trendyol.a
 import { TRENDYOL_STOREFRONTS } from "@/lib/trendyol/types";
 import { pozeleVitrinei } from "@/lib/marketplace/vitrina";
 import { acumCatTimp, pluralRo } from "@/lib/utils/format";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /**
  * Trendyol Marketplace, refacuta „premium” pe 15.11.2026 ca eMAG (cerut de proprietar: „fa si la
@@ -60,8 +61,7 @@ export default async function TrendyolPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("user_id", user.id).eq("type", "ministore").limit(1).single();
+  const { data: biz } = await magazinulCurent(supabase, user.id);
   if (!biz) redirect("/dashboard");
 
   return (

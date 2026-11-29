@@ -4,6 +4,7 @@ import { getCachedUser } from "@/lib/supabase/cached-queries";
 import { SupportClient, type TichetDinLista } from "@/components/dashboard/SupportClient";
 import { acumCatTimp } from "@/lib/utils/format";
 import { mediana, stareaTichetului, timpiDePrimRaspuns } from "@/lib/support/tichete";
+import { magazineleContului } from "@/lib/acces/magazin-curent";
 
 export const metadata = { title: "Suport" };
 
@@ -32,10 +33,7 @@ export default async function SupportPage() {
       .select("id, created_at, updated_at, subject, category, priority, status, has_unread_reply, business_id, support_messages(sender_type, content, created_at)")
       .eq("user_id", user.id)
       .order("updated_at", { ascending: false }),
-    supabase
-      .from("businesses")
-      .select("id, business_name, store_name")
-      .eq("user_id", user.id),
+    magazineleContului(supabase, user.id, "id, business_name, store_name"),
   ]);
 
   const acum = new Date();

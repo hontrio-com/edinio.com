@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
+import { magazinulMeu } from "@/lib/acces/magazin";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
@@ -29,12 +31,11 @@ export async function POST(request: NextRequest) {
     cerut = typeof corp?.businessId === "string" ? corp.businessId : null;
   } catch { /* fara corp: ramane purtarea veche */ }
 
-  const q = supabase.from("businesses").select("id").eq("user_id", user.id);
   const { data: business } = cerut
-    ? await q.eq("id", cerut).single()
-    : await q.order("created_at").limit(1).single();
+    ? await magazinulMeu(supabase, user.id, cerut)
+    : await magazinulCurent(supabase, user.id);
 
-  /* ⚠ `eq("user_id")` de mai sus e si autorizarea: un `businessId` strain nu se potriveste. */
+  /* ⚠ Poarta de mai sus e si autorizarea: un `businessId` strain nu e al contului, deci nu intoarce niciun rand. */
   if (!business) return NextResponse.json({ error: "No business found" }, { status: 400 });
 
   const admin = createAdminClient(

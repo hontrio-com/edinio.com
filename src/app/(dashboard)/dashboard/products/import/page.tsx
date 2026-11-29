@@ -7,6 +7,7 @@ import { ImportEntry } from "@/components/dashboard/import/ImportEntry";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listSources, type StockFeedSource } from "@/lib/import/stock-feed/sources";
 import { Skeleton } from "@/components/ui/skeleton";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /**
  * Cadrul pleaca imediat; alegerea de import curge dupa el.
@@ -21,13 +22,7 @@ export default async function ImportProductsPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: business } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("user_id", user.id)
-    .order("created_at")
-    .limit(1)
-    .single();
+  const { data: business } = await magazinulCurent(supabase, user.id);
   if (!business) redirect("/dashboard");
 
   return (

@@ -11,6 +11,7 @@ import { MOTIVE_COMPARI, type MotivLipsaCompari } from "./lasate-afara";
 import { RESERVED_PAGE_SLUGS } from "@/lib/pages/reserved-slugs";
 import { ghidulIntegrarii } from "@/lib/dashboard/ghiduri-integrari";
 import { INTEGRARI } from "@/lib/website/integrari-catalog";
+import { DOVADA_MAGAZIN } from "@/lib/acces/dovada-in-sursa";
 
 /**
  * Feedul pentru Compari.ro: ce pleaca, cu ce cifre si sub ce nume.
@@ -442,7 +443,7 @@ test("⚠ actiunea din panou isi verifica omul inainte de citirea cu cheia de se
   const iOm = cod.indexOf("auth.getUser()");
   const iServiciu = cod.indexOf("createAdminClient()");
   assert.ok(iOm > 0 && iServiciu > iOm, "intai omul, apoi cheia de serviciu");
-  assert.match(cod, /\.eq\("user_id", user\.id\)/);
+  assert.match(cod, DOVADA_MAGAZIN);
   assert.match(cod, /magazinulPentruCompari\(admin, \{ id: biz\.id \}\)/, "magazinul vine din sesiune, nu din cerere");
   /* Un singur export: fiecare export dintr-un fisier „use server” e un punct de intrare din browser. */
   assert.deepEqual([...cod.matchAll(/^export /gm)].length, 1);
@@ -452,7 +453,7 @@ test("⚠ actiunea din panou isi verifica omul inainte de citirea cu cheia de se
 test("pagina din panou gaseste magazinul cu clientul omului si da adresa feedului de pe domeniul lui", () => {
   const cod = codul(PAGINA);
   assert.match(cod, /getCachedUser\(\)/);
-  assert.match(cod, /\.eq\("user_id", user\.id\)/);
+  assert.match(cod, DOVADA_MAGAZIN);
   assert.match(cod, /feedUrl=\{`\$\{baza\}\/compari\.xml`\}/);
   assert.match(cod, /storeBaseUrl\(/);
 });

@@ -6,6 +6,7 @@ import { CompariClient, type LivrareCompari } from "@/components/dashboard/Compa
 import { magazinulPentruCompari, type MagazinCitit } from "@/lib/compari/server";
 import { cotaTva, pretBrut } from "@/lib/pepita/pret";
 import { storeBaseUrl } from "@/lib/seo";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /*
  * Pagina „Compari.ro” din Integrari: adresa feedului si ce anunta el in numele comerciantului.
@@ -20,13 +21,7 @@ export default async function CompariPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id, slug, custom_domain, is_published")
-    .eq("user_id", user.id)
-    .order("created_at")
-    .limit(1)
-    .single();
+  const { data: biz } = await magazinulCurent(supabase, user.id, "id, slug, custom_domain, is_published");
   if (!biz) redirect("/dashboard");
 
   let citit: MagazinCitit | null = null;

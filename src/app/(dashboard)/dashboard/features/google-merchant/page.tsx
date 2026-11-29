@@ -7,6 +7,7 @@ import { GoogleMerchantClient } from "@/components/dashboard/GoogleMerchantClien
 import { getMerchantStatus, getMerchantProducts } from "@/lib/actions/google-merchant.actions";
 import { GOOGLE_MERCHANT_LIVE } from "@/lib/google-merchant/types";
 import { Skeleton } from "@/components/ui/skeleton";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /**
  * Antetul integrarii pleaca imediat; starea contului Merchant curge dupa el.
@@ -24,8 +25,7 @@ export default async function GoogleMerchantPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("user_id", user.id).eq("type", "ministore").limit(1).single();
+  const { data: biz } = await magazinulCurent(supabase, user.id);
   if (!biz) redirect("/dashboard");
 
   return (

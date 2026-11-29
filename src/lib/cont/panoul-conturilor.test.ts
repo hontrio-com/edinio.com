@@ -224,7 +224,7 @@ test("⚠ modulul care citeste pentru panou e numai de server si NU e „use ser
 test("pagina contului: id stricat sau al altui magazin = 404, magazinul din omul logat", () => {
   const s = citeste("src/app/(dashboard)/dashboard/customers/conturi/[id]/page.tsx");
   assert.match(s, /if \(!esteUuid\(id\)\) notFound\(\);/);
-  assert.match(s, /\.eq\("user_id", user\.id\)/);
+  assert.match(s, /magazinulCurent\(supabase, user\.id\)/);
   assert.match(s, /if \(!fisa\) notFound\(\);/);
 });
 

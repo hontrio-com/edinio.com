@@ -6,19 +6,14 @@ import { FacebookFeeduriClient } from "@/components/dashboard/FacebookFeeduriCli
 import { parseFeeduri } from "@/lib/facebook/feeduri";
 import { storeBaseUrl } from "@/lib/seo";
 import type { MarketingConfig } from "@/lib/marketing-config";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 export default async function FacebookCatalogPage() {
   const supabase = await createClient();
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id, slug, custom_domain, store_settings(marketing_config, facebook_feeds)")
-    .eq("user_id", user.id)
-    .order("created_at")
-    .limit(1)
-    .single();
+  const { data: biz } = await magazinulCurent(supabase, user.id, "id, slug, custom_domain, store_settings(marketing_config, facebook_feeds)");
   if (!biz) redirect("/dashboard");
 
   const settings = Array.isArray(biz.store_settings) ? biz.store_settings[0] : biz.store_settings;

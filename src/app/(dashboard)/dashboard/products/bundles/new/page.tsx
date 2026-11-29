@@ -3,14 +3,14 @@ import { createClient } from "@/lib/supabase/server";
 import { getCachedUser } from "@/lib/supabase/cached-queries";
 import { getBundleEligibleProducts } from "@/lib/actions/bundle.actions";
 import { BundleForm } from "@/components/dashboard/BundleForm";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 export default async function NewBundlePage() {
   const supabase = await createClient();
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id, categories(id, name)").eq("user_id", user.id).eq("type", "ministore").limit(1).single();
+  const { data: biz } = await magazinulCurent(supabase, user.id, "id, categories(id, name)");
   if (!biz) redirect("/dashboard");
 
   const eligible = await getBundleEligibleProducts(biz.id);

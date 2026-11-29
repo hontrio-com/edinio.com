@@ -16,6 +16,7 @@ import { FilaConturi } from "@/components/dashboard/clienti/conturi/FilaConturi"
 import { conturileClientilor } from "@/lib/cont/panou";
 import { CAUTARE_MAXIMA, ordineValida, stareValida } from "@/lib/cont/panou-texte";
 import { logError } from "@/lib/error-logger";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 const SORT_KEYS = new Set(["recent", "spent", "orders", "name"]);
 
@@ -87,13 +88,7 @@ export default async function CustomersPage({
   */
   const doarCuCont = firstParam(sp.cont) === "da";
 
-  const { data: bizRow } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("user_id", user.id)
-    .eq("type", "ministore")
-    .limit(1)
-    .single();
+  const { data: bizRow } = await magazinulCurent(supabase, user.id);
 
   if (!bizRow) redirect("/dashboard");
 

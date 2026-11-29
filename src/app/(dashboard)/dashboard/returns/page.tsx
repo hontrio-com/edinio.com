@@ -10,6 +10,7 @@ import { coloaneleComenzii, comandaDinRand, FARA_INTEGRARI, type ComandaLista } 
 import { cerereDinRand, COLOANE_RETUR } from "@/components/dashboard/retururi/date";
 import { filtreDinAdresa, PE_PAGINA, STARI_RETUR, type FiltreRetur } from "@/components/dashboard/retururi/filtre";
 import { ListaRetururi } from "@/components/dashboard/retururi/ListaRetururi";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 export const metadata = { title: "Retururi" };
 
@@ -84,9 +85,7 @@ export default async function ReturnsPage({
   if (!user) redirect("/login");
 
   const [{ data: business }, sp, antete] = await Promise.all([
-    supabase
-      .from("businesses").select("id, slug, custom_domain, is_published")
-      .eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).single(),
+    magazinulCurent(supabase, user.id, "id, slug, custom_domain, is_published"),
     searchParams,
     headers(),
   ]);

@@ -6,6 +6,7 @@ import { parseShippingClasses } from "@/lib/shipping/rules";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { storeBaseUrl } from "@/lib/seo";
 import { permalinkuriDin } from "@/lib/storefront/permalinkuri";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 interface Props {
   params: Promise<{ productId: string }>;
@@ -42,13 +43,7 @@ export default async function EditProductPage({ params, searchParams }: Props) {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: business } = await supabase
-    .from("businesses")
-    .select("id, slug, custom_domain, is_published, store_settings(olx_config, trendyol_config, emag_config, google_merchant_config, shipping_classes, permalinks:page_content->permalinks, easysales_conectat:easysales_config->connected)")
-    .eq("user_id", user.id)
-    .order("created_at")
-    .limit(1)
-    .single();
+  const { data: business } = await magazinulCurent(supabase, user.id, "id, slug, custom_domain, is_published, store_settings(olx_config, trendyol_config, emag_config, google_merchant_config, shipping_classes, permalinks:page_content->permalinks, easysales_conectat:easysales_config->connected)");
   if (!business) redirect("/dashboard");
 
   const settings = Array.isArray(business.store_settings) ? business.store_settings[0] : business.store_settings;

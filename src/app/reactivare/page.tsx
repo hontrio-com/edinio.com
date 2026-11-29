@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getInactiveReason } from "@/lib/subscription";
 import { ReactivateClient } from "./ReactivateClient";
 import { esteAdminConfirmat } from "@/lib/admin-guard";
+import { magazineleContului } from "@/lib/acces/magazin-curent";
 
 export const metadata: Metadata = {
   title: "Reactiveaza-ti contul",
@@ -28,10 +29,7 @@ export default async function ReactivarePage({
   // Adminii nu sunt blocati niciodata — dar cere ambele surse de rol.
   if (esteAdminConfirmat(user, profile?.role)) redirect("/dashboard");
 
-  const { data: businesses } = await supabase
-    .from("businesses")
-    .select("suspended_until")
-    .eq("user_id", user.id);
+  const { data: businesses } = await magazineleContului(supabase, user.id, "suspended_until");
 
   const reason = getInactiveReason({
     plan: profile?.plan ?? "free",

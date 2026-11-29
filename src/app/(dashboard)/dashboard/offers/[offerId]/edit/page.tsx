@@ -4,6 +4,7 @@ import { getCachedUser } from "@/lib/supabase/cached-queries";
 import { produsePentruOferte } from "@/lib/offers/produse-pentru-formular";
 import { getOffer } from "@/lib/actions/offer.actions";
 import { OfferForm } from "@/components/dashboard/OfferForm";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 export default async function EditOfferPage({ params }: { params: Promise<{ offerId: string }> }) {
   const { offerId } = await params;
@@ -11,8 +12,7 @@ export default async function EditOfferPage({ params }: { params: Promise<{ offe
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id, categories(id, name)").eq("user_id", user.id).eq("type", "ministore").limit(1).single();
+  const { data: biz } = await magazinulCurent(supabase, user.id, "id, categories(id, name)");
   if (!biz) redirect("/dashboard");
 
   const offer = await getOffer(offerId, biz.id);

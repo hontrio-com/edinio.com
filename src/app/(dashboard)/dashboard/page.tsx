@@ -24,6 +24,7 @@ import { ActivationChecklist, type ChecklistStep } from "@/components/dashboard/
 import { AjutorConfigurare } from "@/components/dashboard/AjutorConfigurare";
 import { COOKIE_AJUTOR_ASCUNS, esteContNou } from "@/lib/dashboard/ajutor-configurare";
 import { CALE_AUTORIZARE, cerereInAsteptare } from "@/lib/hontrio/in-asteptare";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -38,13 +39,7 @@ export default async function DashboardPage() {
 
   // `custom_domain_healthy` intra in select fiindca bara de stare nu are voie sa
   // dea verde pe un domeniu dovedit mort. `null` inseamna doar „neverificat".
-  const { data: business } = await supabase
-    .from("businesses")
-    .select("id, slug, custom_domain, custom_domain_healthy, business_name, is_published, logo_url")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .single();
+  const { data: business } = await magazinulCurent(supabase, user.id, "id, slug, custom_domain, custom_domain_healthy, business_name, is_published, logo_url");
 
   if (!business) redirect("/onboarding/details");
 

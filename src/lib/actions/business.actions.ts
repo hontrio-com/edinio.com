@@ -16,6 +16,7 @@ import type { DesignContext } from "@/lib/storefront/design/types";
 import { temaDupaCheie } from "@/lib/teme/teme";
 import { citesteLoculPentruDemo, motivulLimitei } from "@/lib/teme/limita-demo";
 import { aplicaTema } from "@/lib/actions/store-design.actions";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /*
  * Adresa magazinului se valideaza AICI, pe server, nu doar in formular.
@@ -465,13 +466,7 @@ export async function getUserBusiness() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const { data } = await supabase
-    .from("businesses")
-    .select("*")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .single();
+  const { data } = await magazinulCurent(supabase, user.id, "*");
 
   return data ?? null;
 }

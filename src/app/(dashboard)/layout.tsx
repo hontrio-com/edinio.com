@@ -22,6 +22,7 @@ import { NotificariToast } from "@/components/ui/NotificariToast";
 import { Suspense } from "react";
 import { TurActualizare } from "@/components/dashboard/TurActualizare";
 import { deschideLaIntrare } from "@/lib/actualizari/tur-actualizare";
+import { curentulDinLista, magazinAlesInBrowser, magazineleContului } from "@/lib/acces/magazin-curent";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -32,7 +33,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const [{ data: profile }, { data: businesses }] = await Promise.all([
     supabase.from("users_profile").select("full_name, plan, role, onboarding_completed, plan_expires_at, orders_seen_at, payment_failed_at, mfa_email_enabled, announcements_seen_at").eq("id", user.id).single(),
-    supabase.from("businesses").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
+    magazineleContului(supabase, user.id, "*"),
   ]);
 
   /*
@@ -71,8 +72,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
   });
 
   const allBusinesses = businesses ?? [];
-  const currentBusiness = allBusinesses[0] ?? null;
-  const businessIds = allBusinesses.map(b => b.id);
+  /* Magazinul ales in acest browser, daca e al contului; altfel cel mai nou, ca pana acum. Vezi `lib/acces/magazin-curent`. */
+  const currentBusiness = curentulDinLista(allBusinesses, await magazinAlesInBrowser());
+  /*
+   * Clopotelul de comenzi noi si numarul de retururi sunt ale magazinului IN CARE ESTI, nu ale tuturor magazinelor
+   * contului. Cu un singur magazin e acelasi lucru. Cu mai multe, o cifra adunata peste toate ar fi stat langa o lista
+   * de comenzi care arata doar unul, iar omul ar fi cautat comenzile „lipsa”.
+   */
+  const businessIds = currentBusiness ? [currentBusiness.id] : [];
 
   // Blocheaza COMPLET dashboard-ul cand contul e inactiv: trial gratuit expirat
   // SAU abonament platit neplatit (perioada de gratie expirata → magazin oprit).

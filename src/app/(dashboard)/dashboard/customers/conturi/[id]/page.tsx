@@ -5,6 +5,7 @@ import { esteUuid } from "@/lib/supabase/ids";
 import { conturilePornite, fisaContului } from "@/lib/cont/panou";
 import { FisaContului } from "@/components/dashboard/clienti/conturi/FisaContului";
 import { adresaListeiDinCerere } from "@/lib/cont/panou-texte";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /**
  * Fisa unui cont de client, in panoul comerciantului (24.09.2026).
@@ -27,13 +28,7 @@ export default async function PaginaContului({
   if (!esteUuid(id)) notFound();
 
   const supabase = await createClient();
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("user_id", user.id)
-    .eq("type", "ministore")
-    .limit(1)
-    .single();
+  const { data: biz } = await magazinulCurent(supabase, user.id);
   if (!biz) redirect("/dashboard");
 
   const [fisa, pornite] = await Promise.all([fisaContului(biz.id, id), conturilePornite(biz.id)]);

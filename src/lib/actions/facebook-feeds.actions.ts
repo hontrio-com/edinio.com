@@ -11,6 +11,7 @@ import type { StoreCategoryNode } from "@/lib/storefront/store-content.types";
 import type { Json } from "@/types/database.types";
 import { FARA_PRODUSE_DEMO } from "@/lib/teme/produse-demo";
 import { escapeLike } from "@/lib/orders/pagination";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /**
  * Feedurile Meta segmentate, salvate din panou — si intrebarea pe care si-o pune panoul despre
@@ -30,9 +31,7 @@ async function magazinulMeu(): Promise<{ id: string } | null> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
-  const { data } = await supabase
-    .from("businesses").select("id").eq("user_id", user.id)
-    .order("created_at").limit(1).single();
+  const { data } = await magazinulCurent(supabase, user.id);
   return data ?? null;
 }
 

@@ -7,6 +7,7 @@ import { collectSubtreeIds } from "@/lib/categories/tree";
 import { fetchAllRowsStrict } from "@/lib/supabase/fetch-all";
 import { curataTextSeo, SEO_DESCRIERE_CATEGORIE_MAX } from "@/lib/seo";
 import { descriereAutomataCategoriei, type DescriereAutomataCategorie } from "@/lib/storefront/catalog/descriere-automata";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -52,13 +53,7 @@ async function remapeazaProduse(
 }
 
 async function getBusinessId(supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<string | null> {
-  const { data } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("user_id", userId)
-    .order("created_at")
-    .limit(1)
-    .single();
+  const { data } = await magazinulCurent(supabase, userId);
   return data?.id ?? null;
 }
 

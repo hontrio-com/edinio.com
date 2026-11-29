@@ -5,6 +5,7 @@ import { storeBaseUrl } from "@/lib/seo";
 import { BranduriClient } from "@/components/dashboard/BranduriClient";
 import { permalinkuriDin } from "@/lib/storefront/permalinkuri";
 import { setarileDin } from "@/lib/storefront/antet-magazin";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /**
  * Produse > Branduri: toate brandurile magazinului, cu cate produse are fiecare,
@@ -18,13 +19,7 @@ export default async function BranduriPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: business } = await supabase
-    .from("businesses")
-    .select("id, slug, custom_domain, store_settings(permalinks:page_content->permalinks)")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .single();
+  const { data: business } = await magazinulCurent(supabase, user.id, "id, slug, custom_domain, store_settings(permalinks:page_content->permalinks)");
   if (!business) redirect("/dashboard");
 
   const [{ data: branduri }, { count: totalProduse }, { data: lista }] = await Promise.all([

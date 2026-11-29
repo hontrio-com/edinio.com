@@ -8,6 +8,7 @@ import { IntegrationHeader } from "@/components/dashboard/IntegrationHeader";
 import { HontrioAutorizareClient } from "@/components/dashboard/HontrioAutorizareClient";
 import { conexiuneaActiva } from "@/lib/hontrio/conexiuni";
 import { cerereaCurenta } from "@/lib/hontrio/in-asteptare";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /**
  * Ecranul de aprobare a cererii Hontrio (RFC 6749, 4.1.1: „the authorization server authenticates the
@@ -25,10 +26,7 @@ export default async function AutorizareHontrioPage() {
   if (!user) redirect("/login");
 
   const supabase = await createClient();
-  const { data: biz, error } = await supabase
-    .from("businesses").select("id, store_name, business_name")
-    .eq("user_id", user.id).eq("type", "ministore")
-    .order("created_at").limit(1).maybeSingle();
+  const { data: biz, error } = await magazinulCurent(supabase, user.id, "id, store_name, business_name");
   if (error) throw new Error("Nu am putut citi magazinul. Încearcă din nou peste câteva momente.");
 
   const cerere = await cerereaCurenta();

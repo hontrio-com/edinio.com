@@ -10,6 +10,7 @@ import { SURSA_DEMO } from "@/lib/teme/produse-demo";
 import { adresaDemo, TEME } from "@/lib/teme/teme";
 import { adresaCapturii, CAPTURI_TEME } from "@/lib/teme/capturi-teme";
 import { TemeClient } from "@/components/teme/TemeClient";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 export const metadata = { title: "Teme" };
 
@@ -23,13 +24,7 @@ export default async function TemePage() {
   if (!user) redirect("/login");
 
   const supabase = await createClient();
-  const { data: magazin } = await supabase
-    .from("businesses")
-    .select("id, is_published, store_settings(page_content, storefront_design_draft)")
-    .eq("user_id", user.id)
-    .order("created_at")
-    .limit(1)
-    .maybeSingle();
+  const { data: magazin } = await magazinulCurent(supabase, user.id, "id, is_published, store_settings(page_content, storefront_design_draft)");
   if (!magazin) redirect("/dashboard");
 
   const setari = Array.isArray(magazin.store_settings) ? magazin.store_settings[0] : magazin.store_settings;

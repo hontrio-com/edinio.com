@@ -4,6 +4,7 @@ import { getCachedUser } from "@/lib/supabase/cached-queries";
 import { FormsListClient } from "@/components/pages/FormsListClient";
 import { statisticiFormulare } from "@/lib/pages/statistici-formulare";
 import { acumCatTimp } from "@/lib/utils/format";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 // Titlul filei (sablonul radacinii adauga „ | Edinio”); pana acum fila arata textul generic al site-ului.
 export const metadata = { title: "Formulare" };
@@ -13,8 +14,7 @@ export default async function FormsPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: business } = await supabase
-    .from("businesses").select("id").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).single();
+  const { data: business } = await magazinulCurent(supabase, user.id);
   if (!business) redirect("/dashboard");
 
   const { data: forms } = await supabase

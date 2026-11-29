@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AdminUserDetail } from "@/components/admin/AdminUserDetail";
 import { Skeleton } from "@/components/ui/skeleton";
+import { magazineleContului } from "@/lib/acces/magazin-curent";
 
 export const metadata = { title: "Detalii utilizator" };
 
@@ -70,7 +71,7 @@ async function DetaliiUtilizator({ id, profile }: { id: string; profile: ProfilU
     { data: orders },
   ] = await Promise.all([
     admin.auth.admin.getUserById(id),
-    admin.from("businesses").select("id, business_name, store_name, slug, type, is_published, created_at, primary_color").eq("user_id", id).order("created_at", { ascending: false }),
+    magazineleContului(admin, id, "id, business_name, store_name, slug, type, is_published, created_at, primary_color"),
     admin.from("invoices").select("*").eq("user_id", id).order("created_at", { ascending: false }),
     admin.from("support_tickets").select("*").eq("user_id", id).order("created_at", { ascending: false }),
     admin.from("orders").select("id, order_number, total, status, created_at, business_id").in("business_id", [id]).limit(10),

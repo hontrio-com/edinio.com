@@ -12,6 +12,7 @@ import { FileMarketplace, type FilaMarketplace } from "@/components/dashboard/in
 import { getOlxStatus, getOlxAdverts, type OlxStatus } from "@/lib/actions/olx.actions";
 import { pozeleVitrinei } from "@/lib/marketplace/vitrina";
 import { acumCatTimp, pluralRo } from "@/lib/utils/format";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 /**
  * OLX, refacuta „premium” pe 15.11.2026 ca eMAG (cerut de proprietar: „fa si la restul”): antet cu sigla
@@ -38,8 +39,7 @@ export default async function OlxPage() {
     trimitea comerciantul înapoi în `/dashboard` fără niciun cuvânt — adică exact ce se întâmplă dacă
     magazinul chiar nu există. `maybeSingle`, fiindcă `single` face din zero rânduri o eroare.
   */
-  const { data: biz, error: eBiz } = await supabase
-    .from("businesses").select("id").eq("user_id", user.id).eq("type", "ministore").limit(1).maybeSingle();
+  const { data: biz, error: eBiz } = await magazinulCurent(supabase, user.id);
   if (eBiz) throw new Error("Nu am putut citi magazinul. Încearcă din nou peste câteva momente.");
   if (!biz) redirect("/dashboard");
 

@@ -7,6 +7,7 @@ import { SMSMarketingClient, type Campanie } from "@/components/dashboard/SMSMar
 import type { SmsoConfig } from "@/lib/smso";
 import { getSmsTemplates } from "@/lib/actions/sms.actions";
 import { statisticiSms } from "@/lib/sms/campanie";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 export const metadata = { title: "SMS Marketing" };
 
@@ -21,13 +22,7 @@ export default async function SmsMarketingPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: bizRow } = await supabase
-    .from("businesses")
-    .select("id, business_name, store_name, store_settings(smso_config)")
-    .eq("user_id", user.id)
-    .order("created_at")
-    .limit(1)
-    .single();
+  const { data: bizRow } = await magazinulCurent(supabase, user.id, "id, business_name, store_name, store_settings(smso_config)");
 
   if (!bizRow) redirect("/dashboard");
 

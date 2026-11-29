@@ -4,15 +4,14 @@ import { getCachedUser } from "@/lib/supabase/cached-queries";
 import { GoogleAnalyticsClient } from "@/components/dashboard/GoogleAnalyticsClient";
 import { getGaStatus, getGaDashboard, getGaRealtime } from "@/lib/actions/google-analytics.actions";
 import { GOOGLE_ANALYTICS_LIVE } from "@/lib/google-analytics/types";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 export default async function GoogleAnalyticsPage() {
   const supabase = await createClient();
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("user_id", user.id)
-    .order("created_at", { ascending: false }).limit(1).single();
+  const { data: biz } = await magazinulCurent(supabase, user.id);
   if (!biz) redirect("/dashboard");
 
   // OAuth (account connect + in-app reports) is live for everyone (Google

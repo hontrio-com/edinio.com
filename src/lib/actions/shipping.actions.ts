@@ -102,6 +102,7 @@ import { potrivesteJudetulWoot, potrivesteLocalitateaWoot } from "@/lib/shipping
 import { contextulCosului , subtotalMaximDinCatalog } from "@/lib/shipping/cart-weight";
 import { GREUTATE_REZERVA_KG } from "@/lib/shipping/awb-weight";
 import { orasulSePotriveste } from "@/lib/shipping/orasul-punctului";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /**
  * Potrivirea orasului unui punct cu ce a scris cumparatorul. Regula sta in
@@ -400,8 +401,7 @@ async function esteProprietarulMagazinului(businessId: string): Promise<boolean>
   const sesiune = await createClient();
   const { data: { user } } = await sesiune.auth.getUser();
   if (!user) return false;
-  const { data } = await sesiune
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).maybeSingle();
+  const { data } = await magazinulMeuSauNimic(sesiune, user.id, businessId);
   return !!data;
 }
 

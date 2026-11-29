@@ -39,6 +39,7 @@ import {
 } from "@/lib/storefront/design/continut-ciorna";
 import type { DesignContext, StoreDesign } from "@/lib/storefront/design/types";
 import type { Json } from "@/types/database.types";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /**
  * Salvarea si publicarea designului de magazin.
@@ -97,12 +98,7 @@ async function loadOwnedStore(businessId: string): Promise<OwnedStore | { error:
   } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id, slug, logo_url, primary_color, features, cover_url, gallery, tagline, store_settings(page_content)")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug, logo_url, primary_color, features, cover_url, gallery, tagline, store_settings(page_content)");
   if (!biz) return { error: "Magazin negasit" };
 
   const settings = Array.isArray(biz.store_settings) ? biz.store_settings[0] : biz.store_settings;

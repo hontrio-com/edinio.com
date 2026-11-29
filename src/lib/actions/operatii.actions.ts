@@ -7,6 +7,7 @@ import {
   deblocheazaOperatie, operatiiAtarnate, refuzuriPeComanda,
   type OperatieAtarnata, type RezultatRefuzuri,
 } from "@/lib/operatii/registru";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /*
  * ⚠ Fisier "use server": FIECARE export de aici e un endpoint HTTP apelabil cu
@@ -19,8 +20,7 @@ async function detineMagazinul(businessId: string): Promise<boolean> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return false;
-  const { data } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).maybeSingle();
+  const { data } = await magazinulMeuSauNimic(supabase, user.id, businessId);
   return !!data;
 }
 

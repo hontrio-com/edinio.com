@@ -21,6 +21,7 @@ import {
   type CargusPriceTable,
 } from "@/lib/cargus";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 // ─── Config actions ───────────────────────────────────────────────────────────
 
@@ -32,8 +33,7 @@ export async function saveCargusConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Business negasit" };
 
   // Campurile secrete venite GOALE isi pastreaza valoarea salvata: formularul le
@@ -65,8 +65,7 @@ export async function disconnectCargus(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Business negasit" };
 
   const { error } = await supabase.from("store_settings").update({
@@ -105,8 +104,7 @@ async function getConfigAndOrder(businessId: string, orderId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" as const };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Acces interzis" as const };
 
   // Configul se citeste cu service role: vederea public.store_settings nu mai
@@ -255,8 +253,7 @@ export async function requestCargusPickupAction(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Acces interzis" };
 
   // Service role, ca in getConfigAndOrder: parola si Subscription Key merg la

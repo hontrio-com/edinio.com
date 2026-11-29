@@ -23,6 +23,7 @@ import { cheieOperatie, cuRegistru, marcheazaAnulata } from "@/lib/operatii/regi
 import { verdictFurnizor } from "@/lib/operatii/eroare-furnizor";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { destinatarulLaPunct } from "@/lib/shipping/punctul-de-pe-comanda";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 // ─── Config actions ───────────────────────────────────────────────────────────
 
@@ -34,8 +35,7 @@ export async function saveDpdConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Business negasit" };
 
   // Campurile secrete venite GOALE isi pastreaza valoarea salvata: formularul le
@@ -85,8 +85,7 @@ export async function disconnectDpd(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Business negasit" };
 
   const { error } = await supabase.from("store_settings").update({
@@ -141,8 +140,7 @@ async function getConfigAndOrder(businessId: string, orderId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" as const };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Acces interzis" as const };
 
   // Configul se citeste cu service role: vederea public.store_settings nu mai
@@ -350,8 +348,7 @@ export async function requestDpdPickupAction(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Acces interzis" };
 
   // Service role, ca in getConfigAndOrder: parola pleaca la DPD, iar clientul

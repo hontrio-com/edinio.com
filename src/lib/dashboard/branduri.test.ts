@@ -112,7 +112,8 @@ test("⚠⚠ fiecare actiune de brand verifica utilizatorul si ca magazinul e al
   const a = sursa("src/lib/actions/branduri.actions.ts");
   assert.match(a, /^"use server";/);
   assert.match(a, /auth\.getUser\(\)/);
-  assert.match(a, /\.eq\("id", businessId\)\.eq\("user_id", user\.id\)/);
+  assert.match(a, /import \{ magazinulMeu as magazinulVerificat \} from "@\/lib\/acces\/magazin";/);
+  assert.match(a, /magazinulVerificat\(supabase, user\.id, businessId\)/);
   const exporturi = [...a.matchAll(/export async function (\w+)/g)].map((x) => x[1]);
   assert.deepEqual(exporturi.sort(), ["adaugaBrandul", "redenumesteBrandul", "salveazaDetaliileBrandului", "stergeBrandul", "unesteBrandul"]);
   /* Adaugarea scrie direct in `brands`: tot intai proprietarul, apoi scrierea. */

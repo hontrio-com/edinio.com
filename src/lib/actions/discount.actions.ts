@@ -14,6 +14,7 @@ import {
   areRestrangere, cereArborele, extindeCategoriileCodului, parseRestrangere,
   restrangereValida, socotesteReducerea, type LinieDeCupon, type Restrangere,
 } from "@/lib/discounts/restrangere";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 export interface DiscountData {
   code: string;
@@ -365,12 +366,7 @@ export async function createDiscount(businessId: string, data: DiscountData) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
 
   /*
@@ -428,12 +424,7 @@ export async function updateDiscount(discountId: string, businessId: string, dat
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
 
   // ⚠ Aceeasi prefacere ca la creare — vezi `createDiscount`.
@@ -490,12 +481,7 @@ export async function toggleDiscount(discountId: string, businessId: string, isA
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
 
   const { error } = await supabase
@@ -514,12 +500,7 @@ export async function deleteDiscount(discountId: string, businessId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
 
   const { error } = await supabase

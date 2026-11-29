@@ -15,12 +15,12 @@ import { resolveCartOffers } from "@/lib/offers/offers";
 import { cosulDinLinii } from "@/lib/offers/porti";
 import { idsDeAfisare, scrieStatisticiOferte } from "@/lib/offers/statistici";
 import { perioadaOfertei } from "@/lib/zi-romaneasca";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
 async function ownsBusiness(supabase: ServerClient, businessId: string, userId: string): Promise<boolean> {
-  const { data } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", userId).single();
+  const { data } = await magazinulMeu(supabase, userId, businessId);
   return !!data;
 }
 

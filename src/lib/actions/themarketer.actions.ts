@@ -13,6 +13,7 @@ import {
   type TheMarketerConfig,
 } from "@/lib/themarketer/config";
 import { citesteConfig } from "@/lib/themarketer/server";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /*
   Actiunile paginii theMarketer.
@@ -34,8 +35,7 @@ async function requireOwned(businessId: string): Promise<{ supabase: Supa } | { 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).maybeSingle();
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negăsit" };
   return { supabase };
 }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { pozitiaDovezii } from "@/lib/acces/dovada-in-sursa";
 
 /**
  * Paza citirilor de credentiale, scrisa dupa incidentul din 15.08.2026.
@@ -219,7 +220,7 @@ test("pastreazaSecretele: configul vechi vine intotdeauna de pe service role", (
  */
 test("secretDinConfig: proprietatea cu clientul userului, citirea cu service role", () => {
   const sursa = readFileSync(join(process.cwd(), "src", "lib", "integrari", "secret-server.ts"), "utf8");
-  const pozitieGarda = sursa.indexOf('.from("businesses")');
+  const pozitieGarda = pozitiaDovezii(sursa);
   const pozitieCitire = sursa.indexOf('.from("store_settings")');
   assert.ok(pozitieGarda !== -1 && pozitieCitire !== -1, "secret-server.ts si-a schimbat forma");
   assert.ok(

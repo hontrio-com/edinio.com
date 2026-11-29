@@ -41,6 +41,7 @@ import { cheieDocument } from "@/lib/pallex/documente";
 import { deleteFromR2 } from "@/lib/r2";
 import type { Json } from "@/types/database.types";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /**
  * Actiunile Pall-Ex (ClientPlus).
@@ -73,8 +74,7 @@ async function proprietar(businessId: string): Promise<Proprietar> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { ok: false, error: "Acces interzis" };
 
   return { ok: true, supabase };

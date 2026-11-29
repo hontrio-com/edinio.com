@@ -7,6 +7,7 @@ import { logError } from "@/lib/error-logger";
 import type { GoogleAnalyticsConfig } from "@/lib/google-analytics/types";
 import { eStareDeAdmin } from "@/lib/admin-analytics/stare-oauth";
 import { aterizareAdminGa4 } from "@/lib/admin-analytics/aterizare-oauth";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 const FEATURE = "/dashboard/features/google-analytics";
 
@@ -43,8 +44,7 @@ export async function GET(req: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return back(req, "ga=error");
-  const { data: biz } = await supabase
-    .from("businesses").select("id, slug, custom_domain").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug, custom_domain");
   if (!biz) return back(req, "ga=error");
 
   const tok = await exchangeCode(url.searchParams.get("code")!);

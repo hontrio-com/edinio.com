@@ -9,6 +9,7 @@ import { addAdvertLogo, addBusinessLogo, addBusinessBanner, deleteAdvertLogo,
   getBusinessBanners, getBusinessLogos, getBusinessProfile, isOlxError, updateBusinessProfile,
 } from "@/lib/olx/client";
 import type { OlxBillingEntry, OlxBusinessProfile, OlxConfig, OlxImagineCont, OlxPaidFeature } from "@/lib/olx/types";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -36,8 +37,7 @@ async function guard(businessId: string): Promise<{ supabase: ServerClient; user
    * ⚠ Si `maybeSingle`, nu `single`: `single` transforma „zero randuri" in EROARE, deci pana si
    * varianta corecta de mai sus ar fi raportat o pana acolo unde raspunsul e legitim.
    */
-  const { data, error } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).maybeSingle();
+  const { data, error } = await magazinulMeuSauNimic(supabase, user.id, businessId);
   if (error) return { error: "Nu am putut verifica magazinul. Încearcă din nou peste câteva momente." };
   if (!data) return { error: "Magazin negăsit" };
   return { supabase, userId: user.id };

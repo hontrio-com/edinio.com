@@ -14,6 +14,7 @@ import { parseCookieBannerConfig, type CookieBannerConfig } from "@/lib/cookie-c
 import { parseShippingClasses, parseShippingRules, parseShippingZones, type ShippingClass, type ShippingRule } from "@/lib/shipping/rules";
 import { normalizeazaTimpDeLivrare } from "@/lib/shipping/delivery-time";
 import { imbinaButoanele, imbinaRetelele, pregatesteDateleGenerale, type DateleGenerale } from "@/lib/dashboard/datele-magazinului";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /**
  * Public, secret-free view of a store's checkout configuration.
@@ -108,8 +109,7 @@ export async function updateCardDiscount(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id, slug").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
   if (!biz) return { error: "Magazin negasit" };
 
   const sanitized = sanitizeCardDiscountConfig(config);
@@ -140,8 +140,7 @@ export async function updateCodDiscount(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id, slug").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
   if (!biz) return { error: "Magazin negasit" };
 
   const sanitized = sanitizeCardDiscountConfig(config);
@@ -172,8 +171,7 @@ export async function updateCodFee(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id, slug").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
   if (!biz) return { error: "Magazin negasit" };
 
   const sanitized = sanitizeCodFeeConfig(config);
@@ -204,8 +202,7 @@ export async function updateCookieBannerConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id, slug").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
   if (!biz) return { error: "Magazin negasit" };
 
   const sanitized = parseCookieBannerConfig(config);
@@ -236,8 +233,7 @@ export async function updatePaymentMethods(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id, slug").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
   if (!biz) return { error: "Magazin negasit" };
 
   const sanitized = sanitizePaymentMethods(methods);
@@ -261,8 +257,7 @@ export async function updatePageContent(businessId: string, pageContent: Record<
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id, slug").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
   if (!biz) return { error: "Magazin negasit" };
 
   const { data: existing } = await supabase
@@ -336,8 +331,7 @@ export async function updateGeneralSettings(
   // Ecranul are exact doua alegeri; orice alt text ar ajunge in numerotarea comenzilor.
   const formatComanda = orderNumberFormat === "random" ? "random" : "sequential";
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id, slug, features, social").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug, features, social");
   if (!biz) return { error: "Magazin negasit" };
 
   const { error: bizError } = await supabase.from("businesses").update({
@@ -382,8 +376,7 @@ export async function updateNotificationsSettings(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
 
   const { data: existing } = await supabase
@@ -412,8 +405,7 @@ export async function updateVatSettings(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id, slug").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
   if (!biz) return { error: "Magazin negasit" };
 
   const { data: existing } = await supabase
@@ -496,8 +488,7 @@ export async function updateSmsoConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
 
   // Citit cu SERVICE ROLE: `pastreazaSecretele` are nevoie de valoarea REALA a
@@ -546,8 +537,7 @@ export async function updateSmartbillConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
 
   // Citit cu SERVICE ROLE, din acelasi motiv ca la `updateSmsoConfig`:
@@ -586,8 +576,7 @@ export async function updateStorePolicies(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id, slug").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
   if (!biz) return { error: "Magazin negasit" };
 
   const { data: existing } = await supabase
@@ -634,8 +623,7 @@ export async function updateShippingConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id, slug").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
   if (!biz) return { error: "Magazin negasit" };
 
   /*

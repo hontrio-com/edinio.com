@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { esteUuid } from "@/lib/supabase/ids";
 import { logError } from "@/lib/error-logger";
 import { mesajulDezlegarii, mesajulLegarii } from "@/lib/cont/panou-texte";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /*
  * Actiunile comerciantului pe conturile clientilor lui (Clienti > Conturi).
@@ -27,8 +28,7 @@ async function garda(businessId: unknown, contId: unknown): Promise<{ ok: true }
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Nu ești autentificat." };
-  const { data, error } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).maybeSingle();
+  const { data, error } = await magazinulMeuSauNimic(supabase, user.id, businessId);
   if (error) return { error: "Nu am putut verifica magazinul. Încearcă din nou." };
   if (!data) return { error: "Magazin negăsit." };
   return { ok: true };

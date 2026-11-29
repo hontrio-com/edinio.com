@@ -8,6 +8,7 @@ import { verifyState, exchangeCode } from "@/lib/olx/oauth";
 import { getMe, isOlxError } from "@/lib/olx/client";
 import type { OlxConfig } from "@/lib/olx/types";
 import { refuzaContFolositDeAltMagazin } from "@/lib/integrari/cont-marketplace-unic";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 const FEATURE = "/dashboard/features/olx";
 
@@ -27,8 +28,7 @@ export async function GET(req: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return back(req, "olx=error");
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return back(req, "olx=error");
 
   const tok = await exchangeCode(url.searchParams.get("code")!);

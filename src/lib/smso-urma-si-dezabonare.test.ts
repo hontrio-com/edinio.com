@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { trimiteSiLasaUrma, adresaWebhookSmso, stareaLivrarii, type SmsDeTrimis } from "./smso-urma";
 import { numarNormalizat, ceruOprirea } from "./sms-dezabonare";
 import { smsoOpresteTot, stareaSmsului, SMSO_DEZABONAT, SMSO_FARA_CREDIT } from "./smso";
+import { pozitiaDovezii } from "@/lib/acces/dovada-in-sursa";
 
 /*
  * ═══════════════════════════════════════════════════════════════════════════
@@ -428,7 +429,7 @@ describe("Toate caile de trimitere trec prin locul care lasa urma", () => {
     /* ⚠ Si aici forma GARZII, nu ordinea: „intai verifica, apoi atribuie" trece si cand `if`-ul a disparut. */
     assert.match(t, /if \(alLui\) magazinVerificat = businessId;/,
       "magazinul e socotit al omului fara sa se fi confirmat ca e al lui");
-    const confirmare = t.indexOf(`.eq("user_id", user.id)`);
+    const confirmare = pozitiaDovezii(t);
     const atribuire = t.indexOf("if (alLui) magazinVerificat");
     assert.ok(confirmare > 0, "proprietatea magazinului nu se mai confirma deloc");
     assert.ok(atribuire > confirmare, "magazinul e socotit al omului inainte de a fi verificat");

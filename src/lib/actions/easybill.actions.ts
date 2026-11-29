@@ -28,6 +28,7 @@ import {
 } from "@/lib/easybill/document";
 import { acreditari, configurareaMagazinului } from "@/lib/easybill/server";
 import { sagaPermiteReemiterea } from "@/lib/saga/server";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /*
  * easybill.ro: emiterea facturii, incasarea si configurarea. Fisa integrarii:
@@ -54,8 +55,7 @@ async function proprietar(businessId: string): Promise<{ ok: true } | { error: s
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat." };
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).maybeSingle();
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negăsit." };
   return { ok: true };
 }

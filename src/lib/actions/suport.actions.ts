@@ -11,6 +11,7 @@ import {
 import { numeleFurnizorului, scoateIdentificatorii } from "@/lib/suport/furnizori";
 import { citesteSuportDinBaza } from "@/lib/suport/server";
 import { verificaIdentificatorul } from "@/lib/suport/verifica";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /*
   Actiunile paginilor de chat (Tidio, tawk.to, Intercom, Zendesk).
@@ -35,8 +36,7 @@ async function requireOwned(businessId: string): Promise<{ supabase: Supa } | { 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).maybeSingle();
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negăsit" };
   return { supabase };
 }

@@ -4,6 +4,7 @@ import { numeFisier } from "@/lib/pallex/documente";
 import { documentPallex } from "@/lib/pallex/eticheta-sursa";
 import { type FelDocument } from "@/lib/pallex/client";
 import { poartaEtichetei } from "@/lib/orders/poarta-eticheta";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /**
  * Documentele de transport Pall-Ex: eticheta (`label`) si avizul (`note`).
@@ -68,8 +69,7 @@ export async function GET(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Neautorizat" }, { status: 401 });
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return NextResponse.json({ error: "Acces interzis" }, { status: 403 });
 
   /*

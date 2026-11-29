@@ -16,6 +16,7 @@ import {
 } from "@/lib/google-merchant/types";
 import { logError } from "@/lib/error-logger";
 import { FARA_PRODUSE_DEMO } from "@/lib/teme/produse-demo";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -24,10 +25,7 @@ interface OwnBiz {
 }
 
 async function ownedBusiness(supabase: ServerClient, businessId: string, userId: string): Promise<OwnBiz | null> {
-  const { data } = await supabase
-    .from("businesses")
-    .select("id, slug, custom_domain, store_name, business_name")
-    .eq("id", businessId).eq("user_id", userId).single();
+  const { data } = await magazinulMeu(supabase, userId, businessId, "id, slug, custom_domain, store_name, business_name");
   return (data as OwnBiz) ?? null;
 }
 

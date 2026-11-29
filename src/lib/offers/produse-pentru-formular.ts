@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRowsStrict } from "@/lib/supabase/fetch-all";
 import { hasVariants, cerePersonalizare } from "@/lib/storefront/variants";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -75,8 +76,7 @@ export async function produsePentruOferte(businessId: string): Promise<ProdusPen
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return [];
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).maybeSingle();
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId);
   if (!biz) return [];
 
   /*

@@ -5,6 +5,7 @@ import { fetchAllRowsStrict } from "@/lib/supabase/fetch-all";
 import {
   aplicaFiltreProduse, ordoneazaProduse, type FiltreProduse,
 } from "@/lib/dashboard/produse-filtre";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /**
  * Id-urile TUTUROR produselor care trec de filtrele curente.
@@ -38,8 +39,7 @@ export async function idurileProduselorFiltrate(
    * argument: o actiune de server poate fi chemata cu orice corp, de oriunde.
    * Vezi [[actiuni-server-manifest-global]].
    */
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Acces interzis" };
 
   const categories = await fetchAllRowsStrict("dashboard.products.selectie.categorii", (from, to) =>

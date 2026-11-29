@@ -11,6 +11,7 @@ import {
 } from "@/lib/google-analytics/client";
 import type { GoogleAnalyticsConfig } from "@/lib/google-analytics/types";
 import { logError } from "@/lib/error-logger";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -30,10 +31,7 @@ const MESAJ_TOKEN: Record<EroareToken, string> = {
 interface OwnBiz { id: string; slug: string; custom_domain: string | null }
 
 async function ownedBusiness(supabase: ServerClient, businessId: string, userId: string): Promise<OwnBiz | null> {
-  const { data } = await supabase
-    .from("businesses")
-    .select("id, slug, custom_domain")
-    .eq("id", businessId).eq("user_id", userId).single();
+  const { data } = await magazinulMeu(supabase, userId, businessId, "id, slug, custom_domain");
   return (data as OwnBiz) ?? null;
 }
 

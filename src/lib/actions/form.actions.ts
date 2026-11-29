@@ -11,6 +11,7 @@ import {
   campuriSablon, CU_OPTIUNI, esteSablonFormular, esteTipCamp, MAX_CAMPURI, MAX_FORMULARE, MAX_OPTIUNI, SABLOANE_FORMULAR, type FormField,
 } from "@/lib/pages/forms.types";
 import type { Database } from "@/types/database.types";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 type DB = SupabaseClient<Database>;
 
@@ -19,8 +20,7 @@ type DB = SupabaseClient<Database>;
 async function requireOwner(supabase: DB, businessId: string): Promise<{ userId: string } | null> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   return biz ? { userId: user.id } : null;
 }
 
@@ -279,7 +279,7 @@ export async function deleteSubmission(submissionId: string): Promise<{ error: s
   const admin = createAdminClient();
   const { data: sub } = await admin.from("page_form_submissions").select("id, business_id").eq("id", submissionId).single();
   if (!sub) return { error: "Mesaj negasit" };
-  const { data: biz } = await supabase.from("businesses").select("id").eq("id", sub.business_id).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, sub.business_id);
   if (!biz) return { error: "Neautorizat" };
 
   const { error } = await admin.from("page_form_submissions").delete().eq("id", submissionId);

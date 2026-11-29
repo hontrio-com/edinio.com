@@ -12,6 +12,7 @@ import {
   type SmsFilters, type StareCampanie,
 } from "@/lib/sms/campanie";
 import { costEstimatEurocenti, estimeazaMesaj, MAX_PARTI, textDeTrimis } from "@/lib/sms/mesaj";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /*
   ═══════════════════════════════════════════════════════════════════════════
@@ -49,8 +50,7 @@ async function proprietar(businessId: string): Promise<{ userId: string } | { er
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Acces interzis" };
   return { userId: user.id };
 }

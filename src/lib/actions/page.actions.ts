@@ -32,6 +32,7 @@ import { CHEIE_PAGINA_ACASA, citestePaginaAcasa } from "@/lib/pages/pagina-acasa
 import { blocDinMagazin } from "@/lib/storefront/design/continut-publicat";
 import { caleDinText, type CaleContinut } from "@/lib/storefront/design/edit";
 import { parseStoreDesign } from "@/lib/storefront/design/parse";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 type DB = SupabaseClient<Database>;
 
@@ -46,8 +47,7 @@ async function getUserAndBusiness(
 ): Promise<{ userId: string; slug: string | null; isAdmin: boolean } | null> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
-  const { data: biz } = await supabase
-    .from("businesses").select("id, slug").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
   if (!biz) return null;
   const { data: profile } = await supabase
     .from("users_profile").select("role").eq("id", user.id).single();

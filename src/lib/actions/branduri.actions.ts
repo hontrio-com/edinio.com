@@ -11,6 +11,7 @@ import { enqueueAboutYouSyncMany } from "@/lib/aboutyou/queue";
 import { enqueueTrendyolSyncMany } from "@/lib/trendyol/queue";
 import { enqueueEmagSyncMany } from "@/lib/emag/queue";
 import { logError } from "@/lib/error-logger";
+import { magazinulMeu as magazinulVerificat } from "@/lib/acces/magazin";
 
 /**
  * Administrarea brandurilor, din Produse > Branduri. Lista magazinului sta in
@@ -33,8 +34,7 @@ async function magazinulMeu(businessId: string) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { supabase, ok: false as const };
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulVerificat(supabase, user.id, businessId);
   return { supabase, ok: !!biz };
 }
 

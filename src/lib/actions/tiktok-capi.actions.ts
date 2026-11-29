@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { parseTikTokPixelId, type MarketingConfig } from "@/lib/marketing-config";
 import { intreabaDespreToken } from "@/lib/tiktok/capi";
 import type { ConfigCapiTikTok } from "@/lib/orders/tiktok-comanda";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /*
   ═══════════════════════════════════════════════════════════════════════════════
@@ -31,7 +32,7 @@ async function magazinulUtilizatorului(businessId: string): Promise<{ ok: true }
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await supabase.from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).maybeSingle();
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId);
   return biz ? { ok: true } : { error: "Magazin negasit" };
 }
 

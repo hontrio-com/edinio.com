@@ -26,6 +26,7 @@ import {
   type FanCourierBranch,
 } from "@/lib/fancourier";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 // ─── Config actions ───────────────────────────────────────────────────────────
 
@@ -37,8 +38,7 @@ export async function saveFanCourierConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Business negasit" };
 
   // Campurile secrete venite GOALE isi pastreaza valoarea salvata: formularul le
@@ -117,8 +117,7 @@ export async function disconnectFanCourier(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Business negasit" };
 
   /*
@@ -218,8 +217,7 @@ async function getConfigAndOrder(businessId: string, orderId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" as const };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Acces interzis" as const };
 
   // Configul se citeste cu service role: vederea public.store_settings nu mai
@@ -455,8 +453,7 @@ async function getOwnedFanConfig(businessId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" as const };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Acces interzis" as const };
 
   // Service role, ca in getConfigAndOrder: parola selfAWB pleaca la FAN, iar
@@ -722,8 +719,7 @@ export async function dezleagaFanAwbAction(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Business negasit" };
 
   const admin = createAdminClient();

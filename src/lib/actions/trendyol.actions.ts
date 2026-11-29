@@ -47,6 +47,7 @@ import {
   TRENDYOL_DEFAULT_STOREFRONT, TRENDYOL_STOREFRONTS, curieriVitrina, infoVitrina,
 } from "@/lib/trendyol/types";
 import { refuzaContFolositDeAltMagazin } from "@/lib/integrari/cont-marketplace-unic";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 const FEATURE_PATH = "/dashboard/features/trendyol";
@@ -54,9 +55,7 @@ const FEATURE_PATH = "/dashboard/features/trendyol";
 interface OwnBiz { id: string; slug: string; store_name: string | null; business_name: string }
 
 async function ownedBusiness(supabase: ServerClient, businessId: string, userId: string): Promise<OwnBiz | null> {
-  const { data } = await supabase
-    .from("businesses").select("id, slug, store_name, business_name")
-    .eq("id", businessId).eq("user_id", userId).single();
+  const { data } = await magazinulMeu(supabase, userId, businessId, "id, slug, store_name, business_name");
   return (data as OwnBiz) ?? null;
 }
 

@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /**
  * Un produs pentru previzualizarea unui sablon de produs (etapa 4b din
@@ -15,7 +16,7 @@ export async function produsPentruSablon(businessId: string, produse: string[], 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
-  const { data: magazin } = await supabase.from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).maybeSingle();
+  const { data: magazin } = await magazinulMeuSauNimic(supabase, user.id, businessId);
   if (!magazin) return null;
 
   // O actiune de server primeste orice trimite browserul, oricat ar spune semnatura: nu doar liste.

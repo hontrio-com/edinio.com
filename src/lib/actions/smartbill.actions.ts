@@ -33,6 +33,7 @@ import {
   type DocumentCreat,
 } from "@/lib/smartbill";
 import { secretDinConfig } from "@/lib/integrari/secret-server";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 // ─── Shared helpers ────────────────────────────────────────────────────────
 
@@ -41,8 +42,7 @@ async function getConfigForBiz(businessId: string): Promise<SmartbillConfig | { 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Acces interzis" };
 
   // Tokenul se citeste cu SERVICE ROLE: pentru `authenticated`, vederea
@@ -821,8 +821,7 @@ export async function getSmartbillTaxes(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Acces interzis" };
 
   // Tokenul se citeste cu service role (vezi `getConfigForBiz`): clientul
@@ -1304,8 +1303,7 @@ export async function maybeAutoGenerateInvoice(
     if (!eSistem(sistem)) {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return false;
-      const { data: biz } = await supabase
-        .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+      const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
       if (!biz) return false;
     }
     // Configuratia se citeste cu SERVICE ROLE pe AMANDOUA caile: pe cea manuala

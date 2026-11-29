@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import type { PageProduct } from "@/components/pages/blocks/ProductsBlock";
 import { getProductPriceRange } from "@/lib/utils/product-price";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 // `page_sections` e cerut pentru intervalul de pret: fara el, previzualizarea din
 // page-builder ar arata pretul de baza acolo unde pagina publicata arata minimul
@@ -36,7 +37,7 @@ export async function searchProductsForPicker(businessId: string, query: string,
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return [];
-  const { data: biz } = await supabase.from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return [];
 
   let q = supabase.from("products").select(COLS).eq("business_id", businessId).eq("is_active", true);
@@ -54,7 +55,7 @@ export async function getProductsByIds(businessId: string, ids: string[]): Promi
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return [];
-  const { data: biz } = await supabase.from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return [];
 
   const { data } = await supabase.from("products").select(COLS).eq("business_id", businessId).in("id", ids.slice(0, 100));

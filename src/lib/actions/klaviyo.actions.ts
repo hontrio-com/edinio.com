@@ -12,6 +12,7 @@ import { clientDeMarketplace } from "@/lib/orders/client-de-marketplace";
 import { dupaRaspuns } from "@/lib/marketplace/dupa-raspuns";
 import { logError } from "@/lib/error-logger";
 import { sincronizeazaProduseleKlaviyo } from "@/lib/klaviyo-sync";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -19,8 +20,7 @@ async function requireOwned(businessId: string): Promise<{ supabase: Supa } | { 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
   return { supabase };
 }

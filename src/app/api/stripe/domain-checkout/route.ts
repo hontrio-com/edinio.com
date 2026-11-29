@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { stripe } from "@/lib/stripe";
 import { calculeazaTotal } from "@/lib/domains/preturi";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 interface DomainCheckoutBody {
   domain: string;
@@ -49,12 +50,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Verify ownership
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
 
   if (!biz) {
     return NextResponse.json({ error: "Acces interzis" }, { status: 403 });

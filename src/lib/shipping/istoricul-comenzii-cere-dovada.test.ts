@@ -39,7 +39,8 @@ test("⚠ dovada se cere cu clientul de SESIUNE, nu cu cel de serviciu", () => {
 
   assert.match(corp, /await createClient\(\)/, "dovada nu mai vine din sesiune");
   assert.match(corp, /auth\.getUser\(\)/, "nu se mai cere omul");
-  assert.match(corp, /\.eq\("id", businessId\)\.eq\("user_id", user\.id\)/,
+  /* Aici clientul de sesiune se numeste `sesiune`, nu `supabase`: se cere sa fie CHIAR cel facut cu `createClient()`. */
+  assert.match(corp, /const sesiune = await createClient\(\);[\s\S]*magazinulMeuSauNimic\(sesiune, user\.id, businessId\)/,
     "nu se mai cere ca magazinul sa fie AL LUI");
   assert.doesNotMatch(corp, /createAdminClient/,
     "dovada se ia cu rol de serviciu, deci raspunde «da» pentru oricine");

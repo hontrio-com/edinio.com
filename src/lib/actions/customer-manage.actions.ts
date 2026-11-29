@@ -11,6 +11,7 @@ import { dupaRaspuns } from "@/lib/marketplace/dupa-raspuns";
 import { citesteConfig } from "@/lib/themarketer/server";
 import { modulPornit } from "@/lib/themarketer/config";
 import { anonimizeazaInTheMarketer } from "@/lib/themarketer/sync";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -147,7 +148,7 @@ export async function anonimizeazaClienti(
    */
   let emailuriTheMarketer: string[] = [];
   try {
-    const { data: alLui } = await supabase.from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).maybeSingle();
+    const { data: alLui } = await magazinulMeuSauNimic(supabase, user.id, businessId);
     if (alLui && modulPornit(await citesteConfig(businessId), "anonimizare")) {
       const { data: adrese, error: eAdrese } = await createAdminClient().rpc("themarketer_emailurile_clientilor", { bid: businessId, p_keys: curate });
       if (eAdrese) throw new Error(eAdrese.message);

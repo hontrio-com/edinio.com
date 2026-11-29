@@ -283,8 +283,8 @@ describe("securitatea", () => {
       return k;
     };
     assert.ok(i("auth.getUser()") < i("refuzaDacaMfaNeconfirmat("));
-    assert.ok(i("refuzaDacaMfaNeconfirmat(") < i('.eq("user_id", user.id)'));
-    assert.ok(i('.eq("user_id", user.id)') < i("configurareaMagazinului("));
+    assert.ok(i("refuzaDacaMfaNeconfirmat(") < i("magazinulMeuSauNimic(supabase, user.id, "));
+    assert.ok(i("magazinulMeuSauNimic(supabase, user.id, ") < i("configurareaMagazinului("));
     assert.match(r, /"Cache-Control": "private, no-store"/);
     assert.match(r, /\.replace\(\/\[\^A-Za-z0-9\._-\]\/g, "_"\)/);
   });

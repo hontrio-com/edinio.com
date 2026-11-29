@@ -32,6 +32,7 @@ import { COLOANE_PRODUS, pregateste } from "@/lib/pepita/feed";
 import { ORDINEA_PIETELOR, PIETE, type PepitaConfig, type PiataPepita } from "@/lib/pepita/types";
 import { aceeasiMoneda, opreste } from "@/lib/pepita/piete";
 import { CITIRI_PANOU, TIPURI_GARANTIE, type TipGarantie } from "@/lib/pepita/types";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 const CALE = "/dashboard/features/pepita";
 
@@ -49,9 +50,7 @@ async function poarta(businessId: string): Promise<{ supabase: ServerClient; biz
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data, error } = await supabase
-    .from("businesses").select("id, slug, store_name, business_name")
-    .eq("id", businessId).eq("user_id", user.id).maybeSingle();
+  const { data, error } = await magazinulMeuSauNimic(supabase, user.id, businessId, "id, slug, store_name, business_name");
   /* ⚠ O citire cazuta nu e „nu e magazinul tau”: mesajele trebuie sa fie diferite. */
   if (error) return { error: "Nu am putut verifica magazinul. Încearcă din nou." };
   if (!data) return { error: "Magazin negăsit" };

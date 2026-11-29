@@ -7,6 +7,7 @@ import { asiguraAbonarea } from "@/lib/google-merchant/abonare";
 import { asiguraTarileSursei } from "@/lib/google-merchant/tari-sursa";
 import { logError } from "@/lib/error-logger";
 import { DEFAULT_FEED_LABEL, DEFAULT_CONTENT_LANGUAGE, DEFAULT_COUNTRY, type GoogleMerchantConfig } from "@/lib/google-merchant/types";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 const FEATURE = "/dashboard/features/google-merchant";
 
@@ -26,8 +27,7 @@ export async function GET(req: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return back(req, "gmc=error");
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return back(req, "gmc=error");
 
   const tok = await exchangeCode(url.searchParams.get("code")!);

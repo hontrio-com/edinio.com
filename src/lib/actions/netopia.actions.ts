@@ -10,6 +10,7 @@ import { secretDinConfig } from "@/lib/integrari/secret-server";
 import { cheieOperatie, cuRegistru } from "@/lib/operatii/registru";
 import { verdictFurnizor } from "@/lib/operatii/eroare-furnizor";
 import { logError } from "@/lib/error-logger";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 export async function saveNetopiaConfig(
   businessId: string,
@@ -19,12 +20,7 @@ export async function saveNetopiaConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { success: false, error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { success: false, error: "Acces interzis" };
 
   // Trim credentials: pasted keys/signatures often carry stray whitespace or a
@@ -68,12 +64,7 @@ export async function disconnectNetopia(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { success: false, error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { success: false, error: "Acces interzis" };
 
   const { error } = await supabase
@@ -145,8 +136,7 @@ export async function rambourseazaPrinNetopia(
 
   /* Proprietatea magazinului, cu clientul UTILIZATORULUI: randul de mai sus a venit cu rol de
      serviciu, deci pana aici nu s-a dovedit nimic despre cine cheama. */
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", order.business_id).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id);
   if (!biz) return { success: false, error: "Acces interzis" };
 
   if (order.payment_method !== "netopia") {

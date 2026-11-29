@@ -8,6 +8,7 @@ import { createWebhook, deleteWebhook, refundOrder, revolutReady, toMinor, type 
 import { secretDinConfig } from "@/lib/integrari/secret-server";
 import { cheieOperatie, cuRegistru } from "@/lib/operatii/registru";
 import { eroareRefuz, verdictFurnizor } from "@/lib/operatii/eroare-furnizor";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 function appUrl(): string {
   return process.env.NEXT_PUBLIC_APP_URL ?? "https://www.edinio.com";
@@ -29,12 +30,7 @@ export async function saveRevolutConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { success: false, error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id, slug")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
   if (!biz) return { success: false, error: "Acces interzis" };
 
   // Cheia veche se citeste cu SERVICE ROLE: cu ea se sterge webhook-ul invechit
@@ -144,12 +140,7 @@ export async function disconnectRevolut(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { success: false, error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id, slug")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
   if (!biz) return { success: false, error: "Acces interzis" };
 
   // SERVICE ROLE: cheia pleaca spre Revolut ca sa stearga webhook-ul, iar clientul
@@ -210,8 +201,7 @@ export async function rambourseazaPrinRevolut(
     .single();
   if (!order) return { success: false, error: "Comanda nu exista" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", order.business_id).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id);
   if (!biz) return { success: false, error: "Acces interzis" };
 
   if (order.payment_method !== "revolut") {

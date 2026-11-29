@@ -12,6 +12,7 @@ import {
   pollNoticeWaStatus, deleteNoticeWaDevice,
   type NoticeConfig, type NoticeTemplate, type NoticeWaDevice,
 } from "@/lib/notice";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -27,8 +28,7 @@ async function requireOwned(
 ): Promise<{ supabase: Supa } | { error: string }> {
   const { supabase, user } = await requireUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
   return { supabase };
 }
@@ -176,8 +176,7 @@ export async function getNoticeStats(businessId: string): Promise<NoticeStats | 
   const { supabase, user } = await requireUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
 
   const startOfToday = new Date();

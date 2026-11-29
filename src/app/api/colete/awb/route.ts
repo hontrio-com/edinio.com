@@ -4,6 +4,7 @@ import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { getCOToken, getCOOrderAwb, type COConfig } from "@/lib/colete";
 import { poartaEtichetei } from "@/lib/orders/poarta-eticheta";
 import { raspunsEticheta } from "@/lib/orders/raspuns-eticheta";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
@@ -19,12 +20,7 @@ export async function GET(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   /* ⚠ SI STAREA CONTULUI, dupa dovedirea proprietatii. Vezi `poarta-eticheta.ts`. */

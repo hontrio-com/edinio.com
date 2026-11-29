@@ -8,6 +8,7 @@ import { refundOrder, klarnaReady, toMinor, type KlarnaConfig } from "@/lib/klar
 import { secretDinConfig } from "@/lib/integrari/secret-server";
 import { cheieOperatie, cuRegistru } from "@/lib/operatii/registru";
 import { eroareRefuz, verdictFurnizor } from "@/lib/operatii/eroare-furnizor";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 export async function saveKlarnaConfig(
   businessId: string,
@@ -17,12 +18,7 @@ export async function saveKlarnaConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { success: false, error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id, slug")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
   if (!biz) return { success: false, error: "Acces interzis" };
 
   // Trim credentials: pasted keys often carry stray whitespace or a trailing
@@ -65,12 +61,7 @@ export async function disconnectKlarna(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { success: false, error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id, slug")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
   if (!biz) return { success: false, error: "Acces interzis" };
 
   const { error } = await supabase
@@ -119,8 +110,7 @@ export async function rambourseazaPrinKlarna(
     .single();
   if (!order) return { success: false, error: "Comanda nu exista" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", order.business_id).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id);
   if (!biz) return { success: false, error: "Acces interzis" };
 
   if (order.payment_method !== "klarna") {

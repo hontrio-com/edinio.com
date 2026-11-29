@@ -7,8 +7,8 @@ Planul: `PLAN.md`, in acelasi folder. Ramura: `magazine-si-roluri` (LOCALA, din 
 
 | Etapa | Ce | Stare | Comituri |
 |---|---|---|---|
-| E0 | Pregatire si plasa de siguranta | GATA (29.11.2026) | `6b001b69`, urmatorul |
-| E1 | Poarta unica pe server | IN LUCRU (pornita 29.11.2026) | - |
+| E0 | Pregatire si plasa de siguranta | GATA (29.11.2026) | `6b001b69`, `46e5626b` |
+| E1 | Poarta unica pe server | IN LUCRU (pornita 29.11.2026): pasul 1 facut, ramane proba in browser | vezi jurnalul |
 | E2 | Magazinul curent | neinceputa | - |
 | E3 | Abonament pe magazin | neinceputa | - |
 | E4 | Datele de pe cont, pe magazin | neinceputa | - |
@@ -64,6 +64,9 @@ scrie ultimul pas facut si urmatorul.
 | 29.11.2026 | Limita de membri pe plan: Basic 1, Premium 5, Ultra nelimitat, fara abonament 0, intr-un singur loc din cod. | A aprobat limita pe plan (D3) fara sa dea cifrele. | Da: o constanta. |
 | 29.11.2026 | Matricea de roluri e cea din `PLAN.md` 5.4. | Specificatia lui de 111 puncte din septembrie nu mai e pe disc si nu a retrimis-o. | Da: matricea sta intr-un singur fisier. |
 | 29.11.2026 | Prototipul variantelor de Pagini a fost comis pe ramura `prototip/pagini-variante` (`83509866`), ca arborele ramurii de lucru sa fie curat. Nu se uneste. | Ramura noua atinge si `pages/page.tsx`; prototipul necomis s-ar fi amestecat cu ea. | Da: `git switch prototip/pagini-variante`. |
+
+| 29.11.2026 | E1 trece pe poarta DOAR cele 183 de verificari care primesc magazinul de la apelant. Cele 56 de citiri „magazinul contului” si cele 7 liste raman pentru E2, iar cele 9 scrieri pe `businesses` pentru E7. | Planul spunea „toate cele 252” in E1. Cele 56 + 7 isi schimba oricum sensul in E2 (devin „magazinul curent”): trecute acum pe poarta, ar fi fost atinse de doua ori. Proba `poarta-unica.test.ts` le numara exact, deci nu se pierd. | Da. |
+| 29.11.2026 | Numaratoarea exacta, pe arborele de sintaxa, e 255 de lanturi (nu 252, cat daduse cautarea in text). | Trei lanturi erau mai lungi decat fereastra cautarii in text. | - |
 
 ## E. Masuratori (reperele de la pornire)
 
@@ -146,3 +149,41 @@ daca el nu e de fata. Curatenia din `proba.rulari` se face dintr-o functie sau d
 - Persoanele pentru ROLURI (membri pe fiecare rol) se fac in E6, cand exista tabelele de membri. Pana atunci reperul
   acopera tot ce exista azi: proprietari, un cont cu mai multe magazine, un strain, un cont fara magazin, un vizitator.
 - E0 e gata. Urmeaza E1: poarta unica pe server.
+
+### E1. Poarta unica pe server
+
+**Pasul 1 (29.11.2026), FACUT:**
+
+- `src/lib/acces/magazin.ts`: `magazinulMeu(db, contId, magazinId, coloane?)` si `magazinulMeuSauNimic(...)`. Intorc acelasi
+  raspuns ca lantul pe care il inlocuiesc, deci codul din jur nu s-a schimbat. Regula e cea de dinainte: proprietarul.
+- 183 de verificari scrise de mana, din 112 fisiere, trecute pe poarta cu un script care citeste codul ca arbore de
+  sintaxa si inlocuieste doar textul lantului (restul fisierului ramane octet cu octet la fel).
+- `src/lib/acces/dovada-in-sursa.ts`: cum arata IN SURSA dovada de proprietate, pentru probele care citesc textul
+  codului. 16 probe cautau forma veche (`.eq("user_id", user.id)`); acum cauta chemarea portii CU clientul de sesiune.
+- `src/lib/acces/poarta-unica.test.ts`: poarta intreaba exact ce intreba lantul; nicio verificare de mana in afara ei,
+  in afara celor numarate (56 „magazinul contului” + 7 liste + 9 scrieri); tipul intors e scris de mana.
+- `src/app/vitrina-surse.css` refacut (`node scripts/foaie-vitrina.mjs --scrie`): poarta e importata si dintr-un modul
+  la care ajung rutele vitrinei.
+
+**Porti, toate verzi:** `tsc` 0 erori; suita 13.043 trecute din 13.045 (2 sarite, ca inainte); `lint:prag --check` „Lintul
+nu a crescut”; `build:ci` trece.
+
+**Lectii platite in pasul asta (de tinut minte in etapele urmatoare):**
+
+1. ⚠⚠ **O functie EXPORTATA care intoarce un lant PostgREST isi scrie tipul intors de mana.** Cu tipul dedus, `tsc`
+   (incremental, cum ruleaza si in CI) a cazut cu „heap out of memory” la 4 si la 8 GB, desi aceeasi verificare fara
+   modul incremental trecea cu 3,6 GB: compilatorul trebuie sa SCRIE tipul in semnatura modulului, iar tipul trage
+   dupa el toata schema. Cu `PromiseLike<PostgrestSingleResponse<RandMagazin<C>>>` scris explicit, verificarea
+   intregului proiect foloseste 2,76 GB, MAI PUTIN decat inainte de poarta (3,56 GB), fiindca 183 de deduceri separate
+   au devenit una. Proba „tipul intors e scris de mana” pazeste asta.
+2. ⚠ **Proiectul era deja la limita de memorie a compilatorului** (3,56 din ~4 GB). O verificare completa se masoara cu
+   `npx tsc --noEmit --extendedDiagnostics`; daca `Memory used` trece de 3,8 GB, CI-ul e in pericol.
+3. ⚠ **Un script care introduce un nume trebuie sa caute intai numele in fisier.** `branduri.actions.ts` avea deja o
+   functie locala `magazinulMeu`; dupa inlocuire se chema pe ea insasi. Acolo poarta e importata ca
+   `magazinulVerificat`. Mai au functii locale cu acest nume `facebook-feeds.actions.ts` si `hontrio.actions.ts`
+   (neatinse acum, de avut in vedere in E2).
+4. Un singur loc isi numeste clientul de sesiune altfel decat `supabase`: `esteProprietarulMagazinului` din
+   `shipping.actions.ts` (`sesiune`). Proba lui cere chiar clientul facut cu `createClient()`.
+
+**Ramane din E1:** trecerea prin panou in browser, pe baza demo, ca sa vad cu ochii ca paginile si cateva salvari merg
+ca inainte. Schema n-a fost atinsa in E1, deci reperul `reper-e0` e neschimbat prin constructie.

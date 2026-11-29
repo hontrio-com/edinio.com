@@ -28,6 +28,7 @@ import {
 import {
   bucla, confirmaStocul, consumaComenzileDinUmbra, opresteBucla, pornesteBucla, stareaBuclei, type StareBuclaPanou,
 } from "@/lib/easysales/bucla";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /**
  * Actiunile panoului easySales si ale paginii comenzii.
@@ -44,7 +45,7 @@ async function garda(businessId: string): Promise<{ userId: string } | { error: 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data } = await supabase.from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).maybeSingle();
+  const { data } = await magazinulMeuSauNimic(supabase, user.id, businessId);
   if (!data) return { error: "Magazin negăsit" };
   return { userId: user.id };
 }

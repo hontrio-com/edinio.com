@@ -16,6 +16,7 @@ import {
   scrieCheiaRotita,
 } from "@/lib/saga/server";
 import { motivOprireLot } from "@/lib/saga/reguli";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /*
  * SAGA Web: configurarea si trimiterea in contabilitate a documentelor deja emise.
@@ -35,8 +36,7 @@ async function proprietar(businessId: string): Promise<{ ok: true; userId: strin
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat." };
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).maybeSingle();
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negăsit." };
   return { ok: true, userId: user.id };
 }

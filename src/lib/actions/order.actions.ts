@@ -103,6 +103,7 @@ import { refuzulSumeiTbi } from "@/lib/tbi/config";
 import { emailulContului, leagaComandaPlasata, poartaContuluiLaComanda } from "@/lib/cont/poarta-comenzii";
 import { adresaContului } from "@/lib/cont/origine";
 import { esteMagazinDemo, MESAJ_COMENZI_OPRITE } from "@/lib/teme/gazde-demo";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 // Base URL for building public store links used in notice.ro SMS templates ({store_url}/{url}).
 const STORE_BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://edinio.com";
@@ -2662,7 +2663,7 @@ export async function updateOrder(orderId: string, data: { status: string; payme
     .single();
   if (!order) return { error: "Comanda negasita" };
 
-  const { data: biz } = await supabase.from("businesses").select("id, business_name, store_name, slug").eq("id", order.business_id).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id, "id, business_name, store_name, slug");
   if (!biz) return { error: "Acces interzis" };
   const storeName = biz.store_name || biz.business_name;
 
@@ -2944,7 +2945,7 @@ export async function searchOrderProducts(businessId: string, query: string): Pr
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await supabase.from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Acces interzis" };
 
   let q = supabase.from("products")
@@ -3023,7 +3024,7 @@ export async function getOrderEditContext(businessId: string, orderId?: string):
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await supabase.from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Acces interzis" };
 
   const { data: cfg } = await supabase
@@ -3153,7 +3154,7 @@ export async function updateOrderDetails(orderId: string, data: {
     .single();
   if (!order) return { error: "Comanda negasita" };
 
-  const { data: biz } = await supabase.from("businesses").select("id").eq("id", order.business_id).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id);
   if (!biz) return { error: "Acces interzis" };
 
   /* easySales: dupa trimitere, liniile si adresa se schimba la ei (vezi `easysales/paza.ts`). */
@@ -4127,7 +4128,7 @@ export async function deleteOrder(orderId: string) {
   const { data: order } = await supabase.from("orders").select("business_id, discount_code, order_source, status, cargus_awb_number, colete_awb_number, curiera_awb_number, dhl_awb_number, dpd_awb_number, ecolet_awb_number, epacket_awb_number, fan_courier_awb_number, fedex_awb_number, gls_awb_number, innoship_awb_number, packeta_packet_id, pallex_awb_number, posta_awb_number, sameday_awb_number, shipo_awb_number, smartship_awb_number, ups_awb_number, woot_awb_number, ecolet_order_to_send_id").eq("id", orderId).single();
   if (!order) return { error: "Comanda negasita" };
 
-  const { data: biz } = await supabase.from("businesses").select("id").eq("id", order.business_id).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id);
   if (!biz) return { error: "Acces interzis" };
 
   /*
@@ -4352,7 +4353,7 @@ export async function sendCustomerNotification(orderId: string, subject: string,
     .single();
   if (!order) return { error: "Comanda negasita" };
 
-  const { data: biz } = await supabase.from("businesses").select("business_name, store_name").eq("id", order.business_id).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id, "business_name, store_name");
   if (!biz) return { error: "Acces interzis" };
 
   if (!order.customer_email) return { error: "Clientul nu a lasat o adresa de email." };
@@ -4402,7 +4403,7 @@ export async function sendCustomerSms(orderId: string, message: string) {
     .single();
   if (!order) return { error: "Comanda negasita" };
 
-  const { data: biz } = await supabase.from("businesses").select("id").eq("id", order.business_id).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id);
   if (!biz) return { error: "Acces interzis" };
 
   if (!order.customer_phone) return { error: "Clientul nu a lasat un numar de telefon." };

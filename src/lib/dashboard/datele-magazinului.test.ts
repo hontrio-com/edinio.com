@@ -163,7 +163,7 @@ test("⚠⚠ updateGeneralSettings scrie in baza ce a iesit din `pregatesteDatel
   const update = corp.slice(corp.indexOf('.from("businesses").update('));
   assert.match(update, /\.\.\.pregatite\.coloane/);
   // `features` si `social` se imbina peste randul CITIT din baza, nu peste o copie din browser.
-  assert.match(corp, /\.select\("id, slug, features, social"\)/);
+  assert.match(corp, /magazinulMeu\(supabase, user\.id, businessId, "id, slug, features, social"\)/);
   assert.match(update, /social: imbinaRetelele\(biz\.social, pregatite\.retele\)/);
   assert.match(update, /features: imbinaButoanele\(biz\.features, pregatite\.butoane\)/);
 });

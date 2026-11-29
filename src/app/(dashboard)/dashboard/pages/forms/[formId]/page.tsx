@@ -7,6 +7,7 @@ import { statisticiFormulare } from "@/lib/pages/statistici-formulare";
 import { PanouStatistica } from "@/components/pages/StatisticaFormular";
 import { getStoreEmailSender } from "@/lib/email/sender";
 import { adreseleLui } from "@/lib/pages/destinatar-formular";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 // Titlul filei (sablonul radacinii adauga „ | Edinio”); pana acum fila arata textul generic al site-ului.
 export const metadata = { title: "Formular" };
@@ -20,8 +21,7 @@ export default async function FormEditorPage({ params }: { params: Promise<{ for
   const { data: form } = await supabase.from("forms").select("*").eq("id", formId).single();
   if (!form) notFound();
 
-  const { data: business } = await supabase
-    .from("businesses").select("id, email").eq("id", form.business_id).eq("user_id", user.id).single();
+  const { data: business } = await magazinulMeu(supabase, user.id, form.business_id, "id, email");
   if (!business) notFound(); // not the owner
 
   const [statistici, sender] = await Promise.all([

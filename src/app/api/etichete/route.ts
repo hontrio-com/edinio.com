@@ -7,6 +7,7 @@ import { adunaEtichete, type ComandaDeAdunat } from "@/lib/orders/etichete-aduna
 import { etichetaComenzii, setarileCurierilor } from "@/lib/orders/eticheta-sursa";
 import { lipesteDocumente } from "@/lib/orders/lipeste-pdf";
 import { logError } from "@/lib/error-logger";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -75,8 +76,7 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Neautorizat" }, { status: 401 });
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return NextResponse.json({ error: "Acces interzis" }, { status: 403 });
 
   /* ⚠ SI STAREA CONTULUI, dupa dovedirea proprietatii. Vezi `poarta-eticheta.ts`. */

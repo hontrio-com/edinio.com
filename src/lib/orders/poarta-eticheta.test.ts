@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { pozitiaDovezii } from "@/lib/acces/dovada-in-sursa";
 
 /*
  * FIECARE RUTA DE ETICHETA TRECE PRIN ACEEASI POARTA.
@@ -82,7 +83,7 @@ test("⚠ poarta se cheama DUPA dovedirea proprietatii, nu inaintea ei", () => {
    */
   for (const { furnizor, cale } of ruteDeEticheta()) {
     const sursa = readFileSync(cale, "utf8");
-    const proprietate = sursa.indexOf('.from("businesses")');
+    const proprietate = pozitiaDovezii(sursa);
     const poarta = sursa.indexOf("await poartaEtichetei(businessId)");
     assert.ok(proprietate > 0, `${furnizor}: ruta nu mai verifica proprietatea magazinului`);
     assert.ok(poarta > 0, `${furnizor}: ruta nu mai cheama poarta`);

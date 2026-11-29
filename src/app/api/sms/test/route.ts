@@ -5,6 +5,7 @@ import { sendSms } from "@/lib/smso";
 import { trimiteSiLasaUrma } from "@/lib/smso-urma";
 import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { consumaLimita, mesajLimita } from "@/lib/utils/limita-durabila";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 export async function POST(req: NextRequest) {
   const supabase = await createClient();
@@ -66,13 +67,11 @@ export async function POST(req: NextRequest) {
    */
   let magazinVerificat: string | null = null;
   if (businessId) {
-    const { data: alLui } = await supabase
-      .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+    const { data: alLui } = await magazinulMeu(supabase, user.id, businessId);
     if (alLui) magazinVerificat = businessId;
   }
   if (!cheie && businessId) {
-    const { data: biz } = await supabase
-      .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+    const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
     if (biz) {
       // Cheia pleaca spre SMSO, deci trebuie sa fie in CLAR: vederea
       // `store_settings` nu mai decripteaza pentru `authenticated`, iar cu

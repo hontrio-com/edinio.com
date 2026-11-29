@@ -5,6 +5,7 @@ import { sendNewSupportTicketToAdmin } from "@/lib/email";
 import { rateLimit } from "@/lib/utils/rate-limit";
 import { consumaLimita } from "@/lib/utils/limita-durabila";
 import { esteCategorieDeAles, estePrioritate } from "@/lib/support/tichete";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 export async function POST(req: NextRequest) {
   const user = await getCachedUser();
@@ -54,12 +55,7 @@ export async function POST(req: NextRequest) {
   let businessName: string | null = null;
   let businessIdValidat: string | null = null;
   if (business_id) {
-    const { data: biz } = await supabase
-      .from("businesses")
-      .select("id, business_name, store_name")
-      .eq("id", business_id)
-      .eq("user_id", user.id)
-      .maybeSingle();
+    const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, business_id, "id, business_name, store_name");
     if (biz) {
       businessIdValidat = biz.id;
       businessName = biz.store_name ?? biz.business_name ?? null;

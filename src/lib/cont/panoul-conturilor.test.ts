@@ -212,7 +212,7 @@ test("⚠⚠ fiecare actiune a panoului isi verifica omul si magazinul INAINTE d
   }
   const g = s.slice(s.indexOf("async function garda("), s.indexOf("function reimprospateaza("));
   assert.match(g, /if \(!esteUuid\(businessId\) \|\| !esteUuid\(contId\)\)/);
-  assert.match(g, /\.eq\("id", businessId\)\.eq\("user_id", user\.id\)/);
+  assert.match(g, /magazinulMeuSauNimic\(supabase, user\.id, businessId\)/);
 });
 
 test("⚠ modulul care citeste pentru panou e numai de server si NU e „use server”", () => {

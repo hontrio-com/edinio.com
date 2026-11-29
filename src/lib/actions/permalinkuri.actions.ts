@@ -9,6 +9,7 @@ import {
   FELURI_PERMALINK, setareaPermalinkurilor, urmatoareaSetare, valideazaPermalinkuri,
   type FelPermalink, type Permalinkuri,
 } from "@/lib/storefront/permalinkuri";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /**
  * Salveaza prefixele din Setari > Permalink-uri.
@@ -32,8 +33,7 @@ export async function salveazaPermalinkurile(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, eroare: "Nu ești autentificat." };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id, slug").eq("id", businessId).eq("user_id", user.id).maybeSingle();
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId, "id, slug");
   if (!biz) return { ok: false, eroare: "Magazin negăsit." };
 
   const [{ data: ss, error: eCitire }, { data: pagini, error: ePagini }] = await Promise.all([

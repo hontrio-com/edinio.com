@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getCachedUser } from "@/lib/supabase/cached-queries";
 import { addDomainToVercel, removeDomainFromVercel, type MetodaConectare } from "@/lib/vercel";
 import { valideazaDomeniuClient } from "@/lib/platform-hosts";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /**
  * Metoda de conectare, asa cum a ales-o clientul.
@@ -93,12 +94,7 @@ export async function POST(req: NextRequest) {
   const supabase = await createClient();
 
   // Verify ownership
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id, custom_domain")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, custom_domain");
 
   if (!biz) {
     return NextResponse.json({ error: "Afacere negasita" }, { status: 404 });
@@ -189,12 +185,7 @@ export async function DELETE(req: NextRequest) {
 
   const supabase = await createClient();
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id, custom_domain")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, custom_domain");
 
   if (!biz || !biz.custom_domain) {
     return NextResponse.json({ error: "Niciun domeniu de deconectat" }, { status: 404 });

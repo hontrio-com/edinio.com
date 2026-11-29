@@ -9,6 +9,7 @@ import { fetchAllRowsStrict } from "@/lib/supabase/fetch-all";
 import { logError } from "@/lib/error-logger";
 import { patchOlxConfig } from "@/lib/olx/config";
 import type { OlxAdvert, OlxConfig } from "@/lib/olx/types";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /*
  * ═══ ANUNTURILE PE CARE LE AVEA INAINTE SA NE CUNOASCA ═══
@@ -69,8 +70,7 @@ const MAX_RANDURI = 200;
 type Proprietate = { biz: OwnBiz } | { nuEAlTau: true } | { cazut: true };
 
 async function ownedBusiness(supabase: ServerClient, businessId: string, userId: string): Promise<Proprietate> {
-  const { data, error } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", userId).maybeSingle();
+  const { data, error } = await magazinulMeuSauNimic(supabase, userId, businessId);
   if (error) return { cazut: true };
   return data ? { biz: data as OwnBiz } : { nuEAlTau: true };
 }

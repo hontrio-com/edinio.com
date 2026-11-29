@@ -8,6 +8,7 @@ import { ipayRefund, ipayReady, toBani, type IPayConfig } from "@/lib/ipay";
 import { secretDinConfig } from "@/lib/integrari/secret-server";
 import { cheieOperatie, cuRegistru } from "@/lib/operatii/registru";
 import { eroareRefuz, verdictFurnizor } from "@/lib/operatii/eroare-furnizor";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 export async function saveIpayConfig(
   businessId: string,
@@ -17,12 +18,7 @@ export async function saveIpayConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { success: false, error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id, slug")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
   if (!biz) return { success: false, error: "Acces interzis" };
 
   // Campurile secrete venite GOALE isi pastreaza valoarea salvata: formularul le
@@ -56,12 +52,7 @@ export async function disconnectIpay(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { success: false, error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id, slug")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
   if (!biz) return { success: false, error: "Acces interzis" };
 
   const { error } = await supabase
@@ -114,8 +105,7 @@ export async function rambourseazaPrinIpay(
 
   /* Proprietatea magazinului, cu clientul UTILIZATORULUI: randul de mai sus a venit cu rol de
      serviciu, deci pana aici nu s-a dovedit nimic despre cine cheama. */
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", order.business_id).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id);
   if (!biz) return { success: false, error: "Acces interzis" };
 
   if (order.payment_method !== "ipay") {

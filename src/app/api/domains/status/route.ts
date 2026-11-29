@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCachedUser } from "@/lib/supabase/cached-queries";
 import { getDomainStatus, repairDomainOnVercel, sanatateDomeniu, type DomainStatus } from "@/lib/vercel";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /**
  * Adevarul despre un domeniu, cerut de la Vercel si de la DNS-ul public — nu
@@ -248,12 +249,7 @@ async function noteazaSanatate(businessId: string, s: DomainStatus): Promise<voi
 
 async function resolveDomain(businessId: string, userId: string): Promise<string | null> {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("businesses")
-    .select("custom_domain")
-    .eq("id", businessId)
-    .eq("user_id", userId)
-    .single();
+  const { data } = await magazinulMeu(supabase, userId, businessId, "custom_domain");
   return data?.custom_domain ?? null;
 }
 

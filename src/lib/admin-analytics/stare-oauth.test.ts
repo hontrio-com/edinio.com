@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { signState } from "@/lib/google-analytics/oauth";
 import { semneazaStareAdmin, eStareDeAdmin, SUBIECT_ADMIN } from "./stare-oauth";
+import { pozitiaDovezii } from "@/lib/acces/dovada-in-sursa";
 
 /*
   ═══════════════════════════════════════════════════════════════════════════════
@@ -63,7 +64,7 @@ test("⚠ aterizarea desparte drumurile INAINTE sa caute un magazin", () => {
     .replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 
   const iDespartire = cod.indexOf("eStareDeAdmin(");
-  const iMagazin = cod.indexOf('.from("businesses")');
+  const iMagazin = pozitiaDovezii(cod);
   const iVerify = cod.indexOf("verifyState(");
 
   assert.ok(iDespartire > 0, "aterizarea nu mai desparte drumul platformei");

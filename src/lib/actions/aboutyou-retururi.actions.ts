@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { randuriCitite } from "@/lib/supabase/rand-citit";
 import { fereastraPaginii } from "@/lib/paginare";
 import { logError } from "@/lib/error-logger";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /**
  * Retururile About You, din panoul nostru.
@@ -33,8 +34,7 @@ async function guard(businessId: string): Promise<Garda> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz, error } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).maybeSingle();
+  const { data: biz, error } = await magazinulMeuSauNimic(supabase, user.id, businessId);
   /* ⚠ O citire picata NU se citeste ca „nu e magazinul lui": s-ar fi refuzat o actiune
      legitima, iar comerciantul n-ar fi avut de unde sti de ce. */
   if (error) return { error: "Nu am putut verifica magazinul. Încearcă din nou." };

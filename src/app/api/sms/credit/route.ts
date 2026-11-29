@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkCredit } from "@/lib/smso";
 import type { SmsoConfig } from "@/lib/smso";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 export async function GET(req: NextRequest) {
   const supabase = await createClient();
@@ -12,8 +13,7 @@ export async function GET(req: NextRequest) {
   const businessId = req.nextUrl.searchParams.get("businessId");
   if (!businessId) return NextResponse.json({ error: "businessId lipsa" }, { status: 400 });
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return NextResponse.json({ error: "Acces interzis" }, { status: 403 });
 
   // Cheia pleaca spre SMSO, deci trebuie sa fie in CLAR: vederea `store_settings`

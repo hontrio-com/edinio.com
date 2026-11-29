@@ -15,6 +15,7 @@ import {
   MESAJUL_SARIRII, cerePunctDePredare, etichetaServiciului, regasesteServiciul,
   serviciiPentruLot, type MotivSarire,
 } from "@/lib/woot/lot";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -100,8 +101,7 @@ async function guard(businessId: string): Promise<{ userId: string } | { error: 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
   return { userId: user.id };
 }

@@ -12,6 +12,7 @@ import {
 import { produseleDeFinantare, verificaLegatura } from "@/lib/tbi/client";
 import { STARI_DESCHISE, type StareTbi } from "@/lib/tbi/stari";
 import { anuleazaCerereaTbi, ramburseazaCerereaTbi } from "@/lib/tbi/server";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /**
  * Actiunile panoului pentru tbi bank. Fiecare isi verifica omul: un modul "use server" e un set de
@@ -22,8 +23,7 @@ async function magazinulOmului(businessId: string): Promise<{ ok: true; slug: st
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
-  const { data: biz } = await supabase
-    .from("businesses").select("id, slug").eq("id", businessId).eq("user_id", user.id).maybeSingle();
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId, "id, slug");
   if (!biz) return { ok: false, error: "Acces interzis" };
   return { ok: true, slug: biz.slug ?? null, userId: user.id };
 }

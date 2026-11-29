@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { numeFisier } from "@/lib/ecolet/documente";
 import { etichetaEcolet } from "@/lib/ecolet/eticheta-sursa";
 import { poartaEtichetei } from "@/lib/orders/poarta-eticheta";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /**
  * Eticheta eColet.
@@ -44,8 +45,7 @@ export async function GET(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Neautorizat" }, { status: 401 });
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return NextResponse.json({ error: "Acces interzis" }, { status: 403 });
 
   /* ⚠ SI STAREA CONTULUI, dupa dovedirea proprietatii. Vezi `poarta-eticheta.ts`. */

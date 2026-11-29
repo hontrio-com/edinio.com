@@ -13,6 +13,7 @@ import { resolveUniqueProductSlug } from "@/lib/slug";
 import { computeBundlePricing, type BundleConfig, type BundleComponent, type BundlePricingMode } from "@/lib/bundles";
 import { enqueueGmcSync } from "@/lib/google-merchant/queue";
 import { enqueueOlxSync } from "@/lib/olx/queue";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -33,8 +34,7 @@ export interface BundleFormData {
 }
 
 async function ownsBusiness(supabase: ServerClient, businessId: string, userId: string): Promise<boolean> {
-  const { data } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", userId).single();
+  const { data } = await magazinulMeu(supabase, userId, businessId);
   return !!data;
 }
 

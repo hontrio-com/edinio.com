@@ -5,6 +5,7 @@ import { refuzaDacaMfaNeconfirmat } from "@/lib/auth/cere-mfa";
 import { eDocumentDeTestFactureaza } from "@/lib/factureaza/config";
 import { pdfFactura } from "@/lib/factureaza/client";
 import { acreditari, configurareaMagazinului } from "@/lib/factureaza/server";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /**
  * PDF-ul unui document Factureaza.ro (factura sau stornarea ei), pentru comerciant.
@@ -41,8 +42,7 @@ export async function GET(req: NextRequest) {
     .maybeSingle();
   if (!comanda) return NextResponse.json({ error: "Comanda negăsită." }, { status: 404 });
 
-  const { data: magazin } = await supabase
-    .from("businesses").select("id").eq("id", comanda.business_id).eq("user_id", user.id).maybeSingle();
+  const { data: magazin } = await magazinulMeuSauNimic(supabase, user.id, comanda.business_id);
   if (!magazin) return NextResponse.json({ error: "Acces interzis." }, { status: 403 });
 
   const cheie = tip === "invoice" ? comanda.factureaza_invoice_key : comanda.factureaza_storno_key;

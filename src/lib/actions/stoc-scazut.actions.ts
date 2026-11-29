@@ -10,6 +10,7 @@ import { enqueueAboutYouStockMany } from "@/lib/aboutyou/queue";
 import { enqueueGmcSyncMany } from "@/lib/google-merchant/queue";
 import { logError } from "@/lib/error-logger";
 import { PRAG_STOC_SCAZUT } from "@/lib/stoc-prag";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /*
   ═══════════════════════════════════════════════════════════════════════════════
@@ -111,8 +112,7 @@ export async function citesteProduseSubPrag(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
 
   const [{ data, error }, { data: numarate }] = await Promise.all([
@@ -196,8 +196,7 @@ export async function actualizeazaStocuri(
     return { error: "Cantitatea trebuie sa fie un numar intre 0 si 1.000.000." };
   }
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
 
   const esuate: { productId: string; mesaj: string }[] = [];

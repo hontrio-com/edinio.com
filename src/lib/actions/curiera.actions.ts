@@ -38,6 +38,7 @@ import {
 import { awbLamuritDupaReferinta, hotarareaDezlegarii, type IncercareaAnularii } from "@/lib/curiera/dezlegare";
 import { normalizeazaStatus } from "@/lib/curiera/statusuri";
 import type { Json } from "@/types/database.types";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /**
  * Actiunile Curiera.
@@ -65,8 +66,7 @@ async function proprietar(businessId: string): Promise<Proprietar> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { ok: false, error: "Acces interzis" };
 
   return { ok: true, supabase };

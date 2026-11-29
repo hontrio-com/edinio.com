@@ -24,6 +24,7 @@ import { stradaDestinatarului, type AdresaLivrare } from "@/lib/orders/adresa";
 import { eComandaDePunct } from "@/lib/orders/punctul-altui-curier";
 import { adresaDupaEmitereSameday, type LockerAles } from "@/lib/sameday/punctul-de-pe-awb";
 import { destinatarulLaPunct } from "@/lib/shipping/punctul-de-pe-comanda";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /** Reexportata ca fereastra sa n-o caute in doua locuri. Tipurile nu devin usi chemabile. */
 export type { LockerAles };
@@ -38,8 +39,7 @@ export async function saveSamedayConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Business negasit" };
 
   // Campurile secrete venite GOALE isi pastreaza valoarea salvata: formularul le
@@ -71,8 +71,7 @@ export async function disconnectSameday(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Business negasit" };
 
   const { error } = await supabase.from("store_settings").update({
@@ -116,8 +115,7 @@ export async function loadSamedayAccountAction(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Sesiunea a expirat. Autentifica-te din nou." };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Business negasit" };
 
   try {
@@ -137,8 +135,7 @@ async function getConfigAndOrder(businessId: string, orderId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" as const };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Acces interzis" as const };
 
   // Configul se citeste cu service role: vederea public.store_settings nu mai
@@ -433,8 +430,7 @@ export async function optiuniSamedayAction(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Acces interzis" };
 
   const { data: settings } = await createAdminClient()

@@ -2,6 +2,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CAMPURI_SECRETE } from "@/lib/integrari/secrete";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /**
  * Valoarea reala a unui camp secret, pentru actiunile pornite din formular.
@@ -60,8 +61,7 @@ export async function secretDinConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return "";
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return "";
 
   // Abia AICI, cu proprietarul dovedit: credentiala din formular are intaietate.

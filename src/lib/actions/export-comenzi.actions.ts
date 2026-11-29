@@ -7,6 +7,7 @@ import { aplicaFiltreleListei, ziuaFiltrului, type FiltreleListei } from "@/lib/
 import { tabelulExportului, type ComandaExport, type TabelExport } from "@/lib/orders/export-comenzi";
 import { MARKETPLACE_ORIGINI } from "@/lib/orders/origin";
 import { ORDER_STATUS } from "@/lib/orders/status";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /**
  * Exportul comenzilor in .xlsx: cele bifate, sau, fara bifa, TOATE comenzile filtrului de pe ecran
@@ -33,7 +34,7 @@ export async function exportaComenzileAction(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
   if (!esteUuid(businessId)) return { ok: false, error: "Magazin negasit" };
-  const { data: biz } = await supabase.from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).maybeSingle();
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId);
   if (!biz) return { ok: false, error: "Magazin negasit" };
 
   let comenzi: ComandaExport[] = [];

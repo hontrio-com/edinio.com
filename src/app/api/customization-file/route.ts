@@ -4,6 +4,7 @@ import { galeataCheii, galeataIncarcarilor, linkDeCitirePrivata, masoaraIncarcar
 import { rateLimit } from "@/lib/utils/rate-limit";
 import { areFormaCheii, cheieMiniatura } from "@/lib/customization/fisiere-private";
 import { terminatia } from "@/lib/customization/adresa";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 export const runtime = "nodejs";
 
@@ -190,8 +191,7 @@ export async function GET(req: NextRequest) {
    * comanda LUI si scria la suport, in loc sa reincarce pagina. Acelasi rationament e scris mai
    * jos, la comanda; nu era aplicat si la magazin.
    */
-  const { data: biz, error: eroareMagazin } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).maybeSingle();
+  const { data: biz, error: eroareMagazin } = await magazinulMeuSauNimic(supabase, user.id, businessId);
   if (eroareMagazin) {
     return NextResponse.json(
       { error: "Nu am putut verifica fisierul. Incearca din nou." },

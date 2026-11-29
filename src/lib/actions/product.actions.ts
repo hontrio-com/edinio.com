@@ -28,6 +28,7 @@ import {
   enqueueEmagSync, enqueueEmagSyncMany,
 } from "@/lib/emag/queue";
 import { problemaPersonalizarii } from "@/lib/customization/salvare";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 interface ProductData {
   name: string;
@@ -137,12 +138,7 @@ export async function createProduct(businessId: string, data: ProductData) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
 
   const problemaTrepte = problemaTrepteProdus(data);
@@ -218,12 +214,7 @@ export async function updateProduct(productId: string, businessId: string, data:
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
 
   const problemaTrepte = problemaTrepteProdus(data);
@@ -344,12 +335,7 @@ export async function duplicateProduct(productId: string, businessId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
 
   // Check plan product limit
@@ -481,12 +467,7 @@ export async function deleteProduct(productId: string, businessId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
 
   // Fetch images before deleting
@@ -626,8 +607,7 @@ export async function bulkProductAction(
   if (ids.length > MAX_BULK) return { error: `Poti modifica cel mult ${MAX_BULK} produse odata.` };
 
   // Verify the business belongs to the user.
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
 
   const now = new Date().toISOString();

@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { type MarketingConfig, parseMetaPixelId, parseTikTokPixelId, parseGoogleTagId, parseGoogleAdsLabel } from "@/lib/marketing-config";
 import { parseIdConversieAds } from "@/lib/google-ads/conversie";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /**
  * Validate + clean the marketing config before persisting. IDs are interpolated
@@ -79,8 +80,7 @@ export async function saveMarketingConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Business negasit" };
 
   const cleaned = cleanMarketingConfig(config);

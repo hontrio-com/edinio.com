@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { citesteEticheta, MAX_ETICHETA_OCTETI, PREFIX_ETICHETE } from "./eticheta";
+import { DOVADA_MAGAZIN } from "@/lib/acces/dovada-in-sursa";
 
 /* ══════════════════════════════════════════════════════════════════════════
    ETICHETA DE COLET PRIMITA DE LA PEPITA (08.09.2026)
@@ -114,7 +115,7 @@ test("⚠ ruta care serveste eticheta are toate cele patru porti", () => {
   const sursa = readFileSync("src/app/api/pepita/eticheta/route.ts", "utf8");
 
   assert.match(sursa, /auth\.getUser\(\)/, "fara sesiune");
-  assert.match(sursa, /\.eq\("user_id", user\.id\)/, "fara proprietatea magazinului");
+  assert.match(sursa, DOVADA_MAGAZIN, "fara proprietatea magazinului");
   /*
    * ⚠ A PATRA POARTA NU E CEA DE LA `customization-file`. Acolo se cere „cheia sa fie in
    * `orders.items`". Aici ar fi gresit: pe comenzile de marketplace adaugarea de linii din panou e

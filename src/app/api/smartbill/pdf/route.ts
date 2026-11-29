@@ -8,6 +8,7 @@ import {
   getMerchantEstimatePdfUrl,
   type SmartbillConfig,
 } from "@/lib/smartbill";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 export async function GET(req: NextRequest) {
   const supabase = await createClient();
@@ -36,8 +37,7 @@ export async function GET(req: NextRequest) {
 
   if (!order) return NextResponse.json({ error: "Comanda negasita." }, { status: 404 });
 
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", order.business_id).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id);
   if (!biz) return NextResponse.json({ error: "Acces interzis." }, { status: 403 });
 
   // Tokenul se citeste cu SERVICE ROLE: vederea store_settings nu mai

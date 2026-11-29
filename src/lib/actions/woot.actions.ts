@@ -18,6 +18,7 @@ import {
   type WootConfig, type WootParcel, type WootPriceResult, type WootLocation,
 } from "@/lib/woot";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /*
  * Clientul de sistem vine acum din `@/lib/supabase/admin`, nu se mai construieste
@@ -33,12 +34,7 @@ async function checkAccess(businessId: string): Promise<boolean> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return false;
-  const { data } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("id", businessId)
-    .eq("user_id", user.id)
-    .single();
+  const { data } = await magazinulMeu(supabase, user.id, businessId);
   return !!data;
 }
 

@@ -31,6 +31,7 @@ import {
   type ComandaDeFacturat,
 } from "@/lib/factureaza/document";
 import { acreditari, configurareaMagazinului } from "@/lib/factureaza/server";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /*
  * Factureaza.ro: emiterea facturii, stornarea, incasarea si configurarea.
@@ -50,8 +51,7 @@ async function proprietar(businessId: string): Promise<{ ok: true } | { error: s
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat." };
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).maybeSingle();
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negăsit." };
   return { ok: true };
 }

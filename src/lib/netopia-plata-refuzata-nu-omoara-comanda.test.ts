@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolveNetopiaStatus, rambourseazaNetopia, stareaPlatiiNetopia } from "./netopia";
 import { signNetopiaIpn, verifyNetopiaIpn } from "./netopia-ipn";
 import { verdictFurnizor } from "./operatii/eroare-furnizor";
+import { pozitiaDovezii } from "@/lib/acces/dovada-in-sursa";
 
 /*
  * ═══════════════════════════════════════════════════════════════════════════
@@ -521,9 +522,9 @@ describe("Rambursarea prin Netopia: cum e legata in panou", () => {
      * browser, cu ce argumente vrea apelantul.
      */
     const f = /export async function rambourseazaPrinNetopia[\s\S]*$/.exec(a)?.[0] ?? "";
-    assert.match(f, /supabase\s*\n?\s*\.from\("businesses"\)\.select\("id"\)\.eq\("id", order\.business_id\)\.eq\("user_id", user\.id\)/,
+    assert.match(f, /magazinulMeu(?:SauNimic)?\(supabase, user\.id, order\.business_id\)/,
       "apartenenta magazinului nu mai e verificata cu clientul omului");
-    assert.ok(f.indexOf('eq("user_id", user.id)') < f.indexOf("cuRegistru("), "verificarea a ajuns dupa apel");
+    assert.ok(pozitiaDovezii(f) < f.indexOf("cuRegistru("), "verificarea a ajuns dupa apel");
   });
 
   test("⚠ statusul se scrie prin RPC, ca la panou: un cuvant, un inteles", () => {

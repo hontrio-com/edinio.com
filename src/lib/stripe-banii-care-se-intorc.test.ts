@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import { test, describe } from "node:test";
 import { readFileSync } from "node:fs";
 import { baniiSAuIntors, type ComandaAtinsa } from "./plati/banii-s-au-intors";
+import { DOVADA_MAGAZIN } from "@/lib/acces/dovada-in-sursa";
 
 /*
  * ═══════════════════════════════════════════════════════════════════════════
@@ -287,7 +288,9 @@ describe("Cine cheama regula", () => {
     const rute = ["create", "refresh", "return", "disconnect"];
     for (const r of rute) {
       const s = viu(`src/app/api/stripe/connect/${r}/route.ts`);
-      assert.match(s, /\.eq\("user_id", user\.id\)/, `ruta ${r} nu verifica proprietarul magazinului`);
+      /* `refresh` si `return` trec prin poarta; `create` si `disconnect` cer inca „magazinul contului” de mana
+         (trec pe „magazinul curent” in etapa E2 din docs/magazine-si-roluri/PLAN.md). Oricare forma e dovada. */
+      assert.ok(DOVADA_MAGAZIN.test(s) || /\.eq\("user_id", user\.id\)/.test(s), `ruta ${r} nu verifica proprietarul magazinului`);
     }
   });
 

@@ -46,6 +46,7 @@ import type {
 } from "@/lib/aboutyou/types";
 import { DEFAULT_COUNTRY_OF_ORIGIN } from "@/lib/aboutyou/types";
 import { amprentaCheii, refuzaContFolositDeAltMagazin } from "@/lib/integrari/cont-marketplace-unic";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 const FEATURE_PATH = "/dashboard/features/aboutyou";
@@ -55,10 +56,7 @@ interface OwnBiz {
 }
 
 async function ownedBusiness(supabase: ServerClient, businessId: string, userId: string): Promise<OwnBiz | null> {
-  const { data } = await supabase
-    .from("businesses")
-    .select("id, slug, store_name, business_name")
-    .eq("id", businessId).eq("user_id", userId).single();
+  const { data } = await magazinulMeu(supabase, userId, businessId, "id, slug, store_name, business_name");
   return (data as OwnBiz) ?? null;
 }
 

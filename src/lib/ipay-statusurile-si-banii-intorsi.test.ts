@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import { test, describe } from "node:test";
 import { readFileSync } from "node:fs";
 import { resolveIpayStatus, ipayGetOrderStatus, ipayMonedaInLitere, type IPayConfig } from "./ipay";
+import { DOVADA_MAGAZIN, pozitiaDovezii } from "@/lib/acces/dovada-in-sursa";
 
 /*
  * ═══════════════════════════════════════════════════════════════════════════
@@ -264,8 +265,8 @@ describe("Rambursarea pornita din panou", () => {
   });
 
   test("⚠ si proprietatea magazinului se dovedeste cu clientul UTILIZATORULUI", () => {
-    assert.match(f, /\.eq\("user_id", user\.id\)/, "oricine ar putea rambursa comanda altuia");
-    assert.ok(f.indexOf('eq("user_id", user.id)') < f.indexOf("cuRegistru("), "verificarea a ajuns dupa apel");
+    assert.match(f, DOVADA_MAGAZIN, "oricine ar putea rambursa comanda altuia");
+    assert.ok(pozitiaDovezii(f) < f.indexOf("cuRegistru("), "verificarea a ajuns dupa apel");
   });
 
   test("⚠⚠ statusul NU se scrie de aici: adevarul despre bani il da interogarea lor", () => {

@@ -35,6 +35,7 @@ import type { InnoshipConfig } from "@/lib/innoship/client";
 import type { FanCourierConfig } from "@/lib/fancourier";
 import type { SamedayConfig } from "@/lib/sameday/client";
 import type { SmsoConfig } from "@/lib/smso";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /*
  * Actiunile pornite din pagina comenzii ruleaza in functia ei. Unele sunt lungi: o trimitere in SAGA
@@ -74,12 +75,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
   const sluguriInCurs = sluguriProduselor(supabase, order.business_id, order.items);
 
   const [{ data: biz }, { data: settings }, miniaturi] = await Promise.all([
-    supabase
-      .from("businesses")
-      .select("id, slug, custom_domain")
-      .eq("id", order.business_id)
-      .eq("user_id", user.id)
-      .single(),
+    magazinulMeu(supabase, user.id, order.business_id, "id, slug, custom_domain"),
     supabase
       .from("store_settings")
       .select("smartbill_config, woot_config, colete_config, oblio_config, fgo_config, facturis_config, factureaza_config, easybill_config, cargus_config, dpd_config, fan_courier_config, sameday_config, gls_config, pallex_config, ecolet_config, posta_config, curiera_config, epacket_config, innoship_config, packeta_config, smartship_config, shipo_config, fedex_config, ups_config, dhl_config, smso_config, vat_enabled, prices_include_vat, checkout:page_content->checkout_config, permalinks:page_content->permalinks")

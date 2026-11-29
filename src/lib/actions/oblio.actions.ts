@@ -40,6 +40,7 @@ import {
   type OblioProduct,
   type OblioInvoiceData,
 } from "@/lib/oblio";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -55,8 +56,7 @@ async function getConfigAndOrder(businessId: string, orderId: string, sistem?: S
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: "Neautorizat" as const };
 
-    const { data: biz } = await supabase
-      .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+    const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
     if (!biz) return { error: "Acces interzis" as const };
   }
 
@@ -577,7 +577,7 @@ export async function saveOblioConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase.from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Business negasit" };
 
   // Campurile secrete venite GOALE isi pastreaza valoarea salvata: formularul le
@@ -624,7 +624,7 @@ export async function disconnectOblio(businessId: string): Promise<{ success: tr
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await supabase.from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Business negasit" };
 
   const { error } = await supabase.from("store_settings").update({

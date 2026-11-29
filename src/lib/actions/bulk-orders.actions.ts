@@ -61,6 +61,7 @@ import { ORDER_STATUS } from "@/lib/orders/status";
 import { liniaAdresei, stradaDestinatarului } from "@/lib/orders/adresa";
 import { punctulAltuiCurier } from "@/lib/orders/punctul-altui-curier";
 import { campuriDinConfigurare, detaliiPentruAwb, type CampCheckoutAwb } from "@/lib/orders/detalii-pentru-awb";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 // Uniform result shape for every bulk operation, so the UI reports consistently.
 export interface BulkResult {
@@ -170,8 +171,7 @@ async function guardBusiness(businessId: string): Promise<{ userId: string } | {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await supabase
-    .from("businesses").select("id").eq("id", businessId).eq("user_id", user.id).single();
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
   return { userId: user.id };
 }

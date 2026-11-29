@@ -8,9 +8,9 @@ Planul: `PLAN.md`, in acelasi folder. Ramura: `magazine-si-roluri` (LOCALA, din 
 | Etapa | Ce | Stare | Comituri |
 |---|---|---|---|
 | E0 | Pregatire si plasa de siguranta | GATA (29.11.2026) | `6b001b69`, `46e5626b` |
-| E1 | Poarta unica pe server | IN LUCRU (pornita 29.11.2026): pasul 1 facut, ramane proba in browser | vezi jurnalul |
-| E2 | Magazinul curent | neinceputa | - |
-| E3 | Abonament pe magazin | neinceputa | - |
+| E1 | Poarta unica pe server | GATA (29.11.2026) | `dcb06ddf` |
+| E2 | Magazinul curent | GATA (30.11.2026), probata in browser | `6d77f47c` |
+| E3 | Abonament pe magazin | URMEAZA | - |
 | E4 | Datele de pe cont, pe magazin | neinceputa | - |
 | E5 | „Adauga un magazin” + comutatorul | neinceputa | - |
 | E6 | Rolurile in baza | neinceputa | - |
@@ -67,6 +67,10 @@ scrie ultimul pas facut si urmatorul.
 
 | 29.11.2026 | E1 trece pe poarta DOAR cele 183 de verificari care primesc magazinul de la apelant. Cele 56 de citiri „magazinul contului” si cele 7 liste raman pentru E2, iar cele 9 scrieri pe `businesses` pentru E7. | Planul spunea „toate cele 252” in E1. Cele 56 + 7 isi schimba oricum sensul in E2 (devin „magazinul curent”): trecute acum pe poarta, ar fi fost atinse de doua ori. Proba `poarta-unica.test.ts` le numara exact, deci nu se pierd. | Da. |
 | 29.11.2026 | Numaratoarea exacta, pe arborele de sintaxa, e 255 de lanturi (nu 252, cat daduse cautarea in text). | Trei lanturi erau mai lungi decat fereastra cautarii in text. | - |
+
+| 30.11.2026 | Fara magazin ales, „magazinul curent” e cel mai NOU al contului. | Asa arata cadrul panoului si pana acum (`allBusinesses[0]`, cele mai noi primele). Din 56 de citiri, 13 luau cel mai nou, 20 cel mai vechi, 19 pe oricare: nu exista o regula de pastrat, asa ca am ales-o pe cea vizibila. | Da: un singur loc, `magazinulCurentCu`. |
+| 30.11.2026 | Cele 8 actiuni care isi aflau singure magazinul (categorii, importuri, feeduri de stoc, media, Hontrio) il iau acum din „magazinul curent”, adica din cookie, nu de la pagina. | Asa erau scrise: fara magazin in argumente. Cu doua file pe doua magazine, o astfel de actiune lucreaza in magazinul ales ULTIMA oara, nu in cel al filei. De reparat in E5, odata cu comutatorul: pagina le trimite magazinul. | Da. |
+| 30.11.2026 | In baza DEMO, contul de admin a primit un al doilea magazin, „Casa Lumen Outlet” (`de000000-0002-4000-8000-0000000000a1`, nepublicat, 3 produse copiate, creat „acum 400 de zile” ca sa nu devina el cel implicit). | Fara un cont cu doua magazine in care pot intra din browser, „magazinul curent” nu se poate proba. Ramane pentru probele din E3-E5. | Da: se sterge magazinul. |
 
 ## E. Masuratori (reperele de la pornire)
 
@@ -185,5 +189,58 @@ nu a crescut”; `build:ci` trece.
 4. Un singur loc isi numeste clientul de sesiune altfel decat `supabase`: `esteProprietarulMagazinului` din
    `shipping.actions.ts` (`sesiune`). Proba lui cere chiar clientul facut cu `createClient()`.
 
-**Ramane din E1:** trecerea prin panou in browser, pe baza demo, ca sa vad cu ochii ca paginile si cateva salvari merg
-ca inainte. Schema n-a fost atinsa in E1, deci reperul `reper-e0` e neschimbat prin constructie.
+**Proba in browser** s-a facut odata cu E2 (vezi mai jos): o salvare prin poarta, ca proprietar, a mers si a ajuns in
+magazinul paginii din care a plecat. E1 e GATA.
+
+### E2. Magazinul curent
+
+**Facut (30.11.2026), `6d77f47c`:**
+
+- `src/lib/acces/magazin-curent.ts`: `magazinulCurent` (magazinul ALES in acest browser, cookie-ul `edinio_magazin`, daca
+  e al contului; altfel cel mai nou), `magazinulContului` si `magazineleContului` (fara cookie: webhook, Admin, liste),
+  `curentulDinLista` (cadrul panoului). Cookie-ul nu dovedeste nimic: alegerea se cere mereu impreuna cu contul logat.
+- 54 de citiri trecute cu scriptul pe arborele de sintaxa + 7 locuri de mana (cadrul panoului, suport, reactivare,
+  pagina unui utilizator si factura din Admin, webhookul Stripe, conectarea Stripe).
+- Cadrul panoului: clopotelul de comenzi noi si numarul de retururi sunt ale magazinului curent, nu ale tuturor.
+- Ramase scrise de mana, numarate exact de `poarta-unica.test.ts`: 2 liste (limita de produse pe cont, pentru E3;
+  „are contul vreun magazin?” din middleware, pentru E8) si 9 scrieri (5 ale proprietarului, pentru E7; 4 pe toate
+  magazinele unui cont, la plata si la neplata, pentru E3).
+
+**Porti, toate verzi:** `tsc` 0 erori; suita 13.054 trecute din 13.056; `lint:prag --check`; `build:ci`.
+
+**Proba in browser, pe baza demo, cu contul de admin care are acum doua magazine:**
+
+| Ce am incercat | Ce a iesit |
+|---|---|
+| Fara cookie | Casa Lumen, ca inainte (Produse si Comenzi) |
+| Cookie = magazinul Outlet | 15 pagini arata DOAR Outlet (panou, produse, comenzi, clienti, discounturi, statistici, pagini, setari, cosuri, oferte, teme, retururi, categorii, integrari); pagina de suport arata ambele magazine, cum trebuie, fiindca acolo e lista lor. Lista de produse are exact cele 3 produse ale lui Outlet (Casa Lumen are 88). |
+| Cookie = magazinul ALTCUIVA (Cris Jewels) | Casa Lumen; nicio urma a magazinului strain |
+| Cookie = valoare stricata (incercare de injectare, cale de fisier) | Casa Lumen |
+| Doua file: pagina deschisa pe Casa Lumen, apoi cookie-ul mutat pe Outlet, apoi bifa „In meniu” in pagina veche | Salvarea a ajuns in Casa Lumen (meniul a trecut de la 7 la 8 intrari), Outlet neatins. Dupa salvare pagina s-a reimprospatat pe magazinul ales intre timp. Pus la loc: continutul Casei Lumen are aceeasi amprenta ca la inceput. |
+
+**Ce NU am probat in browser:** contul demo „Temele Edinio” (31 de magazine, fara rol de admin). In el se intra doar
+prin impersonarea din Admin, care inlocuieste sesiunea din browser; il probez in E5, cu comutatorul.
+
+**Reperul probei de acces, refacut dupa adaugarea magazinului de proba: `reper-e2`.** Fata de `reper-e0` sunt exact 4
+diferente, toate la proprietarul Casei Lumen si toate urmele magazinului nou (vede 2 randuri de setari in loc de 1, 39
+de magazine in loc de 38, 475 de produse in loc de 472 si poate sterge 2 magazine in loc de 1). Celelalte 7 persoane au
+aceleasi amprente. De aici inainte comparatiile se fac cu `reper-e2`:
+
+| Persoana | Magazinul probat | Amprenta `reper-e2` |
+|---|---|---|
+| proprietar-lumen (si admin) | Casa Lumen | `03184745d9e628f44bb00ba57fdf0c5f` |
+| proprietar-lumen-la-outlet | Casa Lumen Outlet | `e5d40c81512ce432357f67e65c11ee11` |
+| strain-popa-la-outlet | Casa Lumen Outlet | `b18ccebb9558d154e049d6ad4cc98b05` |
+| celelalte 7 | - | neschimbate fata de `reper-e0` |
+
+**Lectii:**
+
+1. ⚠⚠ **Serverul local se porneste ca proces separat, cu fereastra ascunsa**, nu ca sarcina de fundal a uneltei:
+   `Start-Process cmd.exe -ArgumentList "/c","npx next dev -p 3010 > <jurnal> 2>&1" -WorkingDirectory <depozit>
+   -WindowStyle Hidden`. Pornit ca sarcina de fundal, Turbopack cade la prima pagina („Failed to write app endpoint”,
+   `0xc0000142`): procesul lui de stiluri nu are consola. Se opreste dupa PID-ul de pe port.
+2. ⚠ **Modul `--webpack` nu poate compila pagina Comenzi**: `CargusAwbModal` (cod de browser) importa `lib/cargus.ts`,
+   care trage `node:crypto` prin `integrari/cheie-token.ts`. Turbopack trece peste asta; webpack nu. E o datorie veche,
+   neatinsa de lucrarea asta.
+3. O proba care citeste textul codului si cauta forma veche a verificarii cade la fiecare trecere pe poarta. Forma
+   noua sta intr-un singur loc, `src/lib/acces/dovada-in-sursa.ts`.

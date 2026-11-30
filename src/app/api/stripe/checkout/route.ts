@@ -11,6 +11,7 @@ import {
 import { magazinulNumit } from "@/lib/acces/magazin";
 import { clientulStripeAlPlatii } from "@/lib/abonament/client-stripe";
 import { metadateleMagazinului } from "@/lib/abonament/eveniment";
+import { poateAdaugaMagazine } from "@/lib/magazine-multiple/comutator-functie";
 
 export async function POST(req: NextRequest) {
   const supabase = await createClient();
@@ -24,6 +25,20 @@ export async function POST(req: NextRequest) {
     /** Plata pentru un magazin care se creeaza abia DUPA ea („Adauga un magazin”), desi contul are deja magazine. */
     magazin_nou?: boolean;
   };
+  /*
+   * „Adaugă un magazin” (etapa E5 a lucrarii „magazine si roluri”): un cont care are deja un magazin plateste pentru
+   * inca unul numai daca functia e pornita pentru el (`MAGAZINE_MULTIPLE`). Fara poarta de aici, cine isi scrie singur
+   * cererea ar plati un abonament pe care `createBusiness` il refuza apoi. Sta inaintea oricarei alte verificari:
+   * intai „are voie contul?”, apoi „e bun planul?”.
+   */
+  if (magazin_nou === true) {
+    const areMagazin = await magazinulNumit(supabase, user.id, undefined);
+    if (areMagazin.fel === "eroare") return NextResponse.json({ error: "Magazinul nu a putut fi verificat. Incearca din nou." }, { status: 500 });
+    if (areMagazin.fel !== "fara-magazin" && !poateAdaugaMagazine(user.id)) {
+      return NextResponse.json({ error: "Contul tau are deja un magazin." }, { status: 403 });
+    }
+  }
+
   const interval: "monthly" | "annual" = rawInterval === "annual" ? "annual" : "monthly";
   const priceId = getPriceId(plan, interval);
   if (!priceId) {
@@ -144,10 +159,13 @@ export async function POST(req: NextRequest) {
   */
   const successUrl =
     return_to === "onboarding" ? `${siteUrl}/onboarding/plan?success=1&sid={CHECKOUT_SESSION_ID}`
+    /* „Adaugă un magazin”: tot cu id-ul sesiunii, fiindca magazinul se creeaza dupa plata, iar serverul intreaba Stripe. */
+    : return_to === "magazin-nou" ? `${siteUrl}/dashboard/magazin-nou?success=1&sid={CHECKOUT_SESSION_ID}`
     : return_to === "reactivare" ? `${siteUrl}/reactivare?success=1`
     : `${siteUrl}/dashboard/settings?plan_success=1`;
   const cancelUrl =
     return_to === "onboarding" ? `${siteUrl}/onboarding/plan?cancelled=1`
+    : return_to === "magazin-nou" ? `${siteUrl}/dashboard/magazin-nou?cancelled=1`
     : return_to === "reactivare" ? `${siteUrl}/reactivare`
     : `${siteUrl}/dashboard/settings`;
 

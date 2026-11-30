@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { DoarInMagazinul } from "@/components/dashboard/DoarInMagazinul";
 import { CampuriCheckoutProvider } from "@/components/dashboard/DetaliiCheckoutAwb";
 import { campuriDinConfigurare } from "@/lib/orders/detalii-pentru-awb";
 import { createClient } from "@/lib/supabase/server";
@@ -305,7 +306,13 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
   const expediereComenzii = await expediereInRegistru(createAdminClient(), biz.id, order.id as string);
 
   return (
-    /* Campurile de checkout, pentru observatiile si codul postal din ferestrele de AWB. */
+    /*
+     * Comanda e deschisa dupa identificator, din orice magazin al omului (asa ajunge aici linkul din e-mail). Cand
+     * cadrul panoului e in ALT magazin al lui, comanda nu se deseneaza sub numele celuilalt: browserul trece intai in
+     * magazinul ei. Vezi `DoarInMagazinul`.
+     */
+    <DoarInMagazinul magazin={biz.id} cale={`/dashboard/orders/${orderId}`}>
+    {/* Campurile de checkout, pentru observatiile si codul postal din ferestrele de AWB. */}
     <CampuriCheckoutProvider campuri={campuriDinConfigurare((settings as { checkout?: unknown } | null)?.checkout)}>
     <OrderDetailClient
       order={order}
@@ -352,5 +359,6 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
       adresaListei={adresaListei}
     />
     </CampuriCheckoutProvider>
+    </DoarInMagazinul>
   );
 }

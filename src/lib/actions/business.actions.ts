@@ -19,6 +19,8 @@ import { aplicaTema } from "@/lib/actions/store-design.actions";
 import { abonamentulMagazinului, abonamentulSeCitesteDePeCont } from "@/lib/abonament/magazin";
 import { abonamentulPentruMagazinNou } from "@/lib/abonament/magazin-nou";
 import { eAbonamentPlatitActiv } from "@/lib/abonament/forma";
+import { magazinulNumit } from "@/lib/acces/magazin";
+import { poateAdaugaMagazine } from "@/lib/magazine-multiple/comutator-functie";
 
 /*
  * Adresa magazinului se valideaza AICI, pe server, nu doar in formular.
@@ -137,6 +139,18 @@ export async function createBusiness(data: {
     : null;
   const motiv = motivSlugRespins(slug);
   if (motiv) return { error: motiv };
+
+  /*
+    ⚠ AL DOILEA MAGAZIN (etapa E5 din docs/magazine-si-roluri/PLAN.md). Un cont care are deja un magazin poate
+    deschide altul numai daca „Adaugă un magazin” e pornit pentru el (`MAGAZINE_MULTIPLE`). Poarta sta AICI, nu doar pe
+    pagina si pe buton: actiunea se poate chema direct. Primul magazin al unui cont (inscrierea) nu e atins.
+    `magazinulNumit` fara nume raspunde „fara-magazin” doar cand contul chiar n-are niciunul.
+  */
+  const areMagazin = await magazinulNumit(supabase, user.id, undefined);
+  if (areMagazin.fel === "eroare") return { error: "Nu am putut verifica magazinele contului. Încearcă din nou." };
+  if (areMagazin.fel !== "fara-magazin" && !poateAdaugaMagazine(user.id)) {
+    return { error: "Contul tău are deja un magazin." };
+  }
 
   /*
     ═══════════════════════════════════════════════════════════════════════════

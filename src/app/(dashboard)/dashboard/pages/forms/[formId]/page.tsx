@@ -8,6 +8,7 @@ import { PanouStatistica } from "@/components/pages/StatisticaFormular";
 import { getStoreEmailSender } from "@/lib/email/sender";
 import { adreseleLui } from "@/lib/pages/destinatar-formular";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import { DoarInMagazinul } from "@/components/dashboard/DoarInMagazinul";
 
 // Titlul filei (sablonul radacinii adauga „ | Edinio”); pana acum fila arata textul generic al site-ului.
 export const metadata = { title: "Formular" };
@@ -32,6 +33,8 @@ export default async function FormEditorPage({ params }: { params: Promise<{ for
   const stat = statistici[form.id];
 
   return (
+    /* Formularul e deschis dupa identificator, din orice magazin al omului: se arata doar in cadrul magazinului lui. */
+    <DoarInMagazinul magazin={business.id} cale={`/dashboard/pages/forms/${formId}`}>
     <FormBuilderClient
       formId={form.id}
       initialName={form.name}
@@ -49,5 +52,6 @@ export default async function FormEditorPage({ params }: { params: Promise<{ for
       initialTheMarketerEnabled={form.themarketer_enabled ?? false}
       statistica={stat ? <PanouStatistica s={stat} /> : null}
     />
+    </DoarInMagazinul>
   );
 }

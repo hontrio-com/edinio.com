@@ -15,7 +15,7 @@ Planul: `PLAN.md`, in acelasi folder. Ramura: `magazine-si-roluri` (LOCALA, din 
 | E5 | „Adauga un magazin” + comutatorul | GATA in cod, pe baza demo si in browser (30.11.2026). ⚠ Plata celui de-al doilea magazin prin Stripe de TEST nu s-a putut rula (fara chei), iar stergerea unui magazin vine in E8: vezi jurnalul | `e4fbde72`, `93f5f6fc`, `5bd9c56e`, `4e9bca71`, `ffe6be37` |
 | E6 | Rolurile in baza | GATA pe baza demo, cu toate probele (30.11.2026). ⚠ Regulile proprietarului NU s-au rescris, cum cerea planul: membrii au primit reguli alaturate (vezi D si jurnalul) | `6a047651` |
 | E7 | Rolurile pe server | GATA in cod, pe baza demo si in browser (30.11.2026). 846 de functii, rute si pagini isi declara permisiunea; lista lor: `PERMISIUNI-PE-FUNCTII.md`. ⚠ Plata abonamentului de catre un administrator membru nu s-a putut rula (fara chei Stripe de test): vezi jurnalul | `66bd00c9` |
-| E8 | Echipa in interfata | URMEAZA | - |
+| E8 | Echipa in interfata | IN LUCRU (30.11.2026). Pasul 1 GATA si probat in browser: echipa pe server, Setari > Echipa (membri, invitatii, roluri proprii, jurnal), pagina invitatiei, mutarea proprietatii si stergerea unui magazin, cadrul panoului dupa rol. Urmeaza: butoanele din pagini, detaliile din jurnal, Admin | `bbad9d7f` |
 | E9 | Verificarea finala si lansarea | neinceputa | - |
 
 **Cum se reia:** citesti randul „IN LUCRU” de mai sus, apoi sectiunea etapei din „Jurnalul etapelor” (jos). Acolo
@@ -154,6 +154,35 @@ din „Publică”, Setari > General, comutatoarele din Integrari, publicarea ma
 firmei de la plata se fac acum cu cheia de serviciu, dupa poarta, pe identificatorul magazinului (inainte: cu
 drepturile lui, pazite de filtrul `user_id`).
 
+### Echipa in interfata (E8): pasii ei, in ordine
+
+1. Migratia A4, dupa A3: trei functii noi, chemate doar de server (`accepta_invitatia_in_echipa`,
+   `muta_proprietatea_magazinului`, `aduce_planul_contului_la_zi`). Nu schimba nimic din ce exista, deci ordinea fata
+   de cod nu conteaza; fara ea, acceptarea unei invitatii si mutarea proprietatii raspund „nu am putut”.
+2. `select has_function_privilege('authenticated', 'public.accepta_invitatia_in_echipa(text, uuid, text)', 'execute');`
+   trebuie sa dea `false` (la fel pentru celelalte doua): din browser nu se pot chema.
+3. Adresa `/invitatie` e rezervata (`segmente-rezervate.ts`). Verificat pe 30.11.2026, in productie: niciun magazin cu
+   slugul `invitatie`. De verificat din nou in ziua lansarii:
+   `select count(*) from public.businesses where lower(slug) = 'invitatie';` (trebuie zero).
+4. Tabelele care poarta `business_id` fara cheie straina spre magazin (randurile lor nu pleaca odata cu un magazin
+   sters; codul le curata dupa lista `TABELE_FARA_CHEIE` din `lib/magazin/stergere.ts`). In productie, interogarea de
+   mai jos trebuie sa intoarca doar tabelele din lista, plus `error_logs`, copiile `zz_backup_*`, `catalog_murdar` si
+   cele din `privat` (ale conturilor de cumparator, care pleaca prin `cont_cumparator`):
+
+       select n.nspname || '.' || c.relname
+       from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       join pg_attribute a on a.attrelid = c.oid and a.attname = 'business_id' and not a.attisdropped
+       where c.relkind = 'r' and n.nspname in ('public', 'privat')
+         and not exists (select 1 from pg_constraint k where k.contype = 'f' and k.conrelid = c.oid
+                         and k.confrelid = 'public.businesses'::regclass and a.attnum = any (k.conkey))
+       order by 1;
+
+5. Nicio variabila de mediu noua. E-mailul de invitatie pleaca prin acelasi serviciu ca restul e-mailurilor platformei.
+6. Verificarile din tabelul C.
+
+**Cat timp nimeni n-a invitat pe nimeni, E8 nu schimba nimic pentru un comerciant**, in afara de: patru sectiuni noi
+in Setari (Membri, Roluri, Jurnal, Proprietate) si faptul ca la o invitare rolul trebuie ales.
+
 ## A. Migratii
 
 | nr | fisier | ce face | demo | productie |
@@ -161,6 +190,8 @@ drepturile lui, pazite de filtrul `user_id`).
 | A1 | `docs/magazine-si-roluri/migratii/2027-02-15-abonament-pe-magazin.sql` | Tabelul `abonamente_magazin` (citeste doar proprietarul, din browser nu se scrie), declansatorul prin care magazinul nou isi ia abonamentul platit care il astepta, unicitatea „o plata, un magazin”, functiile de copiere si de comparatie. ADITIVA: nu atinge nimic din ce exista. | aplicata 30.11.2026 | la lansare |
 | A2 | `docs/magazine-si-roluri/migratii/2027-02-16-date-pe-magazin.sql` | `business_id` pe `notifications`, `invoices` si `email_automations` (toate pot ramane goale: gol = al contului); tabelul `stare_membru` (om, magazin: cand a vazut ultima oara comenzile noi; il citeste doar omul, scrie serverul); magazinul nou isi ia, odata cu abonamentul care il astepta, si facturile de abonament emise inaintea lui; functia de completare. ADITIVA, cu o singura strangere: din browser, pe `notifications` se mai poate scrie doar `is_read`. Se aplica INAINTEA codului. | aplicata 30.11.2026 (fara randurile `drop`) | la lansare |
 | A3 | `docs/magazine-si-roluri/migratii/2027-02-17-roluri-in-baza.sql` | Rolurile in baza: tabelele `roluri_magazin`, `membri_magazin`, `invitatii_magazin`, `jurnal_magazin` (nu se scriu din browser), functiile `privat.magazinele_membrului`, `magazinele_in_care_sunt_membru`, `magazinele_mele`, cele 5 roluri de sistem, 120 de reguli de acces pentru MEMBRI puse alaturi de cele ale proprietarului (care nu se ating), paza coloanelor din setari pentru scrierile membrilor, `stare_membru.notificari_vazute_la`, iar cele patru functii cu drepturi depline care isi verifica singure proprietarul primesc si membrii. ADITIVA. Bucata dintre marcajele „GENERAT” vine din cod (`npm run roluri-baza`). | aplicata 30.11.2026, intreaga (nu are nicio comanda de scoatere); amprentele din baza egale cu cele din cod | la lansare |
+
+| A4 | `docs/magazine-si-roluri/migratii/2027-02-18-echipa-in-interfata.sql` | Trei functii, chemate doar cu cheia de serviciu: acceptarea unei invitatii (verifica invitatia, face omul membru, o marcheaza folosita si scrie in jurnal, intr-o singura tranzactie), mutarea proprietatii (cei doi isi schimba locurile; notificarile, facturile, domeniile si urma e-mailurilor magazinului merg cu el) si aducerea la zi a coloanelor de plan de pe cont. ADITIVA: doar functii. | aplicata 30.11.2026 | la lansare |
 
 La lansare fisierul se muta in `migrations/`, iar schema de referinta se regenereaza in acelasi comit.
 
@@ -210,6 +241,13 @@ conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai
   apasa „Publică” in editor. Toate merg, iar niciuna nu raspunde „Magazin negasit” sau „Acces interzis” (asa arata un
   refuz al portii). Paginile se deschid toate din meniu, iar meniul e intreg. In jurnalul de erori nu apar erori noi
   de la `magazinulMeu`. `select count(*) from public.jurnal_magazin;` ramane zero (nimeni n-are echipa inca).
+- **Echipa in interfata (E8):** un comerciant deschide Setari si vede aceleasi sectiuni ca inainte, plus Membri,
+  Roluri, Jurnal si Proprietate; fiecare sectiune veche se deschide si se salveaza (corpul lor e acum intr-un invelis
+  care le blocheaza doar pentru cine n-are voie). Pe telefon, bara de jos e cea de pana acum (patru file si butonul
+  rotund). Panoul principal are lista de pornire si butonul de publicare ca inainte. Intrarea in cont cu parola, cu
+  cod si cu Google duce tot in panou (sau la pasii de deschidere, la un cont nou). Prima invitatie adevarata:
+  e-mailul ajunge, legatura deschide pagina invitatiei, iar dupa acceptare omul e in panoul magazinului, cu meniul
+  rolului lui; in Setari > Echipa > Jurnal apar invitatia trimisa si cea acceptata.
 
 ## D. Hotarari luate pe drum (de aratat proprietarului la final)
 
@@ -280,6 +318,21 @@ conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai
 | 30.11.2026 | **Orice om logat poate urca un fisier (cu limita de rata); in biblioteca unui magazin fisierul intra prin poarta**, cu `media.incarca` sau cu permisiunea de a edita produse, pagini, formulare, design ori setarile magazinului. | Un om care editeaza produse trebuie sa le poata pune poze. | Da. |
 | 30.11.2026 | **`comenzi.creeaza` nu e ceruta de nicio functie.** Panoul nu are adaugare de comenzi de mana; permisiunea ramane in matrice pentru cand va avea. | Gasit la revederea listei. | - |
 | 30.11.2026 | In baza DEMO, contul de admin (`...0001`, persoana de reper) are un rand de membru SUSPENDAT in magazinul lui Popa (`...0004`), ca Operator comenzi. E singurul cont cu o sesiune adevarata in browser, deci cu el s-au probat rolurile; rolul si starea s-au schimbat din baza. Tot din proba au ramas 4 randuri in jurnalul acelui magazin. | Nu se intra in contul nimanui si nu se fabrica sesiuni. Randul se scoate prin aplicatie in E8 („scoti omul”); stergerea directa cere confirmarea lui in conector. | - |
+| 30.11.2026 | **Regulile dintre oamenii unei echipe** (`lib/echipa/reguli.ts`): rolul de Administrator il da si il ia doar proprietarul (la invitare, la schimbarea rolului, la suspendare si la scoatere); nimeni nu da un rol cu drepturi pe care nu le are si nu schimba un om mai puternic decat el; nimeni nu-si schimba singur rolul ori starea (poate doar sa plece). | Planul (D12) spunea doar „administratorul nu atinge proprietarul”. Fara regula „nu poti da ce nu ai”, un om cu un rol propriu care are doar echipa si-ar fi facut singur un rol cu tot. | Da. |
+| 30.11.2026 | **Locurile din echipa**: se numara membrii (activi si suspendati) si invitatiile care asteapta; una expirata nu tine locul. Dupa trecerea pe un plan mai mic, oamenii in plus raman, dar nu se mai poate invita nimeni pana nu se elibereaza un loc. | Un om suspendat poate fi reactivat oricand, deci isi tine locul. Sa scoti singur oameni la schimbarea planului ar fi o fapta pe care n-a cerut-o nimeni. | Da. |
+| 30.11.2026 | **Invitatia**: 7 zile, un jeton de 256 de biti tinut in baza doar ca amprenta, o singura invitatie deschisa pe adresa intr-un magazin (a doua o retrage pe prima), retrimiterea da jeton NOU. Se accepta doar din contul cu adresa la care a plecat. Un magazin trimite cel mult 30 de invitatii pe ora. | Cine citeste tabelul nu poate accepta in locul altcuiva; legatura dintr-un e-mail vechi nu mai deschide nimic dupa retrimitere. Limita: platforma nu e un serviciu de trimis e-mailuri. | Da. |
+| 30.11.2026 | **Omul fara cont isi face contul chiar pe pagina invitatiei**, pe adresa la care a primit-o (n-o poate schimba), fara pasii de deschidere a unui magazin si fara plan. Nu primeste e-mailul de bun-venit al comerciantilor si nu e numarat ca inscriere in masurarea de marketing. | Jetonul din e-mail e chiar dovada ca adresa e a lui. Un om din echipa nu e un comerciant nou. | Da. |
+| 30.11.2026 | **Pagina invitatiei nu incarca niciun script strain** (nici masurare, nici pixeli) si nu-si trimite adresa mai departe (`referrer: no-referrer`). De aceea nu sta in grupul paginilor de intrare in cont. | Adresa ei poarta jetonul. | - |
+| 30.11.2026 | **Un om primit intr-o echipa are pasii de deschidere a unui magazin socotiti incheiati** (ii pune baza, la acceptare). Asa, intrarea in cont il duce in panou, iar e-mailurile „termina-ti magazinul” nu-i mai pleaca. Daca ramane fara niciun magazin (scos, suspendat, ori si-a sters singurul magazin), panoul ii arata un ecran al lui, cu „Deschide un magazin”. | Starea asta era o bucla intre panou si pasii de deschidere (se putea ajunge in ea si inainte, dupa stergerea unui magazin din Admin). | Da. |
+| 30.11.2026 | **Un om care e doar membru isi poate deschide PRIMUL magazin din „Adaugă un magazin”**, fara sa fie numit in `MAGAZINE_MULTIPLE`. | Pentru el nu e „inca un magazin”. Plata si crearea il lasau deja sa treaca; doar pagina si butonul il opreau. | Da. |
+| 30.11.2026 | **Mutarea proprietatii se face pe loc, catre un om ACTIV din echipa, fara acceptul lui.** Fostul proprietar ramane in echipa, ca Administrator. Abonamentul si cardul salvat raman ale magazinului: urmatoarea plata se ia de pe acelasi card, pana il schimba noul proprietar (i se spune in clar inainte). Notificarile, facturile abonamentului, domeniile si urma e-mailurilor automate ale magazinului trec pe noul proprietar; tichetele de suport raman ale omului care le-a scris. | Omul e deja in echipa, ales de proprietar. O acceptare ar fi cerut un tabel nou si o stare „in asteptare”. | Da (un pas de acceptare, daca il vrea). |
+| 30.11.2026 | **Mutarea proprietatii si stergerea magazinului cer numele magazinului scris de mana si parola contului** (un cont intrat doar cu Google nu are parola: la el raman numele scris si sesiunea confirmata), cel mult 5 incercari la un sfert de ora, si nu se pot face dintr-un cont preluat de suportul Edinio. | Sunt singurele doua fapte din panou care nu se mai pot intoarce. Stergerea contului cere deja parola. | Da. |
+| 30.11.2026 | **Stergerea unui magazin**: abonamentul de plata se anuleaza pe loc INAINTEA stergerii (unul impartit cu alt magazin nu se atinge), domeniul propriu se scoate din rutare daca nu-l mai foloseste alt magazin, apoi magazinul pleaca intr-o singura cerere, cu tot ce tine de el. „Nu stiu” (abonament necitit, serviciu de plati cazut) opreste stergerea. **Fisierele din depozite nu se sterg** (o poza poate fi folosita si de alt magazin al omului). **Un magazin cu peste 6.000 de produse si comenzi la un loc e refuzat din panou** si trimis la suport. | Cererile catre baza au o limita de 8 secunde; masurat, ~480 de produse si comenzi pleaca in 0,2 secunde. Varianta fara limita (o functie in baza, cu 120 de secunde) contine o comanda de stergere, iar conectorul bazei cere pentru ea confirmarea lui: de hotarat impreuna la E9. | Da. |
+| 30.11.2026 | **La invitare rolul se ALEGE** (lista nu vine cu un rol pus). | Primul din lista e Administrator: o invitatie trimisa din graba ar fi dat tot. Vazut in browser. | Da. |
+| 30.11.2026 | **Setarile se deschid oricui din echipa; sectiunile se aleg dupa rol**, iar una pe care omul o vede fara s-o poata schimba (managerul, la Livrare) se arata blocata, cu o nota. Cerinta de salvare a fiecarei sectiuni e chiar permisiunea ceruta de server (o proba le compara). „Email” (expeditorul si sabloanele) tine de integrari, „Notificări” de setarile magazinului: asa le cere serverul din E7. | - | Da. |
+| 30.11.2026 | **Pe telefon, un om din echipa are in bara de jos filele pe care le poate deschide** (locurile libere se umplu cu ce mai poate deschide, apoi cu Suport si Setari). Fara nimic de adaugat (agentul, operatorul), bara e dreapta, fara butonul rotund. Bara proprietarului e neschimbata. | Un buton rotund care nu deschide nimic ar fi un buton mort in mijlocul ecranului. | Da. |
+| 30.11.2026 | **Panoul principal**: lista de pornire, oferta de ajutor si butonul de publicare sunt ale proprietarului (publicarea: si ale cui are setarile magazinului sau designul). Cifrele de vanzari le vede cine vede comenzile; cutia cu rata de conversie, cine vede statisticile. „Promovează-ți magazinul”, „Scapă de Stoc”: proprietarul si cine administreaza integrarile. | Un om fara voie ar fi vazut cutii cu zero, care nu sunt adevarate. | Da. |
+| 30.11.2026 | **Fiecare fapta a echipei scrie in jurnal un rand cu detaliu** (cine, catre cine, din ce rol in ce rol), iar randul general al portii pentru aceeasi apasare nu se mai scrie. | Doua randuri despre acelasi lucru ar fi ingreunat cititul. | - |
 
 ## E. Masuratori (reperele de la pornire)
 
@@ -351,6 +404,13 @@ de membru in total), un rand `stare_membru` al lui, 4 randuri in `jurnal_magazin
 salvarea unui produs) si 2 randuri in `error_logs` (e-mailurile de schimbare de stare catre client, oprite dinadins:
 serverul local trimite catre o adresa moarta). Comanda #1024 si produsul „Bujie iridium” au aceleasi valori ca
 inainte, mai putin `updated_at` (un declansator il pune la clipa scrierii, deci nu se poate pune la loc).
+
+La 30.11.2026, dupa pasul 1 al E8: migratia A4 aplicata (trei functii). Ramase din proba in browser:
+- in „Proba Magazin Nou” (magazinul de proba al contului de admin, care se sterge la sfarsitul etapei): un rol propriu
+  „Casier”, o invitatie retrasa si 8 randuri de jurnal;
+- in „Magazin Proba Onboarding” (`c7c73888-...`, al unui cont care NU e persoana de reper): doua invitatii folosite
+  si 4 randuri de jurnal (contul de admin a intrat de doua ori in echipa lui, ca Operator comenzi, si a plecat).
+Niciun rand de membru in plus: 9, ca dupa E7. Contul de admin are rolul de platforma la loc.
 
 ### E.3 Proba de acces si reperul „proprietarul de ieri”
 
@@ -1083,3 +1143,60 @@ platilor din vitrina nu tin de panou. Nicio gaura gasita.
    aleg stiind ca urma asta ramane.
 8. Un script cu ghilimele si accente nu se trimite printr-un bloc de text al terminalului (a patra oara): se scrie cu
    unealta de fisiere si se ruleaza. Iar un script care tipareste diacritice pe Windows cere `PYTHONIOENCODING=utf-8`.
+
+### E8. Echipa in interfata (IN LUCRU)
+
+**Pasul 1, facut (30.11.2026):**
+
+1. **Baza (migratia A4).** Acceptarea unei invitatii si mutarea proprietatii sunt functii ale bazei: o singura
+   tranzactie, cu randul tinut blocat. Probate pe demo cu doua blocuri care se anuleaza singure
+   (`scripts/tests/proba-echipa.sql`): 39 + 7 rezultate, toate cele asteptate (jeton necunoscut, invitatie expirata,
+   retrasa, alta adresa, a doua apasare, alt cont cu acelasi jeton, proprietarul, omul deja in echipa; mutarea catre
+   un strain, un suspendat, el insusi; randurile care merg cu magazinul si cele care raman).
+2. **Serverul.** `lib/echipa/` (regulile dintre oameni, faptele, invitatia, datele echipei, textele jurnalului),
+   `lib/magazin/stergere.ts`, patru fisiere de actiuni (`echipa`, `invitatie`, `proprietate`, `cont-fara-magazin`).
+   Faptele primesc un context deja trecut prin poarta si se probeaza pe o baza in memorie.
+3. **Interfata.** Setari > Echipa (Membri, Roluri, Jurnal) si Setari > Magazin > Proprietate; pagina invitatiei
+   (`/invitatie/<jeton>`); ecranul omului fara niciun magazin; sectiunile din Setari, bara de jos, butonul „Adaugă” si
+   panoul principal dupa rol.
+4. **Intrarea in cont.** Omul cu o invitatie deschisa in browser se intoarce la ea dupa parola, dupa cod, dupa Google
+   si dupa inregistrarea obisnuita (un cookie de o ora, pus de stratul de intrare cand se deschide pagina invitatiei).
+
+**Probele (toate trec):** `reguli` (9), `fapte` (23, cu lista de atac din plan), `invitatie` (11), `in-aplicatie` (14),
+`cadru-dupa-rol` (5), `stergere` (12), plus probele vechi aduse la zi. Portile: `tsc` 0 erori; suita 13.406, fara
+nicio cadere; lint, `build:ci`, tipuri, `roluri-baza`, `permisiuni-functii` (859 de functii, rute si pagini).
+
+**In browser, pe demo, cu sesiunea adevarata:**
+
+- proprietar, in magazinul de proba: invitatie trimisa (e-mailul e oprit dinadins: apare avertismentul si „Retrimite”),
+  retrimisa, retrasa; locurile de pe plan (Basic: 1) inchid butonul de invitare; rol propriu creat (fapta bifata si-a
+  bifat vederea); un om pus in echipa din baza: rol schimbat, suspendat, reactivat, scos; jurnalul le arata pe toate,
+  cu detaliu si fara randuri dublate;
+- pagina invitatiei: omul invitat, logat (accepta dintr-o apasare); nelogat (formularul de cont si „Intră în cont”,
+  citite din raspunsul serverului); jeton necunoscut si jeton stricat; niciun script strain;
+- dupa acceptare: panoul magazinului, ca Operator comenzi (meniul lui, fara lista de pornire, fara butonul de
+  publicare, fara „Adaugă”); Setari cu doar „General” si „Securitate”; „Pleacă din echipă” il intoarce in magazinul lui;
+- pe telefon (320 si 390 px): bara dreapta a operatorului, patru file de 64 px, nicio depasire.
+
+**Gasite pe drum:**
+
+- ⚠⚠ **Starea „cont fara niciun magazin” era o bucla** (panou -> pasii de deschidere -> panou). Nu tinea doar de
+  echipa: orice cont cu magazinul sters ajungea in ea.
+- ⚠⚠ **Lista de roluri de la invitare venea cu „Administrator” ales.** Vazut in browser, nu in probe.
+- ⚠ Conectorul bazei cere confirmarea omului si pentru o functie care doar CONTINE o comanda de stergere. Migratia a
+  fost rescrisa fara niciuna (la mutarea proprietatii, randul de membru al noului proprietar devine randul fostului
+  proprietar), iar stergerea unui magazin o face codul, printr-o cerere obisnuita catre baza.
+- ⚠ `auth/callback/route.ts` are terminatii de rand amestecate. Un script care rescrie fisierul intreg face 22 de
+  randuri vechi sa para schimbate. Refacut pornind de la octetii vechi, cu doar cele 7 randuri noi.
+
+**Ce NU s-a putut proba aici:**
+
+- e-mailul de invitatie ajuns intr-o casuta adevarata (trimiterea e oprita pe masina de lucru);
+- mutarea proprietatii si stergerea unui magazin din browser, pana la capat: cer parola contului, pe care nu o
+  introduc. Sunt probate pe baza (functia) si pe baza in memorie (fapta), iar ecranele pana la confirmare, in browser;
+- anularea unui abonament adevarat la stergere (fara chei de plata locale): probata cu un serviciu de plati fals.
+
+**Urmeaza in E8:** butoanele din pagini ascunse dupa rol (114 componente cheama fapte pe care un rol care vede pagina
+nu le poate face: inventarul e `e8-butoane.cjs`, in dosarul de lucru al sesiunii); detaliul din jurnal pentru faptele
+sensibile si intrarea suportului Edinio intr-un cont; echipa in panoul de Admin; stergerea magazinului de proba de pe
+demo; stergerea unui cont care are magazine si echipa.

@@ -145,7 +145,7 @@ export function BundleForm({ businessId, eligibleProducts, categories, bundle, b
     const urls: string[] = [];
     let failed = 0;
     for (const file of selected) {
-      const result = await uploadImage(file, "products");
+      const result = await uploadImage(file, { magazin: businessId, bucket: "products" });
       if ("url" in result) urls.push(result.url);
       else failed++;
     }

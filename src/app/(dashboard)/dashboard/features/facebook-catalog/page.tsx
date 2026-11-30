@@ -55,12 +55,14 @@ export default async function FacebookCatalogPage() {
 
   return (
     <FacebookCatalogClient
+      businessId={biz.id}
       feedUrl={`${base}/facebook-catalog.xml`}
       hasCustomDomain={!!biz.custom_domain}
       productCount={count ?? 0}
       pixelConfigured={pixelConfigured}
       feeduri={(
         <FacebookFeeduriClient
+          businessId={biz.id}
           bazaFeed={`${base}/facebook-catalog.xml`}
           feeduriInitiale={feeduri}
           categorii={categoriiAplatizate}

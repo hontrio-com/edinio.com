@@ -263,14 +263,14 @@ const MESAJ_LUNG = "Descrierea poate avea cel mult 300 de caractere.";
 describe("salveazaSeoCategorie", () => {
   test("neautentificat: refuz, nimic scris", async () => {
     utilizator = null;
-    assert.deepEqual(await salveazaSeoCategorie(K_HALATE, "Text"), { error: "Neautorizat" });
+    assert.deepEqual(await salveazaSeoCategorie(BIZ1, K_HALATE, "Text"), { error: "Neautorizat" });
     assert.equal(scrieri.length, 0);
   });
 
   test("curata textul si scrie O SINGURA coloana, pe randul lui, filtrat pe magazin", async () => {
     const rlo = String.fromCharCode(0x202e);
     const nul = String.fromCharCode(0);
-    const r = await salveazaSeoCategorie(K_HALATE, `  <b>Halate</b> de baie${rlo}   pufoase \n${nul}`);
+    const r = await salveazaSeoCategorie(BIZ1, K_HALATE, `  <b>Halate</b> de baie${rlo}   pufoase \n${nul}`);
     assert.deepEqual(r, { success: true, descriere: "Halate de baie pufoase" });
     assert.equal(scrieri.length, 1);
     const { interogare, corp } = scrieri[0];
@@ -287,29 +287,29 @@ describe("salveazaSeoCategorie", () => {
   test("gol, doar spatii, doar etichete sau null: NULL in baza, adica textul automat", async () => {
     for (const gol of [null, "", "   ", "<p> </p>", String.fromCharCode(0x202e)]) {
       CATEGORII = [categorie(K_HALATE, BIZ1, "Halate", 1, "Text vechi")];
-      const r = await salveazaSeoCategorie(K_HALATE, gol);
+      const r = await salveazaSeoCategorie(BIZ1, K_HALATE, gol);
       assert.deepEqual(r, { success: true, descriere: null }, JSON.stringify(gol));
       assert.equal(rand(K_HALATE).seo_description, null, JSON.stringify(gol));
     }
   });
 
   test("⚠ peste 300 DUPA curatare: refuz cu mesaj; 300 trece; spatiile in plus nu se numara", async () => {
-    assert.deepEqual(await salveazaSeoCategorie(K_HALATE, "a".repeat(301)), { error: MESAJ_LUNG });
+    assert.deepEqual(await salveazaSeoCategorie(BIZ1, K_HALATE, "a".repeat(301)), { error: MESAJ_LUNG });
     assert.equal(scrieri.length, 0, "textul refuzat a plecat totusi spre baza");
-    assert.deepEqual(await salveazaSeoCategorie(K_HALATE, "a".repeat(300)), { success: true, descriere: "a".repeat(300) });
+    assert.deepEqual(await salveazaSeoCategorie(BIZ1, K_HALATE, "a".repeat(300)), { success: true, descriere: "a".repeat(300) });
     // 600 de caractere brute, 299 dupa curatare: trece, fiindca se numara ce se publica.
     const rar = Array.from({ length: 150 }, () => "b").join("   ");
-    const r = await salveazaSeoCategorie(K_HALATE, rar);
+    const r = await salveazaSeoCategorie(BIZ1, K_HALATE, rar);
     assert.deepEqual(r, { success: true, descriere: Array.from({ length: 150 }, () => "b").join(" ") });
   });
 
   test("text urias: refuz inainte de orice curatare", async () => {
-    assert.deepEqual(await salveazaSeoCategorie(K_HALATE, " ".repeat(10_001)), { error: MESAJ_LUNG });
+    assert.deepEqual(await salveazaSeoCategorie(BIZ1, K_HALATE, " ".repeat(10_001)), { error: MESAJ_LUNG });
     assert.equal(scrieri.length, 0);
   });
 
   test("⚠ categoria altui magazin: nimic atins, iar raspunsul spune ca nu exista", async () => {
-    const r = await salveazaSeoCategorie(K_STRAINA, "Textul meu");
+    const r = await salveazaSeoCategorie(BIZ1, K_STRAINA, "Textul meu");
     assert.deepEqual(r, { error: "Categoria nu există." });
     assert.equal(rand(K_STRAINA).seo_description, "Textul altui magazin");
     // Scrierea a plecat CU filtrul pe magazin: fara el, randul strain ar fi fost rescris.
@@ -318,10 +318,10 @@ describe("salveazaSeoCategorie", () => {
 
   test("date de alt tip (o cerere mestesugita): refuz, nimic scris", async () => {
     for (const d of [42, {}, ["x"], undefined, true]) {
-      assert.deepEqual(await salveazaSeoCategorie(K_HALATE, d as never), { error: "Date invalide." }, String(d));
+      assert.deepEqual(await salveazaSeoCategorie(BIZ1, K_HALATE, d as never), { error: "Date invalide." }, String(d));
     }
-    assert.deepEqual(await salveazaSeoCategorie(5 as never, "x"), { error: "Date invalide." });
-    assert.deepEqual(await salveazaSeoCategorie("", "x"), { error: "Date invalide." });
+    assert.deepEqual(await salveazaSeoCategorie(BIZ1, 5 as never, "x"), { error: "Date invalide." });
+    assert.deepEqual(await salveazaSeoCategorie(BIZ1, "", "x"), { error: "Date invalide." });
     assert.equal(scrieri.length, 0);
     assert.equal(rand(K_HALATE).seo_description, "Text vechi");
   });
@@ -329,16 +329,48 @@ describe("salveazaSeoCategorie", () => {
   test("⚠ coloana inca lipsa (inaintea migratiei): eroare clara, iar restul ecranului merge", async (t) => {
     faraColoana = true;
     t.mock.method(console, "error", () => {});
-    assert.deepEqual(await salveazaSeoCategorie(K_HALATE, "Text nou"), { error: "Descrierea nu s-a putut salva." });
+    assert.deepEqual(await salveazaSeoCategorie(BIZ1, K_HALATE, "Text nou"), { error: "Descrierea nu s-a putut salva." });
     // Ascunderea, redenumirea si imaginea trimit doar cheile lor, deci nu depind de coloana.
-    assert.deepEqual(await updateCategory(K_HALATE, { is_active: false }), { success: true, produseMutate: 0 });
+    assert.deepEqual(await updateCategory(BIZ1, K_HALATE, { is_active: false }), { success: true, produseMutate: 0 });
     assert.equal(rand(K_HALATE).is_active, false);
+  });
+});
+
+describe("magazinul vine de la pagina si trece prin poarta (etapa E5)", () => {
+  /*
+   * Pana la E5 actiunile isi aflau singure magazinul, din cookie: cu doua file deschise pe doua magazine, fapta
+   * ajungea in magazinul ales ULTIMA oara, nu in cel pe care il arata pagina. Acum pagina il numeste, iar actiunea il
+   * primeste numai daca e al omului logat.
+   */
+  test("⚠ magazinul altcuiva: refuz, nimic scris", async () => {
+    assert.deepEqual(await salveazaSeoCategorie(BIZ2, K_STRAINA, "Text"), { error: "Magazin negasit" });
+    assert.deepEqual(await updateCategory(BIZ2, K_STRAINA, { is_active: false }), { error: "Magazin negasit" });
+    assert.equal(scrieri.length, 0);
+    assert.equal(rand(K_STRAINA).seo_description, "Textul altui magazin");
+    assert.equal(rand(K_STRAINA).is_active, true);
+  });
+
+  test("⚠ un identificator care nu e al niciunui magazin, gol sau mestesugit: refuz", async () => {
+    for (const rau of ["", "nu-e-un-magazin", "00000000-0000-4000-8000-000000000000", `${BIZ1},user_id.neq.x`]) {
+      assert.deepEqual(await salveazaSeoCategorie(rau, K_HALATE, "Text"), { error: "Magazin negasit" }, rau);
+    }
+    assert.equal(scrieri.length, 0);
+  });
+
+  test("⚠ categoria magazinului meu, ceruta cu magazinul MEU, se scrie; ceruta cu magazinul altcuiva, nu", async () => {
+    assert.deepEqual(await salveazaSeoCategorie(BIZ1, K_HALATE, "Text nou"), { success: true, descriere: "Text nou" });
+    scrieri = [];
+    /* U2 trimite magazinul LUI si categoria lui U1: poarta trece, filtrul pe magazin nu gaseste randul. */
+    utilizator = { id: U2 };
+    const r = await salveazaSeoCategorie(BIZ2, K_HALATE, "Ocolire");
+    assert.ok("error" in r, JSON.stringify(r));
+    assert.equal(rand(K_HALATE).seo_description, "Text nou");
   });
 });
 
 describe("updateCategory: lista alba", () => {
   test("⚠ o cerere cu chei in plus scrie DOAR cheile panoului", async () => {
-    const r = await updateCategory(K_HALATE, {
+    const r = await updateCategory(BIZ1, K_HALATE, {
       is_active: false, parent_id: K_PROSOAPE, business_id: BIZ2, seo_description: "ocolire",
       updated_at: "1999-01-01T00:00:00Z", name: undefined,
     } as never);
@@ -353,7 +385,7 @@ describe("updateCategory: lista alba", () => {
   });
 
   test("cheile panoului trec neschimbate", async () => {
-    assert.deepEqual(await updateCategory(K_PROSOAPE, { image_url: null, sort_order: 3, is_active: true }), { success: true, produseMutate: 0 });
+    assert.deepEqual(await updateCategory(BIZ1, K_PROSOAPE, { image_url: null, sort_order: 3, is_active: true }), { success: true, produseMutate: 0 });
     const { corp } = scrieri[0];
     assert.deepEqual(Object.keys(corp).sort(), ["image_url", "is_active", "sort_order", "updated_at"]);
     assert.equal(corp.image_url, null);
@@ -365,14 +397,14 @@ describe("updateCategory: lista alba", () => {
 describe("descriereAutomataCategorie", () => {
   test("neautentificat, sau categoria altui magazin: null", async () => {
     utilizator = null;
-    assert.equal(await descriereAutomataCategorie(K_HALATE), null);
+    assert.equal(await descriereAutomataCategorie(BIZ1, K_HALATE), null);
     utilizator = { id: U1 };
-    assert.equal(await descriereAutomataCategorie(K_STRAINA), null);
-    assert.equal(await descriereAutomataCategorie("" as string), null);
+    assert.equal(await descriereAutomataCategorie(BIZ1, K_STRAINA), null);
+    assert.equal(await descriereAutomataCategorie(BIZ1, "" as string), null);
   });
 
   test("categoria lui: textul AUTOMAT (nu cel salvat), adresa de pe domeniul lui", async () => {
-    const d = await descriereAutomataCategorie(K_HALATE);
+    const d = await descriereAutomataCategorie(BIZ1, K_HALATE);
     assert.ok(d && d.text, JSON.stringify(d));
     assert.equal(d.text, "Halate la Magazin Unu, de la 10 lei. Printre produse: Produs A și Produs B.");
     assert.notEqual(d.text, "Text vechi");
@@ -384,11 +416,12 @@ describe("descriereAutomataCategorie", () => {
 
   test("magazinul fara domeniu si fara pagina de catalog: adresa `?cat=` de pe platforma", async () => {
     utilizator = { id: U2 };
-    const d = await descriereAutomataCategorie(K_STRAINA);
+    const d = await descriereAutomataCategorie(BIZ2, K_STRAINA);
     assert.ok(d, "null pentru propria categorie");
     assert.equal(d.adresa, "https://www.edinio.com/magazin-doi?cat=Rochii");
     assert.equal(d.areDomeniu, false);
     assert.equal(d.text, "Rochii la Magazin Doi, de la 10 lei. Printre produse: Produs A și Produs B.");
-    assert.equal(await descriereAutomataCategorie(K_HALATE), null, "U2 a vazut categoria lui U1");
+    assert.equal(await descriereAutomataCategorie(BIZ2, K_HALATE), null, "U2 a vazut categoria lui U1");
+    assert.equal(await descriereAutomataCategorie(BIZ1, K_HALATE), null, "U2 a cerut magazinul lui U1 si a primit ceva");
   });
 });

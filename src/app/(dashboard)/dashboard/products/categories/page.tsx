@@ -35,6 +35,7 @@ export default async function CategoriesPage() {
 
   return (
     <CategoriesClient
+      businessId={business.id}
       initialCategories={categories}
       descrieriInitiale={descrieri.descrieri}
       descrieriCitite={descrieri.citite}

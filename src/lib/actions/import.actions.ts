@@ -25,16 +25,16 @@ import {
   type StagedProduct,
   type ValidationSummary,
 } from "@/lib/import/types";
-import { magazinulCurent } from "@/lib/acces/magazin-curent";
 import { planulMagazinului } from "@/lib/abonament/magazin";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const SAMPLE_SIZE = 5;
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
-async function getOwnedBusinessId(supabase: ServerClient, userId: string): Promise<string | null> {
-  const { data } = await magazinulCurent(supabase, userId);
+async function getOwnedBusinessId(magazinCerut: string, supabase: ServerClient, userId: string): Promise<string | null> {
+  const { data } = await magazinulMeuSauNimic(supabase, userId, magazinCerut);
   return data?.id ?? null;
 }
 
@@ -46,13 +46,13 @@ async function fetchRawCsv(fileUrl: string): Promise<string> {
 
 /** Step 1: parse an uploaded CSV, detect the format, return a preview + job id. */
 export async function createImportJob(
-  formData: FormData,
+  magazinCerut: string, formData: FormData,
 ): Promise<{ importId: string; preview: ImportPreview } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getOwnedBusinessId(supabase, user.id);
+  const businessId = await getOwnedBusinessId(magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   const file = formData.get("file");
@@ -141,7 +141,7 @@ export async function createImportJob(
 
 /** Step 2 (review): re-map with the chosen mapping/options, return sample + validation. */
 export async function previewMapping(
-  importId: string,
+  magazinCerut: string, importId: string,
   mapping: ColumnMapping,
   options: ImportOptions,
 ): Promise<{ sample: StagedProduct[]; summary: ValidationSummary } | { error: string }> {
@@ -149,7 +149,7 @@ export async function previewMapping(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getOwnedBusinessId(supabase, user.id);
+  const businessId = await getOwnedBusinessId(magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   const admin = createAdminClient();
@@ -194,7 +194,7 @@ export async function previewMapping(
 
 /** Step 3: stage all rows with the confirmed mapping/options and start importing. */
 export async function startImport(
-  importId: string,
+  magazinCerut: string, importId: string,
   mapping: ColumnMapping,
   options: ImportOptions,
 ): Promise<{ ok: true } | { error: string }> {
@@ -202,7 +202,7 @@ export async function startImport(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getOwnedBusinessId(supabase, user.id);
+  const businessId = await getOwnedBusinessId(magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   const admin = createAdminClient();
@@ -253,13 +253,13 @@ export async function startImport(
 
 /** Step 4: advance the import by one chunk (called in a loop by the client). */
 export async function processImportChunk(
-  importId: string,
+  magazinCerut: string, importId: string,
 ): Promise<{ status: ImportStatus; totals: ImportTotals; done: boolean } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getOwnedBusinessId(supabase, user.id);
+  const businessId = await getOwnedBusinessId(magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   const admin = createAdminClient();
@@ -301,12 +301,12 @@ export async function getImportStatus(
   };
 }
 
-export async function cancelImport(importId: string): Promise<{ ok: true } | { error: string }> {
+export async function cancelImport(magazinCerut: string, importId: string): Promise<{ ok: true } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getOwnedBusinessId(supabase, user.id);
+  const businessId = await getOwnedBusinessId(magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   const admin = createAdminClient();

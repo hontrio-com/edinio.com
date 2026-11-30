@@ -159,7 +159,8 @@ export function ProductsClient({ products, businessId, filtre, totalFiltrate, ca
   async function handleExport() {
     setExporting(true);
     try {
-      const res = await fetch("/api/products/export");
+      /* Magazinul paginii, nu cel din cookie: exportul e al catalogului pe care il arata fila asta. */
+      const res = await fetch(`/api/products/export?magazin=${encodeURIComponent(businessId)}`);
       if (!res.ok) throw new Error();
       const blob = await res.blob();
       const cd = res.headers.get("Content-Disposition") ?? "";

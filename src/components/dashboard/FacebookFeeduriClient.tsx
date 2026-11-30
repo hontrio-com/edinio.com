@@ -29,11 +29,14 @@ export interface CategorieAleasa {
  * aici, am impinge comerciantul catre munca in plus si catre cataloage duplicate.
  */
 export function FacebookFeeduriClient({
+  businessId,
   bazaFeed,
   feeduriInitiale,
   categorii,
   totalProduse,
 }: {
+  /** Magazinul paginii, trimis la fiecare fapta. */
+  businessId: string;
   /** `https://magazin.ro/facebook-catalog.xml`, fara parametri. */
   bazaFeed: string;
   feeduriInitiale: RegulaFeed[];
@@ -73,7 +76,7 @@ export function FacebookFeeduriClient({
     startSalvare(async () => {
       let r: Awaited<ReturnType<typeof salveazaFeeduriFacebook>>;
       try {
-        r = await salveazaFeeduriFacebook(feeduri);
+        r = await salveazaFeeduriFacebook(businessId, feeduri);
       } catch {
         /* ⚠ Cheile feedurilor vin inapoi DE LA SERVER (`setFeeduri(r.feeduri)`), deci la o cadere
            lista de pe ecran ramane cea dinainte. Nu cerem reincarcare: ar sterge ce a scris omul. */
@@ -92,7 +95,7 @@ export function FacebookFeeduriClient({
   }
 
   async function numara(i: number) {
-    const r = await numaraProduseFeed(feeduri[i]);
+    const r = await numaraProduseFeed(businessId, feeduri[i]);
     if ("error" in r) { toast.error(r.error); return; }
     setNumarate((v) => ({ ...v, [String(i)]: r.total }));
     if (r.total === 0) {
@@ -211,6 +214,7 @@ export function FacebookFeeduriClient({
 
                   {selector === `${i}:produse` && (
                     <SelectorProduseFeed
+                      businessId={businessId}
                       titlu="Produse incluse"
                       descriere="Se ADUNĂ cu ce vine din categorii. Fără categorii și fără produse, feedul trimite tot catalogul."
                       alese={f.produse ?? []}
@@ -220,6 +224,7 @@ export function FacebookFeeduriClient({
                   )}
                   {selector === `${i}:excluse` && (
                     <SelectorProduseFeed
+                      businessId={businessId}
                       titlu="Produse excluse"
                       descriere="Excluderea bate tot: e singurul mod de a scoate un produs din reclame fără să-l dezactivezi în magazin."
                       alese={f.excluse ?? []}

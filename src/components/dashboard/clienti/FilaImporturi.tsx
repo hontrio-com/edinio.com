@@ -47,7 +47,7 @@ export async function FilaImporturi({ businessId }: { businessId: string }) {
             Ce fișier s-a încărcat, când, și câți clienți au intrat din el.
           </p>
         </div>
-        <ButonImport />
+        <ButonImport businessId={businessId} />
       </div>
 
       {importuri.length === 0 ? (

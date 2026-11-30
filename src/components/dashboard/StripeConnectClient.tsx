@@ -66,7 +66,11 @@ export function StripeConnectClient({ config, businessId }: { config: StripeConf
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/stripe/connect/disconnect", { method: "POST" });
+      const res = await fetch("/api/stripe/connect/disconnect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ businessId }),
+      });
       if (res.ok) {
         window.location.reload();
       } else {

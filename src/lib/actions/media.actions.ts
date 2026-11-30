@@ -7,7 +7,7 @@ import { logError } from "@/lib/error-logger";
 import { collectMediaUrls, parseMediaUrl, inferMediaType, inferFolder } from "@/lib/media/scan";
 import { fetchAllRowsStrict } from "@/lib/supabase/fetch-all";
 import type { Database } from "@/types/database.types";
-import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 export type MediaRow = Database["public"]["Tables"]["media_library"]["Row"];
 
@@ -24,11 +24,11 @@ type BizCtx =
   | { ok: true; supabase: SupabaseServerClient; userId: string; businessId: string };
 
 /** Resolve the caller's most recent business id (same pattern as the editor page). */
-async function resolveBusiness(): Promise<BizCtx> {
+async function resolveBusiness(magazinCerut: string): Promise<BizCtx> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Nu esti autentificat." };
-  const { data: biz } = await magazinulCurent(supabase, user.id);
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, magazinCerut);
   if (!biz) return { ok: false, error: "Magazin negasit." };
   return { ok: true, supabase, userId: user.id, businessId: biz.id };
 }
@@ -73,9 +73,9 @@ export interface RegisterMediaInput {
  * (business_id, r2_key) is ignored so existing rows (and their SEO metadata) are
  * never clobbered. Best-effort — never throws into the upload path.
  */
-export async function registerMedia(input: RegisterMediaInput): Promise<{ ok: boolean }> {
+export async function registerMedia(magazinCerut: string, input: RegisterMediaInput): Promise<{ ok: boolean }> {
   try {
-    const ctx = await resolveBusiness();
+    const ctx = await resolveBusiness(magazinCerut);
     if (!ctx.ok) return { ok: false };
     const parsed = parseMediaUrl(input.url);
     if (!parsed) return { ok: false };
@@ -116,8 +116,8 @@ export async function registerMedia(input: RegisterMediaInput): Promise<{ ok: bo
 // happens only on the Media Library page (getMediaPageData) and the manual
 // "Re-scaneaza" button — not on every picker open. New uploads register themselves
 // via registerMedia, so the picker still shows them immediately.
-export async function listMedia(): Promise<{ rows: MediaRow[] } | { error: string }> {
-  const ctx = await resolveBusiness();
+export async function listMedia(magazinCerut: string): Promise<{ rows: MediaRow[] } | { error: string }> {
+  const ctx = await resolveBusiness(magazinCerut);
   if (!ctx.ok) return { error: ctx.error };
 
   // .limit(5000) singur NU functioneaza: PostgREST taie orice raspuns la 1000
@@ -145,10 +145,10 @@ export async function listMedia(): Promise<{ rows: MediaRow[] } | { error: strin
 /* ─── Update metadata (SEO) ──────────────────────────────────────────────────── */
 
 export async function updateMediaMeta(
-  id: string,
+  magazinCerut: string, id: string,
   meta: { alt_text?: string; title?: string; caption?: string; description?: string; tags?: string[] },
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await resolveBusiness();
+  const ctx = await resolveBusiness(magazinCerut);
   if (!ctx.ok) return { error: ctx.error };
 
   const { error } = await ctx.supabase
@@ -173,8 +173,8 @@ export async function updateMediaMeta(
 
 /* ─── Delete (the single R2 deletion authority) ──────────────────────────────── */
 
-export async function deleteMedia(ids: string[]): Promise<{ success: true; deleted: number } | { error: string }> {
-  const ctx = await resolveBusiness();
+export async function deleteMedia(magazinCerut: string, ids: string[]): Promise<{ success: true; deleted: number } | { error: string }> {
+  const ctx = await resolveBusiness(magazinCerut);
   if (!ctx.ok) return { error: ctx.error };
   if (ids.length === 0) return { success: true, deleted: 0 };
 
@@ -318,8 +318,8 @@ function buildBackfillRows(all: Set<string>, knownKeys: Set<string>, businessId:
 
 /* ─── Usage (on-demand; powers the delete warning + "used in" badge) ──────────── */
 
-export async function getMediaUsage(): Promise<{ usage: UsageMap } | { error: string }> {
-  const ctx = await resolveBusiness();
+export async function getMediaUsage(magazinCerut: string): Promise<{ usage: UsageMap } | { error: string }> {
+  const ctx = await resolveBusiness(magazinCerut);
   if (!ctx.ok) return { error: ctx.error };
   const catalog = await fetchCatalog(ctx.supabase, ctx.businessId);
   return { usage: computeUsage(catalog) };
@@ -333,8 +333,8 @@ export async function getMediaUsage(): Promise<{ usage: UsageMap } | { error: st
  * that same scan — instead of the page firing listMedia + getMediaUsage separately
  * (which doubled the auth lookup and scanned the whole catalog twice).
  */
-export async function getMediaPageData(): Promise<{ rows: MediaRow[]; usage: UsageMap } | { error: string }> {
-  const ctx = await resolveBusiness();
+export async function getMediaPageData(magazinCerut: string): Promise<{ rows: MediaRow[]; usage: UsageMap } | { error: string }> {
+  const ctx = await resolveBusiness(magazinCerut);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase, businessId, userId } = ctx;
 
@@ -379,8 +379,8 @@ export async function getMediaPageData(): Promise<{ rows: MediaRow[]; usage: Usa
 
 /* ─── Backfill (idempotent scan + upsert of existing media; manual "Re-scaneaza") ─ */
 
-export async function backfillMediaLibrary(): Promise<{ success: true; added: number } | { error: string }> {
-  const ctx = await resolveBusiness();
+export async function backfillMediaLibrary(magazinCerut: string): Promise<{ success: true; added: number } | { error: string }> {
+  const ctx = await resolveBusiness(magazinCerut);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase, businessId, userId } = ctx;
 

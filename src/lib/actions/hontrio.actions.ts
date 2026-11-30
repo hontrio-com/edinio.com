@@ -20,29 +20,32 @@ import { logError } from "@/lib/error-logger";
 import { adreseleDeIntoarcere, hontrioConfigurat } from "@/lib/hontrio/config";
 import { COOKIE_CERERE, adresaCuCod, adresaCuEroare, cerereaDinCookie } from "@/lib/hontrio/cerere";
 import { creeazaCod, revocaConexiunileMagazinului } from "@/lib/hontrio/conexiuni";
-import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 const CALE = "/dashboard/features/hontrio";
 
 /**
- * Omul logat si magazinul lui.
+ * Omul logat si magazinul numit de pagina, daca e al lui.
+ *
+ * ⚠ Din etapa E5 a lucrarii „magazine si roluri” magazinul NU se mai ia din cookie: cu doua file deschise pe doua
+ * magazine, actiunea ar fi lucrat in magazinul ales ultima oara, nu in cel pe care il arata pagina.
  *
  * ⚠ SE VERIFICA LA FIECARE ACTIUNE, nu o data la incarcarea paginii: actiunile de server se cheama
  * direct, dintr-un manifest global, deci o poarta pusa numai in pagina n-ar fi pe drumul lor.
  */
-async function magazinulMeu(): Promise<{ userId: string; businessId: string } | { error: string }> {
+async function magazinulMeu(magazinCerut: string): Promise<{ userId: string; businessId: string } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data, error } = await magazinulCurent(supabase, user.id);
+  const { data, error } = await magazinulMeuSauNimic(supabase, user.id, magazinCerut);
   /* ⚠ O citire cazuta nu e „n-ai magazin": mesajele trebuie sa fie diferite. */
   if (error) return { error: "Nu am putut verifica magazinul. Încearcă din nou." };
   if (!data) return { error: "Nu ai un magazin Edinio pe care să-l conectezi." };
   return { userId: user.id, businessId: data.id };
 }
 
-export async function aprobaHontrio(): Promise<{ catre: string } | { error: string }> {
-  const m = await magazinulMeu();
+export async function aprobaHontrio(magazinCerut: string): Promise<{ catre: string } | { error: string }> {
+  const m = await magazinulMeu(magazinCerut);
   if ("error" in m) return m;
 
   const jar = await cookies();
@@ -81,10 +84,10 @@ export async function refuzaHontrio(): Promise<{ catre: string }> {
  *
  * ⚠ Magazinul vine de la browser, deci se verifica: trebuie sa fie chiar al omului logat.
  */
-export async function deconecteazaHontrio(businessId: string): Promise<{ ok: true } | { error: string }> {
-  const m = await magazinulMeu();
+export async function deconecteazaHontrio(magazinCerut: string): Promise<{ ok: true } | { error: string }> {
+  const m = await magazinulMeu(magazinCerut);
   if ("error" in m) return m;
-  if (m.businessId !== businessId) return { error: "Magazin negăsit" };
+  const businessId = m.businessId;
   try {
     await revocaConexiunileMagazinului(createAdminClient(), businessId, "comerciant");
   } catch (e) {

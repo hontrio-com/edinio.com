@@ -16,7 +16,6 @@ import type { DesignContext } from "@/lib/storefront/design/types";
 import { temaDupaCheie } from "@/lib/teme/teme";
 import { citesteLoculPentruDemo, motivulLimitei } from "@/lib/teme/limita-demo";
 import { aplicaTema } from "@/lib/actions/store-design.actions";
-import { magazinulCurent } from "@/lib/acces/magazin-curent";
 import { abonamentulMagazinului, abonamentulSeCitesteDePeCont } from "@/lib/abonament/magazin";
 import { abonamentulPentruMagazinNou } from "@/lib/abonament/magazin-nou";
 import { eAbonamentPlatitActiv } from "@/lib/abonament/forma";
@@ -481,16 +480,6 @@ export async function updateBusiness(
   revalidatePath("/dashboard/features");
   revalidatePath(`/[slug]`, "page");
   return { success: true };
-}
-
-export async function getUserBusiness() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
-
-  const { data } = await magazinulCurent(supabase, user.id, "*");
-
-  return data ?? null;
 }
 
 export async function checkSlugAvailability(slug: string): Promise<boolean> {

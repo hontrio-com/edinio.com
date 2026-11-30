@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Upload, X, Loader2 } from "lucide-react";
+import { useMagazinCurent } from "@/components/dashboard/MagazinCurent";
 
 const inputCls =
   "w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50";
@@ -23,10 +24,11 @@ export function SeoImageField({
   hint?: string;
 }) {
   const [busy, setBusy] = useState(false);
+  const magazin = useMagazinCurent();
   async function onFile(file: File) {
     setBusy(true);
     const { uploadImage } = await import("@/lib/upload");
-    const res = await uploadImage(file, "covers", folder);
+    const res = await uploadImage(file, { magazin, bucket: "covers", folder });
     setBusy(false);
     if ("url" in res) onChange(res.url);
   }

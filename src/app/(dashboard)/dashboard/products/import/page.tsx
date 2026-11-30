@@ -78,6 +78,7 @@ async function ContinutImport({ businessId }: { businessId: string }) {
 
   return (
     <ImportEntry
+      businessId={businessId}
       plan={plan}
       productLimit={getProductLimit(plan)}
       productCount={count ?? 0}

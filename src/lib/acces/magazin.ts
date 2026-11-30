@@ -79,3 +79,57 @@ export function magazinulMeuSauNimic<const C extends string = "id">(
     .eq("user_id", contId)
     .maybeSingle();
 }
+
+/** Raspunsul la „pentru ce magazin e cererea asta?” (vezi `magazinulNumit`). */
+export type MagazinNumit<C extends string> =
+  | { fel: "gasit"; magazin: RandMagazin<C> }
+  /** Magazinul numit nu e al contului, sau nu exista. */
+  | { fel: "strain" }
+  /** Cererea n-a numit magazinul, iar contul are mai multe: nu se ghiceste. */
+  | { fel: "nenumit" }
+  /** Cererea n-a numit magazinul, iar contul n-are niciunul. */
+  | { fel: "fara-magazin" }
+  /** Baza n-a raspuns: „nu stiu”, nu „nu ai voie”. */
+  | { fel: "eroare" };
+
+const ARATA_A_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Magazinul NUMIT de o cerere (ruta de API), verificat prin poarta. Pentru rutele care pana la etapa E5 isi luau
+ * magazinul din cookie.
+ *
+ * ⚠ DE CE NU DIN COOKIE. Cookie-ul spune ce magazin a ales omul ULTIMA oara in browserul lui, nu ce arata fila din
+ * care a pornit cererea. Cu doua file deschise pe doua magazine, „descarca produsele” ori „plateste factura” ar fi
+ * lucrat pe celalalt magazin, fara nicio eroare. Pagina stie ce magazin arata si il trimite.
+ *
+ * `numit` vine din corpul cererii sau din adresa, deci poate fi orice. Fara nume, raspunsul nu se ghiceste: un cont cu
+ * UN singur magazin lucreaza in el (asa merg mai departe si filele deschise inainte de o urcare, care inca nu trimit
+ * magazinul), iar unul cu mai multe primeste `nenumit`.
+ */
+export async function magazinulNumit<const C extends string = "id">(
+  db: ClientBaza,
+  contId: string,
+  numit: unknown,
+  coloane?: C,
+): Promise<MagazinNumit<C>> {
+  if (typeof numit === "string" && numit !== "") {
+    /* Un text care nu arata a identificator nu ajunge la baza: ar fi raspuns cu o eroare de tip, nu cu „nu e al tau”. */
+    if (!ARATA_A_ID.test(numit)) return { fel: "strain" };
+    const { data, error } = await magazinulMeuSauNimic(db, contId, numit, coloane);
+    if (error) return { fel: "eroare" };
+    return data ? { fel: "gasit", magazin: data } : { fel: "strain" };
+  }
+  if (numit !== undefined && numit !== null && numit !== "") return { fel: "strain" };
+
+  /* Doua randuri ajung ca sa stii daca e unul singur. */
+  const { data, error } = await db
+    .from("businesses")
+    .select((coloane ?? "id") as C)
+    .eq("user_id", contId)
+    .order("created_at", { ascending: false })
+    .limit(2);
+  if (error || !data) return { fel: "eroare" };
+  if (data.length === 0) return { fel: "fara-magazin" };
+  if (data.length > 1) return { fel: "nenumit" };
+  return { fel: "gasit", magazin: data[0] as RandMagazin<C> };
+}

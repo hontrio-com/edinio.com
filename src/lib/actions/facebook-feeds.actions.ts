@@ -11,7 +11,7 @@ import type { StoreCategoryNode } from "@/lib/storefront/store-content.types";
 import type { Json } from "@/types/database.types";
 import { FARA_PRODUSE_DEMO } from "@/lib/teme/produse-demo";
 import { escapeLike } from "@/lib/orders/pagination";
-import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /**
  * Feedurile Meta segmentate, salvate din panou — si intrebarea pe care si-o pune panoul despre
@@ -27,11 +27,11 @@ const MAX_FEEDURI = 25;
 /** Cate produse alese manual incap intr-un feed. */
 const MAX_PRODUSE = 5000;
 
-async function magazinulMeu(): Promise<{ id: string } | null> {
+async function magazinulMeu(magazinCerut: string): Promise<{ id: string } | null> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
-  const { data } = await magazinulCurent(supabase, user.id);
+  const { data } = await magazinulMeuSauNimic(supabase, user.id, magazinCerut);
   return data ?? null;
 }
 
@@ -73,9 +73,9 @@ function curata(brut: unknown, cheiLuate: string[]): RegulaFeed | null {
 }
 
 export async function salveazaFeeduriFacebook(
-  feeduri: unknown[],
+  magazinCerut: string, feeduri: unknown[],
 ): Promise<{ success: true; feeduri: RegulaFeed[] } | { error: string }> {
-  const biz = await magazinulMeu();
+  const biz = await magazinulMeu(magazinCerut);
   if (!biz) return { error: "Neautorizat" };
 
   if (!Array.isArray(feeduri)) return { error: "Date invalide" };
@@ -117,9 +117,9 @@ export async function salveazaFeeduriFacebook(
  * integrarea asta il produce cel mai usor.
  */
 export async function numaraProduseFeed(
-  regula: unknown,
+  magazinCerut: string, regula: unknown,
 ): Promise<{ total: number } | { error: string }> {
-  const biz = await magazinulMeu();
+  const biz = await magazinulMeu(magazinCerut);
   if (!biz) return { error: "Neautorizat" };
 
   const r = curata(regula, []);
@@ -163,10 +163,10 @@ export interface ProdusPentruAles {
  * nefolosit exact la magazinele care au nevoie de selectie.
  */
 export async function cautaProduseFeed(
-  q: string,
+  magazinCerut: string, q: string,
   idAlese: string[] = [],
 ): Promise<{ produse: ProdusPentruAles[]; total: number } | { error: string }> {
-  const biz = await magazinulMeu();
+  const biz = await magazinulMeu(magazinCerut);
   if (!biz) return { error: "Neautorizat" };
 
   const admin = createAdminClient();
@@ -245,7 +245,7 @@ const MAX_LASATE_AFARA = 20;
  * ⚠ Aceleasi filtre ca ruta feedului (`is_active`, aceeasi ordine): altfel numarul de aici si
  * feedul ar vorbi despre doua magazine diferite.
  */
-export async function produseleLasateAfaraDinCatalog(): Promise<
+export async function produseleLasateAfaraDinCatalog(magazinCerut: string): Promise<
   { total: number; produse: ProdusLasatAfara[] } | { error: string }
 > {
   /*
@@ -255,7 +255,7 @@ export async function produseleLasateAfaraDinCatalog(): Promise<
    * citeste „pleaca toate".
    */
   try {
-    const biz = await magazinulMeu();
+    const biz = await magazinulMeu(magazinCerut);
     if (!biz) return { error: "Neautorizat" };
 
     const admin = createAdminClient();

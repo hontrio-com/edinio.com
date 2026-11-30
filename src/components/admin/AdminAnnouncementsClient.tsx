@@ -61,7 +61,7 @@ export function AdminAnnouncementsClient({ initial }: { initial: Announcement[] 
   async function upload(file: File): Promise<string | null> {
     if (!file.type.startsWith("image/")) { toast.error("Doar imagini."); return null; }
     if (file.size > 10 * 1024 * 1024) { toast.error("Imaginea depaseste 10MB."); return null; }
-    const res = await uploadImage(file, "gallery", "announcements");
+    const res = await uploadImage(file, { magazin: null, bucket: "gallery", folder: "announcements" });
     if ("error" in res) { toast.error(res.error); return null; }
     return res.url;
   }

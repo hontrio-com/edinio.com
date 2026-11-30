@@ -70,6 +70,12 @@ export async function POST(request: NextRequest) {
   const file = formData.get("file") as File | null;
   const bucket = formData.get("bucket") as string | null;
   const folder = curataFolder(formData.get("folder") as string | null);
+  /*
+   * Magazinul in a carui biblioteca media intra fisierul (etapa E5 a lucrarii „magazine si roluri”). Vine de la
+   * pagina, nu din cookie, si il verifica `registerMedia`: un magazin strain nu primeste nimic. Fara el (atasamente
+   * de suport, anunturi, blog) fisierul se incarca, dar nu intra in nicio biblioteca.
+   */
+  const magazin = formData.get("magazin");
 
   if (!file || !bucket) {
     return NextResponse.json({ error: "Fisier si bucket obligatorii." }, { status: 400 });
@@ -176,16 +182,18 @@ export async function POST(request: NextRequest) {
     const url = await uploadToR2(buffer, key, tipReal);
 
     // Register in the Media Library (best-effort; never blocks the upload).
-    await registerMedia({
-      url,
-      type: "image",
-      mimeType: tipReal,
-      fileName: file.name || null,
-      sizeBytes: buffer.length,
-      width,
-      height,
-      folder: bucket,
-    }).catch(() => {});
+    if (typeof magazin === "string" && magazin) {
+      await registerMedia(magazin, {
+        url,
+        type: "image",
+        mimeType: tipReal,
+        fileName: file.name || null,
+        sizeBytes: buffer.length,
+        width,
+        height,
+        folder: bucket,
+      }).catch(() => {});
+    }
 
     return NextResponse.json({ url });
   } catch (err) {

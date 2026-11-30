@@ -244,7 +244,7 @@ export function CustomersClient({ customers, summary, totalCount, page, searchQu
         </div>
       </div>
 
-      {importing && <CustomerImportModal onClose={() => setImporting(false)} />}
+      {importing && <CustomerImportModal businessId={businessId} onClose={() => setImporting(false)} />}
 
       {/*
         ═══ CELE PATRU CIFRE ═══

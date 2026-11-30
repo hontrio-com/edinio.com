@@ -40,7 +40,7 @@ const MATCH_KEYS: StockMatchKey[] = [
 
 const CARD = "rounded-xl border border-border bg-card";
 
-export function StockFeedWizard({ onBack }: { onBack: () => void }) {
+export function StockFeedWizard({ businessId, onBack }: { businessId: string; onBack: () => void }) {
   const router = useRouter();
 
   const [step, setStep] = useState<Step>("upload");
@@ -73,7 +73,7 @@ export function StockFeedWizard({ onBack }: { onBack: () => void }) {
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await createStockFeedJob(fd);
+      const res = await createStockFeedJob(businessId, fd);
       if ("error" in res) {
         toast.error(res.error);
         return;
@@ -97,7 +97,7 @@ export function StockFeedWizard({ onBack }: { onBack: () => void }) {
     if (!id) return;
     setPreviewLoading(true);
     try {
-      const res = await previewStockFeed(id, mapping, options);
+      const res = await previewStockFeed(businessId, id, mapping, options);
       if ("error" in res) {
         toast.error(res.error);
         return;
@@ -117,7 +117,7 @@ export function StockFeedWizard({ onBack }: { onBack: () => void }) {
     setBusy(true);
     setStep("progress");
     try {
-      const started = await startStockFeed(id, mapping, options);
+      const started = await startStockFeed(businessId, id, mapping, options);
       if ("error" in started) {
         toast.error(started.error);
         setStep("review");
@@ -127,7 +127,7 @@ export function StockFeedWizard({ onBack }: { onBack: () => void }) {
       /* Bucla pe bucati. Una dupa alta, niciodata deodata: doua bucati nu au voie
          sa scrie in acelasi produs in acelasi timp. */
       for (let guard = 0; guard < 500; guard++) {
-        const res = await processStockFeedChunk(id);
+        const res = await processStockFeedChunk(businessId, id);
         if ("error" in res) {
           toast.error(res.error);
           setStep("review");
@@ -147,7 +147,7 @@ export function StockFeedWizard({ onBack }: { onBack: () => void }) {
   }
 
   async function abandon() {
-    if (importId) await cancelStockFeed(importId);
+    if (importId) await cancelStockFeed(businessId, importId);
     setImportId(null);
     setStep("upload");
     setPreview(null);

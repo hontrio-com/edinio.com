@@ -16,12 +16,14 @@ import { cautaProduseFeed, type ProdusPentruAles } from "@/lib/actions/facebook-
  * ca le-a pierdut — sau bifeaza a doua oara acelasi lucru.
  */
 export function SelectorProduseFeed({
+  businessId,
   titlu,
   descriere,
   alese,
   onSchimba,
   onInchide,
 }: {
+  businessId: string;
   titlu: string;
   descriere: string;
   alese: string[];
@@ -39,7 +41,7 @@ export function SelectorProduseFeed({
       startIncarcare(async () => {
         let r: Awaited<ReturnType<typeof cautaProduseFeed>>;
         try {
-          r = await cautaProduseFeed(q, alese);
+          r = await cautaProduseFeed(businessId, q, alese);
         } catch {
           /* ⚠ TACE DINADINS, ca si randul de mai jos. Cautarea porneste singura, la 250 ms dupa ce
              omul se opreste din scris, iar casa a scris acolo `if ("error" in r) return;`: lista

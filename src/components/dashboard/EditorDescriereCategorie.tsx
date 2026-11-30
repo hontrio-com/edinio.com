@@ -26,6 +26,7 @@ import type { DescriereAutomataCategorie } from "@/lib/storefront/catalog/descri
  * iar un raspuns intarziat de la categoria de dinainte nu mai are unde sa ajunga.
  */
 export function EditorDescriereCategorie({
+  businessId,
   deschis,
   onDeschis,
   categorie,
@@ -34,6 +35,8 @@ export function EditorDescriereCategorie({
   citite,
   onSalvata,
 }: {
+  /** Magazinul paginii, trimis la fiecare fapta. */
+  businessId: string;
   deschis: boolean;
   onDeschis: (deschis: boolean) => void;
   categorie: { id: string; name: string } | null;
@@ -54,6 +57,7 @@ export function EditorDescriereCategorie({
         {categorie && (
           <CorpEditor
             key={`${categorie.id}:${deschidere}`}
+            businessId={businessId}
             categorie={categorie}
             salvata={salvata}
             citite={citite}
@@ -67,12 +71,14 @@ export function EditorDescriereCategorie({
 }
 
 function CorpEditor({
+  businessId,
   categorie,
   salvata,
   citite,
   onSalvata,
   onInchide,
 }: {
+  businessId: string;
   categorie: { id: string; name: string };
   salvata: string | null;
   citite: boolean;
@@ -92,7 +98,7 @@ function CorpEditor({
    */
   useEffect(() => {
     let anulat = false;
-    descriereAutomataCategorie(categorie.id)
+    descriereAutomataCategorie(businessId, categorie.id)
       .then((r) => {
         if (anulat) return;
         setAutomat(r);
@@ -113,7 +119,7 @@ function CorpEditor({
   function salveaza(text: string | null) {
     startTransition(async () => {
       try {
-        const r = await salveazaSeoCategorie(categorie.id, text);
+        const r = await salveazaSeoCategorie(businessId, categorie.id, text);
         if ("error" in r) {
           toast.error(r.error);
           return;

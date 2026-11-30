@@ -29,8 +29,10 @@ const CE_NU_PRIMESTE = [
 ];
 
 export function HontrioAutorizareClient({
-  numeMagazin, dejaConectat, gazdaHontrio,
+  businessId, numeMagazin, dejaConectat, gazdaHontrio,
 }: {
+  /** Magazinul aratat pe ecran: pe EL se face legatura, nu pe cel ales intre timp in alta fila. */
+  businessId: string;
   numeMagazin: string;
   dejaConectat: boolean;
   /** Unde se intoarce omul dupa raspuns (`hontrio.com`). Se arata, ca sa nu fie o surpriza. */
@@ -40,7 +42,7 @@ export function HontrioAutorizareClient({
 
   async function aproba() {
     setInLucru("aproba");
-    const rez = await aprobaHontrio();
+    const rez = await aprobaHontrio(businessId);
     if ("error" in rez) {
       toast.error(rez.error);
       setInLucru(null);

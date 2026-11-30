@@ -8,8 +8,7 @@ import {
   areCuiDeFacturare, firmaDinAnaf, firmaFaraAnaf, metadataFacturare,
   type FirmaFacturare, type FirmaManuala,
 } from "@/lib/billing/firma-abonament";
-import { magazinulCurent } from "@/lib/acces/magazin-curent";
-import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { magazinulNumit } from "@/lib/acces/magazin";
 import { clientulStripeAlPlatii } from "@/lib/abonament/client-stripe";
 import { metadateleMagazinului } from "@/lib/abonament/eveniment";
 
@@ -46,18 +45,20 @@ export async function POST(req: NextRequest) {
     PENTRU CARE MAGAZIN SE PLATESTE (etapa E3: abonamentul e al magazinului).
       - `magazin_nou`: niciunul inca; magazinul se creeaza dupa plata si ia abonamentul care il asteapta;
       - `business_id`: cel numit de pagina, DACA e al omului (un magazin strain raspunde „negasit”, nu cade pe altul);
-      - altfel: magazinul in care lucreaza omul; la inscriere nu exista niciunul, deci tot „magazin nou”.
+      - fara niciunul: contul fara magazin plateste pentru unul nou (inscrierea), iar contul cu UN magazin, pentru
+        el. Cu mai multe nu se ghiceste si nu se intreaba cookie-ul (etapa E5): cu doua file pe doua magazine, omul
+        ar fi platit abonamentul celuilalt magazin.
   */
   const COLOANE_MAGAZIN = "id, business_name, store_name, cui";
   let magazin: { id: string; business_name: string; store_name: string | null; cui: string | null } | null = null;
   if (magazin_nou === true) {
     magazin = null;
-  } else if (typeof business_id === "string" && business_id) {
-    const { data } = await magazinulMeuSauNimic(supabase, user.id, business_id, COLOANE_MAGAZIN);
-    if (!data) return NextResponse.json({ error: "Magazin negasit." }, { status: 404 });
-    magazin = data;
   } else {
-    ({ data: magazin } = await magazinulCurent(supabase, user.id, COLOANE_MAGAZIN));
+    const numit = await magazinulNumit(supabase, user.id, business_id, COLOANE_MAGAZIN);
+    if (numit.fel === "eroare") return NextResponse.json({ error: "Magazinul nu a putut fi verificat. Incearca din nou." }, { status: 500 });
+    if (numit.fel === "strain") return NextResponse.json({ error: "Magazin negasit." }, { status: 404 });
+    if (numit.fel === "nenumit") return NextResponse.json({ error: "Reincarca pagina si incearca din nou." }, { status: 400 });
+    magazin = numit.fel === "gasit" ? numit.magazin : null;
   }
 
   let firma: FirmaFacturare | null = null;

@@ -46,7 +46,8 @@ export async function incarcaFisiere(fisiere: File[]): Promise<string[]> {
   const { uploadImage } = await import("@/lib/upload");
   return Promise.all(
     fisiere.map(async (f) => {
-      const r = await uploadImage(f, "avatars", "support");
+      /* Atasamentele de suport nu sunt ale unui magazin: nu intra in nicio biblioteca media. */
+      const r = await uploadImage(f, { magazin: null, bucket: "avatars", folder: "support" });
       if ("error" in r) throw new Error(`${f.name}: ${r.error}`);
       return r.url;
     }),

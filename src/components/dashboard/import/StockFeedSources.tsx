@@ -68,9 +68,11 @@ function emptyDraft(): Draft {
  * `react-hooks/set-state-in-effect`, care taie orice `setState` pornit din efect.
  */
 export function StockFeedSources({
+  businessId,
   initialSources,
   initialError,
 }: {
+  businessId: string;
   initialSources: StockFeedSource[];
   initialError: string | null;
 }) {
@@ -91,7 +93,7 @@ export function StockFeedSources({
   /* Reincarcare dupa o modificare. Pornita mereu dintr-un gest al omului, deci
      nu incalca regula de mai sus. */
   const load = useCallback(async () => {
-    const res = await listStockFeedSources();
+    const res = await listStockFeedSources(businessId);
     if ("error" in res) {
       /*
        * Lista de pe ecran NU se goleste.
@@ -115,7 +117,7 @@ export function StockFeedSources({
     setProbing(true);
     setProbeError(null);
     try {
-      const res = await probeStockFeedUrl(draft.url);
+      const res = await probeStockFeedUrl(businessId, draft.url);
       if ("error" in res) {
         setProbeError(res.error);
         toast.error(res.error, { duration: 8000 });
@@ -172,7 +174,7 @@ export function StockFeedSources({
     if (!draft) return;
     setSaving(true);
     try {
-      const res = await saveStockFeedSource(draft);
+      const res = await saveStockFeedSource(businessId, draft);
       if ("error" in res) {
         toast.error(res.error);
         return;
@@ -189,7 +191,7 @@ export function StockFeedSources({
   async function runNow(source: StockFeedSource) {
     setBusyId(source.id);
     try {
-      const res = await runStockFeedSourceNow(source.id);
+      const res = await runStockFeedSourceNow(businessId, source.id);
       if ("error" in res) toast.error(res.error);
       else if (res.unfinished) toast.success("Pornit. Restul se termina singur, in fundal.");
       else toast.success("Gata");
@@ -202,7 +204,7 @@ export function StockFeedSources({
   async function toggle(source: StockFeedSource) {
     setBusyId(source.id);
     try {
-      const res = await setStockFeedSourceEnabled(source.id, !source.enabled);
+      const res = await setStockFeedSourceEnabled(businessId, source.id, !source.enabled);
       if ("error" in res) toast.error(res.error);
       await load();
     } finally {
@@ -218,7 +220,7 @@ export function StockFeedSources({
     }
     setBusyId(source.id);
     try {
-      const res = await deleteStockFeedSource(source.id);
+      const res = await deleteStockFeedSource(businessId, source.id);
       if ("error" in res) toast.error(res.error);
       else toast.success("Sursa a fost stearsa");
       await load();

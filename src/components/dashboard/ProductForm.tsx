@@ -803,7 +803,7 @@ export function ProductForm({ businessId, product, categories, brands = [], back
     startCatTransition(async () => {
       let result: Awaited<ReturnType<typeof createCategory>>;
       try {
-        result = await createCategory({ name: categorieOrfana });
+        result = await createCategory(businessId, { name: categorieOrfana });
       } catch {
         /* ⚠ Se poate sa fi fost creata si totusi sa nu stim. A doua apasare ar face a doua. */
         toast.error(
@@ -946,7 +946,7 @@ export function ProductForm({ businessId, product, categories, brands = [], back
     startCatTransition(async () => {
       let result: Awaited<ReturnType<typeof createCategory>>;
       try {
-        result = await createCategory({ name: newCatName.trim(), parent_id: newCatParentId });
+        result = await createCategory(businessId, { name: newCatName.trim(), parent_id: newCatParentId });
       } catch {
         /* ⚠ Golirea campului si inchiderea formularului stau DUPA `try`, dinadins: daca nu stim ce
            s-a intamplat, omul ramane cu ce a scris, nu cu un formular gol si o intrebare. */

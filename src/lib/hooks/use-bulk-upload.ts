@@ -60,6 +60,8 @@ export interface BulkUploadSummary {
 }
 
 export interface UseBulkUploadOptions {
+  /** Magazinul in a carui biblioteca media intra fisierele (`null`: in niciuna). Vezi `DestinatieIncarcare`. */
+  magazin: string | null;
   maxBatch?: number;
   concurrency?: number;
   /** R2 bucket for images (videos use their own presigned path). */
@@ -98,7 +100,7 @@ function validate(
   return null;
 }
 
-export function useBulkUpload(options: UseBulkUploadOptions = {}) {
+export function useBulkUpload(options: UseBulkUploadOptions) {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [active, setActive] = useState(false);
 
@@ -180,8 +182,8 @@ export function useBulkUpload(options: UseBulkUploadOptions = {}) {
       try {
         const res =
           item.kind === "video"
-            ? await uploadVideo(file, (p) => update(item.id, { percent: p }))
-            : await uploadImage(file, imageBucket);
+            ? await uploadVideo(file, optionsRef.current.magazin, (p) => update(item.id, { percent: p }))
+            : await uploadImage(file, { magazin: optionsRef.current.magazin, bucket: imageBucket });
         if ("url" in res) update(item.id, { status: "done", percent: 100, url: res.url });
         else update(item.id, { status: "error", error: res.error, percent: 0 });
       } catch {

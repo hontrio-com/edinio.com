@@ -444,10 +444,18 @@ test("⚠ actiunea din panou isi verifica omul inainte de citirea cu cheia de se
   const iServiciu = cod.indexOf("createAdminClient()");
   assert.ok(iOm > 0 && iServiciu > iOm, "intai omul, apoi cheia de serviciu");
   assert.match(cod, DOVADA_MAGAZIN);
-  assert.match(cod, /magazinulPentruCompari\(admin, \{ id: biz\.id \}\)/, "magazinul vine din sesiune, nu din cerere");
+  /*
+   * Din etapa E5 a lucrarii „magazine si roluri” magazinul il numeste PAGINA (cu doua file pe doua magazine, cookie-ul
+   * ar fi dat rezumatul celuilalt magazin). Ce vine din browser trece prin poarta, cu clientul omului, INAINTE de
+   * cheia de serviciu, iar citirea se face pe `biz.id`, magazinul verificat, nu pe argument.
+   */
+  const iPoarta = cod.search(DOVADA_MAGAZIN);
+  assert.ok(iPoarta > iOm && iPoarta < iServiciu, "intai omul, apoi poarta, apoi cheia de serviciu");
+  assert.match(cod, /await magazinulMeuSauNimic\(supabase, user\.id, magazinCerut\);\s*if \(!biz\) return \{ error: "Neautorizat" \};/);
+  assert.match(cod, /magazinulPentruCompari\(admin, \{ id: biz\.id \}\)/, "citirea se face pe magazinul verificat, nu pe cel cerut");
   /* Un singur export: fiecare export dintr-un fisier „use server” e un punct de intrare din browser. */
   assert.deepEqual([...cod.matchAll(/^export /gm)].length, 1);
-  assert.match(cod, /export async function rezumatulFeeduluiCompariAlMeu\(\)/, "fara argumente venite din browser");
+  assert.match(cod, /export async function rezumatulFeeduluiCompariAlMeu\(magazinCerut: string\)/, "un singur argument venit din browser: magazinul paginii");
 });
 
 test("pagina din panou gaseste magazinul cu clientul omului si da adresa feedului de pe domeniul lui", () => {

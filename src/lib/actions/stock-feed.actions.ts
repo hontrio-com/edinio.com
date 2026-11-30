@@ -24,7 +24,7 @@ import {
   type StockFeedOptions,
   type StockRowIssue,
 } from "@/lib/import/stock-feed/types";
-import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /**
  * Feedul de actualizare a stocurilor.
@@ -40,8 +40,8 @@ const SAMPLE_SIZE = 8;
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
-async function getOwnedBusinessId(supabase: ServerClient, userId: string): Promise<string | null> {
-  const { data } = await magazinulCurent(supabase, userId);
+async function getOwnedBusinessId(magazinCerut: string, supabase: ServerClient, userId: string): Promise<string | null> {
+  const { data } = await magazinulMeuSauNimic(supabase, userId, magazinCerut);
   return data?.id ?? null;
 }
 
@@ -70,12 +70,12 @@ type JobContext =
       job: OwnedJob;
     };
 
-async function loadOwnedJob(importId: string): Promise<JobContext> {
+async function loadOwnedJob(magazinCerut: string, importId: string): Promise<JobContext> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
 
-  const businessId = await getOwnedBusinessId(supabase, user.id);
+  const businessId = await getOwnedBusinessId(magazinCerut, supabase, user.id);
   if (!businessId) return { ok: false, error: "Magazin negasit" };
 
   const admin = createAdminClient();
@@ -109,13 +109,13 @@ export interface StockFeedStart {
 
 /** Pasul 1: incarca fisierul, ghiceste coloanele, nu scrie nimic in catalog. */
 export async function createStockFeedJob(
-  formData: FormData,
+  magazinCerut: string, formData: FormData,
 ): Promise<StockFeedStart | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getOwnedBusinessId(supabase, user.id);
+  const businessId = await getOwnedBusinessId(magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   const file = formData.get("file");
@@ -227,11 +227,11 @@ export interface StockFeedPreview {
  * sa vada ce a stricat.
  */
 export async function previewStockFeed(
-  importId: string,
+  magazinCerut: string, importId: string,
   mapping: StockFeedMapping,
   options: StockFeedOptions,
 ): Promise<StockFeedPreview | { error: string }> {
-  const ctx = await loadOwnedJob(importId);
+  const ctx = await loadOwnedJob(magazinCerut, importId);
   if (!ctx.ok) return { error: ctx.error };
   const { admin, businessId, job } = ctx;
 
@@ -273,11 +273,11 @@ export async function previewStockFeed(
 
 /** Pasul 3: pune planul in randuri si porneste scrierea. */
 export async function startStockFeed(
-  importId: string,
+  magazinCerut: string, importId: string,
   mapping: StockFeedMapping,
   options: StockFeedOptions,
 ): Promise<{ ok: true; pending: number } | { error: string }> {
-  const ctx = await loadOwnedJob(importId);
+  const ctx = await loadOwnedJob(magazinCerut, importId);
   if (!ctx.ok) return { error: ctx.error };
   const { admin, businessId, job } = ctx;
 
@@ -340,9 +340,9 @@ export async function startStockFeed(
 
 /** Pasul 4: duce la capat o bucata. Clientul apeleaza in bucla pana la `done`. */
 export async function processStockFeedChunk(
-  importId: string,
+  magazinCerut: string, importId: string,
 ): Promise<{ status: string; totals: StockTotals; done: boolean } | { error: string }> {
-  const ctx = await loadOwnedJob(importId);
+  const ctx = await loadOwnedJob(magazinCerut, importId);
   if (!ctx.ok) return { error: ctx.error };
   const { admin, businessId } = ctx;
 
@@ -363,8 +363,8 @@ export async function processStockFeedChunk(
   }
 }
 
-export async function cancelStockFeed(importId: string): Promise<{ ok: true } | { error: string }> {
-  const ctx = await loadOwnedJob(importId);
+export async function cancelStockFeed(magazinCerut: string, importId: string): Promise<{ ok: true } | { error: string }> {
+  const ctx = await loadOwnedJob(magazinCerut, importId);
   if (!ctx.ok) return { error: ctx.error };
   const { admin } = ctx;
 

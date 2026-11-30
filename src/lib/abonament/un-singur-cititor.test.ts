@@ -240,5 +240,9 @@ test("ruta de plata trimite magazinul la Stripe, pe sesiune SI pe abonament", ()
   assert.equal(ruta.split("...metadateleMagazinului(magazin)").length - 1, 2, "reinnoirile citesc metadatele abonamentului, nu ale sesiunii");
   assert.match(ruta, /const existingCustomerId = await clientulStripeAlPlatii\(supabase, user\.id, magazin\?\.id \?\? null\);/);
   /* Magazinul numit de pagina trece prin poarta: un magazin strain raspunde „negasit”, nu cade pe altul. */
-  assert.match(ruta, /await magazinulMeuSauNimic\(supabase, user\.id, business_id, COLOANE_MAGAZIN\);\s*if \(!data\) return NextResponse\.json\(\{ error: "Magazin negasit\." \}, \{ status: 404 \}\);/);
+  assert.match(ruta, /const numit = await magazinulNumit\(supabase, user\.id, business_id, COLOANE_MAGAZIN\);/);
+  assert.match(ruta, /if \(numit\.fel === "strain"\) return NextResponse\.json\(\{ error: "Magazin negasit\." \}, \{ status: 404 \}\);/);
+  /* Din etapa E5 ruta nu mai cade pe magazinul din cookie: fara magazin numit, un cont cu mai multe e refuzat. */
+  assert.match(ruta, /if \(numit\.fel === "nenumit"\) return NextResponse\.json\(/);
+  assert.doesNotMatch(ruta, /magazinulCurent/);
 });

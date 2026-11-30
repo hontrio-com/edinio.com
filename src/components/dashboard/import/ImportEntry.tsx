@@ -22,12 +22,15 @@ import { cn } from "@/lib/utils/cn";
 type Mode = "choose" | "products" | "stock";
 
 export function ImportEntry({
+  businessId,
   plan,
   productLimit,
   productCount,
   stockSources,
   stockSourcesError,
 }: {
+  /** Magazinul paginii: importurile si sursele de stoc se fac in EL, nu in cel ales intre timp in alta fila. */
+  businessId: string;
   plan: string;
   productLimit: number;
   productCount: number;
@@ -38,7 +41,7 @@ export function ImportEntry({
   const [tab, setTab] = useState<"file" | "auto">("file");
 
   if (mode === "products") {
-    return <ImportWizard plan={plan} productLimit={productLimit} productCount={productCount} />;
+    return <ImportWizard businessId={businessId} plan={plan} productLimit={productLimit} productCount={productCount} />;
   }
 
   if (mode === "stock") {
@@ -52,7 +55,7 @@ export function ImportEntry({
         </div>
 
         {tab === "file" ? (
-          <StockFeedWizard onBack={() => setMode("choose")} />
+          <StockFeedWizard businessId={businessId} onBack={() => setMode("choose")} />
         ) : (
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
@@ -67,7 +70,7 @@ export function ImportEntry({
                 Inapoi
               </button>
             </div>
-            <StockFeedSources initialSources={stockSources} initialError={stockSourcesError} />
+            <StockFeedSources businessId={businessId} initialSources={stockSources} initialError={stockSourcesError} />
           </div>
         )}
       </div>

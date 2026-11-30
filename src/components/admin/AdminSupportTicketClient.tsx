@@ -82,7 +82,7 @@ export function AdminSupportTicketClient({ ticket: initialTicket, initialMessage
         const { uploadImage } = await import("@/lib/upload");
         uploadedUrls = await Promise.all(
           attachFiles.map(async (file) => {
-            const result = await uploadImage(file, "avatars", "support");
+            const result = await uploadImage(file, { magazin: null, bucket: "avatars", folder: "support" });
             if ("error" in result) throw new Error(result.error);
             return { url: result.url, name: file.name };
           })

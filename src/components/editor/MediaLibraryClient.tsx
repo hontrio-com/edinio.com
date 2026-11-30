@@ -32,7 +32,7 @@ function formatBytes(n: number | null): string {
 type TypeFilter = "all" | "image" | "video";
 type UsageFilter = "all" | "used" | "unused";
 
-export function MediaLibraryClient() {
+export function MediaLibraryClient({ businessId }: { businessId: string }) {
   const [rows, setRows] = useState<MediaRow[]>([]);
   const [usage, setUsage] = useState<UsageMap>({});
   const [loading, setLoading] = useState(true);
@@ -56,7 +56,7 @@ export function MediaLibraryClient() {
   async function load() {
     setLoading(true);
     setPage(1);
-    const res = await getMediaPageData();
+    const res = await getMediaPageData(businessId);
     if ("rows" in res) { setRows(res.rows); setUsage(res.usage); }
     else toast.error(res.error);
     setLoading(false);
@@ -66,6 +66,7 @@ export function MediaLibraryClient() {
   // One library reload at the very end (getMediaPageData is a full catalog scan,
   // so reloading per file would be wasteful).
   const upload = useBulkUpload({
+    magazin: businessId,
     maxBatch: 100,
     imageBucket: "gallery",
     onComplete: ({ done, failed }) => {
@@ -78,7 +79,7 @@ export function MediaLibraryClient() {
   // synchronously in the effect body, per react-hooks/set-state-in-effect.
   useEffect(() => {
     let cancelled = false;
-    getMediaPageData().then((res) => {
+    getMediaPageData(businessId).then((res) => {
       if (cancelled) return;
       if ("rows" in res) { setRows(res.rows); setUsage(res.usage); }
       else toast.error(res.error);
@@ -143,7 +144,7 @@ export function MediaLibraryClient() {
 
   async function rescan() {
     setRescanning(true);
-    const res = await backfillMediaLibrary();
+    const res = await backfillMediaLibrary(businessId);
     setRescanning(false);
     if ("error" in res) { toast.error(res.error); return; }
     toast.success(res.added > 0 ? `${res.added} fisier(e) adaugate.` : "Biblioteca este la zi.");
@@ -158,7 +159,7 @@ export function MediaLibraryClient() {
   async function confirmDelete() {
     if (!deleteTargets) return;
     const ids = deleteTargets.map((r) => r.id);
-    const res = await deleteMedia(ids);
+    const res = await deleteMedia(businessId, ids);
     setDeleteTargets(null);
     if ("error" in res) { toast.error(res.error); return; }
     toast.success(`${res.deleted} fișier(e) șterse.`);
@@ -343,6 +344,7 @@ export function MediaLibraryClient() {
       {/* Detail drawer */}
       {active && (
         <MediaDrawer
+          businessId={businessId}
           row={active}
           usage={usage[active.url] ?? []}
           onClose={() => setActive(null)}
@@ -367,8 +369,9 @@ export function MediaLibraryClient() {
 /* ─── Detail drawer ──────────────────────────────────────────────────────────── */
 
 function MediaDrawer({
-  row, usage, onClose, onSaved, onDelete,
+  businessId, row, usage, onClose, onSaved, onDelete,
 }: {
+  businessId: string;
   row: MediaRow;
   usage: { label: string }[];
   onClose: () => void;
@@ -386,7 +389,7 @@ function MediaDrawer({
   async function save() {
     setSaving(true);
     const tagArr = tags.split(",").map((t) => t.trim()).filter(Boolean);
-    const res = await updateMediaMeta(row.id, {
+    const res = await updateMediaMeta(businessId, row.id, {
       title, alt_text: alt, caption, description, tags: tagArr,
     });
     setSaving(false);

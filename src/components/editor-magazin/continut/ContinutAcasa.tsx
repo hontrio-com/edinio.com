@@ -244,7 +244,7 @@ export function ContinutRecenzii({ continut }: { continut: ContinutMagazin }) {
         onTitlu={(title) => pune({ title })} onRecenzii={(items) => pune({ items })}
         urca={async (f) => {
           const { uploadImage } = await import("@/lib/upload");
-          const r = await uploadImage(f, "avatars");
+          const r = await uploadImage(f, { magazin: continut.magazinId, bucket: "avatars" });
           return "error" in r ? null : r.url;
         }} />
       {s.items.length === 0 && <Nota>Secțiunea nu apare în magazin cât timp n-are nicio recenzie.</Nota>}

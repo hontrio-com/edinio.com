@@ -208,5 +208,5 @@ test("panoul spune CARE produse lipsesc din feed, cu aceeasi regula ca feedul", 
   assert.match(viu("src/lib/themarketer/feed-produse.ts"), /if \(motivulLipseiDinCatalog\(\{ price: p\.price, page_sections: p\.page_sections, images: p\.images \}\)\) return "";/);
   const s = viu("src/components/dashboard/TheMarketerClient.tsx");
   assert.match(s, /import \{ LasateAfara \} from "@\/components\/dashboard\/FacebookCatalogClient";/);
-  assert.match(s, /<LasateAfara explicatii=\{\{\s*"fara-imagine": "theMarketer cere o imagine/);
+  assert.match(s, /<LasateAfara businessId=\{businessId\} explicatii=\{\{\s*"fara-imagine": "theMarketer cere o imagine/);
 });

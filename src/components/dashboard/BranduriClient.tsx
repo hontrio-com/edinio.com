@@ -121,7 +121,7 @@ export function BranduriClient({
     if (file.size > 5 * 1024 * 1024) { toast.error("Imaginea trebuie sa aiba sub 5 MB."); return; }
     setIncarcLogo(true);
     try {
-      const r = await uploadImage(file, "products", "brands");
+      const r = await uploadImage(businessId, file, "products", "brands");
       if ("error" in r) toast.error(r.error);
       else setLogoNou(r.url);
     } catch {

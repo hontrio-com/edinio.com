@@ -16,13 +16,20 @@ import { BandaCont, clasaButonBanda } from "@/components/dashboard/BandaCont";
 // ⚠ TON DE ATENTIONARE, nu de urgenta: aici magazinul inca merge. Rosul e pastrat
 // pentru cand chiar se opreste (`GracePeriodBanner`), altfel cele doua vesti ar
 // arata la fel de grave si niciuna n-ar mai insemna nimic.
-export function PaymentPastDueBanner() {
+//
+// `businessId`: magazinul a carui plata a esuat, cel pe care il arata cadrul panoului. Ruta nu-l mai ia din cookie
+// (etapa E5 a lucrarii „magazine si roluri”), deci banda il trimite.
+export function PaymentPastDueBanner({ businessId }: { businessId: string }) {
   const [seIncarca, setSeIncarca] = useState(false);
 
   async function deschidePortalul() {
     setSeIncarca(true);
     try {
-      const res = await fetch("/api/stripe/retry-payment", { method: "POST" });
+      const res = await fetch("/api/stripe/retry-payment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ business_id: businessId }),
+      });
       const data = (await res.json()) as { url?: string; error?: string };
       if (data.url) {
         window.location.href = data.url;

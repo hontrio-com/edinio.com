@@ -56,7 +56,7 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: str
   );
 }
 
-export function CustomerImportModal({ onClose }: { onClose: () => void }) {
+export function CustomerImportModal({ businessId, onClose }: { businessId: string; onClose: () => void }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>({ at: "file" });
   const [busy, setBusy] = useState(false);
@@ -77,7 +77,7 @@ export function CustomerImportModal({ onClose }: { onClose: () => void }) {
     setError(null);
     setBusy(true);
     const fd = body();
-    const res = fd ? await analyzeCustomerFile(fd) : { error: "Niciun fisier" };
+    const res = fd ? await analyzeCustomerFile(businessId, fd) : { error: "Niciun fisier" };
     setBusy(false);
     if ("error" in res) { setError(res.error); return; }
     setStep({ at: "map", info: res, mapping: res.mapping });
@@ -88,7 +88,7 @@ export function CustomerImportModal({ onClose }: { onClose: () => void }) {
     setError(null);
     setBusy(true);
     const fd = body(step.mapping);
-    const res = fd ? await previewCustomerImport(fd) : { error: "Niciun fisier" };
+    const res = fd ? await previewCustomerImport(businessId, fd) : { error: "Niciun fisier" };
     setBusy(false);
     if ("error" in res) { setError(res.error); return; }
     setStep({ at: "preview", info: step.info, mapping: step.mapping, preview: res });
@@ -99,7 +99,7 @@ export function CustomerImportModal({ onClose }: { onClose: () => void }) {
     setError(null);
     setBusy(true);
     const fd = body(step.mapping);
-    const res = fd ? await commitCustomerImport(fd) : { error: "Niciun fisier" };
+    const res = fd ? await commitCustomerImport(businessId, fd) : { error: "Niciun fisier" };
     setBusy(false);
     if ("error" in res) { setError(res.error); return; }
     setStep({ at: "done", result: res });

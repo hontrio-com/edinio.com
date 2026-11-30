@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils/cn";
 import { listMedia, type MediaRow } from "@/lib/actions/media.actions";
 import { useBulkUpload } from "@/lib/hooks/use-bulk-upload";
 import { UploadProgressPanel } from "@/components/media/UploadProgressPanel";
+import { useMagazinCurent } from "@/components/dashboard/MagazinCurent";
 
 export interface MediaPickerProps {
   open: boolean;
@@ -39,10 +40,13 @@ export function MediaPicker({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const fileRef = useRef<HTMLInputElement>(null);
   const excluded = useMemo(() => new Set(excludeUrls), [excludeUrls]);
+  /* Biblioteca e a magazinului in care e randat panoul (vezi `MagazinCurent`); in afara lui nu e nimic de aratat. */
+  const magazin = useMagazinCurent();
 
   async function load() {
+    if (!magazin) { setRows([]); return; }
     setLoading(true);
-    const res = await listMedia();
+    const res = await listMedia(magazin);
     if ("rows" in res) setRows(res.rows); else toast.error(res.error);
     setLoading(false);
   }
@@ -76,6 +80,7 @@ export function MediaPicker({
   // batch cap (100), concurrency, and a page-leave guard. On success we reload
   // the library, switch to it, and pre-select the freshly uploaded files.
   const upload = useBulkUpload({
+    magazin,
     accept,
     imageBucket: bucket,
     onComplete: ({ failed, urls }) => {

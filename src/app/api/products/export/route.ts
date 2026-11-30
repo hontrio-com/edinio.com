@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { refuzaDacaMfaNeconfirmat } from "@/lib/auth/cere-mfa";
 import { parseShippingClasses } from "@/lib/shipping/rules";
-import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { magazinulNumit } from "@/lib/acces/magazin";
 
 // Complete product catalogue export → CSV.
 // Column headers intentionally match the import auto-mapper synonyms (see
@@ -83,7 +83,7 @@ function variantCombosCell(v: VS | null | undefined): string {
   return lines.join("\n");
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Neautorizat" }, { status: 401 });
@@ -93,8 +93,15 @@ export async function GET() {
   const refuz = await refuzaDacaMfaNeconfirmat(user.id);
   if (refuz) return refuz;
 
-  const { data: biz } = await magazinulCurent(supabase, user.id, "id, slug");
-  if (!biz) return NextResponse.json({ error: "Magazin negasit" }, { status: 404 });
+  /*
+   * Magazinul il numeste pagina (`?magazin=`), nu cookie-ul (etapa E5 a lucrarii „magazine si roluri”): cu doua file
+   * pe doua magazine, exportul ar fi scos catalogul celuilalt magazin, sub numele de fisier al acestuia.
+   */
+  const numit = await magazinulNumit(supabase, user.id, new URL(request.url).searchParams.get("magazin"), "id, slug");
+  if (numit.fel === "eroare") return NextResponse.json({ error: "Magazinul nu a putut fi verificat. Incearca din nou." }, { status: 500 });
+  if (numit.fel === "nenumit") return NextResponse.json({ error: "Reincarca pagina si incearca din nou." }, { status: 400 });
+  if (numit.fel !== "gasit") return NextResponse.json({ error: "Magazin negasit" }, { status: 404 });
+  const biz = numit.magazin;
 
   // Shipping classes live as JSON on store_settings; map id -> name so the export
   // is human-readable and re-imports by name (see the committer's reverse lookup).

@@ -32,6 +32,8 @@ interface Category {
 }
 
 interface Props {
+  /** Magazinul paginii: il primeste fiecare fapta (etapa E5: actiunile nu-si mai iau magazinul din cookie). */
+  businessId: string;
   initialCategories: Category[];
   /**
    * Descrierile pentru Google scrise pe categorii (id -> text publicat), citite SEPARAT de lista.
@@ -105,7 +107,7 @@ function EditableLabel({
   );
 }
 
-export function CategoriesClient({ initialCategories, descrieriInitiale, descrieriCitite }: Props) {
+export function CategoriesClient({ businessId, initialCategories, descrieriInitiale, descrieriCitite }: Props) {
   const [categories, setCategories] = useState<Category[]>(initialCategories);
   const [isPending, startTransition] = useTransition();
   // Descrierile pentru Google: eticheta de pe rand si editorul (Sheet) care se deschide din ea.
@@ -197,7 +199,7 @@ export function CategoriesClient({ initialCategories, descrieriInitiale, descrie
     startTransition(async () => {
       let result: Awaited<ReturnType<typeof reorderCategories>>;
       try {
-        result = await reorderCategories(items);
+        result = await reorderCategories(businessId, items);
       } catch {
         /* ⚠ Ordinea de pe ecran s-a schimbat deja. `inainte` e lista dinainte, pastrata tocmai
            pentru asta, si o punem la loc exact ca ramura de eroare de mai jos. */
@@ -224,7 +226,7 @@ export function CategoriesClient({ initialCategories, descrieriInitiale, descrie
     startTransition(async () => {
       let result: Awaited<ReturnType<typeof updateCategory>>;
       try {
-        result = await updateCategory(cat.id, { is_active: nou });
+        result = await updateCategory(businessId, cat.id, { is_active: nou });
       } catch {
         /* ⚠ Ochiul s-a schimbat deja pe ecran. Se intoarce. */
         setCategories(prev => prev.map(c => (c.id === cat.id ? { ...c, is_active: !nou } : c)));
@@ -253,7 +255,7 @@ export function CategoriesClient({ initialCategories, descrieriInitiale, descrie
     startTransition(async () => {
       let result: Awaited<ReturnType<typeof createCategory>>;
       try {
-        result = await createCategory({ name, sort_order });
+        result = await createCategory(businessId, { name, sort_order });
       } catch {
         /* ⚠ Randul temporar e deja pe ecran, SI mesajul de izbanda a plecat INAINTE de tranzitie.
            Lauda aceea e falsa acum, deci mesajul de eroare o dezice pe fata. */
@@ -280,7 +282,7 @@ export function CategoriesClient({ initialCategories, descrieriInitiale, descrie
     startTransition(async () => {
       let result: Awaited<ReturnType<typeof createCategory>>;
       try {
-        result = await createCategory({ name, parent_id: parentId, sort_order });
+        result = await createCategory(businessId, { name, parent_id: parentId, sort_order });
       } catch {
         /* ⚠ La fel ca la categoria de nivel principal: randul temporar e pe ecran si lauda a
            plecat inainte de raspuns. */
@@ -305,7 +307,7 @@ export function CategoriesClient({ initialCategories, descrieriInitiale, descrie
     startTransition(async () => {
       let result: Awaited<ReturnType<typeof updateCategory>>;
       try {
-        result = await updateCategory(id, { name });
+        result = await updateCategory(businessId, id, { name });
       } catch {
         /* ⚠ Numele nou e deja pe ecran. `previousName` poate lipsi daca randul n-a fost gasit,
            deci se pune la loc doar cand chiar avem ce pune, exact ca ramura de eroare. */
@@ -349,7 +351,7 @@ export function CategoriesClient({ initialCategories, descrieriInitiale, descrie
     startTransition(async () => {
       let result: Awaited<ReturnType<typeof moveCategory>>;
       try {
-        result = await moveCategory(id, newParentId);
+        result = await moveCategory(businessId, id, newParentId);
       } catch {
         /* ⚠ Randul a sarit deja sub noul parinte, cu tot ce are sub el. Se intoarce de unde a
            plecat, din lista pastrata in `inainte`. */
@@ -380,7 +382,7 @@ export function CategoriesClient({ initialCategories, descrieriInitiale, descrie
     startTransition(async () => {
       let result: Awaited<ReturnType<typeof deleteCategory>>;
       try {
-        result = await deleteCategory(id);
+        result = await deleteCategory(businessId, id);
       } catch {
         /* ⚠ Ramura intreaga a disparut deja de pe ecran. `backup` tine fiecare rand cu indicele
            lui, ca sa se aseze la loc unde era, nu la coada. */
@@ -416,7 +418,7 @@ export function CategoriesClient({ initialCategories, descrieriInitiale, descrie
   const [pickerCatId, setPickerCatId] = useState<string | null>(null);
 
   async function applyCategoryImage(categoryId: string, url: string) {
-    const result = await updateCategory(categoryId, { image_url: url });
+    const result = await updateCategory(businessId, categoryId, { image_url: url });
     if ("error" in result) { toast.error(result.error); return; }
     setCategories(prev => prev.map(c => c.id === categoryId ? { ...c, image_url: url } : c));
     toast.success("Imagine salvata");
@@ -429,7 +431,7 @@ export function CategoriesClient({ initialCategories, descrieriInitiale, descrie
     try {
       // Upload to R2 via the shared server action (same as product images) —
       // avoids the Supabase Storage RLS limits on re-upload.
-      const uploaded = await uploadImage(file, "products", "categories");
+      const uploaded = await uploadImage(businessId, file, "products", "categories");
       if ("error" in uploaded) throw new Error(uploaded.error);
       await applyCategoryImage(categoryId, uploaded.url);
     } catch (e) { toast.error((e as Error).message ?? "Eroare la upload"); }
@@ -440,7 +442,7 @@ export function CategoriesClient({ initialCategories, descrieriInitiale, descrie
     startTransition(async () => {
       let result: Awaited<ReturnType<typeof updateCategory>>;
       try {
-        result = await updateCategory(categoryId, { image_url: null });
+        result = await updateCategory(businessId, categoryId, { image_url: null });
       } catch {
         /* ⚠ Singurul din fisier care NU e optimist: imaginea se scoate de pe ecran abia dupa ce
            raspunde serverul. Deci n-am ce da inapoi, si ecranul nu minte nici asa. */
@@ -940,6 +942,7 @@ export function CategoriesClient({ initialCategories, descrieriInitiale, descrie
       />
 
       <EditorDescriereCategorie
+        businessId={businessId}
         deschis={descriereDeschisa}
         onDeschis={setDescriereDeschisa}
         categorie={categories.find(c => c.id === descriereCatId) ?? null}

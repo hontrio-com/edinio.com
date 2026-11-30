@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { rezumatulFeeduluiCompari } from "@/lib/compari/feed";
 import { magazinulPentruCompari, produselePentruCompari } from "@/lib/compari/server";
 import type { RezumatCompari } from "@/lib/compari/lasate-afara";
-import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /*
  * Intrebarea pe care si-o pune pagina „Compari.ro” din panou: ce pleaca in feed si ce ramane afara.
@@ -20,7 +20,7 @@ import { magazinulCurent } from "@/lib/acces/magazin-curent";
 /** Cate produse lasate afara se arata pe ecran. Numarul total se spune oricum. */
 const MAX_EXEMPLE = 20;
 
-export async function rezumatulFeeduluiCompariAlMeu(): Promise<RezumatCompari | { error: string }> {
+export async function rezumatulFeeduluiCompariAlMeu(magazinCerut: string): Promise<RezumatCompari | { error: string }> {
   /*
    * ⚠ SI VERIFICAREA OMULUI E INAUNTRU. O actiune de server care arunca respinge promisiunea din browser, nu
    * intoarce `{ error }`: panoul ar ramane fara niciun raspuns, adica exact tacerea care se citeste „pleaca toate”.
@@ -29,7 +29,7 @@ export async function rezumatulFeeduluiCompariAlMeu(): Promise<RezumatCompari | 
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: "Neautorizat" };
-    const { data: biz } = await magazinulCurent(supabase, user.id);
+    const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, magazinCerut);
     if (!biz) return { error: "Neautorizat" };
 
     /* ⚠ De aici se citeste cu cheia de serviciu: `biz.id`, luat cu clientul omului, e singura granita. */

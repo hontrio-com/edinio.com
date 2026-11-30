@@ -233,7 +233,9 @@ test("⚠ capatul citeste TOT catalogul, si aceleasi produse ca feedul", () => {
   const corp = s.slice(i, urmatoarea === -1 ? undefined : urmatoarea);
 
   /* Fiecare export dintr-un fisier `"use server"` e un endpoint: isi verifica singur omul. */
-  assert.match(corp, /magazinulMeu\(\)/, "capatul nu mai verifica cine intreaba");
+  /* Din etapa E5 magazinul il numeste pagina; `magazinulMeu` il verifica prin poarta, cu clientul omului. */
+  assert.match(corp, /magazinulMeu\(magazinCerut\)/, "capatul nu mai verifica cine intreaba");
+  assert.match(s, /async function magazinulMeu\(magazinCerut: string\)[\s\S]{0,400}await magazinulMeuSauNimic\(supabase, user\.id, magazinCerut\)/, "magazinul cerut nu mai trece prin poarta");
   assert.match(corp, /"Neautorizat"/);
   /*
    * ⚠ PostgREST taie tacut la 1000 de randuri. Cu o citire obisnuita, un magazin de 1200 de produse
@@ -266,7 +268,7 @@ test("⚠ cand nu ramane nimic afara, ecranul nu spune nimic", () => {
   const urmatoarea = s.slice(i + 20).search(/\n(?:export )?function /);
   const corp = urmatoarea === -1 ? s.slice(i) : s.slice(i, i + 20 + urmatoarea);
 
-  assert.match(corp, /produseleLasateAfaraDinCatalog\(\)/, "panoul nu mai intreaba nimic");
+  assert.match(corp, /produseleLasateAfaraDinCatalog\(businessId\)/, "panoul nu mai intreaba nimic");
   /*
    * ⚠ O actiune de server nu intoarce mereu `{ error }`: cand cade reteaua sau adresa actiunii nu
    * mai exista dupa o livrare, promisiunea se RESPINGE. Fara `.catch`, starea ramanea `null` si

@@ -12,7 +12,9 @@ import {
 import { produseleLasateAfaraDinCatalog } from "@/lib/actions/facebook-feeds.actions";
 import { MOTIVE_LASATE_AFARA, type MotivLipsaDinCatalog, type ProdusLasatAfara } from "@/lib/facebook/lasate-afara";
 
-export function FacebookCatalogClient({ feedUrl, hasCustomDomain, productCount, pixelConfigured, feeduri }: {
+export function FacebookCatalogClient({ businessId, feedUrl, hasCustomDomain, productCount, pixelConfigured, feeduri }: {
+  /** Magazinul paginii. */
+  businessId: string;
   feedUrl: string;
   hasCustomDomain: boolean;
   productCount: number;
@@ -59,7 +61,7 @@ export function FacebookCatalogClient({ feedUrl, hasCustomDomain, productCount, 
       )}
 
       <Sectiune pas={1} titlu="Adresa feedului" descriere="Se actualizează singură. O lipești o singură dată în Commerce Manager.">
-        <LasateAfara />
+        <LasateAfara businessId={businessId} />
         <div className="flex items-center gap-2">
           <input readOnly aria-label="Adresa feedului" value={feedUrl} onFocus={(e) => e.target.select()}
             className="min-w-0 flex-1 rounded-lg border border-input bg-muted/30 px-3 py-2 font-mono text-xs text-foreground" />
@@ -104,13 +106,13 @@ export function FacebookCatalogClient({ feedUrl, hasCustomDomain, productCount, 
  * (`motivulLipseiDinCatalog`, aceleasi filtre). Se schimba doar explicatia, unde textul de aici
  * vorbeste despre Meta.
  */
-export function LasateAfara({ explicatii }: { explicatii?: Partial<Record<MotivLipsaDinCatalog, string>> } = {}) {
+export function LasateAfara({ businessId, explicatii }: { businessId: string; explicatii?: Partial<Record<MotivLipsaDinCatalog, string>> }) {
   const [raspuns, setRaspuns] = useState<{ total: number; produse: ProdusLasatAfara[] } | { error: string } | null>(null);
   const [aratate, setAratate] = useState(false);
 
   useEffect(() => {
     let viu = true;
-    produseleLasateAfaraDinCatalog()
+    produseleLasateAfaraDinCatalog(businessId)
       .then((r) => { if (viu) setRaspuns(r); })
       /*
        * ⚠ SE SPUNE SI CEREREA CAZUTA, nu doar eroarea INTOARSA de capat. O actiune de server nu

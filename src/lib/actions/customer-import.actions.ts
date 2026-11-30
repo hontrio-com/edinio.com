@@ -18,7 +18,7 @@ import {
   type CustomerRowIssue,
   type ExistingCustomer,
 } from "@/lib/import/customers/types";
-import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /**
  * Importul de clienti dintr-un fisier.
@@ -40,8 +40,8 @@ const WRITE_BATCH = 500;
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
-async function getOwnedBusinessId(supabase: ServerClient, userId: string): Promise<string | null> {
-  const { data } = await magazinulCurent(supabase, userId);
+async function getOwnedBusinessId(magazinCerut: string, supabase: ServerClient, userId: string): Promise<string | null> {
+  const { data } = await magazinulMeuSauNimic(supabase, userId, magazinCerut);
   return data?.id ?? null;
 }
 
@@ -49,12 +49,12 @@ type Owner =
   | { ok: false; error: string }
   | { ok: true; admin: ReturnType<typeof createAdminClient>; businessId: string; userId: string };
 
-async function requireOwner(): Promise<Owner> {
+async function requireOwner(magazinCerut: string): Promise<Owner> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
 
-  const businessId = await getOwnedBusinessId(supabase, user.id);
+  const businessId = await getOwnedBusinessId(magazinCerut, supabase, user.id);
   if (!businessId) return { ok: false, error: "Magazin negasit" };
 
   return { ok: true, admin: createAdminClient(), businessId, userId: user.id };
@@ -105,9 +105,9 @@ export interface CustomerFileInfo {
 
 /** Pasul 1: citeste antetul si ghiceste coloanele. Nu scrie nimic. */
 export async function analyzeCustomerFile(
-  formData: FormData,
+  magazinCerut: string, formData: FormData,
 ): Promise<CustomerFileInfo | { error: string }> {
-  const owner = await requireOwner();
+  const owner = await requireOwner(magazinCerut);
   if (!owner.ok) return { error: owner.error };
 
   const read = await readFile(formData);
@@ -207,9 +207,9 @@ export interface CustomerImportPreview {
 
 /** Pasul 2: spune exact ce se va scrie. Nu scrie nimic. */
 export async function previewCustomerImport(
-  formData: FormData,
+  magazinCerut: string, formData: FormData,
 ): Promise<CustomerImportPreview | { error: string }> {
-  const owner = await requireOwner();
+  const owner = await requireOwner(magazinCerut);
   if (!owner.ok) return { error: owner.error };
 
   try {
@@ -237,9 +237,9 @@ export interface CustomerImportResult {
 
 /** Pasul 3: scrie. Planul se recalculeaza pe starea de ACUM. */
 export async function commitCustomerImport(
-  formData: FormData,
+  magazinCerut: string, formData: FormData,
 ): Promise<CustomerImportResult | { error: string }> {
-  const owner = await requireOwner();
+  const owner = await requireOwner(magazinCerut);
   if (!owner.ok) return { error: owner.error };
   const { admin, businessId } = owner;
 

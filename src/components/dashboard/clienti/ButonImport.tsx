@@ -13,7 +13,7 @@ import { CustomerImportModal } from "../CustomerImportModal";
  * la prima schimbare de reguli, iar comerciantul ar fi avut doua feluri de a
  * importa aceiasi clienti, cu rezultate deosebite.
  */
-export function ButonImport() {
+export function ButonImport({ businessId }: { businessId: string }) {
   const [deschis, setDeschis] = useState(false);
 
   return (
@@ -25,7 +25,7 @@ export function ButonImport() {
       >
         <Upload className="h-4 w-4" /> <span className="hidden sm:inline">Importă clienți</span>
       </button>
-      {deschis && <CustomerImportModal onClose={() => setDeschis(false)} />}
+      {deschis && <CustomerImportModal businessId={businessId} onClose={() => setDeschis(false)} />}
     </>
   );
 }

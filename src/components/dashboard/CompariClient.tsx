@@ -35,7 +35,9 @@ export type LivrareCompari = {
   pragGratuit: number | null;
 };
 
-export function CompariClient({ feedUrl, hasCustomDomain, publicat, livrare, tvaAdaugat, eroareCitire }: {
+export function CompariClient({ businessId, feedUrl, hasCustomDomain, publicat, livrare, tvaAdaugat, eroareCitire }: {
+  /** Magazinul paginii: rezumatul feedului se cere pentru el. */
+  businessId: string;
   feedUrl: string;
   hasCustomDomain: boolean;
   publicat: boolean;
@@ -83,7 +85,7 @@ export function CompariClient({ feedUrl, hasCustomDomain, publicat, livrare, tva
       )}
 
       <Sectiune pas={1} titlu="Adresa feedului" descriere="Se actualizează singură. O lipești o singură dată în contul tău Compari.">
-        <RezumatFeed />
+        <RezumatFeed businessId={businessId} />
         <div className="flex flex-wrap items-center gap-2">
           <input readOnly aria-label="Adresa feedului" value={feedUrl} onFocus={(e) => e.target.select()}
             className="min-w-0 flex-1 rounded-lg border border-input bg-muted/30 px-3 py-2 font-mono text-xs text-foreground" />
@@ -162,13 +164,13 @@ function costulInCuvinte(l: LivrareCompari): string {
  * regula se invata pe dinafara, iar atunci nu mai spune nimic nici in ziua in care chiar are ceva de spus.
  * ⚠ O citire cazuta se SPUNE: tacerea de aici s-ar citi „pleaca toate”.
  */
-function RezumatFeed() {
+function RezumatFeed({ businessId }: { businessId: string }) {
   const [raspuns, setRaspuns] = useState<RezumatCompari | { error: string } | null>(null);
   const [aratate, setAratate] = useState(false);
 
   useEffect(() => {
     let viu = true;
-    rezumatulFeeduluiCompariAlMeu()
+    rezumatulFeeduluiCompariAlMeu(businessId)
       .then((r) => { if (viu) setRaspuns(r); })
       /* Si cererea CAZUTA se spune (retea, sesiune expirata, livrare noua): altfel randul ar lipsi pentru totdeauna. */
       .catch(() => { if (viu) setRaspuns({ error: "cererea a cazut" }); });

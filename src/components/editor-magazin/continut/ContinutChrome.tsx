@@ -125,7 +125,7 @@ export function ContinutFooter({ continut, planGratuit }: { continut: ContinutMa
     if (f.size > 5 * 1024 * 1024) { toast.error("Imaginea trebuie să fie sub 5 MB."); return; }
     setUrca(true);
     const { uploadImage } = await import("@/lib/upload");
-    const r = await uploadImage(f, "logos");
+    const r = await uploadImage(f, { magazin: continut.magazinId, bucket: "logos" });
     setUrca(false);
     if ("error" in r) { toast.error("Imaginea nu s-a putut încărca."); return; }
     adauga(r.url);

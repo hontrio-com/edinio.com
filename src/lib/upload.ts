@@ -2,15 +2,31 @@ import { compressImage } from "@/lib/utils/compress-image";
 import { createVideoUpload } from "@/lib/actions/upload.actions";
 import { inferVideoType, validateVideoFile } from "@/lib/pages/video-config";
 
+/** Unde ajunge un fisier incarcat. */
+export interface DestinatieIncarcare {
+  /**
+   * Magazinul in a carui biblioteca media intra fisierul. `null`: fisierul nu e al unui magazin (atasamente de suport,
+   * anunturi, blog) si nu intra in nicio biblioteca.
+   *
+   * ⚠ Din etapa E5 a lucrarii „magazine si roluri” se spune pe fata, la fiecare incarcare. Pana atunci serverul il
+   * lua din cookie, deci cu doua file pe doua magazine o poza ajungea in biblioteca magazinului ales ultima oara.
+   */
+  magazin: string | null;
+  bucket: string;
+  folder?: string;
+  /** The caller already produced the exact bytes to store: skip the WebP compressor. */
+  skipCompress?: boolean;
+}
+
 /**
  * Client-side: compress image + upload to R2 via /api/upload.
  */
 export async function uploadImage(
   file: File,
-  bucket: string,
-  folder?: string,
-  opts?: { skipCompress?: boolean }
+  unde: DestinatieIncarcare,
 ): Promise<{ url: string } | { error: string }> {
+  const { magazin, bucket, folder } = unde;
+  const opts = { skipCompress: unde.skipCompress };
   try {
     // Guard against empty source files (e.g. a 0-byte stub from a cloud picker):
     // uploading these silently produces broken product images.
@@ -29,6 +45,7 @@ export async function uploadImage(
     formData.append("file", compressed);
     formData.append("bucket", bucket);
     if (folder) formData.append("folder", folder);
+    if (magazin) formData.append("magazin", magazin);
 
     const res = await fetch("/api/upload", { method: "POST", body: formData });
     const data = await res.json() as { url?: string; error?: string };
@@ -51,6 +68,8 @@ export async function uploadImage(
  */
 export async function uploadVideo(
   file: File,
+  /** Magazinul in a carui biblioteca media intra videoclipul; `null` il lasa in afara oricarei biblioteci. */
+  magazin: string | null,
   onProgress?: (percent: number) => void
 ): Promise<{ url: string } | { error: string }> {
   const contentType = inferVideoType(file.name, file.type);
@@ -63,15 +82,17 @@ export async function uploadVideo(
   try {
     await putWithProgress(presign.uploadUrl, file, contentType, onProgress);
     // Register in the Media Library (best-effort).
-    const { registerMedia } = await import("@/lib/actions/media.actions");
-    registerMedia({
-      url: presign.publicUrl,
-      type: "video",
-      mimeType: contentType,
-      fileName: file.name || null,
-      sizeBytes: file.size,
-      folder: "pages",
-    }).catch(() => {});
+    if (magazin) {
+      const { registerMedia } = await import("@/lib/actions/media.actions");
+      registerMedia(magazin, {
+        url: presign.publicUrl,
+        type: "video",
+        mimeType: contentType,
+        fileName: file.name || null,
+        sizeBytes: file.size,
+        folder: "pages",
+      }).catch(() => {});
+    }
     return { url: presign.publicUrl };
   } catch {
     return { error: "Incarcarea a esuat. Verifica conexiunea si incearca din nou." };

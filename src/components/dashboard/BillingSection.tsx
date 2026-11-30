@@ -48,7 +48,7 @@ export function BillingSection({ plan, planExpiresAt, interval = "monthly", paym
   async function openPortal() {
     setPortalLoading(true);
     try {
-      const res = await fetch("/api/stripe/portal", { method: "POST" });
+      const res = await fetch("/api/stripe/portal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ business_id: businessId }) });
       const data = await res.json() as { url?: string; error?: string };
       if (data.url) {
         window.location.href = data.url;
@@ -65,7 +65,7 @@ export function BillingSection({ plan, planExpiresAt, interval = "monthly", paym
   async function retryPayment() {
     setRetryLoading(true);
     try {
-      const res = await fetch("/api/stripe/retry-payment", { method: "POST" });
+      const res = await fetch("/api/stripe/retry-payment", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ business_id: businessId }) });
       const data = await res.json() as { url?: string; error?: string };
       if (data.url) {
         window.location.href = data.url;

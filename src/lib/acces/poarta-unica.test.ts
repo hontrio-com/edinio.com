@@ -179,8 +179,14 @@ test("numaratoarea: 0 citiri „magazinul contului”, 2 liste si 9 scrieri rama
 
 test("⚠ poarta e singurul loc din `src/lib/acces` care intreaba baza, si intreaba in forma stiuta", () => {
   const s = readFileSync(path.join(RADACINA, "src/lib/acces/magazin.ts"), "utf8");
-  assert.equal(lanturiDeMana(s, "magazin.ts"), 2, "poarta are exact doua lanturi: cu un rand obligatoriu si cu „sau nimic”");
+  /*
+   * Trei lanturi: magazinul dat cu un rand obligatoriu, magazinul dat „sau nimic”, si (din etapa E5) lista de cel mult
+   * doua magazine ale contului, din `magazinulNumit`: destul ca sa stii daca omul are unul singur, cand cererea n-a
+   * numit magazinul.
+   */
+  assert.equal(lanturiDeMana(s, "magazin.ts"), 3, "poarta are exact trei lanturi");
   assert.equal((s.match(/\.eq\("id", magazinId\)\s*\.eq\("user_id", contId\)/g) ?? []).length, 2);
+  assert.equal((s.match(/\.eq\("user_id", contId\)\s*\.order\("created_at", \{ ascending: false \}\)\s*\.limit\(2\)/g) ?? []).length, 1);
 });
 
 test("⚠⚠ tipul intors de poarta e scris de mana (altfel `tsc` ramane fara memorie)", () => {
@@ -193,8 +199,10 @@ test("⚠⚠ tipul intors de poarta e scris de mana (altfel `tsc` ramane fara me
   const s = readFileSync(path.join(RADACINA, "src/lib/acces/magazin.ts"), "utf8");
   assert.match(s, /\): PromiseLike<PostgrestSingleResponse<RandMagazin<C>>> \{/);
   assert.match(s, /\): PromiseLike<PostgrestMaybeSingleResponse<RandMagazin<C>>> \{/);
-  const exportate = [...s.matchAll(/^export function (\w+)/gm)].map((m) => m[1]);
-  assert.deepEqual(exportate, ["magazinulMeu", "magazinulMeuSauNimic"], "o functie noua exportata de aici isi scrie si ea tipul intors");
+  const exportate = [...s.matchAll(/^export (?:async )?function (\w+)/gm)].map((m) => m[1]);
+  assert.deepEqual(exportate, ["magazinulMeu", "magazinulMeuSauNimic", "magazinulNumit"], "o functie noua exportata de aici isi scrie si ea tipul intors");
+  /* `magazinulNumit` nu intoarce un lant, ci un raspuns cu forma lui, tot scrisa de mana. */
+  assert.match(s, /\): Promise<MagazinNumit<C>> \{/);
 });
 
 test("dovada din sursa: se potriveste pe chemarea portii cu clientul de sesiune, nu pe import si nu pe alt client", () => {
@@ -204,6 +212,8 @@ test("dovada din sursa: se potriveste pe chemarea portii cu clientul de sesiune,
     "const { data: biz } = await magazinulVerificat(supabase, user.id, businessId);",
     "const { data: business } = await magazinulCurent(supabase, user.id);",
     'const { data } = await magazinulCurent(supabase, userId, "id, slug");',
+    'const numit = await magazinulNumit(supabase, user.id, cerut);',
+    'const numit = await magazinulNumit(supabase, user.id, business_id, COLOANE_MAGAZIN);',
   ]) assert.match(bun, DOVADA_MAGAZIN, bun);
 
   for (const rau of [
@@ -213,6 +223,7 @@ test("dovada din sursa: se potriveste pe chemarea portii cu clientul de sesiune,
     "const { data } = await magazinulMeu(supabase, businessId, user.id);",
     "const { data } = await magazinulCurent(admin, user.id);",
     "const { data } = await magazinulContului(admin, userId);",
+    "const numit = await magazinulNumit(admin, user.id, cerut);",
   ]) assert.doesNotMatch(rau, DOVADA_MAGAZIN, rau);
 
   const text = 'import { magazinulMeu } from "@/lib/acces/magazin";\n\nawait citeste();\nawait magazinulMeu(supabase, user.id, id);';

@@ -7,7 +7,7 @@ import { collectSubtreeIds } from "@/lib/categories/tree";
 import { fetchAllRowsStrict } from "@/lib/supabase/fetch-all";
 import { curataTextSeo, SEO_DESCRIERE_CATEGORIE_MAX } from "@/lib/seo";
 import { descriereAutomataCategoriei, type DescriereAutomataCategorie } from "@/lib/storefront/catalog/descriere-automata";
-import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -52,8 +52,8 @@ async function remapeazaProduse(
   return mutate;
 }
 
-async function getBusinessId(supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<string | null> {
-  const { data } = await magazinulCurent(supabase, userId);
+async function getBusinessId(magazinCerut: string, supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<string | null> {
+  const { data } = await magazinulMeuSauNimic(supabase, userId, magazinCerut);
   return data?.id ?? null;
 }
 
@@ -85,7 +85,7 @@ async function siblingNameExists(
   return !!data;
 }
 
-export async function createCategory(data: {
+export async function createCategory(magazinCerut: string, data: {
   name: string;
   parent_id?: string | null;
   sort_order?: number;
@@ -94,7 +94,7 @@ export async function createCategory(data: {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getBusinessId(supabase, user.id);
+  const businessId = await getBusinessId(magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   const name = data.name.trim();
@@ -139,14 +139,14 @@ export async function createCategory(data: {
 }
 
 export async function updateCategory(
-  id: string,
+  magazinCerut: string, id: string,
   data: { name?: string; sort_order?: number; image_url?: string | null; is_active?: boolean },
 ): Promise<{ error: string } | { success: true; produseMutate?: number }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getBusinessId(supabase, user.id);
+  const businessId = await getBusinessId(magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   /*
@@ -242,14 +242,14 @@ export async function updateCategory(
  * `newParentId` null inseamna „scoate-o la nivelul principal".
  */
 export async function moveCategory(
-  id: string,
+  magazinCerut: string, id: string,
   newParentId: string | null,
 ): Promise<{ error: string } | { success: true }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getBusinessId(supabase, user.id);
+  const businessId = await getBusinessId(magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   const { data: cat } = await supabase
@@ -323,13 +323,13 @@ export async function moveCategory(
  * fara categorie, ceea ce e cinstit — nu mai exista unde sa stea.
  */
 export async function deleteCategory(
-  id: string,
+  magazinCerut: string, id: string,
 ): Promise<{ error: string } | { success: true; produseMutate: number }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getBusinessId(supabase, user.id);
+  const businessId = await getBusinessId(magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   /*
@@ -391,13 +391,13 @@ export async function deleteCategory(
  * Comerciantul ar fi vazut randurile sarind la loc abia dupa un refresh.
  */
 export async function reorderCategories(
-  items: { id: string; sort_order: number }[],
+  magazinCerut: string, items: { id: string; sort_order: number }[],
 ): Promise<{ error: string } | { success: true }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getBusinessId(supabase, user.id);
+  const businessId = await getBusinessId(magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   if (items.length === 0) return { success: true };
@@ -450,14 +450,14 @@ const MESAJ_DESCRIERE_LUNGA = `Descrierea poate avea cel mult ${SEO_DESCRIERE_CA
  * ecranului (redenumire, ascundere, imagine) merge mai departe, fiindca trimite doar cheile lui.
  */
 export async function salveazaSeoCategorie(
-  id: string,
+  magazinCerut: string, id: string,
   descriere: string | null,
 ): Promise<{ error: string } | { success: true; descriere: string | null }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getBusinessId(supabase, user.id);
+  const businessId = await getBusinessId(magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   // Tipurile nu exista la rulare: o cerere mestesugita poate trimite orice. `undefined` nu
@@ -494,12 +494,12 @@ export async function salveazaSeoCategorie(
  *
  * `null` = neautorizat, categoria nu e a magazinului lui, sau magazinul n-a putut fi citit.
  */
-export async function descriereAutomataCategorie(id: string): Promise<DescriereAutomataCategorie | null> {
+export async function descriereAutomataCategorie(magazinCerut: string, id: string): Promise<DescriereAutomataCategorie | null> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const businessId = await getBusinessId(supabase, user.id);
+  const businessId = await getBusinessId(magazinCerut, supabase, user.id);
   if (!businessId) return null;
   if (typeof id !== "string" || !id) return null;
 

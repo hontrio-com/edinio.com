@@ -25,6 +25,7 @@ import { TurActualizare } from "@/components/dashboard/TurActualizare";
 import { deschideLaIntrare } from "@/lib/actualizari/tur-actualizare";
 import { curentulDinLista, magazinAlesInBrowser, magazineleContului } from "@/lib/acces/magazin-curent";
 import { notificarileMagazinului } from "@/lib/notificari/ale-magazinului";
+import { MagazinCurentProvider } from "@/components/dashboard/MagazinCurent";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -221,6 +222,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
         Bara laterala, bannerele, bara de sus si meniul de jos trec prin `CadruPanou`:
         in editorul magazinului nu se deseneaza, iar editorul ia tot ecranul (25.10.2026).
       */}
+      {/*
+        Magazinul in care e randat cadrul, la indemana selectorului de imagini si a incarcarilor de fisiere (biblioteca
+        media e a unui magazin, iar serverul nu-l mai ia din cookie). Vezi `MagazinCurent`.
+      */}
+      <MagazinCurentProvider magazin={currentBusiness?.id ?? null}>
       <CadruPanou
         banda={esteImpersonare ? <ImpersonationBanner /> : null}
         laterala={
@@ -246,7 +252,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           suspendedBusiness?.suspended_until ? (
             <GracePeriodBanner key="gratie" zileRamase={zileRamase(suspendedBusiness.suspended_until)} />
           ) : null,
-          showPastDueBanner ? <PaymentPastDueBanner key="restanta" /> : null,
+          showPastDueBanner && currentBusiness ? <PaymentPastDueBanner key="restanta" businessId={currentBusiness.id} /> : null,
           <DashboardTopbar
             key="bara"
             userFullName={profile.full_name}
@@ -269,6 +275,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       >
         {children}
       </CadruPanou>
+      </MagazinCurentProvider>
       {/* Pe telefon, mesajele apar deasupra barei de jos. */}
       <NotificariToast pesteBaraDeJos />
       {/* `Suspense`: fereastra citeste `?tur=actualizare` din adresa (`useSearchParams`). */}

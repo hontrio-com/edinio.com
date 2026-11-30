@@ -94,7 +94,7 @@ export function AdminBlogAuthorsClient({ autori, rol, conturi }: { autori: Autor
   async function incarcaPoza(file: File) {
     if (!editare) return;
     setIncarca(true);
-    const res = await uploadImage(file, "gallery", "blog");
+    const res = await uploadImage(file, { magazin: null, bucket: "gallery", folder: "blog" });
     setIncarca(false);
     if ("error" in res) { toast.error(res.error); return; }
     setEditare({ ...editare, avatar_url: res.url });

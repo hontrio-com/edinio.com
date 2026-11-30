@@ -47,6 +47,7 @@ export default async function CompariPage() {
 
   return (
     <CompariClient
+      businessId={biz.id}
       feedUrl={`${baza}/compari.xml`}
       hasCustomDomain={!!biz.custom_domain}
       publicat={biz.is_published === true}

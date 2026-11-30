@@ -377,7 +377,7 @@ export function AdminBlogPostEditor({
 
   async function incarcaCoperta(file: File) {
     setIncarca(true);
-    const res = await uploadImage(file, "gallery", "blog");
+    const res = await uploadImage(file, { magazin: null, bucket: "gallery", folder: "blog" });
     setIncarca(false);
     if ("error" in res) { toast.error(res.error); return; }
     /*
@@ -748,7 +748,7 @@ export function AdminBlogPostEditor({
             placeholder="Scrie articolul. Folosește titluri mari și mici: din ele se face cuprinsul."
             cuImagini
             incarcaImagine={async (file) => {
-              const res = await uploadImage(file, "gallery", "blog");
+              const res = await uploadImage(file, { magazin: null, bucket: "gallery", folder: "blog" });
               if ("error" in res) { toast.error(res.error); return null; }
               return res.url;
             }}

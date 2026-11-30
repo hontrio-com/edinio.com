@@ -16,7 +16,7 @@ import {
   DEFAULT_STOCK_OPTIONS,
   type StockFeedMapping, type StockFeedOptions, type StockMatchKey,
 } from "@/lib/import/stock-feed/types";
-import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 /**
  * Sursele de feed citite automat.
@@ -28,8 +28,8 @@ import { magazinulCurent } from "@/lib/acces/magazin-curent";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
-async function getOwnedBusinessId(supabase: ServerClient, userId: string): Promise<string | null> {
-  const { data } = await magazinulCurent(supabase, userId);
+async function getOwnedBusinessId(magazinCerut: string, supabase: ServerClient, userId: string): Promise<string | null> {
+  const { data } = await magazinulMeuSauNimic(supabase, userId, magazinCerut);
   return data?.id ?? null;
 }
 
@@ -37,20 +37,20 @@ type Owner =
   | { ok: false; error: string }
   | { ok: true; admin: ReturnType<typeof createAdminClient>; businessId: string; userId: string };
 
-async function requireOwner(): Promise<Owner> {
+async function requireOwner(magazinCerut: string): Promise<Owner> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
 
-  const businessId = await getOwnedBusinessId(supabase, user.id);
+  const businessId = await getOwnedBusinessId(magazinCerut, supabase, user.id);
   if (!businessId) return { ok: false, error: "Magazin negasit" };
 
   return { ok: true, admin: createAdminClient(), businessId, userId: user.id };
 }
 
 /** Sursa cerută, doar daca e a magazinului celui care intreaba. */
-async function requireOwnedSource(id: string) {
-  const owner = await requireOwner();
+async function requireOwnedSource(magazinCerut: string, id: string) {
+  const owner = await requireOwner(magazinCerut);
   if (!owner.ok) return owner;
 
   const source = await getSource(owner.admin, id);
@@ -90,8 +90,8 @@ function validUrl(raw: string): boolean {
   }
 }
 
-export async function listStockFeedSources(): Promise<StockFeedSource[] | { error: string }> {
-  const owner = await requireOwner();
+export async function listStockFeedSources(magazinCerut: string): Promise<StockFeedSource[] | { error: string }> {
+  const owner = await requireOwner(magazinCerut);
   if (!owner.ok) return { error: owner.error };
   try {
     return await listSources(owner.admin, owner.businessId);
@@ -125,8 +125,8 @@ export interface ProbeResult {
  * `safeFetchFile`, deci o adresa care duce in reteaua interna e refuzata. Se
  * accepta si XLSX: formatul se recunoaste din continut.
  */
-export async function probeStockFeedUrl(url: string): Promise<ProbeResult | { error: string }> {
-  const owner = await requireOwner();
+export async function probeStockFeedUrl(magazinCerut: string, url: string): Promise<ProbeResult | { error: string }> {
+  const owner = await requireOwner(magazinCerut);
   if (!owner.ok) return { error: owner.error };
   if (!validUrl(url)) return { error: "Adresa trebuie sa fie https (http nu e acceptat)" };
 
@@ -191,9 +191,9 @@ export interface SaveSourceInput {
 }
 
 export async function saveStockFeedSource(
-  input: SaveSourceInput,
+  magazinCerut: string, input: SaveSourceInput,
 ): Promise<{ id: string } | { error: string }> {
-  const owner = await requireOwner();
+  const owner = await requireOwner(magazinCerut);
   if (!owner.ok) return { error: owner.error };
 
   if (!validUrl(input.url)) return { error: "Adresa trebuie sa fie https (http nu e acceptat)" };
@@ -216,7 +216,7 @@ export async function saveStockFeedSource(
 
   try {
     if (input.id) {
-      const found = await requireOwnedSource(input.id);
+      const found = await requireOwnedSource(magazinCerut, input.id);
       if (!found.ok) return { error: found.error };
 
       const res = await patchSource(owner.admin, input.id, {
@@ -244,10 +244,10 @@ export async function saveStockFeedSource(
 }
 
 export async function setStockFeedSourceEnabled(
-  id: string,
+  magazinCerut: string, id: string,
   enabled: boolean,
 ): Promise<{ ok: true } | { error: string }> {
-  const found = await requireOwnedSource(id);
+  const found = await requireOwnedSource(magazinCerut, id);
   if (!found.ok) return { error: found.error };
 
   const res = await patchSource(found.admin, id, {
@@ -257,8 +257,8 @@ export async function setStockFeedSourceEnabled(
   return res.error ? { error: res.error } : { ok: true };
 }
 
-export async function deleteStockFeedSource(id: string): Promise<{ ok: true } | { error: string }> {
-  const found = await requireOwnedSource(id);
+export async function deleteStockFeedSource(magazinCerut: string, id: string): Promise<{ ok: true } | { error: string }> {
+  const found = await requireOwnedSource(magazinCerut, id);
   if (!found.ok) return { error: found.error };
 
   const res = await removeSource(found.admin, id);
@@ -272,9 +272,9 @@ export async function deleteStockFeedSource(id: string): Promise<{ ok: true } | 
  * timp a serverului. Ce nu apuca sa scrie ramane pentru tura urmatoare a cronului.
  */
 export async function runStockFeedSourceNow(
-  id: string,
+  magazinCerut: string, id: string,
 ): Promise<{ ok: true; unfinished: boolean } | { error: string }> {
-  const found = await requireOwnedSource(id);
+  const found = await requireOwnedSource(magazinCerut, id);
   if (!found.ok) return { error: found.error };
 
   try {

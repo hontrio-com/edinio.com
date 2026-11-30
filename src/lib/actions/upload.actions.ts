@@ -12,6 +12,8 @@ const GALETI = ["logos", "covers", "gallery", "products", "avatars"] as const;
 type UploadBucket = (typeof GALETI)[number];
 
 export async function uploadImage(
+  /** Magazinul in a carui biblioteca media intra poza (il verifica `registerMedia`). Vine de la pagina, nu din cookie. */
+  magazinCerut: string,
   file: File,
   bucket: UploadBucket,
   folder?: string
@@ -66,7 +68,7 @@ export async function uploadImage(
     const url = await uploadToR2(buffer, key, tipReal);
     // Register in the Media Library (best-effort).
     const { registerMedia } = await import("@/lib/actions/media.actions");
-    await registerMedia({
+    await registerMedia(magazinCerut, {
       url, type: "image", mimeType: tipReal, fileName: file.name || null,
       sizeBytes: buffer.length, folder: bucket,
     }).catch(() => {});

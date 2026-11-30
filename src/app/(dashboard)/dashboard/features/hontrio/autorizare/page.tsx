@@ -54,6 +54,7 @@ export default async function AutorizareHontrioPage() {
         </Callout>
       ) : (
         <HontrioAutorizareClient
+          businessId={biz.id}
           numeMagazin={biz.store_name?.trim() || biz.business_name}
           dejaConectat={dejaConectat}
           gazdaHontrio={new URL(cerere.redirectUri).host}

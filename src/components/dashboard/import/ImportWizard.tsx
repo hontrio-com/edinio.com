@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils/cn";
 
 type Step = "upload" | "mapping" | "review" | "progress" | "done";
 
-export function ImportWizard({ plan, productLimit, productCount }: { plan: string; productLimit: number; productCount: number }) {
+export function ImportWizard({ businessId, plan, productLimit, productCount }: { businessId: string; plan: string; productLimit: number; productCount: number }) {
   const router = useRouter();
 
   const [step, setStep] = useState<Step>("upload");
@@ -55,7 +55,7 @@ export function ImportWizard({ plan, productLimit, productCount }: { plan: strin
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await createImportJob(fd);
+      const res = await createImportJob(businessId, fd);
       if ("error" in res) {
         toast.error(res.error);
         return;
@@ -86,7 +86,7 @@ export function ImportWizard({ plan, productLimit, productCount }: { plan: strin
     if (!importIdRef.current) return;
     setPreviewLoading(true);
     try {
-      const res = await previewMapping(importIdRef.current, m, o);
+      const res = await previewMapping(businessId, importIdRef.current, m, o);
       if ("error" in res) {
         toast.error(res.error);
         return;
@@ -121,7 +121,7 @@ export function ImportWizard({ plan, productLimit, productCount }: { plan: strin
     if (!importIdRef.current) return;
     setBusy(true);
     try {
-      const res = await startImport(importIdRef.current, mapping, options);
+      const res = await startImport(businessId, importIdRef.current, mapping, options);
       if ("error" in res) {
         toast.error(res.error);
         return;
@@ -145,7 +145,7 @@ export function ImportWizard({ plan, productLimit, productCount }: { plan: strin
       while (!cancelledRef.current) {
         let res: Awaited<ReturnType<typeof processImportChunk>>;
         try {
-          res = await processImportChunk(importIdRef.current);
+          res = await processImportChunk(businessId, importIdRef.current);
         } catch {
           toast.error("Eroare la procesarea importului. Reincarca pagina pentru status.");
           setStatus("failed");
@@ -175,7 +175,7 @@ export function ImportWizard({ plan, productLimit, productCount }: { plan: strin
     if (!importIdRef.current) return;
     cancelledRef.current = true;
     try {
-      await cancelImport(importIdRef.current);
+      await cancelImport(businessId, importIdRef.current);
       toast.success("Import anulat");
     } catch {
       toast.error("Nu am putut anula importul.");

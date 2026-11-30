@@ -32,17 +32,17 @@ export interface MagazinPentruContinut {
   is_published: boolean;
 }
 
-async function urca(file: File, bucket: string): Promise<string | null> {
+async function urca(magazin: string, file: File, bucket: string): Promise<string | null> {
   const { uploadImage } = await import("@/lib/upload");
-  const r = await uploadImage(file, bucket);
+  const r = await uploadImage(file, { magazin, bucket });
   return "error" in r ? null : r.url;
 }
 
 /** Faviconul se face patrat si PNG in browser, apoi se urca fara recomprimare. */
-async function urcaFavicon(file: File): Promise<string | null> {
+async function urcaFavicon(magazin: string, file: File): Promise<string | null> {
   const [{ processFavicon }, { uploadImage }] = await Promise.all([import("@/lib/utils/favicon"), import("@/lib/upload")]);
   const png = await processFavicon(file);
-  const r = await uploadImage(png, "logos", undefined, { skipCompress: true });
+  const r = await uploadImage(png, { magazin, bucket: "logos", skipCompress: true });
   return "error" in r ? null : r.url;
 }
 
@@ -121,7 +121,7 @@ export function useContinutMagazin({ magazin, ciorna }: { magazin: MagazinPentru
       return;
     }
     setLogoLocal(v.previzualizare);
-    void urca(v.fisier, "logos").then((url) => {
+    void urca(magazin.id, v.fisier, "logos").then((url) => {
       setLogoLocal(null);
       // Urcarea cazuta pastreaza logo-ul de dinainte, nu il sterge.
       if (!url) { toast.error("Nu am putut încărca logo-ul. Încearcă din nou."); return; }
@@ -135,7 +135,7 @@ export function useContinutMagazin({ magazin, ciorna }: { magazin: MagazinPentru
       return;
     }
     setFaviconLocal(v.previzualizare);
-    void urcaFavicon(v.fisier).then((url) => {
+    void urcaFavicon(magazin.id, v.fisier).then((url) => {
       setFaviconLocal(null);
       if (!url) { toast.error("Nu am putut încărca iconița. Încearcă din nou."); return; }
       aplicaContinut((c) => cuCheilePc(c, { favicon_url: url }, publicatAcum.current), "favicon");
@@ -183,7 +183,7 @@ export function useContinutMagazin({ magazin, ciorna }: { magazin: MagazinPentru
     const noi = deUrcat.filter((b) => !inUrcareAcum.current.some((x) => x.id === b.id));
     setInUrcare(deUrcat);
     for (const b of noi) {
-      void urca(b.file as File, "covers").then((url) => {
+      void urca(magazin.id, b.file as File, "covers").then((url) => {
         // Scos intre timp din lista: rezultatul nu mai are unde merge.
         if (!inUrcareAcum.current.some((x) => x.id === b.id)) return;
         const ramas = inUrcareAcum.current.find((x) => x.id === b.id);
@@ -229,6 +229,8 @@ export function useContinutMagazin({ magazin, ciorna }: { magazin: MagazinPentru
   }, [magazin.id, publicat]);
 
   return {
+    /** Magazinul editat: il cer incarcarile de fisiere din nodurile de continut (biblioteca media e a lui). */
+    magazinId: magazin.id,
     pc,
     seteaza,
     areNesalvate,

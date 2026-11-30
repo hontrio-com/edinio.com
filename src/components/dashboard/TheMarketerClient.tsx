@@ -309,7 +309,7 @@ export function TheMarketerClient({
           <CampAdresa eticheta="Feedul de produse (obligatoriu)" adresa={a.produse} citit={date.stare.produse}
             nota="Cu variante, preț redus, stoc și categoria completă. Produsele fără imagine sau cu prețul la metru pătrat rămân afară, ca în catalogul Meta." />
           {/* Care anume rămân afară, cu legătura spre produs: aceeași regulă și aceeași citire ca la Meta. */}
-          <LasateAfara explicatii={{
+          <LasateAfara businessId={businessId} explicatii={{
             "fara-imagine": "theMarketer cere o imagine pentru fiecare produs din feed: fără ea nu-l poate arăta în emailuri și nici recomanda, așa că produsul nu pleacă deloc. Adaugă-i cel puțin o imagine și intră singur la următoarea citire a feedului.",
           }} />
           <CampAdresa eticheta="Feedul de categorii" adresa={a.categorii} citit={date.stare.categorii} />

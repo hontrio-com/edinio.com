@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
-import { magazinulMeu } from "@/lib/acces/magazin";
-import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { magazinulNumit } from "@/lib/acces/magazin";
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
@@ -21,22 +20,20 @@ export async function POST(request: NextRequest) {
    * deci defectul era ADORMIT, nu viu. Se inchide acum fiindca devine viu in tacere in ziua in care
    * platforma da mai multe magazine pe cont, si atunci nimeni n-ar cauta cauza aici.
    *
-   * ⚠ Se PASTREAZA caderea pe primul magazin cand apelantul nu trimite nimic: panoul deschis inainte
-   * de desfasurare inca face `POST` fara corp, si n-are rost sa-i stricam conectarea pentru o
-   * repartie de care nu are nevoie (are un singur magazin).
+   * ⚠ Fara magazin in cerere (panoul deschis inainte de o desfasurare inca face `POST` fara corp) se merge mai
+   * departe DOAR cand contul are un singur magazin. Cu mai multe nu se ghiceste si nu se intreaba cookie-ul
+   * (etapa E5 a lucrarii „magazine si roluri”): raspunsul e o eroare, iar pagina reincarcata trimite magazinul.
    */
   let cerut: string | null = null;
   try {
     const corp = (await request.json()) as { businessId?: string } | null;
     cerut = typeof corp?.businessId === "string" ? corp.businessId : null;
-  } catch { /* fara corp: ramane purtarea veche */ }
+  } catch { /* fara corp: vezi nota de mai sus */ }
 
-  const { data: business } = cerut
-    ? await magazinulMeu(supabase, user.id, cerut)
-    : await magazinulCurent(supabase, user.id);
-
-  /* ⚠ Poarta de mai sus e si autorizarea: un `businessId` strain nu e al contului, deci nu intoarce niciun rand. */
-  if (!business) return NextResponse.json({ error: "No business found" }, { status: 400 });
+  /* ⚠ Poarta e si autorizarea: un `businessId` strain nu e al contului, deci nu se gaseste. */
+  const numit = await magazinulNumit(supabase, user.id, cerut);
+  if (numit.fel !== "gasit") return NextResponse.json({ error: "No business found" }, { status: 400 });
+  const business = numit.magazin;
 
   const admin = createAdminClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

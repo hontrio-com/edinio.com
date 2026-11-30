@@ -241,7 +241,7 @@ describe("cablarea din panou", () => {
   });
 
   test("editorul: placeholderul e textul automat de la server, iar campul are limita salvarii", () => {
-    assert.match(editor, /descriereAutomataCategorie\(categorie\.id\)/);
+    assert.match(editor, /descriereAutomataCategorie\(businessId, categorie\.id\)/);
     assert.match(editor, /placeholder=\{automat\?\.text \?\? ""\}/);
     assert.match(editor, /maxLength=\{SEO_DESCRIERE_CATEGORIE_MAX\}/);
     assert.match(editor, /<CharCounter len=\{lungimePublicata\(camp\)\} idealMin=\{CONTOR\.idealMin\} max=\{CONTOR\.max\} \/>/);
@@ -258,7 +258,7 @@ describe("cablarea din panou", () => {
     assert.match(editor, /disabled=\{!butoane\.porneste\}\s*onClick=\{\(\) => setCamp\(automat\?\.text \?\? ""\)\}\s*>\s*Pornește de la textul automat/);
     assert.match(editor, /disabled=\{!butoane\.foloseste\}\s*onClick=\{\(\) => salveaza\(null\)\}\s*>\s*Folosește textul automat/);
     assert.match(editor, /onClick=\{\(\) => salveaza\(camp\)\} disabled=\{!butoane\.salveaza\}>[\s\S]{0,80}Salvează/);
-    assert.match(editor, /salveazaSeoCategorie\(categorie\.id, text\)/);
+    assert.match(editor, /salveazaSeoCategorie\(businessId, categorie\.id, text\)/);
   });
 
   test("⚠ dupa salvare, campul si eticheta primesc textul INTORS de server (forma publicata)", () => {

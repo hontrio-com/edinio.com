@@ -85,3 +85,9 @@ next-env.d.ts
 # de cea care l-a scris. `fonturi-ro.py` taie fisierele din `public/fonturi-ro/` si scrie `src/lib/fonturi-ro.ts`.
 !/scripts/foaie-vitrina.mjs
 !/scripts/fonturi-ro.py
+# Rolurile in baza (etapa E6 a lucrarii „un cont, mai multe magazine + echipa si roluri”): `roluri-in-baza.mjs`
+# genereaza din cod bucata migratiei rolurilor (`npm run roluri-baza`), iar `roluri-amprente.mjs` tipareste amprentele
+# de comparat cu baza (`npm run roluri-amprente`). Sunt unelte legate in package.json: fara randurile astea ar exista
+# doar pe masina care le-a scris.
+!/scripts/roluri-in-baza.mjs
+!/scripts/roluri-amprente.mjs

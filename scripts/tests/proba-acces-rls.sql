@@ -219,3 +219,64 @@ revoke all on function proba.acces(text, text, text, uuid, uuid) from public, an
 revoke all on function proba.diferente(text, text) from public, anon, authenticated;
 revoke all on function proba.amprente(text) from public, anon, authenticated;
 revoke all on proba.rulari from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- MATRICEA ROLURILOR (etapa E6): persoana x tabel x comanda, fata de ce spune regula pentru membri
+-- ---------------------------------------------------------------------------
+--
+-- Dupa ce fiecare persoana a fost masurata cu `proba.acces`, matricea compara un MEMBRU cu doua repere din aceeasi
+-- rulare: PROPRIETARUL magazinului si un STRAIN logat. Regula: unde rolul are voie, membrul vede si poate exact cat
+-- proprietarul; unde nu are, exact cat strainul. Orice alt rezultat e un rand intors de functie.
+--
+-- „Are voie” se citeste din regulile pentru membri (`membri_citesc`, `membri_adauga`, `membri_modifica`,
+-- `membri_sterg`) si din permisiunile rolului. Ca regulile din baza sunt chiar cele din cod se verifica separat, cu
+-- amprentele din `scripts/roluri-amprente.mjs`.
+--
+-- ⚠ Modificarea si stergerea cer si citirea: o regula de modificare fara cea de citire nu atinge niciun rand.
+-- ⚠ Se compara doar tabelele cu `business_id` (masurile pe magazin). Tabelele echipei (`membri_magazin`,
+-- `roluri_magazin`) apar mereu ca diferente: acolo regula e alta dinadins (fiecare isi vede randul lui); le tine
+-- `proba.roluri()`.
+--
+--   select * from proba.matrice('<rulare>', '<persoana proprietar>', '<persoana strain>', '<persoana membru>',
+--                               (select permisiuni from public.roluri_magazin where cheie = 'manager'), true);
+
+create or replace view proba.reguli_membri as
+select p.schemaname || '.' || p.tablename as tabel,
+       lower(p.cmd) as comanda,
+       case when coalesce(p.qual, p.with_check) like '%magazinele_in_care_sunt_membru%' then null
+            else (select array_agg(distinct m[1]) from regexp_matches(coalesce(p.qual, p.with_check), '''([a-z.]+)''::text', 'g') m)
+       end as permisiuni
+from pg_catalog.pg_policies p
+where p.policyname in ('membri_citesc', 'membri_adauga', 'membri_modifica', 'membri_sterg');
+
+create or replace function proba.matrice(
+  p_rulare text, p_proprietar text, p_strain text, p_membru text, p_permisiuni text[], p_activ boolean default true
+) returns table (tabel text, masura text, asteptat text, gasit text)
+language sql
+set search_path = ''
+as $m$
+  with deschis as (
+    select r.tabel, r.comanda, (p_activ and (r.permisiuni is null or r.permisiuni && p_permisiuni)) as da
+    from proba.reguli_membri r
+  )
+  select m.tabel, k.masura, case when k.voie then k.al_proprietarului else k.al_strainului end, k.gasit
+  from proba.rulari m
+  join proba.rulari o on o.rulare = p_rulare and o.persona = p_proprietar and o.tabel = m.tabel
+  join proba.rulari s on s.rulare = p_rulare and s.persona = p_strain and s.tabel = m.tabel
+  cross join lateral (
+    select coalesce((select d.da from deschis d where d.tabel = m.tabel and d.comanda = 'select'), false) as citeste
+  ) c
+  cross join lateral (values
+    ('vede_magazin', c.citeste, m.vede_magazin::text, o.vede_magazin::text, s.vede_magazin::text),
+    ('modifica', c.citeste and coalesce((select d.da from deschis d where d.tabel = m.tabel and d.comanda = 'update'), false), m.modifica, o.modifica, s.modifica),
+    ('sterge', c.citeste and coalesce((select d.da from deschis d where d.tabel = m.tabel and d.comanda = 'delete'), false), m.sterge, o.sterge, s.sterge),
+    ('adauga', coalesce((select d.da from deschis d where d.tabel = m.tabel and d.comanda = 'insert'), false), m.adauga, o.adauga, s.adauga)
+  ) k(masura, voie, gasit, al_proprietarului, al_strainului)
+  where m.rulare = p_rulare and m.persona = p_membru
+    and o.vede_magazin is not null
+    and k.gasit is distinct from (case when k.voie then k.al_proprietarului else k.al_strainului end)
+  order by 1, 2
+$m$;
+
+revoke all on function proba.matrice(text, text, text, text, text[], boolean) from public, anon, authenticated;
+revoke all on proba.reguli_membri from public, anon, authenticated;

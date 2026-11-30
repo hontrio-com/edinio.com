@@ -4094,6 +4094,63 @@ export type Database = {
         }
         Relationships: []
       }
+      invitatii_magazin: {
+        Row: {
+          acceptata_de: string | null
+          acceptata_la: string | null
+          amprenta_jeton: string
+          business_id: string
+          created_at: string
+          email: string
+          expira_la: string
+          id: string
+          invitat_de: string | null
+          revocata_la: string | null
+          rol_id: string
+        }
+        Insert: {
+          acceptata_de?: string | null
+          acceptata_la?: string | null
+          amprenta_jeton: string
+          business_id: string
+          created_at?: string
+          email: string
+          expira_la: string
+          id?: string
+          invitat_de?: string | null
+          revocata_la?: string | null
+          rol_id: string
+        }
+        Update: {
+          acceptata_de?: string | null
+          acceptata_la?: string | null
+          amprenta_jeton?: string
+          business_id?: string
+          created_at?: string
+          email?: string
+          expira_la?: string
+          id?: string
+          invitat_de?: string | null
+          revocata_la?: string | null
+          rol_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invitatii_magazin_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invitatii_magazin_rol_id_fkey"
+            columns: ["rol_id"]
+            isOneToOne: false
+            referencedRelation: "roluri_magazin"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invoices: {
         Row: {
           amount: number
@@ -4140,6 +4197,56 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "invoices_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      jurnal_magazin: {
+        Row: {
+          actiune: string
+          adresa_ip: string | null
+          business_id: string
+          ca_suport: boolean
+          created_at: string
+          detalii: Json | null
+          id: number
+          nume_om: string
+          tinta_id: string | null
+          tinta_tip: string | null
+          user_id: string | null
+        }
+        Insert: {
+          actiune: string
+          adresa_ip?: string | null
+          business_id: string
+          ca_suport?: boolean
+          created_at?: string
+          detalii?: Json | null
+          id?: never
+          nume_om?: string
+          tinta_id?: string | null
+          tinta_tip?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          actiune?: string
+          adresa_ip?: string | null
+          business_id?: string
+          ca_suport?: boolean
+          created_at?: string
+          detalii?: Json | null
+          id?: never
+          nume_om?: string
+          tinta_id?: string | null
+          tinta_tip?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "jurnal_magazin_business_id_fkey"
             columns: ["business_id"]
             isOneToOne: false
             referencedRelation: "businesses"
@@ -4252,6 +4359,51 @@ export type Database = {
             columns: ["business_id"]
             isOneToOne: false
             referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      membri_magazin: {
+        Row: {
+          business_id: string
+          created_at: string
+          invitat_de: string | null
+          rol_id: string
+          stare: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          business_id: string
+          created_at?: string
+          invitat_de?: string | null
+          rol_id: string
+          stare?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          invitat_de?: string | null
+          rol_id?: string
+          stare?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "membri_magazin_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "membri_magazin_rol_id_fkey"
+            columns: ["rol_id"]
+            isOneToOne: false
+            referencedRelation: "roluri_magazin"
             referencedColumns: ["id"]
           },
         ]
@@ -6431,6 +6583,47 @@ export type Database = {
          urmatoarea regenerare a tipurilor. Nota sta AFARA din blocul `Row`: inauntru,
          ea rupe cititorul din `coloanele-scrise-exista.test.ts`, care cere randuri de
          coloane fara intrerupere. */
+      roluri_magazin: {
+        Row: {
+          business_id: string | null
+          cheie: string | null
+          created_at: string
+          descriere: string
+          id: string
+          nume: string
+          permisiuni: string[]
+          updated_at: string
+        }
+        Insert: {
+          business_id?: string | null
+          cheie?: string | null
+          created_at?: string
+          descriere?: string
+          id?: string
+          nume: string
+          permisiuni?: string[]
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string | null
+          cheie?: string | null
+          created_at?: string
+          descriere?: string
+          id?: string
+          nume?: string
+          permisiuni?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roluri_magazin_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       saga_exporturi: {
         Row: {
           business_id: string
@@ -6749,6 +6942,7 @@ export type Database = {
           comenzi_vazute_la: string | null
           created_at: string
           folosit_la: string | null
+          notificari_vazute_la: string | null
           updated_at: string
           user_id: string
         }
@@ -6757,6 +6951,7 @@ export type Database = {
           comenzi_vazute_la?: string | null
           created_at?: string
           folosit_la?: string | null
+          notificari_vazute_la?: string | null
           updated_at?: string
           user_id: string
         }
@@ -6765,6 +6960,7 @@ export type Database = {
           comenzi_vazute_la?: string | null
           created_at?: string
           folosit_la?: string | null
+          notificari_vazute_la?: string | null
           updated_at?: string
           user_id?: string
         }

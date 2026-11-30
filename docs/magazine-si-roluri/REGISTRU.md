@@ -12,8 +12,8 @@ Planul: `PLAN.md`, in acelasi folder. Ramura: `magazine-si-roluri` (LOCALA, din 
 | E2 | Magazinul curent | GATA (30.11.2026), probata in browser | `6d77f47c` |
 | E3 | Abonament pe magazin | GATA in cod, pe baza demo si in browser (30.11.2026). ⚠ Platile prin Stripe de TEST nu s-au putut rula: vezi jurnalul | `b4c58c5a` |
 | E4 | Datele de pe cont, pe magazin | GATA in cod, pe baza demo si in browser (30.11.2026) | `c0f926f9` |
-| E5 | „Adauga un magazin” + comutatorul | URMEAZA | - |
-| E6 | Rolurile in baza | neinceputa | - |
+| E5 | „Adauga un magazin” + comutatorul | GATA in cod, pe baza demo si in browser (30.11.2026). ⚠ Plata celui de-al doilea magazin prin Stripe de TEST nu s-a putut rula (fara chei), iar stergerea unui magazin vine in E8: vezi jurnalul | `e4fbde72`, `93f5f6fc`, `5bd9c56e`, `4e9bca71`, `ffe6be37` |
+| E6 | Rolurile in baza | URMEAZA | - |
 | E7 | Rolurile pe server | neinceputa | - |
 | E8 | Echipa in interfata | neinceputa | - |
 | E9 | Verificarea finala si lansarea | neinceputa | - |
@@ -83,6 +83,19 @@ al omului, ca pana acum. Singura regula tare e prima.
          from public.email_automations where email_key like '%#%'
        on conflict (user_id, email_key) do nothing;
 
+### Mai multe magazine la vedere (E5): pasii lui, in ordine
+
+E5 nu are migratie: se sprijina pe A1 si A2. Tot ce aduce la vedere sta in spatele unei variabile.
+
+1. **La urcare, fara `MAGAZINE_MULTIPLE` in Vercel.** Nimeni nu vede „Adauga un magazin”, pagina
+   `/dashboard/magazin-nou` trimite in panou, iar ruta de plata si `createBusiness` refuza un al doilea magazin
+   („Contul tau are deja un magazin”, ca pana acum). Conturile care AU deja mai multe magazine (cel cu 30) primesc
+   comutatorul din prima clipa: el nu e in spatele variabilei, fiindca fara el nu si-ar putea alege magazinul.
+2. **Dupa ce productia e verificata:** `MAGAZINE_MULTIPLE=<id-ul contului lui>` si redeploy. Isi deschide de la zero
+   al doilea magazin, cu plata din lista de la jurnalul E3 (punctul „magazin al doilea”), lucreaza in amandoua.
+3. **Pentru toata lumea:** `MAGAZINE_MULTIPLE=toti`. Inapoi: se sterge variabila. Magazinele deja deschise raman si
+   se aleg din comutator; se inchide doar adaugarea.
+
 ## A. Migratii
 
 | nr | fisier | ce face | demo | productie |
@@ -104,6 +117,7 @@ conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai
 | cheie | de ce | pusa in Vercel |
 |---|---|---|
 | `ABONAMENT_DE_PE_CONT` | Cu valoarea `1`, toate citirile de abonament se intorc la coloanele de pe cont, ca inainte de E3. Se pune INAINTE de push si se scoate dupa copiere si comparatie; se poate pune la loc oricand, ca iesire de urgenta. Fara ea (starea obisnuita): abonamentul se citeste de pe magazin. | nu inca: la lansare, inainte de push |
+| `MAGAZINE_MULTIPLE` | Cine vede „Adauga un magazin” si are voie sa deschida inca un magazin. Lipsa sau goala: nimeni. Id-uri de cont despartite prin virgula: doar acele conturi. `toti`: oricine. Comutatorul de magazin NU depinde de ea (il vede oricine are deja doua magazine). | nu inca: DUPA lansare, intai cu id-ul contului lui (vezi pasii E5) |
 
 ## C. Ce se verifica dupa push
 
@@ -118,6 +132,14 @@ conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai
   singur magazin isi vede in clopotel aceleasi notificari si acelasi numar de necitite ca inainte, iar in Setari,
   la Facturare, aceleasi facturi. „Marcheaza ca citite” merge (scrie `is_read`, singura coloana ramasa de scris din
   browser). Dupa prima expediere returnata sau primul retur: notificarea noua are `business_id`.
+- **Mai multe magazine (E5):** fara `MAGAZINE_MULTIPLE`, un cont cu un singur magazin vede in capul meniului acelasi
+  card ca inainte (fara sageata, fara lista), iar `/dashboard/magazin-nou` il trimite in panou. Contul cu 30 de
+  magazine are lista, isi alege un magazin si ramane in el dupa reincarcare (cookie-ul `edinio_magazin`). Categoriile,
+  importurile, biblioteca media si exportul de produse merg (isi primesc acum magazinul de la pagina). Butonul „Vezi
+  comanda” din e-mailul de comanda noua deschide comanda. Primul e-mail automat de dupa lansare are butonul prin
+  `/dashboard/alt-magazin?magazin=...` si, la un cont cu un singur magazin, ajunge direct la pagina lui, fara niciun
+  ecran intre. In `/admin`, la Facturi, sub numele omului apare magazinul, iar exportul CSV are coloana „Magazin” la
+  sfarsit; pe pagina unui utilizator, o schimbare de rol nu atinge planurile magazinelor lui.
 
 ## D. Hotarari luate pe drum (de aratat proprietarului la final)
 
@@ -131,7 +153,7 @@ conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai
 | 29.11.2026 | Numaratoarea exacta, pe arborele de sintaxa, e 255 de lanturi (nu 252, cat daduse cautarea in text). | Trei lanturi erau mai lungi decat fereastra cautarii in text. | - |
 
 | 30.11.2026 | Fara magazin ales, „magazinul curent” e cel mai NOU al contului. | Asa arata cadrul panoului si pana acum (`allBusinesses[0]`, cele mai noi primele). Din 56 de citiri, 13 luau cel mai nou, 20 cel mai vechi, 19 pe oricare: nu exista o regula de pastrat, asa ca am ales-o pe cea vizibila. | Da: un singur loc, `magazinulCurentCu`. |
-| 30.11.2026 | Cele 8 actiuni care isi aflau singure magazinul (categorii, importuri, feeduri de stoc, media, Hontrio) il iau acum din „magazinul curent”, adica din cookie, nu de la pagina. | Asa erau scrise: fara magazin in argumente. Cu doua file pe doua magazine, o astfel de actiune lucreaza in magazinul ales ULTIMA oara, nu in cel al filei. De reparat in E5, odata cu comutatorul: pagina le trimite magazinul. | Da. |
+| 30.11.2026 | Cele 8 actiuni care isi aflau singure magazinul (categorii, importuri, feeduri de stoc, media, Hontrio) il iau acum din „magazinul curent”, adica din cookie, nu de la pagina. | Asa erau scrise: fara magazin in argumente. Cu doua file pe doua magazine, o astfel de actiune lucreaza in magazinul ales ULTIMA oara, nu in cel al filei. **Reparat in E5 (`e4fbde72`): pagina le trimite magazinul, vezi randul din 30.11 de mai jos.** | - |
 | 30.11.2026 | In baza DEMO, contul de admin a primit un al doilea magazin, „Casa Lumen Outlet” (`de000000-0002-4000-8000-0000000000a1`, nepublicat, 3 produse copiate, creat „acum 400 de zile” ca sa nu devina el cel implicit). | Fara un cont cu doua magazine in care pot intra din browser, „magazinul curent” nu se poate proba. Ramane pentru probele din E3-E5. | Da: se sterge magazinul. |
 
 | 30.11.2026 | **Plata se face INAINTEA magazinului si la al doilea magazin**, ca la inscriere. Plata lasa un abonament „in asteptare” pe cont, iar magazinul nou il ia la creare. | Regula lui din 12.10.2026 („fara plata, fara magazin”) ramane intreaga, iar drumul e cel deja probat al inscrierii. Varianta cealalta (magazin creat intai, platit dupa) ar fi lasat magazine neplatite si adrese ocupate degeaba. | Da, dar atinge fluxul din E5. |
@@ -152,6 +174,17 @@ conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai
 | 30.11.2026 | **Miezul cronului de e-mailuri automate a iesit din ruta** (`lib/emailuri-automate/rulare.ts`) si a primit un mod de simulare (`?simulare=1`). | Cronul adevarat trimite si isi scrie urma, deci nu se poate rula pe o baza cu oameni doar ca sa vezi ce face. Mutat, acelasi cod ruleaza in probe cu un expeditor fals; simularea e plasa din ziua lansarii. Mutarea e mecanica (corpul neschimbat, sapte inlocuiri numarate). | - |
 | 30.11.2026 | **Un e-mail automat REFUZAT de serviciul de trimitere nu mai e socotit trimis** (`sendAutomationEmail` citeste raspunsul). | Gasit pe drum: biblioteca de trimitere nu arunca la un refuz (cheie gresita, prea multe cereri, adresa respinsa), intoarce eroarea. Functia nu o citea, deci numarul raportat de cron numara incercarile, nu plecarile. Urma e scrisa inainte, deci e-mailul refuzat ramane pierdut, nu repetat. | Da. |
 | 30.11.2026 | Scenariile cu bani sunt probe automate pe o baza in memorie (`src/lib/probe/baza-in-memorie.ts`), nu rulari in Stripe. | Masina de lucru nu are chei Stripe, nici de test (cheia e doar in Vercel). | Se adauga rularea in Stripe de test, cu el, inainte de lansare. |
+| 30.11.2026 | **Actiunile si rutele panoului isi primesc magazinul de la PAGINA, nu din cookie** (40 de actiuni din 9 fisiere, incarcarea de fisiere, 6 rute). | Cookie-ul e al browserului, nu al filei: cu doua file pe doua magazine, o actiune care si-ar lua magazinul din cookie ar scrie in magazinul ales ULTIMA oara, nu in cel de pe ecran. O proba statica tine regula: niciun fisier „use server” si nicio ruta nu citeste cookie-ul, in afara de cel care il scrie. | Nu fara a redeschide gaura. |
+| 30.11.2026 | **Un browser lucreaza intr-UN magazin o data.** Cand alegi alt magazin intr-o fila, celelalte file ale panoului arata o fereastra care nu se poate ocoli: „Continua in X” (reincarca) sau „Ramai in Y” (pune magazinul la loc). | Cookie-ul e unul pe browser. Varianta cu magazinul in adresa (`/dashboard/m/<id>/...`) cerea rescrierea tuturor legaturilor din panou. Cu fereastra, nicio fila nu ramane sa arate un magazin in timp ce cadrul ei tine de altul. | Da, cu o lucrare separata (magazinul in adresa). De aratat lui. |
+| 30.11.2026 | Schimbarea magazinului duce la `/dashboard`, cu incarcare intreaga. | Pagina pe care erai (o comanda, un produs) tine de magazinul vechi si n-are pereche in cel nou; incarcarea intreaga reface tot cadrul (meniu, clopotel, plan). | Da. |
+| 30.11.2026 | Cookie-ul `edinio_magazin` e HttpOnly, de un an, scris doar de actiunea de alegere. „Ultimul magazin folosit” se tine si in baza (`stare_membru.folosit_la`): pe alt calculator, panoul se deschide in magazinul in care ai lucrat ultima oara. In impersonare nu se noteaza „ultimul folosit” al omului si nu se poate adauga un magazin. | Altfel, pe un browser nou, ai fi ajuns mereu in magazinul cel mai nou. | Da. |
+| 30.11.2026 | **Variabila `MAGAZINE_MULTIPLE` inchide doar ADAUGAREA.** Comutatorul apare oricui are deja doua magazine. | Contul cu 30 de magazine exista de dinainte si, fara comutator, ar fi ramas in cel mai nou. | Da. |
+| 30.11.2026 | **„Adauga un magazin” are doi pasi (datele, apoi planul si plata) si NU are pasul de tema** de la inscriere. Magazinul nou porneste cu tema implicita si se schimba din „Teme”. Datele scrise se tin in browser, pe cont, cat dureaza plata. | Planul cere „datele magazinului, planul si plata, crearea, saltul in el”. Pasul de tema e al inscrierii, cu masuratoarea ei; in panou nu se masoara nimic. | Da: se poate adauga un pas. De aratat lui. |
+| 30.11.2026 | **O comanda sau un formular deschise dupa adresa din ALT magazin al omului trec browserul in magazinul lor** (`/dashboard/alt-magazin`, `DoarInMagazinul`). Celelalte pagini cu identificator in adresa (produs, pachet, oferta, fisa de client) raspund „negasit” in alt magazin, ca si pana acum. | Linkul „Vezi comanda” din e-mail deschidea comanda magazinului B sub numele, meniul si clopotelul magazinului A. Trecerea primeste doar un magazin al omului si doar o pagina a panoului acestui site. | Da. |
+| 30.11.2026 | **Legaturile din e-mailurile despre un magazin trec prin `/dashboard/alt-magazin`**, iar cele patru e-mailuri de abonament (activat, plata recuperata, plata esuata, magazin suspendat) spun si numele magazinului: „Plan Basic · Nume”, „al magazinului Nume”. | „Reactiveaza magazinul” deschidea abonamentul magazinului in care se afla browserul, adica, la un om cu doua, al celui platit. ⚠ Bucata de text in plus o vad toti comerciantii, si cei cu un singur magazin. De aratat lui. | Da: fara `magazin`, e-mailul e cel de dinainte, cuvant cu cuvant. |
+| 30.11.2026 | **Pagina unui utilizator din Admin trimite doar ce s-a schimbat** (planul sau rolul), spune ca planul aratat e cel mai bun dintre magazinele omului si arata planul fiecarui magazin. | Trimitea mereu amandoua, iar planul de pe pagina se scrie pe TOATE magazinele: o schimbare de rol ridica pe tacute, fara plata, magazinele cu plan mai mic. Capcana a aparut odata cu planurile diferite pe magazine. | - |
+| 30.11.2026 | In exportul CSV al facturilor din Admin, coloana noua „Magazin” e ULTIMA. | Cine citea fisierul dupa pozitia coloanelor le gaseste pe cele vechi la locul lor. | Da. |
+| 30.11.2026 | In baza DEMO, contul de admin a primit un al treilea magazin, „Proba Magazin Nou” (`64d450dc-6133-4bca-953c-b3d724467aeb`, Basic), creat prin pagina „Adauga un magazin” dintr-un abonament in asteptare pus de mana, cum l-ar fi lasat webhookul. Ramane pana la E8. | Pe el se probeaza stergerea unui magazin (D8), prin drumul aplicatiei. | Se sterge in E8. |
 
 ## E. Masuratori (reperele de la pornire)
 
@@ -209,6 +242,9 @@ exista), dar la lansare fiecare client Stripe ajunge pe exact un magazin.
 (`zz_backup_*`, `privat.esafe_*`). Politicile sunt IDENTICE cu productia (128; 96 de proprietar pe 82 de tabele, cu
 aceeasi impartire), la fel functiile (317, 94 chemabile) si politicile pe fisiere. 15 conturi, 42 de magazine; contul
 „Temele Edinio” (`de000000-0001-4000-8000-000000000010`) are 31 de magazine si e bun pentru probele cu mai multe magazine.
+
+La 30.11.2026, dupa E5: 44 de magazine si 44 de abonamente, niciunul in asteptare. Cele doua in plus sunt ale contului
+de admin, puse pentru probe: „Casa Lumen Outlet” (E2) si „Proba Magazin Nou” (E5, vezi tabelul D).
 
 ### E.3 Proba de acces si reperul „proprietarul de ieri”
 
@@ -548,3 +584,122 @@ nicio urma, nici in jurnal.
    trebui sa fie (forma cheii, valoarea intrerupatorului), fara s-o afisezi.
 7. ⚠⚠ **Biblioteca de e-mail (resend 6) nu arunca la un refuz.** `await emails.send(...)` intr-un `try` nu prinde
    nimic: raspunsul are `error`. Citit in sursa bibliotecii si probat cu un raspuns de retea fals.
+
+### E5. Mai multe magazine, la vedere
+
+**Facut (30.11.2026), in cinci pasi:**
+
+1. **Magazinul vine de la pagina (`e4fbde72`).** Cele 40 de actiuni care isi aflau singure magazinul (categorii,
+   Compari, importul de clienti, feedurile Facebook, Hontrio, importul de produse, media, sursele si feedurile de stoc)
+   il primesc acum ca prim argument, de la pagina care le cheama, si il trec prin poarta. La fel incarcarea de fisiere
+   (`/api/upload`, cu `MagazinCurentProvider` pentru componentele adanci) si 6 rute (exportul de produse, portalul si
+   reincercarea de plata Stripe, legarea si dezlegarea Stripe Connect, plata). La rute, un magazin nenumit inseamna,
+   la un cont cu un singur magazin, acel magazin; cu doua, cererea e refuzata (`magazinulNumit`).
+2. **Comutatorul (`93f5f6fc`).** Cardul din capul meniului devine lista magazinelor omului, cu bifa pe cel curent,
+   cu „Inactiv” si „Plata restanta” unde e cazul, cu cautare de la 8 magazine in sus si cu „Adauga un magazin” cand
+   are voie. Alegerea scrie cookie-ul, noteaza „ultimul folosit” si reincarca panoul. Celelalte file sunt anuntate
+   (canal intre file, plus o verificare la intoarcerea in fila). Pagina de reactivare numeste magazinul si ofera
+   celelalte magazine ale omului.
+3. **„Adauga un magazin” si trecerea (`5bd9c56e`).** Pagina `/dashboard/magazin-nou`: datele, planul si plata,
+   crearea, saltul. Plata inaintea magazinului, ca la inscriere; trei stari (nimic platit, intoarcerea de la plata,
+   un abonament platit care isi asteapta magazinul). Aceeasi poarta pe pagina, in `createBusiness` si in ruta de
+   plata. Pagina `/dashboard/alt-magazin` si `DoarInMagazinul`: comanda si formularul deschise din alt magazin al
+   omului trec browserul in magazinul lor.
+4. **Adminul (`4e9bca71`).** Planul fiecarui magazin pe pagina unui utilizator, magazinul fiecarei facturi (lista,
+   cautare, export CSV) si reparatia capcanei de la salvare (vezi „Gasit pe drum”).
+5. **E-mailurile (`ffe6be37`).** Legaturile din e-mailurile despre un magazin (12 sabloane automate, patru de
+   abonament, bun venit, retur, cererea de stergere, domeniul stricat) deschid panoul in acel magazin.
+
+**Ce NU s-a schimbat pentru cine are un singur magazin:** acelasi card in capul meniului, fara lista; aceleasi pagini
+si aceleasi actiuni. Vede in plus doar numele magazinului in cele patru e-mailuri de abonament.
+
+**Porti, toate verzi, dupa fiecare pas:** `tsc` 0 erori; suita 13.269 trecute din 13.271 (2 sarite, ca inainte; cu 70
+de probe mai mult decat cifra din jurnalul E4); `lint:prag --check` (51 de erori, ca inainte); `build:ci`; `tipuri-db --check`. Baza nu s-a
+schimbat in E5, deci proba de acces nu s-a rerulat (`reper-e4` ramane reperul).
+
+**Probe:**
+
+| Ce | Unde | Rezultat |
+|---|---|---|
+| Niciun fisier „use server” si nicio ruta nu citeste cookie-ul magazinului; `magazinulNumit` pe cele cinci raspunsuri | `src/lib/acces/magazinul-vine-de-la-pagina.test.ts` | trec |
+| Alegerea magazinului, „ultimul folosit”, lista comutatorului, variabila de functie | `src/lib/acces/alegere.test.ts`, `src/lib/magazine-multiple/lista.test.ts` | trec |
+| „Adauga un magazin”: planurile fata de inscriere si de `PLAN_PRICES`, ciorna pe cont, portile de pe server, plata si crearea | `src/lib/magazine-multiple/magazin-nou.test.ts` (11) | trec |
+| Trecerea in alt magazin: calea de intoarcere (22 de cai rele), pagina, paza, recensamantul paginilor care deschid un lucru din orice magazin | `src/lib/acces/alt-magazin.test.ts` (7) | trec |
+| Adminul: ce pleaca la salvare, eticheta de plan pe cele trei stari, lista si exportul de facturi | `src/lib/abonament/admin-la-zi.test.ts` (7) | trec; 6 mutatii, toate prinse |
+| E-mailurile: fiecare sablon cu si fara magazin, cele opt din `lib/email.ts` trimise de-adevaratelea cu un raspuns de retea fals, locurile care le trimit, recensamantul legaturilor simple ramase | `src/lib/emailuri-automate/legaturi-in-magazin.test.ts` (9), plus doua randuri in `rulare.test.ts` | trec; 12 mutatii, toate prinse |
+
+**Proba in browser, pe demo** (contul cu trei magazine; la 320, 390 si pe birou, cu cadre de 320 si 390 px puse in
+pagina, fiindca fereastra nu se ingusteaza din unealta):
+
+| Ce am incercat | Ce a iesit |
+|---|---|
+| Categorie adaugata si stearsa, alegatorul de media, editorul de descriere, Compari, catalogul Facebook, biblioteca media | merg, in magazinul de pe ecran |
+| Exportul de produse | numit: 200; nenumit, cu doua magazine: 400; magazin strain: 404 |
+| Schimbarea magazinului din lista | cookie HttpOnly scris, `folosit_la` scris, panoul reincarcat in magazinul ales |
+| Doua file, magazin schimbat intr-una | cealalta arata fereastra; „Ramai” pune magazinul la loc, „Continua” reincarca. Si cu canalul dintre file oprit, la intoarcerea in fila |
+| Etichetele din lista | „Inactiv” la un magazin inchis (vazut si cu o suspendare trecuta), „Plata restanta” |
+| Magazin in perioada de gratie | banda „se suspenda in 5 zile” apare doar in el, nu si in celelalte |
+| Magazin suspendat, ca un comerciant obisnuit (rolul de admin scos pentru proba si pus la loc) | panoul trimite la reactivare; pagina numeste magazinul si ofera „Intra in ...” pentru celelalte doua; din ea, in alt magazin, panoul merge |
+| „Adauga un magazin”, cu variabila pe `toti` | cei doi pasi; cererea de plata poarta `magazin_nou` si intoarcerea la pagina (raspunsul local: „Plan invalid.”, fara preturi Stripe); plata anulata; cu un abonament platit in asteptare, magazinul s-a creat, abonamentul a trecut pe el, browserul a sarit in el |
+| Aceleasi, cu variabila scoasa | pagina trimite in panou, randul „Adauga un magazin” lipseste, plata pentru un magazin nou: 403 |
+| Comanda din alt magazin, dupa adresa | browserul trece in magazinul ei si o deschide sub numele bun |
+| Legatura de e-mail catre abonamentul altui magazin | trece in el si deschide sectiunea Plan; a doua oara, direct. Magazin strain: refuzat, fara trecere. Cale de intoarcere din afara site-ului: inlocuita cu panoul |
+| Admin, pagina unui cont cu 30 de magazine Ultra si unul Basic | rolul schimbat din pagina in ambele sensuri: pleaca doar `role`, planurile raman 30 + 1 in baza |
+| Admin, forma VECHE a cererii, trimisa de mana | magazinul Basic devine Ultra: capcana, aratata (si, totodata, readucerea datelor demo la loc) |
+| Admin, facturi | 27 de randuri, 25 cu magazin, 6 magazine, ca in SQL; cautarea dupa magazin; exportul cu 12 coloane |
+
+**Ce NU s-a rulat:**
+
+- **Plata celui de-al doilea magazin prin Stripe de test.** Masina de lucru nu are chei Stripe, nici de test. S-a
+  vazut cererea de plata (corpul ei) si crearea din abonamentul care astepta; nu si drumul prin Stripe. E in lista de
+  la jurnalul E3 (punctul „magazin al doilea”), de rulat cu el.
+- **Stergerea unui magazin.** Planul o pune in E8 (D8). „Proba Magazin Nou” ramane pe demo pentru ea.
+- **Fixarea magazinului la o intrare fara cookie** (`tineMinteMagazinul`): cookie-ul e HttpOnly, deci nu se poate
+  sterge din pagina, iar o iesire din cont ar fi inchis sesiunea de proba, in care nu pot reintra. E tinuta de probe
+  automate (`alegere.test.ts`).
+
+**Gasit pe drum:**
+
+- ⚠ **Capcana din Admin (reparata).** Pagina unui utilizator trimitea la orice salvare si planul, si rolul. Cat timp
+  un cont avea un singur magazin, planul retrimis nu schimba nimic. Cu magazine pe planuri diferite, o schimbare de
+  rol le-ar fi ridicat pe toate la cel mai bun, fara plata.
+- **Pagina unui utilizator din Admin iesea din ecran la 320 px** (adresa de e-mail lunga) si, cu eticheta noua de
+  plan, randul unui magazin nu mai lasa loc numelui la 390 px. Reparate amandoua.
+- **Intrarea in cont nu tine minte pagina ceruta** (de dinainte, in afara lucrarii, NEREPARAT): un om nelogat care
+  apasa pe un buton din e-mail ajunge, dupa parola si cod, in panou, nu la pagina din e-mail. Cu mai multe magazine
+  ajunge in ultimul folosit. De hotarat cu el daca se face.
+- Cele 25 de trimiteri din `src/lib/email.ts` care nu citesc raspunsul serviciului raman cum erau (vezi jurnalul E4).
+
+**De rezolvat in etapele urmatoare (stiute, nu uitate):**
+
+- Poarta e inca „proprietarul magazinului”. Comutatorul, trecerea si actiunile trec toate prin ea, deci cu rolurile
+  (E6, E7) un membru va vedea in lista magazinele in care are un rol, fara alta lucrare aici.
+- Stergerea unui magazin si mutarea proprietatii (E8). Dupa stergere, un cont poate ramane fara niciun magazin:
+  panoul trebuie sa-l trimita la „Adauga un magazin”, nu la inscriere.
+- Notificarile unui magazin pentru membrii lui (E6), `users_profile.orders_seen_at` de scos la strangere (din E4).
+
+**Lectii:**
+
+1. ⚠⚠ **Cookie-ul e al browserului, nu al filei.** Orice lucru de pe server care isi afla magazinul din cookie
+   scrie in magazinul ales ULTIMA oara, nu in cel de pe ecran. Magazinul se da de la pagina, ca argument, si regula
+   se tine cu o proba statica, nu cu atentia.
+2. ⚠⚠ **Un buton care retrimite si campurile neschimbate devine o scriere cand intelesul campului se schimba.**
+   „Planul contului” a devenit „cel mai bun plan dintre magazine”, iar pagina il trimitea inapoi la fiecare salvare.
+   La o schimbare de model se cauta toate locurile care TRIMIT valoarea afisata, nu doar cele care o citesc.
+3. ⚠⚠ **O legatura simpla dintr-un mesaj devine ambigua cand un cont are mai multe magazine.** Mesajul stie despre
+   ce magazin e; legatura trebuie sa-l poarte. O singura pagina de trecere, care primeste doar un magazin al omului
+   si doar o pagina a panoului, tine loc de magazin in toate adresele.
+4. ⚠ **O adresa de intoarcere venita din afara se primeste doar dintr-o lista inchisa** (aici: incepe cu
+   `/dashboard`, fara gazda, fara bara inversa, fara caractere de control, fara trecerea insasi). Altfel pagina e o
+   redirectare deschisa gazduita pe domeniul platformei.
+5. ⚠ **`&` intr-un `href` de e-mail se scrie `&amp;`.** O adresa cu doi parametri pusa netrecuta prin escapare e
+   marcaj gresit, iar unele programe de e-mail o taie la primul `&`.
+6. ⚠ **O mutatie „scapata” se citeste inainte de a trage concluzia.** Una din 12 nu schimba nimic in e-mail (un
+   parametru adaugat si nefolosit): proba n-avea ce prinde. Rescrisa ca o greseala adevarata, a fost prinsa.
+7. ⚠ **Un script de schimbare in mai multe fisiere scrie totul la SFARSIT.** Unul s-a oprit la propria verificare
+   (numara si o aparitie din ajutorul adaugat de el) dupa ce scrisese primul fisier; a doua rulare cadea pe „exista
+   deja”. Cu scrierea la sfarsit, o inlocuire cazuta nu lasa nimic pe jumatate.
+8. `vitrina-surse.css` se regenereaza (`node scripts/foaie-vitrina.mjs --scrie`) cand un fisier importat si de
+   vitrina primeste un import nou, chiar daca fisierul nou n-are nicio clasa. Proba `foi-de-stil` o cere.
+9. Pagina de reactivare ii scoate pe admini din ea. Ca s-o vezi ca un comerciant pe demo, se scoate rolul de admin
+   al contului de proba, se priveste si se pune la loc, cu o citire la final.

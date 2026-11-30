@@ -9,14 +9,21 @@ import {
   type FirmaFacturare, type FirmaManuala,
 } from "@/lib/billing/firma-abonament";
 import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { clientulStripeAlPlatii } from "@/lib/abonament/client-stripe";
+import { metadateleMagazinului } from "@/lib/abonament/eveniment";
 
 export async function POST(req: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Neautorizat" }, { status: 401 });
 
-  const { plan, interval: rawInterval, return_to, cui, manual } = await req.json() as {
+  const { plan, interval: rawInterval, return_to, cui, manual, business_id, magazin_nou } = await req.json() as {
     plan: string; interval?: string; return_to?: string; cui?: string; manual?: FirmaManuala;
+    /** Magazinul pentru care se plateste. Fara el: magazinul in care lucreaza omul. */
+    business_id?: string;
+    /** Plata pentru un magazin care se creeaza abia DUPA ea („Adauga un magazin”), desi contul are deja magazine. */
+    magazin_nou?: boolean;
   };
   const interval: "monthly" | "annual" = rawInterval === "annual" ? "annual" : "monthly";
   const priceId = getPriceId(plan, interval);
@@ -35,7 +42,23 @@ export async function POST(req: NextRequest) {
     fereastra doar arata datele, nu le hotaraste. Reinnoirile automate nu trec pe
     aici, deci nu cer nimic nimanui.
   */
-  const { data: magazin } = await magazinulCurent(supabase, user.id, "id, business_name, store_name, cui");
+  /*
+    PENTRU CARE MAGAZIN SE PLATESTE (etapa E3: abonamentul e al magazinului).
+      - `magazin_nou`: niciunul inca; magazinul se creeaza dupa plata si ia abonamentul care il asteapta;
+      - `business_id`: cel numit de pagina, DACA e al omului (un magazin strain raspunde „negasit”, nu cade pe altul);
+      - altfel: magazinul in care lucreaza omul; la inscriere nu exista niciunul, deci tot „magazin nou”.
+  */
+  const COLOANE_MAGAZIN = "id, business_name, store_name, cui";
+  let magazin: { id: string; business_name: string; store_name: string | null; cui: string | null } | null = null;
+  if (magazin_nou === true) {
+    magazin = null;
+  } else if (typeof business_id === "string" && business_id) {
+    const { data } = await magazinulMeuSauNimic(supabase, user.id, business_id, COLOANE_MAGAZIN);
+    if (!data) return NextResponse.json({ error: "Magazin negasit." }, { status: 404 });
+    magazin = data;
+  } else {
+    ({ data: magazin } = await magazinulCurent(supabase, user.id, COLOANE_MAGAZIN));
+  }
 
   let firma: FirmaFacturare | null = null;
   if (!areCuiDeFacturare(magazin?.cui)) {
@@ -127,14 +150,9 @@ export async function POST(req: NextRequest) {
     : return_to === "reactivare" ? `${siteUrl}/reactivare`
     : `${siteUrl}/dashboard/settings`;
 
-  // Look up existing Stripe customer to avoid duplicates
-  const { data: profile } = await supabase
-    .from("users_profile")
-    .select("stripe_customer_id")
-    .eq("id", user.id)
-    .single();
-
-  const existingCustomerId = profile?.stripe_customer_id ?? null;
+  // Clientul Stripe de refolosit, ca sa nu se dubleze: al MAGAZINULUI platit (sau al platii care isi asteapta
+  // magazinul), nu al contului. Vezi `clientulStripeAlPlatii`.
+  const existingCustomerId = await clientulStripeAlPlatii(supabase, user.id, magazin?.id ?? null);
 
   // NOTA: abonamentul vechi (la upgrade/reactivare) NU se anuleaza aici. Ar fi
   // periculos sa-l anulam inainte de plata: daca userul abandoneaza checkout-ul,
@@ -159,8 +177,15 @@ export async function POST(req: NextRequest) {
       inseamna „sesiune deschisa inainte de poarta", si aia trebuie sa se
       deosebeasca de un refuz limpede.
     */
-    metadata: { user_id: user.id, plan, interval, cs, ...(vid ? { vid } : {}), ...facturare },
-    subscription_data: { metadata: { user_id: user.id, plan, interval, cs, ...(vid ? { vid } : {}), ...facturare } },
+    /*
+      ⚠ SI MAGAZINUL CALATORESTE CU SESIUNEA (`business_id`, sau `magazin_nou` cand magazinul se creeaza dupa plata).
+      Webhookul scrie abonamentul pe magazinul numit aici; fara semn, l-ar cauta dupa clientul Stripe si dupa cont,
+      ca la abonamentele deschise inainte de E3. Se pune si pe abonament: reinnoirile citesc metadatele LUI.
+    */
+    metadata: { user_id: user.id, plan, interval, cs, ...(vid ? { vid } : {}), ...facturare, ...metadateleMagazinului(magazin) },
+    subscription_data: {
+      metadata: { user_id: user.id, plan, interval, cs, ...(vid ? { vid } : {}), ...facturare, ...metadateleMagazinului(magazin) },
+    },
   };
 
   // Reuse existing Stripe customer or pass email for new one

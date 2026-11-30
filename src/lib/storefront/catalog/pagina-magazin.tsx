@@ -48,6 +48,8 @@ import { parseStoreSeo, storeBaseUrl } from "@/lib/seo";
 import { clasificaSursa, taraDinAnteturi, referrerScurt, primaValoare } from "@/lib/storefront/sursa-vizita";
 import { permalinkuriDin } from "@/lib/storefront/permalinkuri";
 import { culoareMagazin } from "@/lib/storefront/culoare-magazin";
+import { abonamentulMagazinului } from "@/lib/abonament/magazin";
+import { abonamentulOpresteVitrina } from "@/lib/abonament/forma";
 
 /*
  * Metadata sta in `metadata-magazin.ts`, fara JSX, ca sa poata fi rulata in probe.
@@ -199,13 +201,8 @@ export async function RandeazaMagazin({ slug, sp, categorieSlug, brandSlug, este
   // pe rutele frate de cos si de finalizare; proprietarul trece.
   if (!isOwner) {
     let suspendat = business.suspended_until ? new Date(business.suspended_until) < new Date() : false;
-    if (!suspendat) {
-      const { data: ownerProfile } = await admin
-        .from("users_profile").select("plan, plan_expires_at").eq("id", business.user_id).single();
-      if ((ownerProfile?.plan === "free" || ownerProfile?.plan === "trial") && ownerProfile?.plan_expires_at) {
-        suspendat = new Date(ownerProfile.plan_expires_at) < new Date();
-      }
-    }
+    /* Abonamentul MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md), nu al contului. */
+    if (!suspendat) suspendat = abonamentulOpresteVitrina(await abonamentulMagazinului(admin, business.id));
     if (suspendat) {
       return (
         <SuspendedStorePage

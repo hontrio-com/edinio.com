@@ -20,6 +20,7 @@ import { formularDinPageContent } from "@/lib/dashboard/formular-comanda";
 import { EditorMagazin } from "@/components/editor-magazin/EditorMagazin";
 import { ScheletEditor } from "@/components/editor-magazin/ScheletEditor";
 import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { planulMagazinului } from "@/lib/abonament/magazin";
 
 export const metadata = { title: "Editează magazinul" };
 
@@ -84,8 +85,9 @@ async function ContinutEditor({ userId, paginaCeruta, sectiuneCeruta, iesire, se
   const setari = Array.isArray(brut) ? brut[0] ?? null : brut ?? null;
   const pageContent = (setari?.page_content as Record<string, unknown> | null) ?? {};
 
-  const [{ data: profil }, categorii, { data: produs }, paginaAcasa, { data: paginiRanduri }] = await Promise.all([
-    supabase.from("users_profile").select("plan").eq("id", userId).single(),
+  const [planulMagazinuluiCurent, categorii, { data: produs }, paginaAcasa, { data: paginiRanduri }] = await Promise.all([
+    /* Planul e al MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md). */
+    planulMagazinului(supabase, magazin.id),
     // Peste plafonul de 1000 de randuri al PostgREST: taxonomii importate mari.
     fetchAllRows("dashboard.editor.categories", (from, to) =>
       supabase.from("categories").select("id, name, parent_id, sort_order").eq("business_id", magazin.id)
@@ -175,7 +177,7 @@ async function ContinutEditor({ userId, paginaCeruta, sectiuneCeruta, iesire, se
       cioarnaInitiala={ciorna ? ciornaCuContinut(ciorna, continutCiorna) : null}
       continutCiornaInitial={continutCiorna}
       categorii={categorii}
-      planGratuit={profil?.plan === "free" || profil?.plan === "trial" || !profil?.plan}
+      planGratuit={planulMagazinuluiCurent === "free" || planulMagazinuluiCurent === "trial"}
       pagini={{
         slug: magazin.slug,
         produsSlug: produs?.slug ?? null,

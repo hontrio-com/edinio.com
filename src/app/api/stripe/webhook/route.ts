@@ -12,6 +12,11 @@ import { destinatiiActive } from "@/lib/edinio-marketing/server/destinatii-activ
 import { validVid } from "@/lib/edinio-marketing/consimtamant/stare";
 import { monedaDeIncredere } from "@/lib/edinio-marketing/moneda-incasata";
 import { magazinulContului } from "@/lib/acces/magazin-curent";
+import { clientulMaiTineAlteRanduri, contulClientuluiStripe } from "@/lib/abonament/client-stripe";
+import {
+  laAbonamentAnulat, laAbonamentNou, laFacturaPlatita, laPlataEsuata, type AbonamentStripeVazut,
+} from "@/lib/abonament/evenimente-stripe";
+import { indiciiDinMetadate, seAnuleazaLaSchimbare } from "@/lib/abonament/eveniment";
 
 function capitalize(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -75,9 +80,13 @@ type InvoiceCompat = Stripe.Invoice & {
 async function emitSubscriptionInvoice(
   admin: SupabaseClient,
   invoice: Stripe.Invoice,
-  meta: { userId: string; plan: string; interval?: string; stripeInvoiceId: string; metaAbonament?: Record<string, string> },
+  meta: {
+    userId: string; plan: string; interval?: string; stripeInvoiceId: string; metaAbonament?: Record<string, string>;
+    /** Magazinul platit. Factura iese pe FIRMA LUI: un om cu doua magazine poate avea doua firme. */
+    magazinId?: string | null;
+  },
 ): Promise<void> {
-  const { userId, plan, interval, stripeInvoiceId, metaAbonament } = meta;
+  const { userId, plan, interval, stripeInvoiceId, metaAbonament, magazinId } = meta;
 
   const { data: existingInvoice } = await admin
     .from("invoices")
@@ -92,7 +101,10 @@ async function emitSubscriptionInvoice(
 
   const [{ data: authUserData }, { data: bizData }, { data: profileData }] = await Promise.all([
     admin.auth.admin.getUserById(userId),
-    magazinulContului(admin, userId, "business_name, address, city, county, cui"),
+    /* Firma magazinului platit; fara el (plata dinaintea magazinului, abonament mostenit pe mai multe), a contului. */
+    magazinId
+      ? admin.from("businesses").select("business_name, address, city, county, cui").eq("id", magazinId).maybeSingle()
+      : magazinulContului(admin, userId, "business_name, address, city, county, cui"),
     admin.from("users_profile").select("full_name").eq("id", userId).maybeSingle(),
   ]);
 
@@ -340,6 +352,11 @@ async function emitDomainOrderInvoice(admin: SupabaseClient, o: DomainInvoiceMet
 type InvoiceSubInfo = {
   meta: Record<string, string>;
   subStatus: Stripe.Subscription.Status | null;
+  /** Abonamentul Stripe al facturii si clientul lui: cu ele se afla AL CARUI MAGAZIN e plata. */
+  subId: string | null;
+  /** Cand a fost creat abonamentul (unix sec). `null` cand Stripe n-a raspuns. */
+  subCreated: number | null;
+  customerId: string | null;
 };
 
 async function resolveInvoiceSub(invoice: Stripe.Invoice): Promise<InvoiceSubInfo> {
@@ -362,7 +379,26 @@ async function resolveInvoiceSub(invoice: Stripe.Invoice): Promise<InvoiceSubInf
     : sub?.metadata?.user_id
       ? sub.metadata
       : (direct ?? {})) as Record<string, string>;
-  return { meta, subStatus: sub?.status ?? null };
+  const clientRef = invoice.customer ?? sub?.customer ?? null;
+  const customerId = typeof clientRef === "string" ? clientRef : clientRef?.id ?? null;
+  return { meta, subStatus: sub?.status ?? null, subId, subCreated: sub?.created ?? null, customerId };
+}
+
+/*
+ * ═══ ABONAMENTUL E AL MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md) ═══
+ *
+ * Pana la E3 fiecare ramura de mai jos scria planul pe CONT (`users_profile`, dupa `metadata.user_id`) si ridica sau
+ * punea suspendarea pe TOATE magazinele contului. Acum planul se scrie pe abonamentul magazinului platit, iar
+ * suspendarea se atinge numai la magazinele acelui abonament.
+ *
+ * Ce face fiecare eveniment cu abonamentul sta in `lib/abonament/evenimente-stripe.ts`, unde se poate proba fara
+ * semnatura Stripe si fara chei. Aici raman semnatura, e-mailurile, factura fiscala si conversiile.
+ */
+
+/** Abonamentul Stripe, cat ii trebuie regulii „randul urmeaza abonamentul viu cel mai nou”. Arunca daca Stripe tace. */
+async function citesteAbonamentStripe(id: string): Promise<AbonamentStripeVazut> {
+  const sub = await stripe.subscriptions.retrieve(id);
+  return { status: sub.status, created: sub.created };
 }
 
 // Rezolva userul Edinio pentru un abonament: intai din metadata.user_id (setat la
@@ -373,12 +409,7 @@ async function resolveSubUserId(admin: SupabaseClient, sub: Stripe.Subscription)
   if (sub.metadata?.user_id) return sub.metadata.user_id;
   const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer?.id ?? null;
   if (!customerId) return null;
-  const { data } = await admin
-    .from("users_profile")
-    .select("id")
-    .eq("stripe_customer_id", customerId)
-    .maybeSingle();
-  return data?.id ?? null;
+  return contulClientuluiStripe(admin, customerId);
 }
 
 // Revendica evenimentul in registrul `stripe_events`. Stripe livreaza
@@ -550,31 +581,39 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
 
     const expiresAt = computeExpiry(interval);
 
-    const { error: profileError } = await admin.from("users_profile").update({
-      plan: plan as never,
-      plan_expires_at: expiresAt.toISOString(),
-      plan_interval: normalizeInterval(interval),
-      stripe_customer_id: session.customer as string ?? null,
-      payment_failed_at: null, // reactivare → curata orice stare de plata restanta
-    }).eq("id", userId);
-
-    if (profileError) {
-      console.error("[webhook] Profile update failed:", profileError);
-      return NextResponse.json({ error: "DB update failed" }, { status: 500 });
-    }
+    const idClient = typeof session.customer === "string" ? session.customer : session.customer?.id ?? null;
+    const idAbonament = typeof session.subscription === "string" ? session.subscription : session.subscription?.id ?? null;
 
     /*
-     * ⚠ SI AICI: profilul isi citea raspunsul, ridicarea suspendarii nu. Un om care tocmai a
-     * platit si ramane suspendat e chiar cazul in care tacerea costa cel mai mult — el vede ca a
-     * platit, si magazinul lui e tot inchis.
+     * Planul se scrie pe MAGAZINUL platit (sau pe randul care asteapta magazinul nou) si i se ridica suspendarea:
+     * `laAbonamentNou`. Pana la E3 se scria pe cont si se ridica suspendarea tuturor magazinelor contului.
+     *
+     * ⚠ Un om care tocmai a platit si ramane suspendat e chiar cazul in care tacerea costa cel mai mult: el vede ca a
+     * platit, si magazinul lui e tot inchis. Deci orice scriere cazuta raspunde 500 si Stripe reia evenimentul.
      */
-    const { error: eSuspendareInitiala } = await admin
-      .from("businesses").update({ suspended_until: null }).eq("user_id", userId);
-
-    if (eSuspendareInitiala) {
-      console.error("[webhook] checkout.session.completed — suspendarea nu s-a putut ridica:", eSuspendareInitiala);
-      return NextResponse.json({ error: "Suspension clear failed" }, { status: 500 });
+    const urmare = await laAbonamentNou(admin, {
+      metadata: session.metadata,
+      customerId: idClient,
+      subscriptionId: idAbonament,
+      plan,
+      interval: normalizeInterval(interval),
+      expiraLa: expiresAt.toISOString(),
+    });
+    if (urmare.fel === "eroare") {
+      console.error("[webhook] checkout.session.completed: abonamentul nu s-a putut scrie:", urmare.mesaj);
+      return NextResponse.json({ error: "DB update failed" }, { status: 500 });
     }
+    if (urmare.fel === "fara-tinta") {
+      /* O plata incasata pe care n-o putem aseza nicaieri trebuie vazuta de un om: nu se reia (n-ar gasi altceva). */
+      await logError({
+        action: "abonament.plataFaraTinta",
+        message: `abonament platit, dar fara magazin sau cont pe care sa fie scris: ${urmare.motiv}`,
+        details: { sessionId: session.id, plan },
+        userId,
+        severity: "critical",
+      });
+    }
+    const magazinePlatite = urmare.fel === "scris" ? urmare.magazine : [];
 
     /*
       ═══ ⚠ CONVERSIA CATRE META SI TIKTOK, DE UNDE SE STIE CA BANII AU INTRAT ═══
@@ -701,11 +740,23 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
     if (session.customer && session.subscription) {
       const newSubId = typeof session.subscription === "string" ? session.subscription : session.subscription.id;
       const customerId = typeof session.customer === "string" ? session.customer : session.customer.id;
+      const magazinPlatit = indiciiDinMetadate(session.metadata, customerId, newSubId).businessId ?? null;
       after(async () => {
         try {
+          /*
+           * Clientul Stripe e al unui singur magazin, deci „celelalte abonamente ale clientului” sunt planul vechi al
+           * ACELUIASI magazin. Exceptia: un client mostenit de pe cont, impartit de mai multe magazine. Acolo
+           * abonamentul comun nu se anuleaza fiindca unul dintre magazine a platit separat (`seAnuleazaLaSchimbare`).
+           */
+          const maiTineSiAltele = await clientulMaiTineAlteRanduri(admin, customerId, { magazine: magazinePlatite, cont: userId });
+
           const subs = await stripe.subscriptions.list({ customer: customerId, limit: 20 });
           for (const sub of subs.data) {
             if (sub.id === newSubId || sub.status === "canceled") continue;
+            if (!seAnuleazaLaSchimbare(sub.metadata, magazinPlatit, maiTineSiAltele)) {
+              console.log("[webhook] abonament al altui magazin pe acelasi client, lasat in viata:", sub.id);
+              continue;
+            }
             try {
               await stripe.subscriptions.update(sub.id, { metadata: { ...sub.metadata, switching: "1" } });
             } catch { /* continua anularea chiar daca update-ul de metadata esueaza */ }
@@ -751,39 +802,56 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
       return NextResponse.json({ received: true });
     }
 
-    // Rezolva userul din metadata SAU dupa stripe_customer_id (fallback).
-    const userId = await resolveSubUserId(admin, sub);
-    if (!userId) {
-      console.error("[webhook] subscription.deleted — user negasit (metadata + fallback):", sub.id);
-      return NextResponse.json({ received: true });
-    }
+    // Contul: din metadata SAU dupa stripe_customer_id tinut pe cont (fallback pentru abonamentele vechi).
+    const contDinEveniment = await resolveSubUserId(admin, sub);
 
+    /*
+     * Intra in gratie NUMAI magazinele acestui abonament (`laAbonamentAnulat`). Pana la E3 intrau toate magazinele
+     * contului; acum un om cu doua magazine si doua abonamente ramane cu celalalt deschis. Iar un magazin care si-a
+     * luat intre timp alt abonament (randul lui e legat de acela) nu se suspenda fiindca a murit cel vechi.
+     */
     const graceUntil = new Date();
     graceUntil.setDate(graceUntil.getDate() + 15);
 
-    const { error: graceError } = await admin
-      .from("businesses")
-      .update({ suspended_until: graceUntil.toISOString() })
-      .eq("user_id", userId);
-
-    if (graceError) {
-      console.error("[webhook] Failed to set grace period:", graceError);
+    const urmare = await laAbonamentAnulat(admin, {
+      metadata: { ...sub.metadata, ...(contDinEveniment ? { user_id: contDinEveniment } : {}) },
+      customerId: typeof sub.customer === "string" ? sub.customer : sub.customer?.id ?? null,
+      subscriptionId: sub.id,
+      gratiePanaLa: graceUntil.toISOString(),
+    });
+    if (urmare.fel === "eroare") {
+      console.error("[webhook] Failed to set grace period:", urmare.mesaj);
       return NextResponse.json({ error: "Grace period update failed" }, { status: 500 });
     }
-
-    // Send store suspended email
-    const { data: suspAuthData } = await admin.auth.admin.getUserById(userId);
-    const { data: suspProfile } = await admin.from("users_profile").select("full_name").eq("id", userId).maybeSingle();
-    if (suspAuthData?.user?.email) {
-      import("@/lib/email").then(({ sendStoreSuspendedEmail }) => {
-        sendStoreSuspendedEmail(suspAuthData.user!.email!, {
-          name: suspProfile?.full_name ?? "",
-          graceUntil: graceUntil.toISOString(),
-        }).catch((err) => console.error("[webhook] suspended email failed:", err));
-      }).catch(() => {});
+    if (urmare.fel === "fara-tinta") {
+      console.error("[webhook] subscription.deleted: abonament al nimanui:", sub.id, urmare.motiv);
+      return NextResponse.json({ received: true });
+    }
+    const magazineInGratie = urmare.magazine;
+    if (magazineInGratie.length === 0) {
+      console.log("[webhook] subscription.deleted: niciun magazin de suspendat (abonament in asteptare sau inlocuit):", sub.id);
+      return NextResponse.json({ received: true });
     }
 
-    console.log("[webhook] subscription.deleted — grace period set:", { userId, graceUntil });
+    // Send store suspended email, proprietarului de ACUM al magazinelor (dupa o mutare de proprietate, contul din
+    // metadatele abonamentului e cel vechi). Daca citirea cade, ramane contul din eveniment.
+    const { data: proprietari } = await admin.from("businesses").select("user_id").in("id", magazineInGratie);
+    const deAnuntat = [...new Set<string>(((proprietari ?? []) as { user_id: string }[]).map((p) => p.user_id))];
+    if (deAnuntat.length === 0 && contDinEveniment) deAnuntat.push(contDinEveniment);
+    for (const userId of deAnuntat) {
+      const { data: suspAuthData } = await admin.auth.admin.getUserById(userId);
+      const { data: suspProfile } = await admin.from("users_profile").select("full_name").eq("id", userId).maybeSingle();
+      if (suspAuthData?.user?.email) {
+        import("@/lib/email").then(({ sendStoreSuspendedEmail }) => {
+          sendStoreSuspendedEmail(suspAuthData.user!.email!, {
+            name: suspProfile?.full_name ?? "",
+            graceUntil: graceUntil.toISOString(),
+          }).catch((err) => console.error("[webhook] suspended email failed:", err));
+        }).catch(() => {});
+      }
+    }
+
+    console.log("[webhook] subscription.deleted: grace period set:", { magazine: magazineInGratie, graceUntil });
   }
 
   // ── invoice.payment_succeeded ──────────────────────────────────────────────
@@ -793,7 +861,7 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
   if (event.type === "invoice.payment_succeeded") {
     const invoice = event.data.object as Stripe.Invoice;
 
-    const { meta: subMeta, subStatus } = await resolveInvoiceSub(invoice);
+    const { meta: subMeta, subStatus, subId, subCreated, customerId: idClient } = await resolveInvoiceSub(invoice);
     const userId = subMeta.user_id;
     const plan = subMeta.plan;
     const interval = subMeta.interval;
@@ -842,29 +910,36 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
      * `500` de aici se intoarce inainte ca ea sa fie programata. Iar `emitSubscriptionInvoice` e
      * oricum idempotenta (sare daca exista serie, plus `unique(stripe_invoice_id)`).
      */
-    // 1. Update plan + expiry + interval. Curata `payment_failed_at`: orice plata
+    // 1 + 2. Update plan + expiry + interval, curata `payment_failed_at` si ridica suspendarea: orice plata
     // reusita (initiala, reinnoire normala sau recuperare in dunning) inseamna ca
     // abonamentul e la zi → bannerul/badge-ul de plata restanta dispare.
-    const { error: eProfil } = await admin.from("users_profile").update({
-      plan: plan as never,
-      plan_expires_at: expiresAt.toISOString(),
-      plan_interval: normalizeInterval(interval),
-      payment_failed_at: null,
-    }).eq("id", userId);
-
-    if (eProfil) {
-      console.error("[webhook] invoice.payment_succeeded — planul nu s-a putut scrie:", eProfil);
+    //
+    // Pe MAGAZINUL (sau magazinele) acestui abonament, nu pe cont: `laFacturaPlatita`. Un rand legat intre timp de
+    // un abonament MAI NOU nu se scrie cu planul celui vechi.
+    const urmare = await laFacturaPlatita(admin, citesteAbonamentStripe, {
+      metadata: subMeta,
+      customerId: idClient,
+      subscriptionId: subId,
+      subscriptionCreated: subCreated,
+      plan,
+      interval: normalizeInterval(interval),
+      expiraLa: expiresAt.toISOString(),
+    });
+    if (urmare.fel === "eroare") {
+      console.error("[webhook] invoice.payment_succeeded: planul nu s-a putut scrie:", urmare.mesaj);
       return NextResponse.json({ error: "DB update failed" }, { status: 500 });
     }
-
-    // 2. Clear suspension
-    const { error: eSuspendare } = await admin
-      .from("businesses").update({ suspended_until: null }).eq("user_id", userId);
-
-    if (eSuspendare) {
-      console.error("[webhook] invoice.payment_succeeded — suspendarea nu s-a putut ridica:", eSuspendare);
-      return NextResponse.json({ error: "Suspension clear failed" }, { status: 500 });
+    if (urmare.fel === "fara-tinta") {
+      /* Bani incasati pe care nu-i putem aseza pe niciun magazin: factura fiscala se emite oricum mai jos. */
+      await logError({
+        action: "abonament.plataFaraTinta",
+        message: `factura de abonament platita, dar fara magazin sau cont pe care sa fie scrisa: ${urmare.motiv}`,
+        details: { stripeInvoiceId, plan },
+        userId,
+        severity: "critical",
+      });
     }
+    const magazinePlatite = urmare.fel === "scris" ? urmare.magazine : [];
 
     // 3. Revalidate dashboard
     revalidatePath("/dashboard", "layout");
@@ -908,7 +983,8 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
     // sincron mai sus, deci un esec Smartbill nu afecteaza accesul userului.
     // DOAR pentru incasari reale — 0 lei (acoperit din credit) nu se factureaza.
     if (amountPaid > 0) {
-      after(() => emitSubscriptionInvoice(admin, invoice, { userId, plan, interval, stripeInvoiceId, metaAbonament: subMeta }));
+      const magazinId = magazinePlatite.length === 1 ? magazinePlatite[0] : null;
+      after(() => emitSubscriptionInvoice(admin, invoice, { userId, plan, interval, stripeInvoiceId, metaAbonament: subMeta, magazinId }));
     } else {
       console.log("[webhook] plata 0 lei (credit de proratare) — fara factura Smartbill:", stripeInvoiceId);
     }
@@ -921,7 +997,7 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
   if (event.type === "invoice.payment_failed") {
     const invoice = event.data.object as Stripe.Invoice;
 
-    const { meta: subMeta, subStatus } = await resolveInvoiceSub(invoice);
+    const { meta: subMeta, subStatus, subId, customerId: idClient } = await resolveInvoiceSub(invoice);
     const userId = subMeta.user_id;
     const plan = subMeta.plan;
 
@@ -948,12 +1024,20 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
        * ⚠ `500`, deci Stripe RELIVREAZA. Emailul si notificarea de mai jos nu s-au trimis inca, deci
        * o reluare nu produce duplicate; iar daca s-ar produce, dedupe-ul de evenimente le opreste.
        */
-      const { error: eSteag } = await admin.from("users_profile").update({
-        payment_failed_at: new Date().toISOString(),
-      }).eq("id", userId);
-      if (eSteag) {
-        console.error("[webhook] invoice.payment_failed: semnul de plata restanta nu s-a putut scrie:", eSteag);
+      /* Semnul se aprinde pe MAGAZINUL acestui abonament, nu pe cont: `laPlataEsuata`. */
+      const urmare = await laPlataEsuata(admin, {
+        metadata: subMeta,
+        customerId: idClient,
+        subscriptionId: subId,
+        laOra: new Date().toISOString(),
+      });
+      if (urmare.fel === "eroare") {
+        console.error("[webhook] invoice.payment_failed: semnul de plata restanta nu s-a putut scrie:", urmare.mesaj);
         return NextResponse.json({ error: "DB update failed" }, { status: 500 });
+      }
+      if (urmare.fel === "fara-tinta") {
+        console.error("[webhook] invoice.payment_failed: abonament al nimanui:", invoice.id, urmare.motiv);
+        return NextResponse.json({ received: true });
       }
 
       const { data: failedAuthData } = await admin.auth.admin.getUserById(userId);

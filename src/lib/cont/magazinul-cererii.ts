@@ -1,6 +1,8 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { bareHost } from "@/lib/platform-hosts";
 import { originaEsteNumaiAMagazinului, conturilePornite } from "./origine";
+import { abonamentulMagazinului } from "@/lib/abonament/magazin";
+import { abonamentulOpresteVitrina } from "@/lib/abonament/forma";
 
 export type MagazinDeCont = {
   id: string;
@@ -91,7 +93,7 @@ export async function magazinulDupaGazda(
 }
 
 /**
- * Magazinul e oprit? (suspendat, sau abonamentul proprietarului expirat)
+ * Magazinul e oprit? (suspendat, sau fara abonament)
  *
  * ⚠ ACEEASI REGULA CA LA `/cos` SI `/checkout`
  * (`src/app/(public)/[slug]/cos/page.tsx:107-119`), litera cu litera, inclusiv
@@ -105,14 +107,6 @@ export async function magazinulDupaGazda(
 export async function magazinulEOprit(magazin: MagazinDeCont): Promise<boolean> {
   if (magazin.suspended_until && new Date(magazin.suspended_until) < new Date()) return true;
 
-  const { data } = await createAdminClient()
-    .from("users_profile")
-    .select("plan, plan_expires_at")
-    .eq("id", magazin.user_id)
-    .single();
-
-  if ((data?.plan === "free" || data?.plan === "trial") && data?.plan_expires_at) {
-    return new Date(data.plan_expires_at) < new Date();
-  }
-  return false;
+  /* Abonamentul MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md), aceeasi regula ca vitrina. */
+  return abonamentulOpresteVitrina(await abonamentulMagazinului(createAdminClient(), magazin.id));
 }

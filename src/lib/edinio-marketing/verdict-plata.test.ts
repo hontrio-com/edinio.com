@@ -181,6 +181,7 @@ test("⚠ daca Stripe nu stie planul sau intervalul, browserul NU inventeaza", (
   const bun = {
     ok: true as const, sesiune: "cs_1", plan: "pro",
     interval: "annual" as const, suma: 249, moneda: "RON",
+    abonamentStripe: "sub_1", clientStripe: "cus_1",
   };
 
   const c = conversiaDinPlata(bun);
@@ -197,4 +198,26 @@ test("⚠ daca Stripe nu stie planul sau intervalul, browserul NU inventeaza", (
     "moneda straina a trecut drept lei");
   assert.equal(conversiaDinPlata({ ok: false, motiv: "indisponibil" }), null,
     "o plata neconfirmata a produs o conversie");
+});
+
+test("abonamentul si clientul Stripe ai sesiunii ajung in verdict, ca identificator sau ca obiect", () => {
+  /*
+    Cu ele `createBusiness` gaseste (sau scrie) abonamentul care asteapta magazinul nou: etapa E3 din
+    docs/magazine-si-roluri/PLAN.md. Stripe le da ca identificator sau, cand sesiunea e ceruta cu `expand`, ca obiect.
+  */
+  const cuId = verdictulPlatii({ ...buna, subscription: "sub_abc", customer: "cus_abc" }, OM);
+  assert.ok(cuId.ok);
+  assert.equal(cuId.abonamentStripe, "sub_abc");
+  assert.equal(cuId.clientStripe, "cus_abc");
+
+  const cuObiect = verdictulPlatii({ ...buna, subscription: { id: "sub_obj" }, customer: { id: "cus_obj" } }, OM);
+  assert.ok(cuObiect.ok);
+  assert.equal(cuObiect.abonamentStripe, "sub_obj");
+  assert.equal(cuObiect.clientStripe, "cus_obj");
+
+  /* Lipsa lor nu strica verdictul: plata ramane buna, doar ca magazinul nou isi cauta abonamentul printre cele care asteapta. */
+  const fara = verdictulPlatii(buna, OM);
+  assert.ok(fara.ok);
+  assert.equal(fara.abonamentStripe, null);
+  assert.equal(fara.clientStripe, null);
 });

@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
-import { getInactiveReason } from "@/lib/subscription";
 import { ReactivateClient } from "./ReactivateClient";
 import { esteAdminConfirmat } from "@/lib/admin-guard";
-import { magazineleContului } from "@/lib/acces/magazin-curent";
+import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { abonamentulMagazinului, motivInactivMagazin } from "@/lib/abonament/magazin";
 
 export const metadata: Metadata = {
   title: "Reactiveaza-ti contul",
@@ -22,20 +22,23 @@ export default async function ReactivarePage({
 
   const { data: profile } = await supabase
     .from("users_profile")
-    .select("plan, plan_expires_at, role")
+    .select("role")
     .eq("id", user.id)
     .single();
 
   // Adminii nu sunt blocati niciodata — dar cere ambele surse de rol.
   if (esteAdminConfirmat(user, profile?.role)) redirect("/dashboard");
 
-  const { data: businesses } = await magazineleContului(supabase, user.id, "suspended_until");
+  /*
+   * Se reactiveaza MAGAZINUL in care esti (etapa E3 din docs/magazine-si-roluri/PLAN.md): abonamentul e al lui, nu al
+   * contului. Cadrul panoului te trimite aici cand magazinul curent e inactiv; celelalte magazine ale tale nu sunt
+   * atinse. Fara niciun magazin nu e nimic de reactivat.
+   */
+  const { data: magazin } = await magazinulCurent(supabase, user.id, "id, suspended_until");
+  if (!magazin) redirect("/dashboard");
+  const abonament = await abonamentulMagazinului(supabase, magazin.id);
 
-  const reason = getInactiveReason({
-    plan: profile?.plan ?? "free",
-    planExpiresAt: profile?.plan_expires_at ?? null,
-    suspendedUntils: (businesses ?? []).map((b) => b.suspended_until),
-  });
+  const reason = motivInactivMagazin(abonament, [magazin.suspended_until]);
 
   // Cont activ (platit / reactivat) → inapoi la dashboard. Pe ?success=1, cat timp
   // webhook-ul inca nu a procesat plata, reason ramane setat si ReactivateClient
@@ -49,8 +52,9 @@ export default async function ReactivarePage({
     <ReactivateClient
       reason={reason}
       success={success === "1"}
-      currentPlan={profile?.plan ?? "free"}
+      currentPlan={abonament.plan}
       userEmail={user.email ?? ""}
+      magazinId={magazin.id}
     />
   );
 }

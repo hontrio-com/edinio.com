@@ -10,7 +10,7 @@ import { enqueueOlxSyncMany } from "@/lib/olx/queue";
 import { enqueueAboutYouSyncMany } from "@/lib/aboutyou/queue";
 import { enqueueTrendyolSyncMany, publicaProduseNoiTrendyolMany } from "@/lib/trendyol/queue";
 import { enqueueEmagSyncMany, publicaPeEmagMany } from "@/lib/emag/queue";
-import { getProductLimit, numaraProduseleContului } from "@/lib/plan-limits";
+import { getProductLimit } from "@/lib/plan-limits";
 import type {
   ImportOptions,
   ImportStatus,
@@ -22,6 +22,7 @@ import { EMPTY_TOTALS } from "./types";
 import { rehostProductImages, rehostImageUrl, needsRehost, isR2Url, type CacheRehostare } from "./image-rehost";
 import { parseShippingClasses } from "@/lib/shipping/rules";
 import { fetchAllRowsStrict } from "@/lib/supabase/fetch-all";
+import { abonamentulMagazinului, numaraProduseleMagazinului } from "@/lib/abonament/magazin";
 
 /** Un obiect simplu — nu null, nu tablou. */
 function esteObiectSimplu(x: unknown): x is Record<string, unknown> {
@@ -335,12 +336,11 @@ async function commitChunk(admin: Admin, job: JobRow): Promise<{ deltas: CommitD
   // Plan limit + current usage.
   /* ⚠ O citire picata ar fi facut, pentru o clipa, dintr-un plan platit unul gratuit — iar
      limita mai mica ar fi respins randuri legitime, care apoi s-ar fi marcat „esuate". */
-  const { data: profile, error: ePlan } = await admin
-    .from("users_profile").select("plan").eq("id", job.user_id).single();
-  if (ePlan) throw new Error(`planul contului nu s-a putut citi: ${ePlan.message}`);
-  const limit = getProductLimit(profile?.plan ?? "free");
-  // Pe CONT, nu pe magazin: altfel al doilea magazin dubla limita la import.
-  let currentCount = await numaraProduseleContului(admin, job.user_id);
+  /* Planul si limita lui sunt ale MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md). */
+  const abonament = await abonamentulMagazinului(admin, businessId);
+  if (abonament.stare === "necitit") throw new Error("planul magazinului nu s-a putut citi");
+  const limit = getProductLimit(abonament.plan);
+  let currentCount = await numaraProduseleMagazinului(admin, businessId);
 
   // Preload existing slugs + category tree for in-memory dedupe/upsert.
   const slugSet = await loadSlugs(admin, businessId);

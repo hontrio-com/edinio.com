@@ -1,6 +1,7 @@
 "use server";
 
 import { createAdminClient } from "@/lib/supabase/admin";
+import { planulMagazinului } from "@/lib/abonament/magazin";
 
 /**
  * Whether to hide the "Creat cu Edinio" footer credit. Allowed only on a
@@ -20,10 +21,7 @@ export async function getEdinioBadgeHidden(businessId: string): Promise<boolean>
   const hideFlag = (ss?.page_content as { hide_edinio_badge?: boolean } | null)?.hide_edinio_badge;
   if (!hideFlag) return false;
 
-  const { data: biz } = await admin.from("businesses").select("user_id").eq("id", businessId).single();
-  if (!biz?.user_id) return false;
-
-  const { data: profile } = await admin.from("users_profile").select("plan").eq("id", biz.user_id).single();
-  const plan = profile?.plan ?? "free";
+  /* Planul e al MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md): un magazin fara abonament nu ascunde insigna. */
+  const plan = await planulMagazinului(admin, businessId);
   return plan !== "free" && plan !== "trial";
 }

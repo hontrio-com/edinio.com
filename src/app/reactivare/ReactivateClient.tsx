@@ -47,9 +47,11 @@ interface Props {
   success: boolean;
   currentPlan: string;
   userEmail: string;
+  /** Magazinul care se reactiveaza: plata pleaca pentru EL, nu pentru „magazinul curent” din clipa platii. */
+  magazinId: string;
 }
 
-export function ReactivateClient({ reason, success, currentPlan, userEmail }: Props) {
+export function ReactivateClient({ reason, success, currentPlan, userEmail, magazinId }: Props) {
   const router = useRouter();
   const [selectedPlan, setSelectedPlan] = useState<string>(
     PAID_PLANS.some((p) => p.id === currentPlan) ? currentPlan : "premium"
@@ -77,7 +79,7 @@ export function ReactivateClient({ reason, success, currentPlan, userEmail }: Pr
 
   async function handlePay() {
     setLoading(true);
-    await plataAbonament.porneste({ plan: selectedPlan, interval: billingInterval, return_to: "reactivare" }, {
+    await plataAbonament.porneste({ plan: selectedPlan, interval: billingInterval, return_to: "reactivare", business_id: magazinId }, {
       laSucces: ({ url }) => { window.location.href = url; },
       laEsec: (mesaj) => { toast.error(mesaj); setLoading(false); },
       laRenuntare: () => setLoading(false),

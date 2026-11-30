@@ -5,6 +5,8 @@ import { AdminStatsClient } from "@/components/admin/AdminStatsClient";
 import { PLAN_PRICES } from "@/lib/plans";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toateAbonamentele } from "@/lib/abonament/magazin";
+import { abonamentelePeConturi, abonamentelePlatitoare } from "@/lib/abonament/forma";
 
 export const metadata = { title: "Statistici" };
 
@@ -84,7 +86,7 @@ async function Tablouri() {
   // de aici (venituri, comenzi, MRR) trebuie sa fie complete.
   const [profiles, orders, invoices, businesses, tickets] = await Promise.all([
     fetchAllRows("admin.stats.profiles12m", (f, t) =>
-      admin.from("users_profile").select("id, plan, created_at").gte("created_at", twelveMonthsAgo.toISOString()).order("id").range(f, t)),
+      admin.from("users_profile").select("id, created_at").gte("created_at", twelveMonthsAgo.toISOString()).order("id").range(f, t)),
     fetchAllRows("admin.stats.orders12m", (f, t) =>
       admin.from("orders").select("id, total, status, created_at, business_id").gte("created_at", twelveMonthsAgo.toISOString()).order("id").range(f, t)),
     fetchAllRows("admin.stats.invoices12m", (f, t) =>
@@ -129,11 +131,20 @@ async function Tablouri() {
     count: tickets.filter((t) => monthKey(t.created_at) === m).length,
   }));
 
+  /*
+   * Abonamentele sunt ale MAGAZINELOR (etapa E3 din docs/magazine-si-roluri/PLAN.md). Cifrele pe CONTURI de mai jos
+   * iau, pentru fiecare cont, cel mai bun dintre abonamentele magazinelor lui (`free` daca nu are niciunul).
+   */
+  const abonamente = await toateAbonamentele(admin);
+  const planuri = abonamentelePeConturi(abonamente);
+  const planulContului = (id: string) => planuri.get(id)?.plan ?? "free";
+
   // Plan distribution (all time)
   const allProfiles = await fetchAllRows("admin.stats.allProfiles", (f, t) =>
-    admin.from("users_profile").select("plan").order("id").range(f, t));
+    admin.from("users_profile").select("id, created_at").order("id").range(f, t));
   const planCounts = allProfiles.reduce<Record<string, number>>((acc, p) => {
-    acc[p.plan] = (acc[p.plan] ?? 0) + 1;
+    const plan = planulContului(p.id);
+    acc[plan] = (acc[plan] ?? 0) + 1;
     return acc;
   }, {});
 
@@ -158,14 +169,9 @@ async function Tablouri() {
   const mrr = recentPaidInvoices.reduce((s, i) => s + (i.amount ?? 0), 0);
   const arr = mrr * 12;
 
-  // Plan-based MRR estimate: count active paid users x plan price
-  const activePaidProfiles = await fetchAllRows("admin.stats.activePaidProfiles", (f, t) =>
-    admin
-      .from("users_profile")
-      .select("plan")
-      .in("plan", ["basic", "premium", "ultra"])
-      .order("id")
-      .range(f, t));
+  // Plan-based MRR estimate: abonamente platite x pretul planului. Un abonament = un client Stripe (sau, pentru
+  // planurile asezate de mana, un cont): vezi `abonamentelePlatitoare`.
+  const activePaidProfiles = abonamentelePlatitoare(abonamente);
   const mrrByPlan = activePaidProfiles.reduce((s, p) => s + (PLAN_PRICES[p.plan] ?? 0), 0);
 
   // ARPU = total revenue / total paying users
@@ -175,11 +181,11 @@ async function Tablouri() {
   const arpu = uniquePayers > 0 ? totalInvRevenue / uniquePayers : 0;
 
   // Churn: users on free plan who had paid invoices before (approximate)
-  const allProfilesForChurn = await fetchAllRows("admin.stats.allProfilesForChurn", (f, t) =>
-    admin.from("users_profile").select("id, plan, created_at").order("id").range(f, t));
-  const freeUsers = allProfilesForChurn.filter((p) => p.plan === "free");
+  const allProfilesForChurn = allProfiles;
+  const freeUsers = allProfilesForChurn.filter((p) => planulContului(p.id) === "free");
   const totalActive = allProfilesForChurn.length;
-  const paidActive = activePaidProfiles.length;
+  /* Conturi cu plan platit (nu abonamente): formula de mai jos lucreaza pe conturi. */
+  const paidActive = totalActive - freeUsers.length;
   const churnRate = totalActive > 0 ? Math.round(((totalActive - paidActive - freeUsers.filter((u) => {
     // users who registered more than 30 days ago and are still free
     return new Date(u.created_at) < new Date(Date.now() - 30 * 86400000);

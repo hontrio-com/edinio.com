@@ -23,16 +23,21 @@ import { epacketGata, type EpacketConfig } from "@/lib/epacket/client";
 import { adresaSetarii, FILE_MUTATE_IN_EDITOR } from "@/lib/editor-magazin/setari";
 import { rezumateSetari } from "@/lib/dashboard/setari-rezumate";
 import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { abonamentulMagazinului } from "@/lib/abonament/magazin";
+import { ABONAMENT_NECITIT, type RandAbonament } from "@/lib/abonament/forma";
 
 interface Props {
   searchParams: Promise<{ plan_success?: string; domain_success?: string; sectiune?: string }>;
 }
 
-/** Exact campurile trimise mai departe — aceleasi cu selectul de mai jos. */
-type ProfilSetari = Pick<
-  Database["public"]["Tables"]["users_profile"]["Row"],
-  "full_name" | "plan" | "plan_interval" | "plan_expires_at" | "payment_failed_at" | "mfa_email_enabled"
->;
+/** Exact campurile citite de pe cont: aceleasi cu selectul de mai jos. */
+type ProfilCont = Pick<Database["public"]["Tables"]["users_profile"]["Row"], "full_name" | "mfa_email_enabled">;
+
+/**
+ * Ce primeste ecranul: contul, plus abonamentul MAGAZINULUI in care esti (etapa E3 din
+ * docs/magazine-si-roluri/PLAN.md). Aceeasi forma ca atunci cand planul statea pe cont, deci componenta nu se schimba.
+ */
+type ProfilSetari = ProfilCont & Pick<RandAbonament, "plan" | "plan_interval" | "plan_expires_at" | "payment_failed_at">;
 
 /**
  * Setarile se despart in DOUA, nu pe sectiuni.
@@ -82,7 +87,7 @@ export default async function SettingsPage({ searchParams }: Props) {
    */
   const { data: profile } = await supabase
     .from("users_profile")
-    .select("full_name, plan, plan_interval, plan_expires_at, payment_failed_at, mfa_email_enabled")
+    .select("full_name, mfa_email_enabled")
     .eq("id", user.id)
     .single();
 
@@ -136,14 +141,14 @@ function ScheletSetari() {
 }
 
 async function ContinutSetari({
-  profile,
+  profile: cont,
   userId,
   email,
   planSuccess,
   domainSuccess,
   sectiuneCeruta,
 }: {
-  profile: ProfilSetari;
+  profile: ProfilCont;
   userId: string;
   email: string;
   planSuccess: boolean;
@@ -153,6 +158,16 @@ async function ContinutSetari({
   const supabase = await createClient();
 
   const { data: bizRow } = await magazinulCurent(supabase, userId, "id, business_name, slug, store_name, store_city, store_address, store_county, tagline, description, cover_url, logo_url, primary_color, address, city, county, phone, whatsapp, email, cui, reg_com, custom_domain, social, features, store_settings(store_policies, order_number_format, vat_enabled, vat_rate, prices_include_vat, show_vat_breakdown, notifications_config, shipping_enabled, free_shipping_threshold, min_order_amount, shipping_zones, shipping_classes, shipping_rules, fan_courier_config, dpd_config, cargus_config, sameday_config, woot_config, colete_config, gls_config, pallex_config, ecolet_config, posta_config, curiera_config, epacket_config, innoship_config, packeta_config, smartship_config, shipo_config, fedex_config, ups_config, dhl_config, payment_methods, netopia_config, stripe_config, ipay_config, klarna_config, revolut_config, tbi_config, card_discount_config, cod_discount_config, cod_fee_config, cookie_banner_config, marketing_config, email_config, page_content, suport_config)");
+
+  /* Planul e al magazinului curent; fara magazin, „fara abonament” (ca un cont nou). */
+  const abonament = bizRow ? await abonamentulMagazinului(supabase, bizRow.id) : ABONAMENT_NECITIT;
+  const profile: ProfilSetari = {
+    ...cont,
+    plan: abonament.plan,
+    plan_interval: abonament.plan_interval,
+    plan_expires_at: abonament.plan_expires_at,
+    payment_failed_at: abonament.payment_failed_at,
+  };
 
   const business = bizRow ? { id: bizRow.id, business_name: bizRow.business_name, address: bizRow.address, city: bizRow.city, county: bizRow.county, phone: bizRow.phone, email: bizRow.email, cui: bizRow.cui, reg_com: bizRow.reg_com, custom_domain: bizRow.custom_domain } : null;
   const rawSettings = bizRow?.store_settings;

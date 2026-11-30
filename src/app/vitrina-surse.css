@@ -235,6 +235,9 @@
 @source "../lib/abandoned/o-singura-trimitere.ts";
 @source "../lib/abandoned/reguli.ts";
 @source "../lib/abandoned/suprimare.ts";
+@source "../lib/abonament/forma.ts";
+@source "../lib/abonament/magazin.ts";
+@source "../lib/abonament/serviciu.ts";
 @source "../lib/aboutyou/queue.ts";
 @source "../lib/aboutyou/types.ts";
 @source "../lib/acces/magazin-curent.ts";
@@ -709,6 +712,7 @@
 @source "../lib/stripe-finalize.ts";
 @source "../lib/stripe-sesiune.ts";
 @source "../lib/stripe.ts";
+@source "../lib/subscription.ts";
 @source "../lib/supabase/admin.ts";
 @source "../lib/supabase/cached-queries.ts";
 @source "../lib/supabase/citire.ts";

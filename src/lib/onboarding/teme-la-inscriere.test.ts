@@ -85,7 +85,8 @@ test("⚠⚠ crearea magazinului aplica tema pe drumul paginii „Teme”, dupa 
     ⚠⚠ Dupa o plata confirmata de Stripe, planul il scrie webhook-ul, poate DUPA cererea asta: limita citita inainte e a
     planului gratuit (10 produse), iar tema ar fi intrat fara datele demo. Asteptarea vine INAINTEA citirii limitei.
   */
-  const asteapta = s.indexOf("if (plata.ok) await asteaptaPlanulPlatit(adminDb, user.id, 6_000);");
+  /* Din etapa E3 planul asteptat e al MAGAZINULUI abia creat (abonamentul care il astepta a trecut pe el la creare). */
+  const asteapta = s.indexOf("if (plata.ok) await asteaptaPlanulPlatit(adminDb, business.id, 6_000);");
   const citeste = s.indexOf("const loc = await citesteLoculPentruDemo(");
   assert.ok(asteapta > tema && asteapta < citeste, "limita datelor demo se citeste fara sa astepte planul platit");
   assert.match(s, /^async function asteaptaPlanulPlatit\(/m, "ajutorul trebuie sa ramana NEEXPORTAT: in fisierul asta orice export e o actiune");

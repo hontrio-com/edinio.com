@@ -2,6 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { abonamentul, bazaAbonamente, client, contNou, magazinNou } from "@/lib/abonament/baza-de-proba";
+import { laAbonamentNou, laFacturaPlatita } from "@/lib/abonament/evenimente-stripe";
+import { alegeDeVerificat } from "@/lib/subscriptions/reconciliere";
+
 /* ══════════════════════════════════════════════════════════════════════════
    RAMURA DE REINNOIRE ERA SINGURA SURDA (28.08.2026, noaptea tarziu)
    ══════════════════════════════════════════════════════════════════════════
@@ -27,6 +31,11 @@ import { readFileSync } from "node:fs";
    DEFERAT, prin `after()`, deci un 500 se intoarce inainte ca ea sa fie macar programata. Iar
    `emitSubscriptionInvoice` e oricum idempotenta — sare daca exista deja o serie Smartbill, si
    `unique(stripe_invoice_id)` opreste restul.
+
+   ⚠ DIN ETAPA E3 (docs/magazine-si-roluri/PLAN.md) scrierile nu mai stau in ruta: planul e al MAGAZINULUI, iar ce
+   face fiecare eveniment cu el sta in `lib/abonament/evenimente-stripe.ts`. Paza e aceeasi, in doua jumatati: functia
+   spune „eroare” cand ORICARE dintre scrierile ei cade (probat mai jos chemand-o, cu o baza care cade), iar ruta
+   raspunde 500 la „eroare”.
 */
 
 const ruta = readFileSync("src/app/api/stripe/webhook/route.ts", "utf8");
@@ -43,34 +52,63 @@ function ramura(dela: string, panaLa: string): string {
 const REINNOIRE = 'if (event.type === "invoice.payment_succeeded")';
 const ESEC = 'if (event.type === "invoice.payment_failed")';
 
-test("⚠ scrierea planului la reinnoire isi citeste raspunsul si cere reluarea", () => {
+/** Un magazin cu abonament la zi, si evenimentul reinnoirii lui. */
+async function magazinCuAbonament() {
+  const baza = bazaAbonamente();
+  await contNou(baza, "ana");
+  const meta = { user_id: "ana", plan: "basic", interval: "monthly", magazin_nou: "1" };
+  await laAbonamentNou(client(baza), { metadata: meta, customerId: "cus_1", subscriptionId: "sub_1", plan: "basic", interval: "monthly", expiraLa: "2026-12-01T00:00:00.000Z" });
+  const magazin = await magazinNou(baza, "ana");
+  const reinnoire = { metadata: meta, customerId: "cus_1", subscriptionId: "sub_1", subscriptionCreated: 100, plan: "basic", interval: "monthly" as const, expiraLa: "2027-01-01T00:00:00.000Z" };
+  return { baza, magazin, reinnoire };
+}
+const stripeTacut = async () => { throw new Error("Stripe nu raspunde"); };
+
+test("⚠ scrierea planului la reinnoire isi citeste raspunsul si cere reluarea", async () => {
   const r = ramura(REINNOIRE, ESEC);
-  assert.match(r, /const \{ error: eProfil \} = await admin\.from\("users_profile"\)\.update\(/,
-    "scrierea planului trebuie sa-si prinda eroarea");
+  assert.match(r, /const urmare = await laFacturaPlatita\(admin, citesteAbonamentStripe, \{/, "reinnoirea trece prin functia modulului");
   /*
    * ⚠ 500, NU `received: true`. Un 200 ii spune lui Stripe „am inregistrat" — si atunci nu mai
    * relivreaza, iar plata ramane incasata la ei si nescrisa la noi, pentru totdeauna.
    */
-  assert.match(r, /if \(eProfil\) \{[\s\S]{0,260}?status: 500/,
+  assert.match(r, /if \(urmare\.fel === "eroare"\) \{[\s\S]{0,260}?status: 500/,
     "un esec trebuie sa ceara relivrarea, nu sa iasa cu 200");
+
+  /* Si functia chiar spune „eroare” cand scrierea planului cade, iar planul ramane cel vechi. */
+  const { baza, magazin, reinnoire } = await magazinCuAbonament();
+  baza.cade("abonamente_magazin", "update", "scrierea planului a cazut");
+  assert.deepEqual(await laFacturaPlatita(client(baza), stripeTacut, reinnoire), { fel: "eroare", mesaj: "scrierea planului a cazut" });
+  assert.equal(abonamentul(baza, magazin)?.plan_expires_at, "2026-12-01T00:00:00.000Z");
 });
 
-test("⚠ si ridicarea suspendarii, la fel", () => {
-  const r = ramura(REINNOIRE, ESEC);
-  assert.match(r, /const \{ error: eSuspendare \} = await admin[\s\S]{0,120}?suspended_until: null/,
+test("⚠ si ridicarea suspendarii, la fel", async () => {
+  const { baza, magazin, reinnoire } = await magazinCuAbonament();
+  await baza.from("businesses").update({ suspended_until: "2026-11-01T00:00:00.000Z" }).eq("id", magazin);
+
+  baza.cade("businesses", "update", "suspendarea nu s-a putut ridica");
+  assert.deepEqual(await laFacturaPlatita(client(baza), stripeTacut, reinnoire), { fel: "eroare", mesaj: "suspendarea nu s-a putut ridica" },
     "ridicarea suspendarii trebuie sa-si prinda eroarea");
-  assert.match(r, /if \(eSuspendare\) \{[\s\S]{0,260}?status: 500/);
+
+  /* Reluat de Stripe, evenimentul o ridica. */
+  assert.deepEqual(await laFacturaPlatita(client(baza), stripeTacut, reinnoire), { fel: "scris", magazine: [magazin] });
+  assert.equal(baza.randuri("businesses").find((b) => b.id === magazin)?.suspended_until, null);
 });
 
-test("⚠ si la plata initiala, unde profilul era pazit iar suspendarea nu", () => {
+test("⚠ si la plata initiala, unde profilul era pazit iar suspendarea nu", async () => {
   /*
    * Un om care tocmai a platit si ramane suspendat e chiar cazul in care tacerea costa cel mai
    * mult: el vede ca a platit, si magazinul lui e tot inchis.
    */
   const r = ramura('if (event.type === "checkout.session.completed")',
     'if (event.type === "customer.subscription.deleted")');
-  assert.match(r, /const \{ error: eSuspendareInitiala \} = await admin[\s\S]{0,120}?suspended_until: null/);
-  assert.match(r, /if \(eSuspendareInitiala\) \{[\s\S]{0,260}?status: 500/);
+  assert.match(r, /const urmare = await laAbonamentNou\(admin, \{/);
+  assert.match(r, /if \(urmare\.fel === "eroare"\) \{[\s\S]{0,260}?status: 500/);
+
+  const { baza, magazin } = await magazinCuAbonament();
+  await baza.from("businesses").update({ suspended_until: "2026-11-01T00:00:00.000Z" }).eq("id", magazin);
+  const plata = { metadata: { user_id: "ana", plan: "basic", interval: "monthly", business_id: magazin }, customerId: "cus_1", subscriptionId: "sub_2", plan: "basic", interval: "monthly" as const, expiraLa: "2027-01-01T00:00:00.000Z" };
+  baza.cade("businesses", "update", "suspendarea nu s-a putut ridica");
+  assert.deepEqual(await laAbonamentNou(client(baza), plata), { fel: "eroare", mesaj: "suspendarea nu s-a putut ridica" });
 });
 
 test("⚠ niciun 500 nu se intoarce DUPA ce s-a programat factura fiscala", () => {
@@ -100,8 +138,13 @@ test("⚠ plasa de reconciliere chiar NU repara asta, deci webhook-ul nu se poat
    * proba asta cade prima si intreaba din nou — asta e rostul ei.
    */
   const plasa = readFileSync("src/app/api/cron/reconcile-subscriptions/route.ts", "utf8");
-  assert.match(plasa, /\.is\("payment_failed_at", null\)/,
-    "plasa inca ocoleste conturile cu semnul aprins");
+  /* Din E3 regula „pe cine verifica” sta in `alegeDeVerificat`, deci se intreaba chemand-o, nu citind interogarea. */
+  const magazine = [{ id: "m1", suspended_until: null }];
+  const platitor = { business_id: "m1", plan: "basic", stripe_customer_id: "cus_1" };
+  assert.equal(alegeDeVerificat([platitor], magazine).length, 1, "martor: un abonament la zi intra la verificare");
+  assert.deepEqual(alegeDeVerificat([{ ...platitor, payment_failed_at: "2026-11-01T00:00:00.000Z" }], magazine), [],
+    "plasa inca ocoleste abonamentele cu semnul aprins");
+  assert.match(plasa, /const deVerificat = alegeDeVerificat\(abonamente, bizRows\);/);
   assert.doesNotMatch(plasa, /plan_expires_at:/,
     "plasa inca nu prelungeste niciun plan");
 });

@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { listSources, type StockFeedSource } from "@/lib/import/stock-feed/sources";
 import { Skeleton } from "@/components/ui/skeleton";
 import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { planulMagazinului } from "@/lib/abonament/magazin";
 
 /**
  * Cadrul pleaca imediat; alegerea de import curge dupa el.
@@ -28,7 +29,7 @@ export default async function ImportProductsPage() {
   return (
     <div className="p-4 sm:p-6">
       <Suspense fallback={<ScheletImport />}>
-        <ContinutImport businessId={business.id} userId={user.id} />
+        <ContinutImport businessId={business.id} />
       </Suspense>
     </div>
   );
@@ -49,15 +50,14 @@ function ScheletImport() {
   );
 }
 
-async function ContinutImport({ businessId, userId }: { businessId: string; userId: string }) {
+async function ContinutImport({ businessId }: { businessId: string }) {
   const supabase = await createClient();
 
-  const [{ count }, { data: profile }] = await Promise.all([
+  const [{ count }, plan] = await Promise.all([
     supabase.from("products").select("id", { count: "exact", head: true }).eq("business_id", businessId),
-    supabase.from("users_profile").select("plan").eq("id", userId).single(),
+    /* Planul e al MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md). */
+    planulMagazinului(supabase, businessId),
   ]);
-
-  const plan = profile?.plan ?? "free";
 
   /*
    * Sursele de feed automat, incarcate aici ca sa nu fie nevoie de o preluare la

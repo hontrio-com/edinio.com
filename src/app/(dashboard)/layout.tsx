@@ -12,7 +12,8 @@ import { zileRamase } from "@/lib/abonament-timp";
 import { avatarUtilizator } from "@/lib/avatar-blob";
 import { TrialBanner } from "@/components/dashboard/TrialBanner";
 import { PaymentPastDueBanner } from "@/components/dashboard/PaymentPastDueBanner";
-import { getInactiveReason } from "@/lib/subscription";
+import { abonamentulMagazinului, motivInactivMagazin } from "@/lib/abonament/magazin";
+import { ABONAMENT_NECITIT } from "@/lib/abonament/forma";
 import { esteAdminConfirmat } from "@/lib/admin-guard";
 import { sesiuneCurentaNeconfirmata } from "@/lib/auth/cere-mfa";
 import { ScrollToTop } from "@/components/dashboard/ScrollToTop";
@@ -32,7 +33,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const esteImpersonare = (await cookies()).get("impersonare")?.value != null;
 
   const [{ data: profile }, { data: businesses }] = await Promise.all([
-    supabase.from("users_profile").select("full_name, plan, role, onboarding_completed, plan_expires_at, orders_seen_at, payment_failed_at, mfa_email_enabled, announcements_seen_at").eq("id", user.id).single(),
+    supabase.from("users_profile").select("full_name, role, onboarding_completed, orders_seen_at, mfa_email_enabled, announcements_seen_at").eq("id", user.id).single(),
     magazineleContului(supabase, user.id, "*"),
   ]);
 
@@ -81,18 +82,23 @@ export default async function DashboardLayout({ children }: { children: React.Re
    */
   const businessIds = currentBusiness ? [currentBusiness.id] : [];
 
-  // Blocheaza COMPLET dashboard-ul cand contul e inactiv: trial gratuit expirat
+  /*
+   * Abonamentul MAGAZINULUI in care esti (etapa E3 din docs/magazine-si-roluri/PLAN.md), nu al contului: cu doua
+   * magazine, fiecare are planul, limita si plata lui. Fara niciun magazin nu e nimic de citit si nimic de blocat.
+   */
+  const abonament = currentBusiness ? await abonamentulMagazinului(supabase, currentBusiness.id) : ABONAMENT_NECITIT;
+
+  // Blocheaza COMPLET dashboard-ul cand magazinul e inactiv: fara abonament, plan gratuit expirat
   // SAU abonament platit neplatit (perioada de gratie expirata → magazin oprit).
   // Userul e trimis la /reactivare, unde poate plati; plata reactiveaza automat
   // accesul. Adminii sunt exceptati.
   // Exceptarea cere AMBELE surse de rol (claim din JWT + coloana blocata), nu
   // doar coloana: altfel „sunt admin" devenea si o cale de a sari peste plata.
-  if (!esteAdminConfirmat(user, profile.role)) {
-    const inactive = getInactiveReason({
-      plan: profile.plan,
-      planExpiresAt: profile.plan_expires_at,
-      suspendedUntils: allBusinesses.map(b => b.suspended_until),
-    });
+  //
+  // Doar magazinul CURENT: pana la E3, un singur magazin suspendat bloca tot contul. Acum cel neplatit nu il
+  // opreste pe celalalt.
+  if (currentBusiness && !esteAdminConfirmat(user, profile.role)) {
+    const inactive = motivInactivMagazin(abonament, [currentBusiness.suspended_until]);
     if (inactive) redirect("/reactivare");
   }
 
@@ -135,7 +141,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const unreadReturnsCount = returnsResult.count ?? 0;
   const notifications = notificationsResult.data ?? [];
 
-  const suspendedBusiness = allBusinesses.find(b => b.suspended_until !== null && b.suspended_until !== undefined);
+  /* Banda de gratie e a magazinului curent (pana la E3: a oricarui magazin suspendat al contului). */
+  const suspendedBusiness = currentBusiness?.suspended_until ? currentBusiness : undefined;
 
   // Banner de plata restanta pentru abonamente platite aflate in dunning Stripe
   // (inainte de suspendarea publica gestionata de GracePeriodBanner). Semnalul e
@@ -143,8 +150,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // invoice.payment_failed si stearsa la urmatoarea plata reusita. NU folosim
   // `plan_expires_at < now()`: acela devine true si in fereastra draft/finalizare
   // a Stripe (inainte de orice incercare de plata) → fals „plata esuata".
-  const isPaidPlan = profile.plan !== "free" && profile.plan !== "trial";
-  const showPastDueBanner = isPaidPlan && !suspendedBusiness && !!profile.payment_failed_at;
+  const isPaidPlan = abonament.plan !== "free" && abonament.plan !== "trial";
+  const showPastDueBanner = isPaidPlan && !suspendedBusiness && !!abonament.payment_failed_at;
 
   return (
     <div className={`${fontAplicatie.variable} zona-aplicatie min-h-screen bg-background`}>
@@ -203,7 +210,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         laterala={
           <Sidebar
             currentBusiness={currentBusiness}
-            plan={profile.plan}
+            plan={abonament.plan}
             smsoEnabled={smsoEnabled}
             unreadSupportCount={unreadSupportCount}
             unreadReturnsCount={unreadReturnsCount}
@@ -217,8 +224,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
           lipit doar in interiorul lui.
         */
         sus={[
-          profile.plan === "free" && profile.plan_expires_at ? (
-            <TrialBanner key="proba" planExpiresAt={profile.plan_expires_at} zileRamase={zileRamase(profile.plan_expires_at)} />
+          abonament.plan === "free" && abonament.plan_expires_at ? (
+            <TrialBanner key="proba" planExpiresAt={abonament.plan_expires_at} zileRamase={zileRamase(abonament.plan_expires_at)} />
           ) : null,
           suspendedBusiness?.suspended_until ? (
             <GracePeriodBanner key="gratie" zileRamase={zileRamase(suspendedBusiness.suspended_until)} />
@@ -232,7 +239,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
                nicio schimbare in baza. Biblioteca nu ajunge in pachetul
                browserului. */
             avatarSvg={avatarUtilizator(user.id, 28)}
-            plan={profile.plan}
+            plan={abonament.plan}
             recentOrders={recentOrders}
             notifications={notifications}
             ordersSeenAt={profile.orders_seen_at}

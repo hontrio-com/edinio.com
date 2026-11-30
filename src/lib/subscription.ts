@@ -20,6 +20,12 @@ interface Params {
   plan: string;
   planExpiresAt: string | null;
   suspendedUntils?: (string | null | undefined)[];
+  /**
+   * Magazinul nu are NICIUN abonament (niciun rand in `abonamente_magazin`): inactiv, cu motivul „nu are abonament”.
+   * Fara semnul asta, un magazin fara rand ar arata ca `free` fara data, adica ACTIV pe veci. Il pune doar
+   * `motivInactivMagazin` din `lib/abonament/magazin.ts`; o citire cazuta NU il pune.
+   */
+  faraAbonament?: boolean;
 }
 
 /** Motivul pentru care contul e inactiv, sau `null` daca e activ. */
@@ -30,6 +36,8 @@ export function getInactiveReason(params: Params): InactiveReason | null {
   if (params.suspendedUntils?.some((s) => s && new Date(s).getTime() < now)) {
     return "subscription";
   }
+
+  if (params.faraAbonament) return "trial";
 
   // Plan gratuit / trial expirat.
   if ((params.plan === "free" || params.plan === "trial") && params.planExpiresAt) {

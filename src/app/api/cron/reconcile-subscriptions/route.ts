@@ -4,7 +4,8 @@ import { createClient } from "@supabase/supabase-js";
 import { getStripe } from "@/lib/stripe";
 import { fetchAllRowsStrict } from "@/lib/supabase/fetch-all";
 import { logError } from "@/lib/error-logger";
-import { alegeDeVerificat, type UtilizatorDeReconciliat } from "@/lib/subscriptions/reconciliere";
+import { alegeDeVerificat, type AbonamentDeReconciliat, type MagazinRand } from "@/lib/subscriptions/reconciliere";
+import { toateAbonamentele } from "@/lib/abonament/magazin";
 
 /**
  * Plasa de siguranta pentru sincronizarea abonamentelor Stripe -> Edinio.
@@ -12,8 +13,12 @@ import { alegeDeVerificat, type UtilizatorDeReconciliat } from "@/lib/subscripti
  * `customer.subscription.deleted` pune perioada de gratie la anulare, DAR daca
  * evenimentul nu ajunge (endpoint neabonat, livrare esuata, abonament fara
  * `user_id` in metadata), un cont anulat ramane marcat „activ" si pastreaza
- * accesul degeaba. Cronul asta prinde driftul: un user cu plan PLATIT si FARA
- * niciun abonament Stripe viu primeste aceeasi gratie de 15 zile ca in webhook.
+ * accesul degeaba. Cronul asta prinde driftul: un magazin cu plan PLATIT al carui
+ * client Stripe NU mai are niciun abonament viu primeste aceeasi gratie de 15 zile
+ * ca in webhook.
+ *
+ * Din etapa E3 (docs/magazine-si-roluri/PLAN.md) abonamentul e al MAGAZINULUI: se
+ * intreaba o data pe clientul Stripe, iar gratia cade numai pe magazinele lui.
  *
  * ═══ E CRONUL CU CEA MAI MARE CONSECINTA DIN TOT SISTEMUL ═══
  *
@@ -74,51 +79,31 @@ export async function GET(req: NextRequest) {
   );
   const stripe = getStripe();
 
-  let users: UtilizatorDeReconciliat[];
-  let bizRows: { user_id: string; suspended_until: string | null }[];
+  let abonamente: AbonamentDeReconciliat[];
+  let bizRows: MagazinRand[];
 
   try {
     /*
-     * `fetchAllRowsStrict`, nu o citire simpla.
+     * Toate abonamentele, citite PE PAGINI si STRICT (`toateAbonamentele` arunca la o citire cazuta).
      *
-     * Interogarea n-avea `.range()`, iar PostgREST taie SILENTIOS la 1000. Peste o
-     * mie de useri platitori, restul nu erau reconciliati niciodata — si nimic
-     * n-ar fi spus-o. Strict, fiindca o lista partiala nu se poate deosebi de una
-     * completa, iar aici diferenta inseamna conturi anulate care isi pastreaza
-     * accesul la nesfarsit.
+     * PostgREST taie SILENTIOS la 1000 de randuri. Peste o mie de abonamente, restul nu erau reconciliate
+     * niciodata, si nimic n-ar fi spus-o. Strict, fiindca o lista partiala nu se poate deosebi de una
+     * completa, iar aici diferenta inseamna magazine anulate care isi pastreaza accesul la nesfarsit.
+     * Care dintre ele se verifica (plan platit, client Stripe, fara plata restanta) hotaraste `alegeDeVerificat`.
      */
-    users = await fetchAllRowsStrict<UtilizatorDeReconciliat>("reconcile.users", (from, to) =>
-      admin
-        .from("users_profile")
-        .select("id, plan, stripe_customer_id")
-        .in("plan", ["basic", "premium", "ultra"])
-        .not("stripe_customer_id", "is", null)
-        .is("payment_failed_at", null)
-        .order("id")
-        .range(from, to));
+    abonamente = await toateAbonamentele(admin);
 
     /*
-     * Magazinele lor, in transe de id-uri.
-     *
-     * Si aici era acelasi plafon, de doua ori: `.in()` cu o mie de id-uri intoarce
-     * tot cel mult o mie de RANDURI, iar un user cu doua magazine il consuma mai
-     * repede. O lista trunchiata aici ar fi facut ca useri sa para „fara magazin"
-     * si sa fie sariti — greseala INSPRE bine, dar tot pe date false.
+     * Magazinele, toate, tot pe pagini: regula are nevoie de `suspended_until` al fiecaruia. O lista trunchiata
+     * aici ar fi facut ca magazine sa para „inexistente" si sa fie sarite: greseala INSPRE bine, dar tot pe
+     * date false.
      */
-    bizRows = [];
-    const TRANSA = 300;
-    for (let i = 0; i < users.length; i += TRANSA) {
-      const ids = users.slice(i, i + TRANSA).map((u) => u.id);
-      const bucata = await fetchAllRowsStrict<{ user_id: string; suspended_until: string | null }>(
-        "reconcile.businesses", (from, to) =>
-          admin
-            .from("businesses")
-            .select("user_id, suspended_until")
-            .in("user_id", ids)
-            .order("id")
-            .range(from, to));
-      bizRows.push(...bucata);
-    }
+    bizRows = await fetchAllRowsStrict<MagazinRand>("reconcile.businesses", (from, to) =>
+      admin
+        .from("businesses")
+        .select("id, suspended_until")
+        .order("id")
+        .range(from, to));
   } catch (e) {
     // Nu stim pe cine sa verificam, deci nu suspendam pe nimeni. Se reia la ora
     // urmatoare; ce trebuie sa NU se intample e o rulare pe date pe jumatate.
@@ -132,12 +117,12 @@ export async function GET(req: NextRequest) {
 
   // Regula sta in `lib/subscriptions/reconciliere.ts`, cu teste: aici, sub o ruta
   // care cere `CRON_SECRET` si chei Stripe, n-ar putea fi verificata deloc.
-  const deVerificat = alegeDeVerificat(users, bizRows);
+  const deVerificat = alegeDeVerificat(abonamente, bizRows);
 
   if (deVerificat.length > PRAG_REPROIECTARE) {
     await logError({
       action: "reconcile-subscriptions",
-      message: `${deVerificat.length} utilizatori de verificat pe rulare — modelul „o cautare Stripe de fiecare" trebuie trecut pe cursor sau pe reluarea evenimentelor.`,
+      message: `${deVerificat.length} clienti Stripe de verificat pe rulare: modelul „o cautare Stripe de fiecare" trebuie trecut pe cursor sau pe reluarea evenimentelor.`,
       details: { prag: PRAG_REPROIECTARE },
       severity: "warning",
     });
@@ -188,7 +173,7 @@ export async function GET(req: NextRequest) {
     const grup = deVerificat.slice(i, i + DEODATA);
     await Promise.all(grup.map(async (u) => {
       verificati++;
-      const viu = await areAbonamentViu(u.stripe_customer_id as string);
+      const viu = await areAbonamentViu(u.stripe_customer_id);
 
       // Necunoscut inseamna „nu stim", si nu se suspenda pe „nu stim".
       if (viu === null) { nestiute++; return; }
@@ -196,15 +181,16 @@ export async function GET(req: NextRequest) {
 
       const graceUntil = new Date();
       graceUntil.setDate(graceUntil.getDate() + GRACE_DAYS);
+      /* Doar magazinele ACESTUI client Stripe (pana la E3: toate magazinele contului). */
       const { error } = await admin
         .from("businesses")
         .update({ suspended_until: graceUntil.toISOString() })
-        .eq("user_id", u.id)
+        .in("id", u.magazine)
         .is("suspended_until", null); // idempotent: doar cele fara gratie deja
       if (error) {
         await logError({
           action: "reconcile-subscriptions", message: error.message,
-          details: { userId: u.id }, userId: u.id, severity: "critical",
+          details: { magazine: u.magazine }, severity: "critical",
         });
         return;
       }
@@ -212,8 +198,7 @@ export async function GET(req: NextRequest) {
       await logError({
         action: "reconcile-subscriptions",
         message: `Fara abonament Stripe viu, desi planul e ${u.plan}: gratie de ${GRACE_DAYS} zile.`,
-        details: { userId: u.id, plan: u.plan },
-        userId: u.id,
+        details: { magazine: u.magazine, plan: u.plan },
         severity: "warning",
       });
     }));
@@ -227,7 +212,7 @@ export async function GET(req: NextRequest) {
   if (nestiute > 0 && nestiute === verificati) {
     await logError({
       action: "reconcile-subscriptions",
-      message: `Stripe n-a raspuns pentru niciunul dintre cei ${verificati} utilizatori — reconcilierea nu s-a facut deloc.`,
+      message: `Stripe n-a raspuns pentru niciunul dintre cei ${verificati} clienti Stripe: reconcilierea nu s-a facut deloc.`,
       details: { motiv: primaEroare },
       severity: "critical",
     });

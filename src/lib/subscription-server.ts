@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getInactiveReason } from "@/lib/subscription";
+import { abonamentulMagazinului, motivInactivMagazin } from "@/lib/abonament/magazin";
 import { CacheScurt } from "@/lib/utils/cache-scurt";
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -67,12 +67,12 @@ export async function motivContInactiv(businessId: string): Promise<string | nul
     .maybeSingle();
   if (eBiz || !biz?.user_id) return raspunde(businessId, null);
 
-  const { data: profil, error: eProfil } = await admin
-    .from("users_profile")
-    .select("plan, plan_expires_at, role")
-    .eq("id", biz.user_id)
-    .maybeSingle();
-  if (eProfil || !profil) return raspunde(businessId, null);
+  /* Rolul e al PROPRIETARULUI (exceptarea adminilor, mai jos); planul e al MAGAZINULUI (etapa E3). */
+  const [{ data: profil, error: eProfil }, abonament] = await Promise.all([
+    admin.from("users_profile").select("role").eq("id", biz.user_id).maybeSingle(),
+    abonamentulMagazinului(admin, businessId),
+  ]);
+  if (eProfil || !profil || abonament.stare === "necitit") return raspunde(businessId, null);
 
   /*
    * Adminii platformei sunt exceptati, ca in layout-ul de dashboard.
@@ -96,11 +96,7 @@ export async function motivContInactiv(businessId: string): Promise<string | nul
    */
   if (profil.role === "admin") return raspunde(businessId, null);
 
-  const motiv = getInactiveReason({
-    plan: profil.plan ?? "free",
-    planExpiresAt: profil.plan_expires_at ?? null,
-    suspendedUntils: [biz.suspended_until],
-  });
+  const motiv = motivInactivMagazin(abonament, [biz.suspended_until]);
   if (!motiv) return raspunde(businessId, null);
 
   return raspunde(businessId, motiv === "trial"

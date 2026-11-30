@@ -8,6 +8,7 @@ import { ProductsClient } from "@/components/dashboard/ProductsClient";
 import { getProductLimit } from "@/lib/plan-limits";
 import { Skeleton } from "@/components/ui/skeleton";
 import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { planulMagazinului } from "@/lib/abonament/magazin";
 
 /**
  * Cadrul pleaca imediat; catalogul curge dupa el.
@@ -27,15 +28,15 @@ export default async function ProductsPage({
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const [{ data: bizRow }, sp, { data: profile }] = await Promise.all([
+  const [{ data: bizRow }, sp] = await Promise.all([
     magazinulCurent(supabase, user.id, "id, store_settings(olx_config, trendyol_config, emag_config)"),
     searchParams,
-    supabase.from("users_profile").select("plan").eq("id", user.id).single(),
   ]);
 
   if (!bizRow) redirect("/dashboard");
 
-  const plan = profile?.plan ?? "free";
+  /* Planul si limita lui sunt ale MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md). */
+  const plan = await planulMagazinului(supabase, bizRow.id);
   const productLimit = getProductLimit(plan);
 
   const setari = Array.isArray(bizRow.store_settings) ? bizRow.store_settings[0] : bizRow.store_settings;

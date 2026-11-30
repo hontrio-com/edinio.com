@@ -43,6 +43,8 @@ import { areTitluPrincipal, descriereDinBlocuri, titlulPrincipal } from "@/lib/p
 import { felulSegmentului } from "@/lib/storefront/permalinkuri";
 import { adresaCurenta, setareaPermalinkurilorMagazinului } from "@/lib/storefront/permalinkuri-server";
 import { culoareMagazin } from "@/lib/storefront/culoare-magazin";
+import { abonamentulMagazinului } from "@/lib/abonament/magazin";
+import { abonamentulOpresteVitrina } from "@/lib/abonament/forma";
 
 interface Props {
   params: Promise<{ slug: string; pageSlug: string }>;
@@ -315,14 +317,8 @@ export default async function CustomPage({ params, searchParams }: Props) {
   if (!isOwner) {
     let isSuspended = false;
     if (business.suspended_until) isSuspended = new Date(business.suspended_until) < new Date();
-    if (!isSuspended) {
-      const admin = createAdminClient();
-      const { data: ownerProfile } = await admin
-        .from("users_profile").select("plan, plan_expires_at").eq("id", business.user_id).single();
-      if ((ownerProfile?.plan === "free" || ownerProfile?.plan === "trial") && ownerProfile?.plan_expires_at) {
-        isSuspended = new Date(ownerProfile.plan_expires_at) < new Date();
-      }
-    }
+    /* Abonamentul MAGAZINULUI (etapa E3), cu clientul de serviciu: vizitatorul anonim nu il poate citi. */
+    if (!isSuspended) isSuspended = abonamentulOpresteVitrina(await abonamentulMagazinului(createAdminClient(), business.id));
     if (isSuspended) {
       return <SuspendedStorePage businessName={business.store_name ?? business.business_name} primaryColor={culoareMagazin(business.primary_color)} phone={business.phone} />;
     }

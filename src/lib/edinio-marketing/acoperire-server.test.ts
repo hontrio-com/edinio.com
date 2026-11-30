@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { faraComentarii } from "./fara-comentarii";
+import { eAbonamentPlatitActiv } from "@/lib/abonament/forma";
 
 /*
   ═══════════════════════════════════════════════════════════════════════════════
@@ -138,15 +139,21 @@ test("⚠ fara plata confirmata NU se creeaza magazinul, si nu se mai acorda nic
   assert.match(cod, /aduSiVerificaPlata\(data\.sesiuneStripe, user\.id\)/,
     "serverul nu mai intreaba Stripe daca omul a platit");
 
-  const iPoarta = cod.indexOf("if (!plata.ok && !(await areAbonamentPlatitActiv(adminDb, user.id))) {");
+  /*
+    Din etapa E3 (docs/magazine-si-roluri/PLAN.md) poarta nu mai intreaba „are contul un plan platit?”, ci „are omul
+    un abonament platit care ASTEAPTA un magazin?”: fiecare magazin nou consuma o plata. Regula ei e probata chemand-o,
+    in `lib/abonament/scenarii-bani.test.ts`; aici se pazeste ca sta INAINTEA crearii.
+  */
+  const iPoarta = cod.indexOf("const abonament = await abonamentulPentruMagazinNou(adminDb, user.id, plata);");
   const iInsert = cod.indexOf('.from("businesses")');
   assert.ok(iPoarta > 0, "poarta de plata a disparut din createBusiness");
   assert.ok(iInsert > 0, "nu mai gasesc crearea magazinului");
   assert.ok(iPoarta < iInsert, "poarta de plata a ajuns DUPA crearea magazinului — un magazin neplatit ar ramane activ pe veci");
 
-  /* Ramura poartei iese din functie in ambele cazuri (pana la Stripe si plata lipsa). */
+  /* Ramura poartei iese din functie in toate cele trei cazuri (pana la Stripe, plata deja folosita si plata lipsa). */
   const ramura = cod.slice(iPoarta, iInsert);
-  assert.equal((ramura.match(/return \{\s*error:/g) ?? []).length, 2, "poarta nu mai refuza in amandoua cazurile");
+  assert.match(ramura, /if \(!abonament\.ok\) \{/);
+  assert.equal((ramura.match(/return \{\s*error:/g) ?? []).length, 3, "poarta nu mai refuza in toate cele trei cazuri");
 
   /* Nicio acordare de timp gratuit si nicio raportare de trial nu mai exista. */
   assert.ok(!/plan_expires_at:\s*new Date\(Date\.now\(\)/.test(cod), "s-a readus acordarea unei perioade gratuite");
@@ -156,15 +163,20 @@ test("⚠ fara plata confirmata NU se creeaza magazinul, si nu se mai acorda nic
 
 test("⚠ abonamentul activ se recunoaste numai pe planurile PLATITE, cu data in viitor", () => {
   /* Altfel, un cont `free` (cele care nu si-au terminat onboarding-ul) ar trece prin poarta. */
+  const acum = Date.UTC(2026, 10, 30);
+  const maine = new Date(acum + 86_400_000).toISOString();
+  const ieri = new Date(acum - 86_400_000).toISOString();
+  assert.equal(eAbonamentPlatitActiv({ plan: "basic", plan_expires_at: maine }, acum), true, "martor: un plan platit, in termen");
+  assert.equal(eAbonamentPlatitActiv({ plan: "free", plan_expires_at: maine }, acum), false, "plan gratuit");
+  assert.equal(eAbonamentPlatitActiv({ plan: "trial", plan_expires_at: maine }, acum), false, "vechiul plan de testare");
+  assert.equal(eAbonamentPlatitActiv({ plan: "ultra", plan_expires_at: ieri }, acum), false, "plan platit, dar expirat");
+  assert.equal(eAbonamentPlatitActiv({ plan: "ultra", plan_expires_at: null }, acum), false, "plan platit fara data");
+
+  /* Regula nu mai sta in fisierul de actiuni (unde orice export e o actiune publica), ci in modulul de abonament. */
   const cod = readFileSync("src/lib/actions/business.actions.ts", "utf8");
-  const i = cod.indexOf("async function areAbonamentPlatitActiv(");
-  assert.ok(i > 0, "verificarea abonamentului activ a disparut");
-  assert.ok(!cod.includes("export async function areAbonamentPlatitActiv"),
-    "verificarea s-a exportat — intr-un fisier \"use server\" ar deveni o actiune publica");
-  const corp = cod.slice(i, cod.indexOf("\n}\n", i));
-  assert.match(corp, /plan === "free"/);
-  assert.match(corp, /plan === "trial"/);
-  assert.match(corp, /getTime\(\) > Date\.now\(\)/);
+  assert.ok(!cod.includes("areAbonamentPlatitActiv"), "verificarea veche, pe cont, a reaparut in createBusiness");
+  assert.doesNotMatch(cod, /export async function (asteaptaPlanulPlatit|abonamentulPentruMagazinNou)/,
+    "un ajutor de plata s-a exportat dintr-un fisier \"use server\": ar deveni o actiune publica");
 });
 
 /* ═══ Abonamentul: cele doua drumuri trebuie sa numeasca aceeasi sesiune ═══ */
@@ -311,7 +323,7 @@ test("⚠ cand Stripe TACE, magazinul nu se creeaza, dar omul NU e trimis la o p
     Intors la planuri, omul ar fi putut plati a doua oara.
   */
   const server = readFileSync("src/lib/actions/business.actions.ts", "utf8");
-  const iInd = server.indexOf('if (plata.motiv === "indisponibil") {');
+  const iInd = server.indexOf('if (abonament.motiv === "indisponibil") {');
   assert.ok(iInd > 0, "serverul nu mai deosebeste o pana la Stripe de o plata lipsa");
   assert.ok(server.slice(iInd, iInd + 400).includes("plataNeconfirmata: true"),
     "pana la Stripe nu mai e semnalata paginii");

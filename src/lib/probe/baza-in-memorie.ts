@@ -1,0 +1,322 @@
+/*
+ * O BAZA IN MEMORIE PENTRU PROBE, cu chipul clientului Supabase (PostgREST).
+ *
+ * ═══ DE CE EXISTA ═══
+ *
+ * Probele de pana acum foloseau clienti falsi care doar TIN MINTE ce li s-a cerut si raspund dintr-o lista pregatita.
+ * Ajung pentru „s-a pus intrebarea corecta?”. Nu ajung pentru regulile care se intind pe mai multe citiri si scrieri
+ * (un eveniment de plata citeste abonamentul, il scrie, apoi scrie contul si magazinul): acolo conteaza STAREA de dupa,
+ * iar o lista de raspunsuri pregatite ar proba doar ca proba isi cunoaste raspunsurile.
+ *
+ * Aici scrierile chiar se intampla, filtrele chiar aleg randuri, iar regulile bazei care conteaza (unicitate,
+ * verificari, declansatoare) se declara pe tabel si chiar opresc o scriere, cu codurile Postgres (23505, 23514).
+ *
+ * ═══ CE NU E ═══
+ *
+ * Nu e Postgres. Stie atat cat le trebuie probelor: `select` cu coloane numite sau `*`, filtrele `eq`, `neq`, `in`,
+ * `is`, `not(..., "is", null)`, `gt/gte/lt/lte`, `order`, `limit`, `range`, numaratoarea (`count`/`head`), `insert`,
+ * `update` si `delete` cu `select` dupa ele, `single` si `maybeSingle`. Fara legaturi intre tabele in `select`, fara
+ * RLS, fara tranzactii. O regula a bazei descrisa aici e o COPIE a celei din migratie: cea adevarata se probeaza pe
+ * baza (vezi `scripts/tests/proba-*.sql`), iar copia trebuie tinuta la pas cu ea.
+ */
+
+export type Rand = Record<string, unknown>;
+export interface EroareBaza {
+  message: string;
+  code: string;
+}
+export interface Raspuns {
+  data: unknown;
+  error: EroareBaza | null;
+  count?: number | null;
+}
+
+export interface Unicitate {
+  nume: string;
+  coloane: readonly string[];
+  /** Randurile intre care se cere unicitatea (un index partial). Fara ea: toate randurile cu valori nenule. */
+  unde?: (rand: Rand) => boolean;
+}
+
+export interface DefinitieTabel {
+  /** Valorile implicite ale coloanelor, la INSERT. Chemata pentru fiecare rand nou. */
+  implicite?: (baza: BazaInMemorie) => Rand;
+  unice?: readonly Unicitate[];
+  /** Verificarile (CHECK). Intoarce numele verificarii cazute, sau `null`. */
+  verifica?: (rand: Rand) => string | null;
+  /** Declansator BEFORE INSERT OR UPDATE: poate schimba randul nou. `vechi` e `null` la INSERT. */
+  inainteDeScriere?: (nou: Rand, vechi: Rand | null) => void;
+  /** Declansator AFTER INSERT. */
+  dupaInserare?: (nou: Rand, baza: BazaInMemorie) => void;
+  /** Urmarea unei stergeri (cheile straine `on delete cascade`). */
+  dupaStergere?: (sters: Rand, baza: BazaInMemorie) => void;
+}
+
+type Operatie = "select" | "insert" | "update" | "delete";
+
+interface Cadere {
+  tabel: string;
+  operatie: Operatie;
+  mesaj: string;
+  ramase: number;
+}
+
+function compara(a: unknown, b: unknown): number {
+  if (a === b) return 0;
+  if (a === null || a === undefined) return 1; // NULL la urma, ca in Postgres la ordonarea crescatoare
+  if (b === null || b === undefined) return -1;
+  return (a as string | number) < (b as string | number) ? -1 : 1;
+}
+
+export class BazaInMemorie {
+  private readonly tabele = new Map<string, Rand[]>();
+  private readonly definitii = new Map<string, DefinitieTabel>();
+  private readonly caderi: Cadere[] = [];
+  private urmatorul = 0;
+  /** Fiecare interogare dusa la capat, in ordine: pentru probele care numara citirile sau scrierile. */
+  readonly jurnal: { tabel: string; operatie: Operatie }[] = [];
+
+  /** Declara un tabel si regulile lui. */
+  tabel(nume: string, definitie: DefinitieTabel = {}): this {
+    this.tabele.set(nume, []);
+    this.definitii.set(nume, definitie);
+    return this;
+  }
+
+  /** Un numar care creste la fiecare chemare: pentru identificatori si pentru ceasul randurilor noi. */
+  numar(): number {
+    return ++this.urmatorul;
+  }
+
+  /** O clipa care creste cu fiecare rand nou, ca „cel mai vechi” si „cel mai nou” sa aiba mereu un raspuns. */
+  clipa(): string {
+    return new Date(Date.UTC(2026, 0, 1) + this.numar() * 1000).toISOString();
+  }
+
+  /** Clientul de dat codului probat (se toarna la tipul cerut acolo unde e chemat). */
+  from(tabel: string): Interogare {
+    if (!this.tabele.has(tabel)) throw new Error(`baza de proba nu are tabelul „${tabel}”`);
+    return new Interogare(this, tabel);
+  }
+
+  /** Randurile unui tabel, copiate: proba le poate citi fara sa le strice. */
+  randuri(tabel: string): Rand[] {
+    return (this.tabele.get(tabel) ?? []).map((r) => ({ ...r }));
+  }
+
+  /** Urmatoarele `deCateOri` interogari de felul acesta raspund cu o eroare, ca o baza care nu raspunde. */
+  cade(tabel: string, operatie: Operatie, mesaj = "baza a cazut", deCateOri = 1): void {
+    this.caderi.push({ tabel, operatie, mesaj, ramase: deCateOri });
+  }
+
+  /** @internal */
+  executa(q: Interogare): Raspuns {
+    const tabel = q.numeTabel;
+    const cadere = this.caderi.find((c) => c.tabel === tabel && c.operatie === q.operatie && c.ramase > 0);
+    if (cadere) {
+      cadere.ramase--;
+      return { data: null, error: { message: cadere.mesaj, code: "XX000" }, count: null };
+    }
+    this.jurnal.push({ tabel, operatie: q.operatie });
+
+    const randuri = this.tabele.get(tabel) as Rand[];
+    const definitie = this.definitii.get(tabel) as DefinitieTabel;
+    const potrivite = () => randuri.filter((r) => q.filtre.every((f) => f(r)));
+
+    if (q.operatie === "select") {
+      let gasite = potrivite();
+      for (const o of [...q.ordine].reverse()) {
+        gasite = [...gasite].sort((a, b) => (o.crescator ? 1 : -1) * compara(a[o.coloana], b[o.coloana]));
+      }
+      const total = gasite.length;
+      if (q.interval) gasite = gasite.slice(q.interval[0], q.interval[1] + 1);
+      if (q.limita !== null) gasite = gasite.slice(0, q.limita);
+      if (q.doarNumar) return { data: null, error: null, count: total };
+      return q.incheie(gasite, q.numara ? total : undefined);
+    }
+
+    if (q.operatie === "insert") {
+      const noi: Rand[] = [];
+      for (const brut of q.valori) {
+        const rand: Rand = { ...(definitie.implicite?.(this) ?? {}), ...brut };
+        definitie.inainteDeScriere?.(rand, null);
+        const eroare = this.incalca(definitie, rand, [...randuri, ...noi], null);
+        if (eroare) return { data: null, error: eroare, count: null };
+        noi.push(rand);
+      }
+      randuri.push(...noi);
+      for (const rand of noi) definitie.dupaInserare?.(rand, this);
+      return q.coloane === null ? { data: null, error: null } : q.incheie(noi);
+    }
+
+    if (q.operatie === "update") {
+      const tinta = potrivite();
+      const schimbate: Rand[] = [];
+      for (const vechi of tinta) {
+        const nou: Rand = { ...vechi, ...q.valori[0] };
+        definitie.inainteDeScriere?.(nou, vechi);
+        const altele = randuri.filter((r) => r !== vechi && !tinta.includes(r)).concat(schimbate);
+        const eroare = this.incalca(definitie, nou, altele, vechi);
+        if (eroare) return { data: null, error: eroare, count: null };
+        schimbate.push(nou);
+      }
+      tinta.forEach((vechi, i) => Object.assign(vechi, schimbate[i]));
+      return q.coloane === null ? { data: null, error: null } : q.incheie(tinta);
+    }
+
+    const sterse = potrivite();
+    this.tabele.set(tabel, randuri.filter((r) => !sterse.includes(r)));
+    for (const rand of sterse) definitie.dupaStergere?.(rand, this);
+    return q.coloane === null ? { data: null, error: null } : q.incheie(sterse);
+  }
+
+  /** Scoate randuri direct, fara declansatoare: pentru urmarile unei stergeri (`on delete cascade`). */
+  sterge(tabel: string, care: (rand: Rand) => boolean): void {
+    this.tabele.set(tabel, (this.tabele.get(tabel) ?? []).filter((r) => !care(r)));
+  }
+
+  /** Schimba randuri direct, fara verificari: pentru declansatoarele scrise in probe. */
+  schimba(tabel: string, care: (rand: Rand) => boolean, cu: Rand): void {
+    for (const rand of this.tabele.get(tabel) ?? []) if (care(rand)) Object.assign(rand, cu);
+  }
+
+  private incalca(definitie: DefinitieTabel, rand: Rand, celelalte: Rand[], _vechi: Rand | null): EroareBaza | null {
+    const verificare = definitie.verifica?.(rand);
+    if (verificare) return { code: "23514", message: `new row violates check constraint "${verificare}"` };
+    for (const u of definitie.unice ?? []) {
+      if (u.unde && !u.unde(rand)) continue;
+      if (u.coloane.some((c) => rand[c] === null || rand[c] === undefined)) continue;
+      const dublura = celelalte.some((r) => (!u.unde || u.unde(r)) && u.coloane.every((c) => r[c] === rand[c]));
+      if (dublura) return { code: "23505", message: `duplicate key value violates unique constraint "${u.nume}"` };
+    }
+    return null;
+  }
+}
+
+/** Un lant de interogare. Se poate astepta direct (lista) sau incheia cu `single()` / `maybeSingle()`. */
+export class Interogare implements PromiseLike<Raspuns> {
+  operatie: Operatie = "select";
+  readonly filtre: ((rand: Rand) => boolean)[] = [];
+  coloane: string | null = null;
+  numara = false;
+  doarNumar = false;
+  readonly ordine: { coloana: string; crescator: boolean }[] = [];
+  limita: number | null = null;
+  interval: [number, number] | null = null;
+  valori: Rand[] = [];
+  readonly numeTabel: string;
+  private readonly baza: BazaInMemorie;
+  private unul: "single" | "maybeSingle" | null = null;
+
+  /* Campuri declarate pe rand, nu in parametrii constructorului: probele ruleaza cu Node care doar scoate tipurile,
+     iar proprietatile-parametru cer generare de cod. */
+  constructor(baza: BazaInMemorie, numeTabel: string) {
+    this.baza = baza;
+    this.numeTabel = numeTabel;
+  }
+
+  select(coloane = "*", optiuni?: { count?: string; head?: boolean }): this {
+    this.coloane = coloane;
+    if (optiuni?.count) this.numara = true;
+    if (optiuni?.head) this.doarNumar = true;
+    return this;
+  }
+  insert(valori: Rand | Rand[]): this {
+    this.operatie = "insert";
+    this.valori = Array.isArray(valori) ? valori : [valori];
+    this.coloane = null;
+    return this;
+  }
+  update(valori: Rand): this {
+    this.operatie = "update";
+    this.valori = [valori];
+    this.coloane = null;
+    return this;
+  }
+  delete(): this {
+    this.operatie = "delete";
+    this.coloane = null;
+    return this;
+  }
+
+  eq(coloana: string, valoare: unknown): this {
+    this.filtre.push((r) => r[coloana] === valoare);
+    return this;
+  }
+  /** Ca in SQL: `NULL <> x` nu e adevarat, deci randurile cu NULL nu trec. */
+  neq(coloana: string, valoare: unknown): this {
+    this.filtre.push((r) => r[coloana] !== null && r[coloana] !== undefined && r[coloana] !== valoare);
+    return this;
+  }
+  in(coloana: string, valori: readonly unknown[]): this {
+    this.filtre.push((r) => valori.includes(r[coloana]));
+    return this;
+  }
+  is(coloana: string, valoare: null | boolean): this {
+    this.filtre.push((r) => (r[coloana] ?? null) === valoare);
+    return this;
+  }
+  not(coloana: string, operator: string, valoare: unknown): this {
+    if (operator !== "is" || valoare !== null) throw new Error(`baza de proba nu stie not(${coloana}, ${operator}, ...)`);
+    this.filtre.push((r) => r[coloana] !== null && r[coloana] !== undefined);
+    return this;
+  }
+  gt(coloana: string, valoare: unknown): this { return this.cuComparatie(coloana, valoare, (c) => c > 0); }
+  gte(coloana: string, valoare: unknown): this { return this.cuComparatie(coloana, valoare, (c) => c >= 0); }
+  lt(coloana: string, valoare: unknown): this { return this.cuComparatie(coloana, valoare, (c) => c < 0); }
+  lte(coloana: string, valoare: unknown): this { return this.cuComparatie(coloana, valoare, (c) => c <= 0); }
+  private cuComparatie(coloana: string, valoare: unknown, bun: (c: number) => boolean): this {
+    this.filtre.push((r) => r[coloana] !== null && r[coloana] !== undefined && bun(compara(r[coloana], valoare)));
+    return this;
+  }
+
+  order(coloana: string, optiuni: { ascending?: boolean } = {}): this {
+    this.ordine.push({ coloana, crescator: optiuni.ascending !== false });
+    return this;
+  }
+  limit(n: number): this {
+    this.limita = n;
+    return this;
+  }
+  range(deLa: number, panaLa: number): this {
+    this.interval = [deLa, panaLa];
+    return this;
+  }
+
+  single(): Promise<Raspuns> {
+    this.unul = "single";
+    return Promise.resolve(this.baza.executa(this));
+  }
+  maybeSingle(): Promise<Raspuns> {
+    this.unul = "maybeSingle";
+    return Promise.resolve(this.baza.executa(this));
+  }
+  then<A = Raspuns, B = never>(
+    bine?: ((r: Raspuns) => A | PromiseLike<A>) | null,
+    rau?: ((motiv: unknown) => B | PromiseLike<B>) | null,
+  ): PromiseLike<A | B> {
+    return Promise.resolve(this.baza.executa(this)).then(bine, rau);
+  }
+
+  /** @internal Alege coloanele cerute si aplica `single` / `maybeSingle`. */
+  incheie(randuri: Rand[], total?: number): Raspuns {
+    const cerute = (this.coloane ?? "*").split(",").map((c) => c.trim()).filter(Boolean);
+    const alese = randuri.map((r) => {
+      if (cerute.includes("*")) return { ...r };
+      const rand: Rand = {};
+      for (const c of cerute) {
+        if (!(c in r)) throw new Error(`baza de proba: coloana „${c}” nu exista in „${this.numeTabel}”`);
+        rand[c] = r[c];
+      }
+      return rand;
+    });
+    const count = total === undefined ? undefined : total;
+    if (this.unul === null) return { data: alese, error: null, ...(count === undefined ? {} : { count }) };
+    if (alese.length === 1) return { data: alese[0], error: null };
+    if (alese.length === 0 && this.unul === "maybeSingle") return { data: null, error: null };
+    return {
+      data: null,
+      error: { code: "PGRST116", message: `JSON object requested, multiple (or no) rows returned (${alese.length})` },
+    };
+  }
+}

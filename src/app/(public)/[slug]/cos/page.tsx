@@ -19,6 +19,8 @@ import type { StorePageContent } from "@/lib/storefront/store-content.types";
 import { CartPageClient } from "@/components/storefront/sections/cart/CartPageClient";
 import { pragTransportGratuit } from "@/lib/storefront/prag-transport-gratuit";
 import { culoareMagazin } from "@/lib/storefront/culoare-magazin";
+import { abonamentulMagazinului } from "@/lib/abonament/magazin";
+import { abonamentulOpresteVitrina } from "@/lib/abonament/forma";
 
 /**
  * Pagina de cos.
@@ -122,16 +124,8 @@ export default async function CosPage({ params, searchParams }: Props) {
   // finalizare; proprietarul trece, ca sa isi poata vedea magazinul.
   if (!isOwner) {
     let suspendat = business.suspended_until ? new Date(business.suspended_until) < new Date() : false;
-    if (!suspendat) {
-      const { data: ownerProfile } = await admin
-        .from("users_profile")
-        .select("plan, plan_expires_at")
-        .eq("id", business.user_id)
-        .single();
-      if ((ownerProfile?.plan === "free" || ownerProfile?.plan === "trial") && ownerProfile?.plan_expires_at) {
-        suspendat = new Date(ownerProfile.plan_expires_at) < new Date();
-      }
-    }
+    /* Abonamentul MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md), nu al contului. */
+    if (!suspendat) suspendat = abonamentulOpresteVitrina(await abonamentulMagazinului(admin, business.id));
     if (suspendat) redirect(cuSemnePastrate(radacinaMagazin(basePath), sirDinSp(sp)));
   }
 

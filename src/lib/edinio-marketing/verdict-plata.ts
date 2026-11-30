@@ -29,6 +29,12 @@ export type PlataVerificata =
       /** Suma INCASATA. Niciodata din tabelul nostru de preturi. */
       suma: number;
       moneda: string;
+      /**
+       * Abonamentul si clientul Stripe ai sesiunii, cand Stripe le spune. Cu ele `createBusiness` gaseste (sau scrie)
+       * abonamentul care asteapta magazinul nou: vezi `lib/abonament/magazin-nou.ts`.
+       */
+      abonamentStripe: string | null;
+      clientStripe: string | null;
     }
   | { ok: false; motiv: "neautentificat" | "fara-sesiune" | "alt-om" | "neplatita" | "indisponibil" };
 
@@ -41,7 +47,15 @@ export type SesiuneStripe = {
   currency?: string | null;
   client_reference_id?: string | null;
   metadata?: Record<string, string> | null;
+  /** Stripe le da ca identificator sau ca obiect intreg, dupa cum a fost ceruta sesiunea. */
+  subscription?: string | { id: string } | null;
+  customer?: string | { id: string } | null;
 };
+
+function idStripe(ref: string | { id: string } | null | undefined): string | null {
+  if (!ref) return null;
+  return typeof ref === "string" ? ref : ref.id ?? null;
+}
 
 /**
  * A cui e sesiunea, si s-a platit chiar?
@@ -93,6 +107,8 @@ export function verdictulPlatii(s: SesiuneStripe, idOmului: string): PlataVerifi
     /* ⚠ Stripe tine banii in subunitati; raportarea se face in unitati intregi. */
     suma: suma / 100,
     moneda,
+    abonamentStripe: idStripe(s.subscription),
+    clientStripe: idStripe(s.customer),
   };
 }
 

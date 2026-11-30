@@ -22,6 +22,7 @@ import {
   ABANDON_MINUTES, cosRecuperabil, type AbandonedCartItem,
 } from "@/lib/abandoned-cart";
 import { urlDezabonare } from "@/lib/recovery-unsubscribe";
+import { abonamenteleMagazinelor } from "@/lib/abonament/magazin";
 
 type Admin = SupabaseClient<Database>;
 
@@ -180,14 +181,10 @@ export async function GET(req: NextRequest) {
   }
   const bizMap = new Map(businesses.map((b) => [b.id, b]));
 
-  // Automations are a Premium feature — skip stores whose owner isn't on Premium/Ultra.
-  const ownerIds = [...new Set(businesses.map((b) => b.user_id))];
-  const profiles: { id: string; plan: string }[] = [];
-  for (let i = 0; i < ownerIds.length; i += 500) {
-    const { data } = await admin.from("users_profile").select("id, plan").in("id", ownerIds.slice(i, i + 500));
-    profiles.push(...(data ?? []));
-  }
-  const planMap = new Map(profiles.map((p) => [p.id, p.plan]));
+  // Automations are a Premium feature: skip stores that aren't on Premium/Ultra.
+  // Planul e al MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md), nu al proprietarului: cu doua magazine,
+  // doar cel pe Premium trimite. O citire cazuta da `free` la toate, deci nu pleaca nimic (ca inainte).
+  const abonamente = await abonamenteleMagazinelor(admin, businesses.map((b) => b.id));
 
   /*
    * ═══ DEZABONARILE: O CITIRE PICATA OPRESTE TOT ═══
@@ -237,7 +234,7 @@ export async function GET(req: NextRequest) {
   for (const store of active) {
     const biz = bizMap.get(store.businessId);
     if (!biz) continue;
-    if (!isPremiumPlan(planMap.get(biz.user_id))) continue; // Premium-only
+    if (!isPremiumPlan(abonamente.deLa(biz.id).plan)) continue; // Premium-only
     const storeUrl = storeBaseUrl({ slug: biz.slug, custom_domain: biz.custom_domain });
     const storeName = biz.store_name ?? biz.business_name;
     const smsoReady = !!(store.smso?.enabled && store.smso.api_key && store.smso.sender_id);

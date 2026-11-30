@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AdminBusinessDetailClient } from "@/components/admin/AdminBusinessDetailClient";
 import { Skeleton } from "@/components/ui/skeleton";
+import { abonamentulMagazinului } from "@/lib/abonament/magazin";
 
 export const metadata = { title: "Detalii magazin" };
 
@@ -127,7 +128,11 @@ async function DetaliiMagazin({ id, business }: { id: string; business: Magazin 
       }
     : null;
 
-  const { data: profile } = await admin.from("users_profile").select("id, full_name, plan, role, created_at").eq("id", business.user_id).single();
+  const { data: profilProprietar } = await admin.from("users_profile").select("id, full_name, role, created_at").eq("id", business.user_id).single();
+  /* Planul aratat (si schimbat) aici e al ACESTUI magazin (etapa E3 din docs/magazine-si-roluri/PLAN.md). */
+  const profile = profilProprietar
+    ? { ...profilProprietar, plan: (await abonamentulMagazinului(admin, business.id)).plan }
+    : null;
   const { data: authUser } = await admin.auth.admin.getUserById(business.user_id);
 
   return (

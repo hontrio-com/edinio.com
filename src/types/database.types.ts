@@ -104,6 +104,62 @@ export type Database = {
           },
         ]
       }
+      abonamente_magazin: {
+        Row: {
+          business_id: string | null
+          cont_in_asteptare: string | null
+          created_at: string
+          id: string
+          nascut_in_asteptare: boolean
+          payment_failed_at: string | null
+          plan: string
+          plan_expires_at: string | null
+          plan_interval: string | null
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          sursa: string
+          updated_at: string
+        }
+        Insert: {
+          business_id?: string | null
+          cont_in_asteptare?: string | null
+          created_at?: string
+          id?: string
+          nascut_in_asteptare?: boolean
+          payment_failed_at?: string | null
+          plan?: string
+          plan_expires_at?: string | null
+          plan_interval?: string | null
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          sursa?: string
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string | null
+          cont_in_asteptare?: string | null
+          created_at?: string
+          id?: string
+          nascut_in_asteptare?: boolean
+          payment_failed_at?: string | null
+          plan?: string
+          plan_expires_at?: string | null
+          plan_interval?: string | null
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          sursa?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "abonamente_magazin_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: true
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       aboutyou_batches: {
         Row: {
           alarma_scrisa_la: string | null

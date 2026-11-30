@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { AdminUserDetail } from "@/components/admin/AdminUserDetail";
 import { Skeleton } from "@/components/ui/skeleton";
 import { magazineleContului } from "@/lib/acces/magazin-curent";
+import { abonamentulDeAratatAlContului } from "@/lib/abonament/magazin";
 
 export const metadata = { title: "Detalii utilizator" };
 
@@ -24,9 +25,15 @@ export default async function AdminUserDetailPage({ params }: { params: Promise<
   const { id } = await params;
   const admin = createAdminClient();
 
-  const { data: profile } = await admin.from("users_profile").select("*").eq("id", id).single();
+  /* Coloane numite, fara cele de abonament: planul e al MAGAZINELOR (etapa E3), nu al contului. */
+  const { data: cont } = await admin
+    .from("users_profile").select("id, full_name, role, created_at, avatar_url, suspended_until, admin_notes").eq("id", id).single();
 
-  if (!profile) notFound();
+  if (!cont) notFound();
+
+  /* Planul aratat sus e cel mai bun dintre abonamentele magazinelor omului; butonul de plan le schimba pe toate. */
+  const abonament = await abonamentulDeAratatAlContului(admin, id);
+  const profile = { ...cont, plan: abonament?.plan ?? "free", stripe_customer_id: abonament?.stripe_customer_id ?? null };
 
   return (
     <div className="p-4 sm:p-8 max-w-5xl mx-auto">

@@ -36,6 +36,7 @@ import { ABANDON_MINUTES, COS_PREA_VECHI, cosulMaiPoateFiRecuperat, cuPreturileD
 import type { Database } from "@/types/database.types";
 import { pragulComenzilor } from "@/app/api/cron/curata-fisiere/reguli";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import { planulMagazinului } from "@/lib/abonament/magazin";
 
 type CartRow = Database["public"]["Tables"]["abandoned_carts"]["Row"];
 
@@ -328,8 +329,9 @@ export async function getAbandonedCartsData(
   const { data: settings } = await supabase
     .from("store_settings").select("abandoned_cart_enabled, smso_config, abandoned_cart_automation, notice_config").eq("business_id", businessId).single();
 
-  const [{ data: profile }, { data: discountRows }] = await Promise.all([
-    supabase.from("users_profile").select("plan").eq("id", user.id).single(),
+  const [planulMagazinuluiAcesta, { data: discountRows }] = await Promise.all([
+    /* Planul e al MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md). */
+    planulMagazinului(supabase, businessId),
     /*
       ⚠⚠ REGULA SE INTREABA, NU SE MAI SCRIE AICI.
       Filtrul de pe loc se uita NUMAI la `expires_at` si lasa deoparte `max_uses`
@@ -345,7 +347,7 @@ export async function getAbandonedCartsData(
     */
     supabase.from("discounts").select(`code, type, value, ${COLOANELE_STARII}`).eq("business_id", businessId).eq("is_active", true).is("generat_de", null).order("code"),
   ]);
-  const isPremium = isPremiumPlan(profile?.plan);
+  const isPremium = isPremiumPlan(planulMagazinuluiAcesta);
   const discounts = doarFolosibile(discountRows)
     .map((d) => ({ code: d.code, type: d.type, value: Number(d.value) || 0 }));
 
@@ -678,8 +680,7 @@ export async function saveAbandonedCartAutomation(
   const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
 
-  const { data: profile } = await supabase.from("users_profile").select("plan").eq("id", user.id).single();
-  if (!isPremiumPlan(profile?.plan)) {
+  if (!isPremiumPlan(await planulMagazinului(supabase, businessId))) {
     return { error: "Automatizarile sunt disponibile doar pe planurile Premium." };
   }
 

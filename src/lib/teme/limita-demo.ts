@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
-import { getProductLimit, numaraProduseleContului } from "@/lib/plan-limits";
+import { getProductLimit } from "@/lib/plan-limits";
+import { abonamentulMagazinului, numaraProduseleMagazinului } from "@/lib/abonament/magazin";
 import { pluralRo } from "@/lib/utils/format";
 import { externalIdDemo } from "./import-demo";
 import { SURSA_DEMO } from "./produse-demo";
@@ -12,8 +13,8 @@ import type { SetDateDemo } from "./tipuri";
   ═══════════════════════════════════════════════════════════════════════════
 
   Produsele demo sunt randuri obisnuite in `products`, deci intra in limita de produse a planului ca oricare altele,
-  numarata pe CONT (`numaraProduseleContului`), ca la adaugarea de mana si la importul din fisier: importul demo nu trece
-  de ea. Se numara doar produsele temei care lipsesc din magazin (dupa cod), ca un import repetat sa nu fie oprit de
+  numarata pe MAGAZIN (`numaraProduseleMagazinului`: din etapa E3 planul e al magazinului), ca la adaugarea de mana si
+  la importul din fisier: importul demo nu trece de ea. Se numara doar produsele temei care lipsesc din magazin (dupa cod), ca un import repetat sa nu fie oprit de
   cele de data trecuta.
 */
 
@@ -22,7 +23,7 @@ export interface LoculPentruDemo {
   noi: number;
   /** Limita planului; `null` = fara limita (Ultra). */
   limita: number | null;
-  /** Produsele contului acum, pe toate magazinele lui. */
+  /** Produsele magazinului acum (pana la E3: ale contului, pe toate magazinele lui). */
   produse: number;
   incap: boolean;
 }
@@ -59,7 +60,7 @@ export async function citesteLoculPentruDemo(
   return "error" in context ? context : loculDinContext(context, tema, date);
 }
 
-/** Ce nu depinde de tema: planul, codurile demo din magazin si cate produse are contul. */
+/** Ce nu depinde de tema: planul magazinului, codurile demo din el si cate produse are. */
 export interface ContextPentruDemo {
   limita: number;
   produse: number;
@@ -75,14 +76,15 @@ export async function citesteContextulPentruDemo(
   userId: string,
   businessId: string,
 ): Promise<ContextPentruDemo | { error: string }> {
-  const [{ data: profil, error: ePlan }, { data: coduri, error: eCoduri }] = await Promise.all([
-    supabase.from("users_profile").select("plan").eq("id", userId).single(),
+  /* Planul si limita lui sunt ale MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md). */
+  const [abonament, { data: coduri, error: eCoduri }] = await Promise.all([
+    abonamentulMagazinului(supabase, businessId),
     supabase.from("products").select("external_id").eq("business_id", businessId).eq("source", SURSA_DEMO),
   ]);
-  if (ePlan) return { error: `planul: ${ePlan.message}` };
+  if (abonament.stare === "necitit") return { error: "planul: nu s-a putut citi" };
   if (eCoduri) return { error: `produsele demo: ${eCoduri.message}` };
-  const produse = await numaraProduseleContului(supabase, userId);
-  return { limita: getProductLimit(profil?.plan ?? "free"), produse, coduri: (coduri ?? []).map((c) => c.external_id) };
+  const produse = await numaraProduseleMagazinului(supabase, businessId);
+  return { limita: getProductLimit(abonament.plan), produse, coduri: (coduri ?? []).map((c) => c.external_id) };
 }
 
 /**

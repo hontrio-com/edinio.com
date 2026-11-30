@@ -9,7 +9,7 @@ import { maybeSyncBrevoProduct, maybeSyncBrevoProductsBulk } from "@/lib/brevo-s
 import { maybeSyncKlaviyoProduct, maybeSyncKlaviyoProductsBulk } from "@/lib/klaviyo-sync";
 import { createClient } from "@/lib/supabase/server";
 import { bucatiDeIduri } from "@/lib/supabase/id-chunks";
-import { getProductLimit, numaraProduseleContului } from "@/lib/plan-limits";
+import { getProductLimit } from "@/lib/plan-limits";
 import { deleteOrphanImages } from "@/lib/r2-cleanup";
 import type { DefinitiePersonalizare } from "@/lib/customization/definitie";
 import { logError } from "@/lib/error-logger";
@@ -29,6 +29,7 @@ import {
 } from "@/lib/emag/queue";
 import { problemaPersonalizarii } from "@/lib/customization/salvare";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import { numaraProduseleMagazinului, planulMagazinului } from "@/lib/abonament/magazin";
 
 interface ProductData {
   name: string;
@@ -150,19 +151,11 @@ export async function createProduct(businessId: string, data: ProductData) {
   const problemaPers = problemaPersonalizarii(data.page_sections);
   if (problemaPers) return { error: problemaPers };
 
-  // Check plan product limit
-  const { data: profile } = await supabase
-    .from("users_profile")
-    .select("plan")
-    .eq("id", user.id)
-    .single();
-
-  const plan = profile?.plan ?? "free";
+  // Check plan product limit. Planul e al MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md), deci si
+  // limita se numara pe magazin: al doilea magazin are abonamentul si limita lui. Vezi `lib/abonament/magazin.ts`.
+  const plan = await planulMagazinului(supabase, businessId);
   const limit = getProductLimit(plan);
-
-  // Numaram pe CONT, nu pe magazin: planul e per cont, iar numaratoarea pe
-  // magazin insemna ca al doilea magazin dubla limita. Vezi plan-limits.ts.
-  const count = await numaraProduseleContului(supabase, user.id);
+  const count = await numaraProduseleMagazinului(supabase, businessId);
 
   if (limit !== Infinity && count >= limit) {
     return { error: `Ai atins limita de ${limit} produse pentru planul tau. Upgradeaza planul pentru mai multe produse.` };
@@ -338,19 +331,11 @@ export async function duplicateProduct(productId: string, businessId: string) {
   const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
   if (!biz) return { error: "Magazin negasit" };
 
-  // Check plan product limit
-  const { data: profile } = await supabase
-    .from("users_profile")
-    .select("plan")
-    .eq("id", user.id)
-    .single();
-
-  const plan = profile?.plan ?? "free";
+  // Check plan product limit. Planul e al MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md), deci si
+  // limita se numara pe magazin: al doilea magazin are abonamentul si limita lui. Vezi `lib/abonament/magazin.ts`.
+  const plan = await planulMagazinului(supabase, businessId);
   const limit = getProductLimit(plan);
-
-  // Numaram pe CONT, nu pe magazin: planul e per cont, iar numaratoarea pe
-  // magazin insemna ca al doilea magazin dubla limita. Vezi plan-limits.ts.
-  const count = await numaraProduseleContului(supabase, user.id);
+  const count = await numaraProduseleMagazinului(supabase, businessId);
 
   if (limit !== Infinity && count >= limit) {
     return { error: `Ai atins limita de ${limit} produse. Upgradeaza planul.` };

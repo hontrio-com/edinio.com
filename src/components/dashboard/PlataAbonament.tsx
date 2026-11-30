@@ -34,6 +34,13 @@ export interface CererePlata {
    */
   cui?: string;
   manual?: FirmaManuala;
+  /**
+   * Magazinul pentru care se plateste (abonamentul e al magazinului). Fara el, serverul ia magazinul in care
+   * lucreaza omul; la inscriere nu exista niciunul.
+   */
+  business_id?: string;
+  /** Plata pentru un magazin care se creeaza abia dupa ea („Adauga un magazin”). */
+  magazin_nou?: boolean;
 }
 
 export interface PlataPornita {

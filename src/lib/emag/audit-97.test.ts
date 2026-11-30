@@ -104,10 +104,11 @@ test("⚠ trei citiri din import nu mai mint cand pica", () => {
   assert.match(c, /if \(ePending\) throw new Error\(/);
   assert.match(c, /const \{ count: remaining, error: eRamase \}/);
   assert.match(c, /if \(eRamase\) throw new Error\(/);
-  /* ⚠ Si planul contului: o pana ar fi facut, pentru o clipa, dintr-un plan platit unul
-     gratuit — iar limita mai mica ar fi respins randuri legitime. */
-  assert.match(c, /const \{ data: profile, error: ePlan \}/);
-  assert.match(c, /if \(ePlan\) throw new Error\(/);
+  /* ⚠ Si planul: o pana ar fi facut, pentru o clipa, dintr-un plan platit unul
+     gratuit: iar limita mai mica ar fi respins randuri legitime. Din etapa E3 a lucrarii
+     „magazine si roluri” planul e al MAGAZINULUI, iar citirea lui cazuta se vede in starea `necitit`. */
+  assert.match(c, /const abonament = await abonamentulMagazinului\(admin, businessId\);/);
+  assert.match(c, /if \(abonament\.stare === "necitit"\) throw new Error\(/);
 });
 
 /* ── 4) AWB-ul curent la schimbarea curierului ────────────────────────────── */

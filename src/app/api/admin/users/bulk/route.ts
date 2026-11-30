@@ -3,6 +3,8 @@ import { requireAdminApi } from "@/lib/admin-guard";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PLANS, ROLES } from "@/lib/plans";
 import { logAudit } from "@/lib/audit";
+import { oglindestePeCont, scrieAbonament, tintaContului } from "@/lib/abonament/scriere";
+import { magazineleTintei } from "@/lib/abonament/eveniment";
 
 interface BulkBody {
   user_ids: string[];
@@ -31,13 +33,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Plan invalid" }, { status: 400 });
     }
 
-    const { error } = await adminClient
-      .from("users_profile")
-      .update({ plan: body.value })
-      .in("id", body.user_ids);
-
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+    /*
+     * Planul e al MAGAZINELOR (etapa E3 din docs/magazine-si-roluri/PLAN.md): pentru fiecare om se schimba planul
+     * tuturor magazinelor lui, ca la butonul de pe pagina unui utilizator. Vezi `api/admin/users/[id]/plan`.
+     * La prima eroare se opreste si spune pana unde a ajuns: o schimbare in masa facuta pe jumatate trebuie stiuta.
+     */
+    let schimbati = 0;
+    for (const userId of body.user_ids) {
+      const tinta = await tintaContului(adminClient, userId);
+      const eroare = tinta.fel === "gasita"
+        ? ((await scrieAbonament(adminClient, tinta, { plan: body.value }, "admin")).eroare
+            ?? await oglindestePeCont(adminClient, magazineleTintei(tinta), { plan: body.value }))
+        : tinta.fel === "eroare" ? tinta.mesaj : tinta.motiv;
+      if (eroare) {
+        return NextResponse.json({ error: `${eroare} (schimbati: ${schimbati} din ${body.user_ids.length})` }, { status: 500 });
+      }
+      schimbati++;
     }
 
     // Log audit for each user

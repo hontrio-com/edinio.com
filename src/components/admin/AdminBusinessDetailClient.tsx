@@ -169,7 +169,8 @@ export function AdminBusinessDetailClient({
       const res = await fetch(`/api/admin/users/${owner?.id}/plan`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan: selectedPlan }),
+        /* `business_id`: planul e al MAGAZINULUI; fara el s-ar schimba la toate magazinele proprietarului. */
+        body: JSON.stringify({ plan: selectedPlan, business_id: business.id }),
       });
       if (!res.ok) throw new Error();
       toast.success(`Plan schimbat la ${PLAN_LABELS[selectedPlan] ?? selectedPlan}`);

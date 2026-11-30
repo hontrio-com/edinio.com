@@ -3,6 +3,7 @@ import { requireAdminApi } from "@/lib/admin-guard";
 import { createAdminClient, listAllAuthUsers } from "@/lib/supabase/admin";
 import { logAudit } from "@/lib/audit";
 import type { AuditAction } from "@/lib/audit";
+import { planurileConturilor } from "@/lib/abonament/magazin";
 
 type ExportType = "users" | "invoices" | "orders";
 
@@ -42,7 +43,7 @@ async function exportUsers(adminClient: ReturnType<typeof createAdminClient>): P
   const profiles = await fetchAllOrThrow((from, to) =>
     adminClient
       .from("users_profile")
-      .select("id, full_name, plan, role, created_at, suspended_until")
+      .select("id, full_name, role, created_at, suspended_until")
       .order("created_at", { ascending: false })
       .order("id")
       .range(from, to)
@@ -70,6 +71,12 @@ async function exportUsers(adminClient: ReturnType<typeof createAdminClient>): P
     businessCounts[b.user_id] = (businessCounts[b.user_id] ?? 0) + 1;
   }
 
+  /*
+   * Planul fiecarui om e cel mai bun dintre abonamentele magazinelor lui (etapa E3 din
+   * docs/magazine-si-roluri/PLAN.md: abonamentul e al magazinului). Arunca la o citire cazuta, ca restul exportului.
+   */
+  const planuri = await planurileConturilor(adminClient);
+
   const headers = ["ID", "Email", "Nume", "Plan", "Rol", "Creat la", "Ultima autentificare", "Afaceri", "Suspendat pana la"];
   const rows = profiles.map((p) => {
     const auth = authUsers[p.id];
@@ -77,7 +84,7 @@ async function exportUsers(adminClient: ReturnType<typeof createAdminClient>): P
       p.id,
       auth?.email ?? "",
       p.full_name,
-      p.plan,
+      planuri.get(p.id)?.plan ?? "free",
       p.role,
       p.created_at,
       auth?.last_sign_in_at ?? "",

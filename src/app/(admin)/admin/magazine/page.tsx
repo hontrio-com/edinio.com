@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { AdminBusinessesClient } from "@/components/admin/AdminBusinessesClient";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { Skeleton } from "@/components/ui/skeleton";
+import { abonamenteleMagazinelor } from "@/lib/abonament/magazin";
 
 export const metadata = { title: "Magazine" };
 
@@ -60,10 +61,12 @@ async function ListaMagazine() {
     fetchAllRows("admin.businesses.list", (f, t) =>
       admin.from("businesses").select("*").order("created_at", { ascending: false }).order("id").range(f, t)),
     fetchAllRows("admin.businesses.profiles", (f, t) =>
-      admin.from("users_profile").select("id, full_name, plan").order("id").range(f, t)),
+      admin.from("users_profile").select("id, full_name").order("id").range(f, t)),
   ]);
 
   const profileMap = new Map(profiles.map((p) => [p.id, p]));
+  /* Planul din lista e al MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md), nu al proprietarului. */
+  const abonamente = await abonamenteleMagazinelor(admin, businesses.map((b) => b.id));
 
   // Order counts per business
   const orderCounts = await fetchAllRows("admin.businesses.orderCounts", (f, t) =>
@@ -75,7 +78,9 @@ async function ListaMagazine() {
 
   const enriched = businesses.map((b) => ({
     ...b,
-    owner: profileMap.get(b.user_id) ?? null,
+    owner: profileMap.has(b.user_id)
+      ? { ...profileMap.get(b.user_id)!, plan: abonamente.deLa(b.id).plan }
+      : null,
     orders_count: orderMap[b.id] ?? 0,
   }));
 

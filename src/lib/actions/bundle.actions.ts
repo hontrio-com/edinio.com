@@ -6,7 +6,7 @@ import { proiecteazaImediat } from "@/lib/storefront/catalog/proiector";
 import { hasVariants, cerePersonalizare } from "@/lib/storefront/variants";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRowsStrict } from "@/lib/supabase/fetch-all";
-import { getProductLimit, numaraProduseleContului } from "@/lib/plan-limits";
+import { getProductLimit } from "@/lib/plan-limits";
 import { deleteOrphanImages } from "@/lib/r2-cleanup";
 import { logError } from "@/lib/error-logger";
 import { resolveUniqueProductSlug } from "@/lib/slug";
@@ -14,6 +14,7 @@ import { computeBundlePricing, type BundleConfig, type BundleComponent, type Bun
 import { enqueueGmcSync } from "@/lib/google-merchant/queue";
 import { enqueueOlxSync } from "@/lib/olx/queue";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import { numaraProduseleMagazinului, planulMagazinului } from "@/lib/abonament/magazin";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -205,10 +206,9 @@ export async function createBundle(
   if (eroareComponente) return { error: eroareComponente };
   if (components.length < 2) return { error: "Un pachet trebuie sa contina cel putin 2 produse." };
 
-  const { data: profile } = await supabase.from("users_profile").select("plan").eq("id", user.id).single();
-  const limit = getProductLimit(profile?.plan ?? "free");
-  // Pe CONT, nu pe magazin: planul e per cont. Vezi plan-limits.ts.
-  const count = await numaraProduseleContului(supabase, user.id);
+  // Planul si limita lui sunt ale MAGAZINULUI (etapa E3): vezi `lib/abonament/magazin.ts`.
+  const limit = getProductLimit(await planulMagazinului(supabase, businessId));
+  const count = await numaraProduseleMagazinului(supabase, businessId);
   if (limit !== Infinity && count >= limit) {
     return { error: `Ai atins limita de ${limit} produse pentru planul tau. Upgradeaza planul.` };
   }

@@ -30,6 +30,7 @@ import {
 import { puneLaCoada } from "@/lib/edinio-marketing/server/coada-conversii";
 import { destinatiiActive } from "@/lib/edinio-marketing/server/destinatii-active";
 import { consimtamantulCererii, martoriiCererii } from "@/lib/edinio-marketing/server/consimtamant-server";
+import { clientiiStripeAiContului } from "@/lib/abonament/client-stripe";
 
 /**
  * IP-ul apelantului. ATENTIE la ce se poate si ce nu se poate face cu el:
@@ -667,15 +668,19 @@ export async function deleteAccount(parola?: string) {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  // Anuleaza abonamentul INAINTE de stergere: dupa ce randul dispare nu mai
-  // exista de unde afla `stripe_customer_id`, si clientul ramane taxat.
-  const { data: profilPlata } = await admin0
-    .from("users_profile").select("stripe_customer_id").eq("id", user.id).single();
-  if (profilPlata?.stripe_customer_id) {
+  // Anuleaza abonamentele INAINTE de stergere: dupa ce randurile dispar nu mai
+  // exista de unde afla clientii Stripe, si omul ramane taxat.
+  //
+  // TOTI clientii Stripe ai contului (etapa E3 din docs/magazine-si-roluri/PLAN.md): fiecare magazin are abonamentul
+  // si clientul lui, plus platile care inca isi asteapta magazinul si clientul vechi, de pe cont. Pana la E3 era unul
+  // singur, de pe cont: cu doua magazine, al doilea abonament ar fi ramas viu dupa stergerea contului.
+  const { clienti: clientiStripe, necitit: clientiNecititi } = await clientiiStripeAiContului(admin0, user.id);
+  if (clientiNecititi) console.error("[deleteAccount] lista clientilor Stripe poate fi incompleta", { userId: user.id });
+  for (const clientStripe of clientiStripe) {
     try {
       const { stripe } = await import("@/lib/stripe");
       const abonamente = await stripe.subscriptions.list({
-        customer: profilPlata.stripe_customer_id, status: "active", limit: 100,
+        customer: clientStripe, status: "active", limit: 100,
       });
       for (const ab of abonamente.data) {
         await stripe.subscriptions.cancel(ab.id).catch(() => {});

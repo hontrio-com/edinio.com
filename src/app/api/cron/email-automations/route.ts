@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { listAllAuthUsers } from "@/lib/supabase/admin";
 import { fetchAllRowsStrict } from "@/lib/supabase/fetch-all";
 import { logError } from "@/lib/error-logger";
+import { abonamenteleMagazinelor } from "@/lib/abonament/magazin";
 import {
   sendAutomationEmail,
   emailOnboardingNotStarted, emailOnboardingStuck, emailOnboardingHelp, emailOnboardingLastChance,
@@ -100,7 +101,7 @@ export async function GET(req: NextRequest) {
   const profiles = await fetchAllRowsStrict("cron.emailAutomations.profiles", (f, t) =>
     admin
       .from("users_profile")
-      .select("id, full_name, plan, plan_expires_at, onboarding_step, onboarding_completed, created_at")
+      .select("id, full_name, onboarding_step, onboarding_completed, created_at")
       .order("id").range(f, t));
 
   const authList = await listAllAuthUsers(admin);
@@ -110,6 +111,19 @@ export async function GET(req: NextRequest) {
   const businesses = await fetchAllRowsStrict("cron.emailAutomations.businesses", (f, t) =>
     admin.from("businesses").select("id, user_id, slug, business_name, created_at, suspended_until").order("id").range(f, t));
   const bizMap = new Map(businesses.map(b => [b.user_id, b]));
+
+  /*
+   * Planul e al MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md), nu al contului. Cronul merge inca pe
+   * UN magazin de om (`bizMap`, pana la etapa E4), deci planul citit e al acelui magazin.
+   *
+   * O citire cazuta opreste rularea, ca la numaratorile de mai jos: cu „nu stiu”, toata lumea ar arata „fara
+   * abonament” si ar primi e-mailurile de reactivare. Urmatoarea ora reia de unde a ramas.
+   */
+  const abonamente = await abonamenteleMagazinelor(admin, businesses.map(b => b.id));
+  if (abonamente.necitite) {
+    console.error("[cron.emailAutomations] abonamentele nu s-au putut citi");
+    return NextResponse.json({ error: "subscriptions unavailable" }, { status: 500 });
+  }
 
   /*
    * Cate produse si cate comenzi are fiecare magazin — NUMARATE IN BAZA.
@@ -236,8 +250,9 @@ export async function GET(req: NextRequest) {
     }
 
     // ── B. TRIAL ACTIV ───────────────────────────────────────────────────
-    if (profile.plan === "free" && profile.plan_expires_at) {
-      const expiresAt = new Date(profile.plan_expires_at);
+    const abonament = abonamente.deLa(biz.id);
+    if (abonament.plan === "free" && abonament.plan_expires_at) {
+      const expiresAt = new Date(abonament.plan_expires_at);
       const daysUntilExpiry = (expiresAt.getTime() - now.getTime()) / 86400000;
       const daysSinceExpiry = (now.getTime() - expiresAt.getTime()) / 86400000;
 
@@ -307,7 +322,7 @@ export async function GET(req: NextRequest) {
     }
 
     // ── C. RETENTIE (plan platit sau free activ) ─────────────────────────
-    if (lastSignIn && profile.plan !== "free") {
+    if (lastSignIn && abonament.plan !== "free") {
       const inactiveDays = daysBetween(lastSignIn, now);
 
       // C11: 7 zile inactivitate

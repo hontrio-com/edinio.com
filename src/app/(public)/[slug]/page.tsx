@@ -60,6 +60,8 @@ import { slotBlocuri, sloturiContinutLiber, type ComunSloturi } from "@/componen
 import { continuturiInSectiune, continuturiPeAcasa, faraDesignulBrut } from "@/lib/storefront/design/continut-publicat";
 import type { Block } from "@/lib/pages/blocks.types";
 import { culoareMagazin } from "@/lib/storefront/culoare-magazin";
+import { abonamentulMagazinului } from "@/lib/abonament/magazin";
+import { abonamentulOpresteVitrina } from "@/lib/abonament/forma";
 
 /*
  * `sort`, `pmin`, `pmax` si `stoc` sunt aici fiindca grila paginii principale are
@@ -176,18 +178,10 @@ export default async function SlugPage({ params, searchParams }: Props) {
       isSuspended = new Date(business.suspended_until) < new Date();
     }
 
-    // Trial expired — use admin client to bypass RLS (anonymous visitors can't read users_profile)
+    // Fara abonament, sau plan gratuit expirat: abonamentul MAGAZINULUI (etapa E3). Cu clientul de serviciu:
+    // vizitatorul anonim nu are voie sa citeasca abonamentul nimanui.
     if (!isSuspended) {
-      const admin = createAdminClient();
-      const { data: ownerProfile } = await admin
-        .from("users_profile")
-        .select("plan, plan_expires_at")
-        .eq("id", business.user_id)
-        .single();
-
-      if ((ownerProfile?.plan === "free" || ownerProfile?.plan === "trial") && ownerProfile?.plan_expires_at) {
-        isSuspended = new Date(ownerProfile.plan_expires_at) < new Date();
-      }
+      isSuspended = abonamentulOpresteVitrina(await abonamentulMagazinului(createAdminClient(), business.id));
     }
 
     if (isSuspended) {

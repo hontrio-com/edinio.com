@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AdminOverview } from "@/components/admin/AdminOverview";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toateAbonamentele, type AbonamentCuProprietar } from "@/lib/abonament/magazin";
+import { abonamentelePeConturi, abonamentelePlatitoare } from "@/lib/abonament/forma";
 
 export const metadata = { title: "Prezentare generala" };
 
@@ -70,10 +72,9 @@ async function PrezentareGenerala() {
     { data: recentTickets },
     { data: allInvoices },
     { data: mrrInvoices },
-    { data: usersByPlanRaw },
-    { data: pastDueUsers },
     { data: failedInvoices },
     { data: recentAudit },
+    abonamente,
   ] = await Promise.all([
     admin.from("users_profile").select("*", { count: "exact", head: true }),
     admin.from("users_profile").select("*", { count: "exact", head: true }).gte("created_at", monthStart),
@@ -81,18 +82,31 @@ async function PrezentareGenerala() {
     admin.from("businesses").select("*", { count: "exact", head: true }).eq("is_published", true),
     admin.from("businesses").select("*", { count: "exact", head: true }),
     admin.from("support_tickets").select("*", { count: "exact", head: true }).in("status", ["open", "in_progress"]),
-    admin.from("users_profile").select("id, full_name, plan, role, created_at").order("created_at", { ascending: false }).limit(8),
+    admin.from("users_profile").select("id, full_name, role, created_at").order("created_at", { ascending: false }).limit(8),
     admin.from("support_tickets").select("id, subject, status, priority, created_at").order("created_at", { ascending: false }).limit(6),
     admin.from("invoices").select("amount, created_at, plan").eq("status", "paid").order("created_at", { ascending: false }),
     admin.from("invoices").select("amount").eq("status", "paid").neq("plan", "domain").gte("created_at", thirtyDaysAgo),
-    admin.from("users_profile").select("plan"),
-    // Payment health: users with expired plans
-    admin.from("users_profile").select("id").neq("plan", "free").lt("plan_expires_at", now.toISOString()),
     // Failed invoices (SmartBill errors)
     admin.from("invoices").select("id, smartbill_error").not("smartbill_error", "is", null),
     // Recent audit log entries
     admin.from("admin_audit_log").select("id, action, target_type, created_at").order("created_at", { ascending: false }).limit(5),
+    /*
+     * Abonamentele sunt ale MAGAZINELOR (etapa E3 din docs/magazine-si-roluri/PLAN.md). Din lista lor ies planul de
+     * aratat pe fiecare cont si abonamentele platite expirate. La o citire cazuta panoul ramane in picioare, cu zero
+     * la aceste cifre (ca atunci cand interogarile de pe cont nu raspundeau), iar eroarea se scrie in jurnal.
+     */
+    toateAbonamentele(admin).catch((e: unknown) => {
+      console.error("[admin] abonamentele nu s-au putut citi:", e instanceof Error ? e.message : e);
+      return [] as AbonamentCuProprietar[];
+    }),
   ]);
+
+  const planuri = abonamentelePeConturi(abonamente);
+  const planulContului = (id: string) => planuri.get(id)?.plan ?? "free";
+  // Payment health: abonamente platite cu data trecuta (pana la E3: conturi cu plan platit expirat).
+  const acum = now.getTime();
+  const pastDueCount = abonamentelePlatitoare(abonamente)
+    .filter((a) => a.plan_expires_at !== null && new Date(a.plan_expires_at).getTime() < acum).length;
 
   // Revenue calculations — exclude domain invoices (one-time purchases)
   const subscriptionInvoices = (allInvoices ?? []).filter((i) => i.plan !== "domain");
@@ -103,13 +117,16 @@ async function PrezentareGenerala() {
   const mrr = (mrrInvoices ?? []).reduce((s, r) => s + r.amount, 0);
   const arr = mrr * 12;
 
-  // Plan distribution
-  const usersByPlan = Object.entries(
-    (usersByPlanRaw ?? []).reduce<Record<string, number>>((acc, u) => {
-      acc[u.plan] = (acc[u.plan] ?? 0) + 1;
-      return acc;
-    }, {})
-  ).map(([plan, count]) => ({ plan, count }));
+  // Plan distribution: un plan pe cont (cel mai bun dintre abonamentele magazinelor lui); conturile fara
+  // niciun abonament sunt `free`.
+  const pePlan: Record<string, number> = {};
+  for (const a of planuri.values()) pePlan[a.plan] = (pePlan[a.plan] ?? 0) + 1;
+  const platite = Object.entries(pePlan).filter(([plan]) => plan !== "free");
+  const faraAbonament = Math.max(0, (totalUsers ?? 0) - platite.reduce((suma, [, n]) => suma + n, 0));
+  const usersByPlan = [
+    ...(faraAbonament > 0 ? [{ plan: "free", count: faraAbonament }] : []),
+    ...platite.map(([plan, count]) => ({ plan, count })),
+  ];
 
   // Revenue chart: last 6 months
   const revenueByMonth: Record<string, number> = {};
@@ -140,10 +157,10 @@ async function PrezentareGenerala() {
         activeBusinesses: activeBusinesses ?? 0,
         totalBusinesses: totalBusinesses ?? 0,
         pendingSupport: pendingSupport ?? 0,
-        pastDueCount: pastDueUsers?.length ?? 0,
+        pastDueCount,
         failedInvoicesCount: failedInvoices?.length ?? 0,
       }}
-      recentUsers={recentUsers ?? []}
+      recentUsers={(recentUsers ?? []).map((u) => ({ ...u, plan: planulContului(u.id) }))}
       recentTickets={recentTickets ?? []}
       revenueChart={revenueChart}
       usersByPlan={usersByPlan}

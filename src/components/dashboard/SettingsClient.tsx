@@ -468,7 +468,7 @@ export function SettingsClient({ profile, email, businessId, businessData, store
 
   async function startCheckout(planId: string) {
     setCheckoutLoading(planId);
-    await plataAbonament.porneste({ plan: planId, interval: billingInterval }, {
+    await plataAbonament.porneste({ plan: planId, interval: billingInterval, ...(businessId ? { business_id: businessId } : {}) }, {
       laSucces: ({ url }) => { window.location.href = url; },
       laEsec: (mesaj) => { toast.error(mesaj); setCheckoutLoading(null); },
       laRenuntare: () => setCheckoutLoading(null),

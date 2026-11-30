@@ -30,27 +30,26 @@ const MAGAZINUL_CONTULUI: Record<string, number> = {};
 
 /*
  * Liste si numaratori ale magazinelor unui cont, ramase de mana:
- *  - `plan-limits.ts`: limita de produse se numara azi pe CONT; trece pe magazin in etapa E3 (abonament pe magazin);
  *  - `middleware.ts`: „are contul vreun magazin?”, pentru pasii de inscriere; se schimba in etapa E8, cand un cont
  *    poate fi doar membru, fara magazin al lui.
- * Celelalte liste folosesc `magazineleContului`.
+ * Celelalte liste folosesc `magazineleContului`. Numaratoarea de produse pe cont din `plan-limits.ts` a plecat in
+ * etapa E3: planul e al magazinului, deci si limita se numara pe magazin (`lib/abonament/magazin.ts`).
  */
 const LISTE: Record<string, number> = {
-  "src/lib/plan-limits.ts": 1,
   "src/lib/supabase/middleware.ts": 1,
 };
 
 /*
- * Scrieri pe `businesses` in care filtrul `user_id` E autorizarea:
- *  - ale proprietarului, pe magazinul lui (`business.actions`, `store-design.actions`, `domains/connect`): trec prin
- *    poarta in etapa E7, cand un membru cu drept pe setari trebuie sa le poata face si el;
- *  - pe TOATE magazinele unui cont, la plata si la neplata (`stripe/webhook`, `reconcile-subscriptions`): trec pe
- *    magazin in etapa E3.
+ * Scrieri pe `businesses` in care filtrul `user_id` E autorizarea: ale proprietarului, pe magazinul lui
+ * (`business.actions`, `store-design.actions`, `domains/connect`). Trec prin poarta in etapa E7, cand un membru cu
+ * drept pe setari trebuie sa le poata face si el.
+ *
+ * Cele patru scrieri pe TOATE magazinele unui cont, la plata si la neplata (`stripe/webhook`,
+ * `reconcile-subscriptions`), au plecat in etapa E3: suspendarea se pune si se ridica pe magazinele ABONAMENTULUI,
+ * numite dupa identificator (`lib/abonament/evenimente-stripe.ts`).
  */
 const SCRIERI: Record<string, number> = {
-  "src/app/api/cron/reconcile-subscriptions/route.ts": 1,
   "src/app/api/domains/connect/route.ts": 2,
-  "src/app/api/stripe/webhook/route.ts": 3,
   "src/lib/actions/business.actions.ts": 2,
   "src/lib/actions/store-design.actions.ts": 1,
 };

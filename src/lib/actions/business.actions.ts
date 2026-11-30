@@ -17,6 +17,9 @@ import { temaDupaCheie } from "@/lib/teme/teme";
 import { citesteLoculPentruDemo, motivulLimitei } from "@/lib/teme/limita-demo";
 import { aplicaTema } from "@/lib/actions/store-design.actions";
 import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { abonamentulMagazinului, abonamentulSeCitesteDePeCont } from "@/lib/abonament/magazin";
+import { abonamentulPentruMagazinNou } from "@/lib/abonament/magazin-nou";
+import { eAbonamentPlatitActiv } from "@/lib/abonament/forma";
 
 /*
  * Adresa magazinului se valideaza AICI, pe server, nu doar in formular.
@@ -62,26 +65,17 @@ function motivSlugRespins(slug: string): string | null {
 }
 
 /**
- * Contul are un abonament PLATIT activ (`basic`/`premium`/`ultra` cu data in viitor).
- * `free` si `trial` nu sunt abonament. NU se exporta: intr-un fisier "use server",
- * orice export e o actiune pe care o poate chema oricine.
+ * Asteapta abonamentul platit al magazinului abia creat: `true` cand e pe el, `false` dupa `pana` ms. Pentru datele
+ * demo ale temei alese la inscriere (vezi `createBusiness`): limita lor se citeste din planul MAGAZINULUI. Neexportata:
+ * in fisierul asta orice export e o actiune de server, adica un capat HTTP.
+ *
+ * Din etapa E3 abonamentul care astepta magazinul trece pe el chiar la creare, deci prima citire raspunde de obicei
+ * „da”. Asteptarea ramane pentru starea „de pe cont” (`ABONAMENT_DE_PE_CONT=1`), unde planul il scrie webhook-ul.
  */
-async function areAbonamentPlatitActiv(db: ReturnType<typeof createAdminClient>, userId: string): Promise<boolean> {
-  const { data } = await db.from("users_profile").select("plan, plan_expires_at").eq("id", userId).maybeSingle();
-  const profil = data as { plan?: string | null; plan_expires_at?: string | null } | null;
-  if (!profil?.plan || profil.plan === "free" || profil.plan === "trial" || !profil.plan_expires_at) return false;
-  return new Date(profil.plan_expires_at).getTime() > Date.now();
-}
-
-/**
- * Asteapta planul platit scris de webhook-ul Stripe: `true` cand e in profil, `false` dupa `pana` ms. Pentru datele demo
- * ale temei alese la inscriere (vezi `createBusiness`): limita lor se citeste din plan. Neexportata: in fisierul asta
- * orice export e o actiune de server, adica un capat HTTP.
- */
-async function asteaptaPlanulPlatit(db: ReturnType<typeof createAdminClient>, userId: string, pana: number): Promise<boolean> {
+async function asteaptaPlanulPlatit(db: ReturnType<typeof createAdminClient>, businessId: string, pana: number): Promise<boolean> {
   const limita = Date.now() + pana;
   for (;;) {
-    if (await areAbonamentPlatitActiv(db, userId)) return true;
+    if (eAbonamentPlatitActiv(await abonamentulMagazinului(db, businessId))) return true;
     if (Date.now() >= limita) return false;
     await new Promise((r) => setTimeout(r, 500));
   }
@@ -153,8 +147,15 @@ export async function createBusiness(data: {
     Pana atunci, cine nu venea de la o plata confirmata primea 15 zile gratuite
     (plan `free` + `plan_expires_at`). Acum magazinul se creeaza NUMAI cand:
       - Stripe confirma plata sesiunii cu care s-a intors omul, sau
-      - contul are deja un abonament platit activ (webhook-ul a ajuns primul,
-        ori l-a asezat un administrator).
+      - omul are deja un abonament platit care ASTEAPTA un magazin (webhook-ul a
+        ajuns primul, ori l-a asezat un administrator).
+
+    ⚠ DIN ETAPA E3 (docs/magazine-si-roluri/PLAN.md) ABONAMENTUL E AL MAGAZINULUI,
+    iar fiecare magazin nou CONSUMA o plata. Pana atunci ajungea „contul are un
+    plan platit”, deci un cont platit putea crea oricate magazine pe el. Acum
+    randul platit care asteapta trece pe magazinul nou chiar in tranzactia care il
+    creeaza (declansatorul din baza), iar o sesiune platita care a creat deja un
+    magazin nu mai creeaza altul. Vezi `lib/abonament/magazin-nou.ts`.
 
     ⚠ DE CE INAINTE DE INSERT, nu dupa. Un magazin creat si apoi lasat fara plan
     ar fi ramas ACTIV PE VECI: `getInactiveReason` socoteste `free` fara data de
@@ -177,12 +178,16 @@ export async function createBusiness(data: {
     ? await aduSiVerificaPlata(data.sesiuneStripe, user.id)
     : ({ ok: false, motiv: "fara-sesiune" } as const);
 
-  if (!plata.ok && !(await areAbonamentPlatitActiv(adminDb, user.id))) {
-    if (plata.motiv === "indisponibil") {
+  const abonament = await abonamentulPentruMagazinNou(adminDb, user.id, plata);
+  if (!abonament.ok) {
+    if (abonament.motiv === "indisponibil") {
       return {
         error: "Nu am putut confirma plata cu Stripe chiar acum. Datele magazinului sunt păstrate; reîncearcă în câteva secunde.",
         plataNeconfirmata: true as const,
       };
+    }
+    if (abonament.motiv === "plata-folosita") {
+      return { error: "Plata aceasta a creat deja un magazin. Reîncarcă pagina ca să intri în panou." };
     }
     return { error: "Ca să creezi magazinul, alege un plan și finalizează plata." };
   }
@@ -227,6 +232,22 @@ export async function createBusiness(data: {
 
   // Create store settings
   await supabase.from("store_settings").insert({ business_id: business.id });
+
+  /*
+    Magazinul trebuie sa fi luat abonamentul care il astepta (declansatorul `businesses_revendica_abonamentul`, in
+    aceeasi tranzactie cu crearea). Daca nu l-a luat, doua cereri au pornit deodata pe aceeasi plata si cealalta a
+    ajuns prima: magazinul acesta exista, dar e inchis pana la o plata. Nu se sterge de aici (omul il vede si il poate
+    plati), dar se striga, fiindca nu trebuia sa se intample.
+  */
+  if (!abonamentulSeCitesteDePeCont() && (await abonamentulMagazinului(adminDb, business.id)).stare === "lipsa") {
+    await logError({
+      action: "createBusiness.faraAbonament",
+      message: "magazin creat fara abonament: plata care il astepta a fost luata de alt magazin",
+      details: { slug },
+      userId: user.id,
+      severity: "critical",
+    });
+  }
 
   /*
     ⚠ ASPECTUL ALES LA INSCRIERE (27.09.2026): antetul si subsolul stilului, plus
@@ -276,9 +297,10 @@ export async function createBusiness(data: {
     ⚠ PLANUL POATE VENI DUPA. Aici se ajunge si cu plata confirmata direct de Stripe
     (`plata.ok`), INAINTEA webhook-ului care scrie planul. Limita citita atunci e a
     planului gratuit (10 produse): o tema cu 18 produse demo s-ar fi aplicat FARA ele,
-    pe tacute (si `aplicaTema` isi reface singura verificarea, din profil). Deci, dupa
-    o plata confirmata, se asteapta planul platit cel mult 6 s (webhook-ul ajunge de
-    obicei in 1-2 s), apoi se citeste locul. Tot fara plan: tema intra fara datele
+    pe tacute (si `aplicaTema` isi reface singura verificarea, din abonamentul
+    magazinului). Deci, dupa o plata confirmata, se asteapta planul platit cel mult 6 s
+    (webhook-ul ajunge de obicei in 1-2 s), apoi se citeste locul. Din etapa E3
+    abonamentul e deja pe magazin la creare, deci asteptarea se incheie la prima citire. Tot fara plan: tema intra fara datele
     demo (le importa din „Teme”), iar jurnalul spune de ce.
 
     Culoarea: alegerea temei pune la pas culoarea ei; daca omul a ales alta dupa, a
@@ -292,7 +314,7 @@ export async function createBusiness(data: {
   if (tema) {
     let cuDateDemo = data.dateDemo === true;
     if (cuDateDemo) {
-      if (plata.ok) await asteaptaPlanulPlatit(adminDb, user.id, 6_000);
+      if (plata.ok) await asteaptaPlanulPlatit(adminDb, business.id, 6_000);
       const loc = await citesteLoculPentruDemo(supabase, user.id, business.id, tema.cheie, tema.date);
       cuDateDemo = !("error" in loc) && loc.incap;
       if (!cuDateDemo) {

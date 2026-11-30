@@ -4,7 +4,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import { logError } from "@/lib/error-logger";
 import { PLATFORM_ORIGIN, parseStoreSeo, storeBaseUrl } from "@/lib/seo";
-import { isSubscriptionInactive } from "@/lib/subscription";
+import { abonamenteleMagazinelor, motivInactivMagazin } from "@/lib/abonament/magazin";
 import { NON_STORE_SEGMENTS, primulSegment } from "@/lib/segmente-rezervate";
 import { ANTET_ROBOTS } from "@/lib/storefront/indexare-pe-platforma";
 import { UA_SANTINELA } from "@/lib/storefront/vizita-de-masurat";
@@ -79,9 +79,6 @@ import type { Permalinkuri } from "@/lib/storefront/permalinkuri";
 
 /** Cat asteptam o pagina. Peste atat, e o defectiune indiferent de continut. */
 const TIMP_MAX_MS = 20_000;
-
-/** Uuid care nu exista, pentru un `.in()` care altfel ar ramane fara argumente. */
-const NICIUN_ID = "00000000-0000-0000-0000-000000000000";
 
 /*
  * ⚠ User-agentul vine din `vizita-de-masurat.ts`, unde paginile il recunosc si NU scriu
@@ -342,17 +339,16 @@ interface MagazinPublicat {
  * gratia se termina, patru probe ar fi inceput sa acuze catalogul pentru o stare de
  * abonament, fara nicio schimbare de cod.
  *
- * Regula se ia din `isSubscriptionInactive`, nu se rescrie aici. ⚠ Dar nu e chiar
- * regula storefront-ului: storefront-ul o are scrisa DE MANA, in trei locuri
- * ((public)/[slug]/page.tsx, [slug]/[pageSlug]/page.tsx, catalog/pagina-magazin.tsx),
- * si niciunul dintre ele nu importa functia. Fata de ele, `isSubscriptionInactive`
- * are in plus plasa de 45 de zile pentru abonamentele platite pierdute, iar noi mai
- * sarim si magazinele fara profil.
+ * Regula se ia din `motivInactivMagazin` (regula panoului, pe abonamentul MAGAZINULUI
+ * din etapa E3), nu se rescrie aici. ⚠ Dar nu e chiar regula storefront-ului: aceea e
+ * `abonamentulOpresteVitrina` (`lib/abonament/forma.ts`), mai blanda. Fata de ea, regula
+ * de aici are in plus plasa de 45 de zile pentru abonamentele platite pierdute, iar noi
+ * mai sarim si magazinele al caror abonament nu s-a putut citi.
  *
  * Abaterea e deci un SUPRASET: tot ce iese din `vii` aici ar putea inca sa randeze
  * vitrina. Directia conteaza si e aleasa dinadins — costa acoperire (un magazin
  * neprobat), NICIODATA o alarma falsa, care e greseala pe care fisierul asta o
- * plateste acum. Ziua in care cele patru copii se unifica, randul asta ramane bun.
+ * plateste acum. Copiile vitrinei s-au unit in E3 intr-o singura functie; randul asta a ramas bun.
  */
 async function magazineVii(admin: Admin): Promise<{
   vii: MagazinViu[];
@@ -389,28 +385,20 @@ async function magazineVii(admin: Admin): Promise<{
     .sort((a, b) => a.slug.localeCompare(b.slug));
   const publicateCuDomeniu = reale.length - publicateFaraDomeniu.length;
 
-  const idUtilizatori = [...new Set(reale.map((b) => b.user_id))];
-  const { data: profiluri, error: eProfil } = await admin
-    .from("users_profile")
-    .select("id, plan, plan_expires_at")
-    .in("id", idUtilizatori.length ? idUtilizatori : [NICIUN_ID]);
-  if (eProfil) return { vii: [], publicateFaraDomeniu, publicateCuDomeniu, eroare: `citirea planurilor a esuat: ${eProfil.message}` };
-  const planDupaUtilizator = new Map((profiluri ?? []).map((p) => [p.id, p]));
+  /* Abonamentul e al MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md), nu al proprietarului. */
+  const abonamente = await abonamenteleMagazinelor(admin, reale.map((b) => b.id));
+  if (abonamente.necitite) return { vii: [], publicateFaraDomeniu, publicateCuDomeniu, eroare: "citirea planurilor a esuat" };
 
   const vii: MagazinViu[] = [];
   for (const b of reale) {
-    const p = planDupaUtilizator.get(b.user_id);
+    const abonament = abonamente.deLa(b.id);
     /*
-     * Fara profil nu putem sti daca abonamentul mai tine. Santinela nu proba ce nu
+     * Fara abonament citit nu putem sti daca mai tine. Santinela nu proba ce nu
      * poate confirma: mai bine o tinta in minus decat o alarma pe care n-o poate
-     * explica nimeni.
+     * explica nimeni. (Un magazin FARA abonament e oprit: il scoate regula de mai jos.)
      */
-    if (!p) continue;
-    if (isSubscriptionInactive({
-      plan: p.plan,
-      planExpiresAt: p.plan_expires_at,
-      suspendedUntils: [b.suspended_until],
-    })) continue;
+    if (abonament.stare === "necitit") continue;
+    if (motivInactivMagazin(abonament, [b.suspended_until])) continue;
     const domeniu = (b.custom_domain ?? "").trim();
     /*
      * Domeniu dovedit stricat: defectul e cunoscut, are alt proprietar, si o alarma

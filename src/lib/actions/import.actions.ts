@@ -26,6 +26,7 @@ import {
   type ValidationSummary,
 } from "@/lib/import/types";
 import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { planulMagazinului } from "@/lib/abonament/magazin";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const SAMPLE_SIZE = 5;
@@ -170,21 +171,22 @@ export async function previewMapping(
     return { error: "Nu am putut reinterpreta fisierul" };
   }
 
-  const [cats, { count }, { data: profile }] = await Promise.all([
+  const [cats, { count }, planulMagazinuluiAcesta] = await Promise.all([
     // Windowed past the 1000-row PostgREST cap so "categorii noi" counts stay
     // correct for stores with big imported taxonomies.
     fetchAllRowsStrict("import.validate.categories", (from, to) =>
       supabase.from("categories").select("id, name").eq("business_id", businessId).order("id").range(from, to)
     ),
     supabase.from("products").select("id", { count: "exact", head: true }).eq("business_id", businessId),
-    supabase.from("users_profile").select("plan").eq("id", user.id).single(),
+    /* Planul e al MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md). */
+    planulMagazinului(supabase, businessId),
   ]);
 
   const existingCategories = new Set(cats.map((c) => c.name.toLowerCase()));
   const summary = validateStaged(products, {
     existingCategories,
     currentCount: count ?? 0,
-    limit: getProductLimit(profile?.plan ?? "free"),
+    limit: getProductLimit(planulMagazinuluiAcesta),
   });
 
   return { sample: products.slice(0, SAMPLE_SIZE), summary };

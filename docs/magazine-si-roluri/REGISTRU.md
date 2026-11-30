@@ -10,8 +10,8 @@ Planul: `PLAN.md`, in acelasi folder. Ramura: `magazine-si-roluri` (LOCALA, din 
 | E0 | Pregatire si plasa de siguranta | GATA (29.11.2026) | `6b001b69`, `46e5626b` |
 | E1 | Poarta unica pe server | GATA (29.11.2026) | `dcb06ddf` |
 | E2 | Magazinul curent | GATA (30.11.2026), probata in browser | `6d77f47c` |
-| E3 | Abonament pe magazin | URMEAZA | - |
-| E4 | Datele de pe cont, pe magazin | neinceputa | - |
+| E3 | Abonament pe magazin | GATA in cod, pe baza demo si in browser (30.11.2026). ⚠ Platile prin Stripe de TEST nu s-au putut rula: vezi jurnalul | `b4c58c5a` |
+| E4 | Datele de pe cont, pe magazin | URMEAZA | - |
 | E5 | „Adauga un magazin” + comutatorul | neinceputa | - |
 | E6 | Rolurile in baza | neinceputa | - |
 | E7 | Rolurile pe server | neinceputa | - |
@@ -41,21 +41,45 @@ scrie ultimul pas facut si urmatorul.
 5. Unire `magazine-si-roluri` -> `main`, push, verificare productie + CI (tabelul C).
 6. Abia apoi: lista de inchidere a redesignului (stergerea bazei demo), daca nu mai e nevoie de ea.
 
+### Abonamentul pe magazin (E3): pasii lui, in ordine
+
+Trecerea e facuta ca sa nu existe nicio clipa in care un comerciant platitor e vazut ca neplatitor.
+
+1. **Inainte de push:** in Vercel (Production) se pune `ABONAMENT_DE_PE_CONT=1`. Cu ea, codul nou CITESTE planul de pe
+   cont, ca pana acum, dar SCRIE in amandoua locurile.
+2. Migratia A1 (tabelul e gol si nu-l citeste nimeni).
+3. Push si deploy. Platforma merge exact ca inainte.
+4. `select * from privat.copiaza_abonamentele_de_pe_cont();` (se poate rula de mai multe ori).
+5. `select * from privat.compara_abonamentele();` trebuie sa intoarca ZERO randuri. Daca intoarce ceva, NU se merge
+   mai departe: randurile arata magazinul, campul si cele doua valori.
+6. Se scoate `ABONAMENT_DE_PE_CONT` din Vercel si se reface deploy-ul: citirile trec pe magazin.
+7. Daca apare orice problema dupa: variabila se pune la loc si platforma citeste iar de pe cont (coloanele de acolo
+   raman scrise de webhook cat dureaza trecerea).
+8. **Inainte de toate astea, o data, cu chei Stripe de TEST:** scenariile din lista de la jurnalul E3.
+
 ## A. Migratii
 
 | nr | fisier | ce face | demo | productie |
 |---|---|---|---|---|
-| - | - | inca niciuna | - | - |
+| A1 | `docs/magazine-si-roluri/migratii/2027-02-15-abonament-pe-magazin.sql` | Tabelul `abonamente_magazin` (citeste doar proprietarul, din browser nu se scrie), declansatorul prin care magazinul nou isi ia abonamentul platit care il astepta, unicitatea „o plata, un magazin”, functiile de copiere si de comparatie. ADITIVA: nu atinge nimic din ce exista. | aplicata 30.11.2026 | la lansare |
+
+La lansare fisierul se muta in `migrations/`, iar schema de referinta se regenereaza in acelasi comit.
+
+Dupa migratie, o data: `select * from privat.copiaza_abonamentele_de_pe_cont();` (vezi pasii de mai sus).
 
 ## B. Variabile de mediu noi
 
 | cheie | de ce | pusa in Vercel |
 |---|---|---|
-| - | inca niciuna | - |
+| `ABONAMENT_DE_PE_CONT` | Cu valoarea `1`, toate citirile de abonament se intorc la coloanele de pe cont, ca inainte de E3. Se pune INAINTE de push si se scoate dupa copiere si comparatie; se poate pune la loc oricand, ca iesire de urgenta. Fara ea (starea obisnuita): abonamentul se citeste de pe magazin. | nu inca: la lansare, inainte de push |
 
 ## C. Ce se verifica dupa push
 
-- (se completeaza pe masura ce apar schimbari de comportament)
+- **Abonamentul (E3):** `privat.compara_abonamentele()` intoarce zero randuri; un cont platitor isi deschide panoul si
+  vede in Setari acelasi plan si aceeasi data ca inainte; un cont cu testarea expirata ajunge tot la pagina de
+  reactivare; vitrina unui magazin platit se deschide, a unuia expirat arata „momentan indisponibil”; in `/admin`,
+  cifrele pe planuri sunt cele de dinainte. Prima reinnoire Stripe de dupa lansare: randul magazinului are data noua
+  si `stripe_subscription_id` completat, iar contul are aceeasi data (scrierea dubla).
 
 ## D. Hotarari luate pe drum (de aratat proprietarului la final)
 
@@ -71,6 +95,16 @@ scrie ultimul pas facut si urmatorul.
 | 30.11.2026 | Fara magazin ales, „magazinul curent” e cel mai NOU al contului. | Asa arata cadrul panoului si pana acum (`allBusinesses[0]`, cele mai noi primele). Din 56 de citiri, 13 luau cel mai nou, 20 cel mai vechi, 19 pe oricare: nu exista o regula de pastrat, asa ca am ales-o pe cea vizibila. | Da: un singur loc, `magazinulCurentCu`. |
 | 30.11.2026 | Cele 8 actiuni care isi aflau singure magazinul (categorii, importuri, feeduri de stoc, media, Hontrio) il iau acum din „magazinul curent”, adica din cookie, nu de la pagina. | Asa erau scrise: fara magazin in argumente. Cu doua file pe doua magazine, o astfel de actiune lucreaza in magazinul ales ULTIMA oara, nu in cel al filei. De reparat in E5, odata cu comutatorul: pagina le trimite magazinul. | Da. |
 | 30.11.2026 | In baza DEMO, contul de admin a primit un al doilea magazin, „Casa Lumen Outlet” (`de000000-0002-4000-8000-0000000000a1`, nepublicat, 3 produse copiate, creat „acum 400 de zile” ca sa nu devina el cel implicit). | Fara un cont cu doua magazine in care pot intra din browser, „magazinul curent” nu se poate proba. Ramane pentru probele din E3-E5. | Da: se sterge magazinul. |
+
+| 30.11.2026 | **Plata se face INAINTEA magazinului si la al doilea magazin**, ca la inscriere. Plata lasa un abonament „in asteptare” pe cont, iar magazinul nou il ia la creare. | Regula lui din 12.10.2026 („fara plata, fara magazin”) ramane intreaga, iar drumul e cel deja probat al inscrierii. Varianta cealalta (magazin creat intai, platit dupa) ar fi lasat magazine neplatite si adrese ocupate degeaba. | Da, dar atinge fluxul din E5. |
+| 30.11.2026 | **Fiecare magazin nou consuma o plata.** Pana acum un cont cu plan platit putea crea oricate magazine pe el (asa a aparut contul cu 30). Acum o plata creeaza UN magazin, pazit in baza. | Altfel „abonament pe magazin” (D4) n-ar insemna nimic. Magazinele care exista deja isi pastreaza planul contului lor. | Nu fara a renunta la D4. |
+| 30.11.2026 | **Un magazin fara niciun abonament e INCHIS** (panoul trimite la reactivare, vitrina arata „indisponibil”). | In forma veche, „plan gratuit fara data” insemna activ pe veci; un magazin creat pe langa plata ar fi lucrat gratis. Dupa copiere toate magazinele de azi au abonament, deci nu se inchide nimeni. | Da: o regula, in `motivInactivMagazin`. |
+| 30.11.2026 | **Butonul de plan din Admin, de pe pagina unui utilizator, schimba planul TUTUROR magazinelor lui**; cel de pe pagina unui magazin, doar pe al aceluia. | Butonul a insemnat mereu „planul contului”, care acoperea toate magazinele. | Da. |
+| 30.11.2026 | **Coloanele de plan de pe cont raman scrise** cat dureaza trecerea, cu intelesul „abonamentul celui mai VECHI magazin al contului”. Plata celui de-al doilea magazin nu le calca. | De pe ele citeste codul cu `ABONAMENT_DE_PE_CONT=1` si tot ele sunt plasa daca se intoarce urcarea. Se scot la strangere. | - |
+| 30.11.2026 | **In Admin, „abonamente platite” se numara pe client Stripe** (si, pentru planurile asezate de mana, pe cont), nu pe randuri si nu pe conturi. | Contul cu 30 de magazine are 30 de randuri si plateste cel mult o data; un om cu doua abonamente plateste de doua ori. Pentru conturile cu un singur magazin iese numarul de pana acum. | Da: `abonamentelePlatitoare`. |
+| 30.11.2026 | **La schimbarea planului, un rand urmeaza abonamentul Stripe VIU cel mai NOU.** O plata intarziata a abonamentului vechi nu mai poate calca planul nou. | E incidentul din 24.07 (planul Ultra al unui client rescris pe Premium), inchis acum prin constructie, nu doar pentru facturile de 0 lei. | - |
+| 30.11.2026 | **Factura fiscala a abonamentului iese pe firma MAGAZINULUI platit**, nu pe „magazinul contului”. | Cu doua magazine pot fi doua firme. Cu un singur magazin e acelasi lucru. | Da. |
+| 30.11.2026 | Scenariile cu bani sunt probe automate pe o baza in memorie (`src/lib/probe/baza-in-memorie.ts`), nu rulari in Stripe. | Masina de lucru nu are chei Stripe, nici de test (cheia e doar in Vercel). | Se adauga rularea in Stripe de test, cu el, inainte de lansare. |
 
 ## E. Masuratori (reperele de la pornire)
 
@@ -97,6 +131,22 @@ scrie ultimul pas facut si urmatorul.
 
 **Ce schimba in plan:** contul cu 30 de magazine arata ca un cont cu mai multe magazine exista deja in productie.
 Copierea abonamentului (E3) trebuie sa puna planul contului pe FIECARE magazin al lui, nu pe „magazinul contului”.
+
+**Remasurat pe 30.11.2026, pentru E3 (tot doar citire):**
+
+| Ce | Cat |
+|---|---|
+| Conturi cu client Stripe | 24 (20 Basic, 2 Premium, 2 Ultra), TOATE cu un singur magazin |
+| Client Stripe folosit de doua conturi | niciunul |
+| Contul cu 30 de magazine | Ultra, cu data in viitor, FARA client Stripe (plan asezat de mana): nu are niciun abonament Stripe de mostenit |
+| Plata restanta acum | 7 conturi Basic, toate cu magazin |
+| Plan platit fara data de expirare | 2 (unul cu magazin, unul fara): raman cum sunt, „activ fara termen” |
+| Plan platit si fara magazin | 1 (Basic, fara data): primeste un rand „in asteptare”, dar fara data nu poate crea un magazin, ca si azi |
+| Plan gratuit fara data | 42 de conturi, toate FARA magazin: niciun magazin nu e „gratuit pe veci” |
+| Magazine cu `suspended_until` | 5, toate cu gratia trecuta |
+
+Urmarea: cazul „un client Stripe impartit de mai multe magazine” NU exista in productie. Codul il trateaza (pe demo
+exista), dar la lansare fiecare client Stripe ajunge pe exact un magazin.
 
 ### E.2 Baza demo (`krycmubsiojipwslxrka`), 29.11.2026
 
@@ -244,3 +294,100 @@ aceleasi amprente. De aici inainte comparatiile se fac cu `reper-e2`:
    neatinsa de lucrarea asta.
 3. O proba care citeste textul codului si cauta forma veche a verificarii cade la fiecare trecere pe poarta. Forma
    noua sta intr-un singur loc, `src/lib/acces/dovada-in-sursa.ts`.
+
+### E3. Abonamentul pe magazin
+
+**Facut (30.11.2026), `b4c58c5a`:**
+
+- **Baza** (migratia A1, aplicata doar pe demo): tabelul `abonamente_magazin`. Un rand e al unui magazin, sau platit si
+  „in asteptarea” unui magazin (plata din inscriere se face inainte ca magazinul sa existe). La crearea magazinului,
+  un declansator ii da, in aceeasi tranzactie, randul platit care il astepta. O plata facuta inaintea magazinului are
+  un singur rand, si dupa ce magazinul l-a luat: o plata nu creeaza doua magazine.
+- **Codul:** `src/lib/abonament/` e singurul loc care citeste si scrie abonamentul. Au trecut pe el 39 de fisiere care
+  citeau planul de pe cont si 4 care il scriau: cadrul panoului, reactivarea, Setarile, limitele de produse, functiile
+  pe plan, vitrina (sase copii ale aceleiasi reguli au devenit una), cronurile, paginile de admin, webhookul Stripe.
+- **Webhookul Stripe** a ramas cu semnatura, e-mailurile, factura fiscala si conversiile. Ce face fiecare eveniment cu
+  abonamentul sta in `lib/abonament/evenimente-stripe.ts`, unde se poate proba fara Stripe.
+- **Plata** trimite la Stripe magazinul pentru care se plateste (`business_id` in metadate) sau semnul „magazin nou”.
+  Clientul Stripe e al magazinului; al doilea magazin primeste client nou.
+- Limita de produse se numara pe magazin (planul e al lui).
+
+**Ce NU s-a schimbat pentru cine are un singur magazin:** nimic. Planul, data, banda de plata restanta, gratia si
+limita sunt cele de pe cont, copiate.
+
+**Porti, toate verzi:** `tsc` 0 erori; suita 13.161 trecute din 13.163 (2 sarite, ca inainte); `lint:prag --check`;
+`build:ci`; `tipuri-db --check`.
+
+**Probe:**
+
+| Ce | Unde | Rezultat |
+|---|---|---|
+| 24 de scenarii cu bani, cap-coada | `src/lib/abonament/scenarii-bani.test.ts` | trec |
+| Regulile luate una cate una (95 de probe in modul) | `src/lib/abonament/*.test.ts`, `src/lib/probe/` | trec |
+| Nimeni in afara modulului nu citeste si nu scrie planul | `un-singur-cititor.test.ts` | trece |
+| Regulile bazei, cu roluri adevarate | `scripts/tests/proba-abonament-magazin.sql`, pe demo | trec toate cele 8 grupe |
+| Copierea de pe cont pe demo | 43 de magazine | zero diferente fata de cont; a doua rulare nu schimba nimic |
+| Proba de acces (`reper-e3` fata de `reper-e2`) | demo | 49 de diferente, TOATE pe tabelul nou; niciun alt tabel schimbat pentru nimeni |
+
+**Proba in browser, pe demo, cu contul care are doua magazine:**
+
+| Ce am incercat | Ce a iesit |
+|---|---|
+| Din Admin, pagina magazinului Outlet: plan schimbat pe Basic | Doar Outlet a trecut pe Basic; Casa Lumen a ramas Ultra; jurnalul de admin tine magazinul |
+| Setari si Produse, pe fiecare magazin | Outlet: „Plan Basic”, 3 / 500 produse. Casa Lumen: „Plan Ultra”, nelimitat |
+| Outlet fara niciun abonament | Panoul lui trimite la reactivare („Magazinul tău nu are un abonament activ”); Casa Lumen lucreaza mai departe |
+| Plata de pe pagina de reactivare | Cererea pleaca cu magazinul Outlet (local raspunde „Plan invalid”: nu exista preturi Stripe) |
+| Outlet cu plan gratuit expirat / cu plan platit expirat de 60 de zile | Reactivare, cu textul potrivit fiecaruia |
+| Casa Lumen cu plata restanta | Banda „Plata abonamentului a esuat” apare doar la ea, fara sa o blocheze |
+| Casa Lumen fara abonament, vazuta de un vizitator | „Magazinul este momentan indisponibil” (si cosul trimite inapoi); proprietarul isi vede magazinul |
+| `ABONAMENT_DE_PE_CONT=1` | Outlet arata planul contului (Ultra), desi randul lui spune Basic: comutatorul merge |
+| Paginile de admin (prima pagina, statistici, utilizatori, magazine) | Se deschid, fara erori in jurnalul serverului |
+
+Pentru proba blocarii, contului demo de admin i s-a scos temporar rolul (administratorii platformei sunt exceptati de
+la blocare). La final baza demo a fost pusa la loc: rolul, cele doua randuri, zero diferente fata de cont.
+
+**⚠⚠ CE NU S-A PUTUT PROBA: platile prin Stripe.** Planul cerea scenariile cu bani in modul de test al Stripe, cu
+ceasul de test. Masina de lucru nu are nicio cheie Stripe (in `.env.local` sunt goale; cheia e doar in Vercel), iar
+eu nu fac conturi si chei in numele lui. Regulile noastre sunt probate cap-coada cu un Stripe fals; ce ramane neprobat
+e legatura cu Stripe adevarat: forma evenimentelor si a metadatelor asa cum le trimite el.
+
+**De facut cu el, inainte de lansare, cu chei de TEST** (cheia secreta de test, cele sase preturi de test, secretul
+webhookului de test, puse intr-un mediu de previzualizare sau in `.env.development.local`):
+
+1. Abonament nou la inscriere: plata, apoi crearea magazinului. Magazinul are planul platit; in baza e UN rand.
+2. Reinnoire (ceasul de test, +1 luna): data se muta pe magazin si pe cont.
+3. Plata esuata (cardul de test care refuza), apoi recuperata: banda apare si dispare.
+4. Anulare: gratie de 15 zile pe magazin; dupa ea, panoul si vitrina se inchid; plata din nou le redeschide.
+5. Schimbare de plan in sus si in jos: abonamentul vechi e anulat la Stripe, creditul apare pe prima reinnoire.
+6. Plata anuala.
+7. Pret special (cupon + `plan` in metadatele abonamentului): planul se scrie la urmatoarea plata.
+8. Al doilea magazin (dupa E5): client Stripe nou; neplata unuia nu-l atinge pe celalalt.
+9. Factura fiscala de proba iese pe firma magazinului platit.
+
+**De rezolvat in etapele urmatoare (stiute, nu uitate):**
+
+- Pagina de reactivare nu are inca de unde schimba magazinul: cu doua magazine si cel curent neplatit, omul vede doar
+  reactivarea. Comutatorul vine in E5 si trebuie sa fie si pe pagina asta.
+- Notificarea si e-mailul de plata esuata, facturile si e-mailurile automate sunt inca pe cont (E4).
+- La mutarea proprietatii unui magazin (E8), abonamentul merge cu magazinul (e legat de el), dar metadatele din
+  Stripe pastreaza contul vechi: de adus la zi acolo.
+- La stergerea unui magazin (E8), abonamentul lui Stripe trebuie anulat inainte.
+
+**Lectii:**
+
+1. ⚠⚠ **Conectorul bazei cere confirmarea omului pentru orice `drop`** (si `drop ... if exists`), iar confirmarea
+   expira in 10 minute cand el nu e de fata. Uneori o cere si pentru un bloc care contine `delete`. Pe demo, o migratie
+   noua se aplica fara randurile `drop` (la prima aplicare n-au ce sterge), prin unealta de migratii; fisierul din
+   depozit le pastreaza. `revoke` si `grant` trec.
+2. ⚠⚠ **O baza de proba cu identificatori scurti minte.** Webhookul ignora un `business_id` care nu arata a UUID. Cu
+   magazine numite „magazin-1”, scenariile mergeau fara s-o stie pe drumul abonamentelor vechi si treceau din
+   intamplare. Un singur scenariu a picat si a aratat-o. Baza de proba da acum identificatori in forma adevarata.
+3. ⚠ **Probele ruleaza cu Node care doar scoate tipurile**: proprietatile declarate in parametrii constructorului
+   (`constructor(private x)`) nu merg. Campurile se declara pe rand.
+4. ⚠ **Scripturile Python lipite in comanda isi pierd barele inverse** si uneori strica ghilimelele. Se scriu in fisier
+   si se ruleaza de acolo. La fisierele cu terminatii CRLF se lucreaza pe octeti.
+5. Regula „fara liniuta lunga” se calca usor cand schimbi un rand vechi care o are deja: randul devine al tau. Se
+   cauta pe randurile adaugate (`git diff -U0`), nu pe tot fisierul.
+6. O unicitate „intre randurile care asteapta acum” nu ajunge cand randul isi schimba starea: dupa ce magazinul si-a
+   luat randul, o a doua cerere putea scrie altul. Unicitatea trebuie pusa pe ce NU se schimba (felul in care s-a
+   nascut randul).

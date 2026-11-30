@@ -13,8 +13,8 @@ Planul: `PLAN.md`, in acelasi folder. Ramura: `magazine-si-roluri` (LOCALA, din 
 | E3 | Abonament pe magazin | GATA in cod, pe baza demo si in browser (30.11.2026). ⚠ Platile prin Stripe de TEST nu s-au putut rula: vezi jurnalul | `b4c58c5a` |
 | E4 | Datele de pe cont, pe magazin | GATA in cod, pe baza demo si in browser (30.11.2026) | `c0f926f9` |
 | E5 | „Adauga un magazin” + comutatorul | GATA in cod, pe baza demo si in browser (30.11.2026). ⚠ Plata celui de-al doilea magazin prin Stripe de TEST nu s-a putut rula (fara chei), iar stergerea unui magazin vine in E8: vezi jurnalul | `e4fbde72`, `93f5f6fc`, `5bd9c56e`, `4e9bca71`, `ffe6be37` |
-| E6 | Rolurile in baza | URMEAZA | - |
-| E7 | Rolurile pe server | neinceputa | - |
+| E6 | Rolurile in baza | GATA pe baza demo, cu toate probele (30.11.2026). ⚠ Regulile proprietarului NU s-au rescris, cum cerea planul: membrii au primit reguli alaturate (vezi D si jurnalul) | `6a047651` |
+| E7 | Rolurile pe server | URMEAZA | - |
 | E8 | Echipa in interfata | neinceputa | - |
 | E9 | Verificarea finala si lansarea | neinceputa | - |
 
@@ -96,12 +96,44 @@ E5 nu are migratie: se sprijina pe A1 si A2. Tot ce aduce la vedere sta in spate
 3. **Pentru toata lumea:** `MAGAZINE_MULTIPLE=toti`. Inapoi: se sterge variabila. Magazinele deja deschise raman si
    se aleg din comutator; se inchide doar adaugarea.
 
+### Rolurile in baza (E6): pasii lui, in ordine
+
+Migratia A3 doar ADAUGA: tabele, functii si reguli pentru membri. Regulile proprietarului nu sunt atinse, iar cat
+timp tabelul de membri e gol, regulile noi nu deschid nimic nimanui. De aceea ordinea fata de cod nu conteaza.
+
+1. Migratia A3, dupa A2. Fisierul se ruleaza intreg, o data (se poate si repeta: nu dubleaza nimic).
+2. **Amprentele.** `npm run roluri-amprente` tipareste patru amprente socotite din cod si o interogare. Interogarea
+   se ruleaza pe productie: cele patru valori trebuie sa fie cele tiparite (sunt si in proba `permisiuni.test.ts`).
+   O valoare diferita = bucata generata n-a ajuns intreaga in baza; se ruleaza din nou (`npm run roluri-baza -- --sql`).
+3. `select count(*) from pg_policies where policyname in ('membri_citesc','membri_adauga','membri_modifica','membri_sterg');`
+   trebuie sa dea 120, iar `select count(*) from public.membri_magazin;` zero (nimeni n-a fost invitat inca).
+4. Verificarile din tabelul C.
+
+**Frana de urgenta** (probata pe demo, 30.11.2026: managerul trece de la 394 de comenzi la zero, proprietarul ramane
+cu 394). Inchide pe loc accesul TUTUROR membrilor, fara sa scoata nimic si fara sa atinga vreun proprietar:
+
+    do $$ declare p record; begin
+      for p in select schemaname, tablename, lower(cmd) as comanda from pg_policies
+                where policyname in ('membri_citesc', 'membri_adauga', 'membri_modifica', 'membri_sterg') loop
+        perform privat.pune_regula_membri((quote_ident(p.schemaname) || '.' || quote_ident(p.tablename))::regclass, p.comanda, 'false');
+      end loop; end $$;
+
+Redeschiderea: bucata tiparita de `npm run roluri-baza -- --sql`, rulata din nou (pune la loc toate cele 120).
+
+**Scoaterea de tot a migratiei** (⚠ NEPROBATA pe demo: comenzile de scoatere cer confirmarea lui in conectorul bazei;
+de rulat impreuna la E9). In ordine: regulile `membri_*` de pe toate tabelele, declansatorul `paza_coloanelor_membri`
+de pe `privat.store_settings`, randul adaugat in cele patru functii (`catalog_cauta`, `catalog_pagina`,
+`catalog_randuri`, `cont_rupe_legaturile`: se sterge bucata cu `privat.magazinele_...`), apoi tabelele
+`invitatii_magazin`, `membri_magazin`, `jurnal_magazin`, `roluri_magazin`, coloana `stare_membru.notificari_vazute_la`
+si functiile din `privat` adaugate de fisier.
+
 ## A. Migratii
 
 | nr | fisier | ce face | demo | productie |
 |---|---|---|---|---|
 | A1 | `docs/magazine-si-roluri/migratii/2027-02-15-abonament-pe-magazin.sql` | Tabelul `abonamente_magazin` (citeste doar proprietarul, din browser nu se scrie), declansatorul prin care magazinul nou isi ia abonamentul platit care il astepta, unicitatea „o plata, un magazin”, functiile de copiere si de comparatie. ADITIVA: nu atinge nimic din ce exista. | aplicata 30.11.2026 | la lansare |
 | A2 | `docs/magazine-si-roluri/migratii/2027-02-16-date-pe-magazin.sql` | `business_id` pe `notifications`, `invoices` si `email_automations` (toate pot ramane goale: gol = al contului); tabelul `stare_membru` (om, magazin: cand a vazut ultima oara comenzile noi; il citeste doar omul, scrie serverul); magazinul nou isi ia, odata cu abonamentul care il astepta, si facturile de abonament emise inaintea lui; functia de completare. ADITIVA, cu o singura strangere: din browser, pe `notifications` se mai poate scrie doar `is_read`. Se aplica INAINTEA codului. | aplicata 30.11.2026 (fara randurile `drop`) | la lansare |
+| A3 | `docs/magazine-si-roluri/migratii/2027-02-17-roluri-in-baza.sql` | Rolurile in baza: tabelele `roluri_magazin`, `membri_magazin`, `invitatii_magazin`, `jurnal_magazin` (nu se scriu din browser), functiile `privat.magazinele_membrului`, `magazinele_in_care_sunt_membru`, `magazinele_mele`, cele 5 roluri de sistem, 120 de reguli de acces pentru MEMBRI puse alaturi de cele ale proprietarului (care nu se ating), paza coloanelor din setari pentru scrierile membrilor, `stare_membru.notificari_vazute_la`, iar cele patru functii cu drepturi depline care isi verifica singure proprietarul primesc si membrii. ADITIVA. Bucata dintre marcajele „GENERAT” vine din cod (`npm run roluri-baza`). | aplicata 30.11.2026, intreaga (nu are nicio comanda de scoatere); amprentele din baza egale cu cele din cod | la lansare |
 
 La lansare fisierul se muta in `migrations/`, iar schema de referinta se regenereaza in acelasi comit.
 
@@ -140,6 +172,12 @@ conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai
   `/dashboard/alt-magazin?magazin=...` si, la un cont cu un singur magazin, ajunge direct la pagina lui, fara niciun
   ecran intre. In `/admin`, la Facturi, sub numele omului apare magazinul, iar exportul CSV are coloana „Magazin” la
   sfarsit; pe pagina unui utilizator, o schimbare de rol nu atinge planurile magazinelor lui.
+- **Rolurile in baza (E6):** cele patru amprente din baza sunt cele din cod (pasul 2 de mai sus); 120 de reguli
+  `membri_*`; `membri_magazin` gol. Un comerciant isi deschide panoul si vede exact ce vedea: comenzile, produsele,
+  setarile (regulile lui nu s-au atins). Salveaza ceva in Setari si intr-o integrare: merge (paza coloanelor il lasa
+  pe proprietar sa scrie orice). Vitrina unui magazin publicat se deschide, iar cea a unuia nepublicat tot nu se vede
+  din afara. Lista de comenzi a celui mai mare magazin se deschide la fel de repede (regula noua se socoteste o data
+  pe interogare).
 
 ## D. Hotarari luate pe drum (de aratat proprietarului la final)
 
@@ -185,6 +223,15 @@ conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai
 | 30.11.2026 | **Pagina unui utilizator din Admin trimite doar ce s-a schimbat** (planul sau rolul), spune ca planul aratat e cel mai bun dintre magazinele omului si arata planul fiecarui magazin. | Trimitea mereu amandoua, iar planul de pe pagina se scrie pe TOATE magazinele: o schimbare de rol ridica pe tacute, fara plata, magazinele cu plan mai mic. Capcana a aparut odata cu planurile diferite pe magazine. | - |
 | 30.11.2026 | In exportul CSV al facturilor din Admin, coloana noua „Magazin” e ULTIMA. | Cine citea fisierul dupa pozitia coloanelor le gaseste pe cele vechi la locul lor. | Da. |
 | 30.11.2026 | In baza DEMO, contul de admin a primit un al treilea magazin, „Proba Magazin Nou” (`64d450dc-6133-4bca-953c-b3d724467aeb`, Basic), creat prin pagina „Adauga un magazin” dintr-un abonament in asteptare pus de mana, cum l-ar fi lasat webhookul. Ramane pana la E8. | Pe el se probeaza stergerea unui magazin (D8), prin drumul aplicatiei. | Se sterge in E8. |
+| 30.11.2026 | ⚠⚠ **Regulile proprietarului din baza NU s-au rescris. Membrii au primit reguli ALATURATE.** Planul (6.1, E6) cerea rescrierea celor 83 de politici pe o functie comuna si despartirea celor 13 `ALL` in cate patru. | Planul insusi numea asta schimbarea cea mai periculoasa: o regula rescrisa gresit nu da eroare, da o lista goala. Masurat pe baza: toate cele 97 de reguli de proprietar spun acelasi lucru („randul e al unui magazin al meu”), deci nu era nimic de despartit ca sa incapa membrii. Asa: regulile lui raman cuvant cu cuvant, membrii au 120 de reguli noi (`membri_citesc`, `membri_adauga`, `membri_modifica`, `membri_sterg`), iar baza le aduna cu SAU. Accesul de la capat e cel din plan. Proba „proprietarul de ieri” da zero diferente prin constructie, migratia nu are nicio comanda de scoatere, iar frana de urgenta inchide doar membrii. Costul: inca o functie mica socotita o data pe interogare. De aratat lui. | Da: unificarea pe o singura functie se poate face oricand dupa, ca lucrare de curatenie. |
+| 30.11.2026 | **Magazinul, setarile si abonamentul lui le citeste ORICE membru activ**, indiferent de rol. Planul spunea „setarile: citire doar cu `integrari.administreaza` sau `setari.*`”. | Le cere fiecare pagina a panoului: 106 fisiere citesc setarile, iar cadrul citeste abonamentul la fiecare pagina (fara el, un membru ar fi trimis la reactivarea unui magazin platit). Vederea de setari NU decripteaza cheile integrarilor pentru un om logat, nici macar pentru proprietar: le intoarce criptate. Randul de abonament poarta si identificatorii Stripe ai magazinului; nu sunt secrete, dar un membru curios ii poate citi chemand baza direct. De aratat lui. | Da, cu mutarea acestor citiri pe server (multa munca in E7). |
+| 30.11.2026 | **In setari, un membru schimba doar coloanele modulului lui.** Un declansator pe tabelul de setari verifica fiecare coloana schimbata de un membru; o coloana neimpartita (asa porneste orice coloana noua) o schimba doar proprietarul. Cele 87 de coloane sunt impartite in `src/lib/acces/permisiuni-baza.ts`. | Setarile sunt UN rand in care stau si cheile integrarilor, si continutul paginilor, si TVA-ul. O regula pe rand i-ar fi lasat unui om cu voie doar la pagini sa rescrie, chemand baza direct, cheia de la facturare sau contul in care intra banii. `page_content` tine de multe module (meniu, sectiuni, campuri de checkout, adrese de pagini): il schimba oricine are voie la unul dintre ele; nu contine secrete. | Da. |
+| 30.11.2026 | **Scrierea e deschisa membrilor in baza doar pe 15 tabele**: cele in care codul scrie azi cu drepturile omului logat (comenzi: doar modificare; produse, categorii, branduri, discounturi, oferte, pagini, formulare, mesaje, media, sabloane SMS, segmente, cosuri, retururi). Comenzile si clientii nu se adauga si nu se sterg din browser de catre un membru; magazinul insusi il modifica in baza doar proprietarul. | Planul: „scrierea numai acolo unde codul scrie azi cu drepturile utilizatorului; restul raman pe server, sub poarta”. Masurat pe arborele de sintaxa: 2.635 de lanturi `.from(tabel)`, 1.884 cu cheia de serviciu. Urmarea pentru E7: actiunile care scriu in `businesses` cu drepturile omului trebuie, pentru un membru cu `setari.*`, sa scrie prin server. | Da: un rand in `permisiuni-baza.ts`. |
+| 30.11.2026 | **Tabela „tabel -> permisiune”** (81 de tabele ale magazinului): tabelele integrarilor se citesc cu `integrari.vede`; listarile de pe marketplace-uri si cu `produse.vede`, iar comenzile, retururile si AWB-urile venite din marketplace-uri si cu `comenzi.vede`; statisticile doar cu `statistici.vede`; formularele se citesc si cu `mesaje.vede`; paginile si cu `design.editeaza`. | E „tabela de corespondenta” din plan, facuta din ce citeste fiecare zona a panoului. E stratul gros: deosebirile fine le tine poarta de pe server. De revazut de el, rand cu rand, in `src/lib/acces/permisiuni-baza.ts`. | Da: se schimba un rand si se ruleaza din nou bucata generata. |
+| 30.11.2026 | **Notificarile magazinului le vad membrii cu `panou.vede`** (nu si pe cele ale contului proprietarului), iar fiecare membru isi tine singur clipa pana la care le-a vazut (`stare_membru.notificari_vazute_la`). **Facturile abonamentului** le vad doar cei cu `abonament.vede`. | Notificarea are un singur semn „citita”: un membru care l-ar bifa ar stinge-o si pentru ceilalti. | Da. |
+| 30.11.2026 | **Echipa in baza:** fiecare om isi vede randul LUI de membru; lista echipei si invitatiile se vad cu `echipa.vede`, jurnalul cu `jurnal.vede`; rolurile proprii ale unui magazin le vad membrii lui activi. Proprietarul nu poate fi pus membru in magazinul lui, iar un rol trebuie sa fie de sistem sau al aceluiasi magazin (declansator, plus aceeasi conditie in functia de membru). | Un om suspendat trebuie sa poata afla ca e suspendat; un rol al altui magazin poate purta alte permisiuni decat crede cel care il da. | Da. |
+| 30.11.2026 | Cele patru functii cu drepturi depline care isi verifica singure proprietarul (`catalog_cauta`, `catalog_pagina`, `catalog_randuri`, `cont_rupe_legaturile`) primesc si membrii prin schimbarea UNUI rand din corpul lor de acum, nu prin rescrierea corpului din memorie. | O functie schimbata intre timp in productie nu e calcata; daca randul nu se gaseste, migratia se opreste. | - |
+| 30.11.2026 | In baza DEMO stau persoanele de proba ale rolurilor: in Casa Lumen, cate un membru pe fiecare rol de sistem (Andrei Munteanu administrator, Elena Dumitrescu manager, Radu Marinescu agent, Alina Georgescu responsabil produse, „Proba Nou” operator), Victor Stanciu cu rolul propriu „Statistici si SMS”, un cont „Proba Onboarding” ca administrator SUSPENDAT; Radu e si operator in magazinul lui Popa. | Fara ele, matricea rolurilor nu are pe cine masura. Raman pentru E7 si E8. Conturile folosite ca repere (`...0001`, `...0004`, `...0005`, `...0009`, `...0010`) nu sunt membri nicaieri, ca reperul sa ramana stabil. | Pleaca odata cu baza demo. |
 
 ## E. Masuratori (reperele de la pornire)
 
@@ -246,6 +293,10 @@ aceeasi impartire), la fel functiile (317, 94 chemabile) si politicile pe fisier
 La 30.11.2026, dupa E5: 44 de magazine si 44 de abonamente, niciunul in asteptare. Cele doua in plus sunt ale contului
 de admin, puse pentru probe: „Casa Lumen Outlet” (E2) si „Proba Magazin Nou” (E5, vezi tabelul D).
 
+La 30.11.2026, dupa E6 (numarat in baza): 164 de tabele (148 `public`, 16 `privat`), cu cele patru ale rolurilor; 254
+de reguli de acces (130 + 120 pentru membri + 4 pe tabelele noi); 8 randuri de membru si 6 roluri (5 de sistem si unul
+propriu), cu persoanele din tabelul D.
+
 ### E.3 Proba de acces si reperul „proprietarul de ieri”
 
 Unealta: `scripts/tests/proba-acces-rls.sql`, instalata DOAR in baza demo, in schema `proba`. Pentru o persoana si un
@@ -282,6 +333,27 @@ la proprietar; o rulare repetata fara nicio schimbare a aratat zero.
 
 ⚠ Conectorul de baza cere confirmarea proprietarului pentru un `DELETE` scris direct si o lasa sa expire in 10 minute
 daca el nu e de fata. Curatenia din `proba.rulari` se face dintr-o functie sau dintr-un bloc `DO`, nu cu `DELETE` direct.
+
+**Reperul de dupa E6 e `reper-e6`** (10 persoane, 104 tabele cu cele patru noi). Fata de masuratoarea de dinaintea
+migratiei rolurilor (`inainte-a3`): ZERO diferente pe cele 100 de tabele existente, pentru toate persoanele.
+Amprentele lui:
+
+| Persoana | Amprenta |
+|---|---|
+| proprietar-lumen (si admin) | `72fb023f82f0535fedfed12f12072eb1` |
+| proprietar-lumen-la-outlet | `09732e91cff25788b8ac68bc2d58aea3` |
+| proprietar-cris | `b736989054ee20d50111a514234b7197` |
+| proprietar-popa | `93570e683f5dd84efb903fa429eaa52a` |
+| multi-teme-jupiter | `160b7a22d7a5080c4c77c2129e89f915` |
+| strain-popa-la-lumen | `dbfbf78597eaf39ef139b0e092a54b3e` |
+| strain-popa-la-cris | `0c69cebf22fd59bd50dd56d60daf4a49` |
+| strain-popa-la-outlet | `38384f7c8ee2fdc7a589459056519a72` |
+| fara-magazin-la-lumen | `7e7632d9a8d0cffadb7b93b96ea72d3b` |
+| anonim-la-lumen | `88f01edaf2ce5ba24cc4d22475563400` |
+
+Uneltele rolurilor, tot in schema `proba` a bazei demo: `proba.matrice(...)` (persoana x tabel x comanda, in
+`scripts/tests/proba-acces-rls.sql`) si `proba.roluri()` (regulile fine, in `scripts/tests/proba-roluri.sql`). Rularile
+matricei: `matrice-e6` (Casa Lumen, 9 persoane) si `matrice-e6-popa` (magazinul lui Popa, 4 persoane).
 
 ## Jurnalul etapelor
 
@@ -703,3 +775,101 @@ pagina, fiindca fereastra nu se ingusteaza din unealta):
    vitrina primeste un import nou, chiar daca fisierul nou n-are nicio clasa. Proba `foi-de-stil` o cere.
 9. Pagina de reactivare ii scoate pe admini din ea. Ca s-o vezi ca un comerciant pe demo, se scoate rolul de admin
    al contului de proba, se priveste si se pune la loc, cu o citire la final.
+
+### E6. Rolurile in baza
+
+**Facut (30.11.2026), `6a047651`:**
+
+- **Sursa unica.** `src/lib/acces/permisiuni.ts`: 25 de module, 54 de permisiuni `modul.fapta`, cele 5 roluri de
+  sistem cu matricea din plan (5.4), limita de membri pe plan. `src/lib/acces/permisiuni-baza.ts`: ce deschide baza
+  unui membru pe fiecare din cele 81 de tabele ale magazinului, tabelele de cadru si impartirea celor 87 de coloane
+  din setari. Din ele se genereaza bucata din migratie (`src/lib/acces/roluri-sql.ts`, `npm run roluri-baza`).
+- **Masuratoarea de dinainte.** Regulile de azi, din baza: 97 „doar proprietarul” (70 de citire, 13 `ALL`, 6 de
+  modificare, 5 de stergere, 3 de adaugare), toate de aceeasi forma. Citirile si scrierile din cod, pe arborele de
+  sintaxa: 2.635 de lanturi `.from(tabel)`; 1.884 cu cheia de serviciu, 670 cu drepturile omului logat, 5 din
+  browser, 76 cu clientul primit de la cine cheama. Functii cu drepturi depline chemabile de un om logat: 7, dintre
+  care 4 isi verifica singure proprietarul. Timp real: doar tichetele de suport, care sunt ale contului. Fisierele:
+  incarcarile trec prin server si se pun sub identificatorul celui care incarca, deci regulile lor nu se ating.
+- **Migratia A3**, aditiva, aplicata intreaga pe demo: cele patru tabele, functiile de membru, 120 de reguli pentru
+  membri, paza coloanelor din setari, cele patru functii cu drepturi depline, rolurile de sistem.
+- **Tipurile bazei** au cele patru tabele noi si coloana `stare_membru.notificari_vazute_la`.
+
+**Ce NU s-a schimbat pentru un proprietar:** nimic. Regulile lui sunt cele de ieri, cuvant cu cuvant.
+
+**Porti, toate verzi:** `tsc` 0 erori; suita 13.283 trecute din 13.285 (2 sarite, ca inainte); `lint:prag --check`;
+`build:ci`; `tipuri-db --check`; `npm run roluri-baza` (migratia e la zi cu sursa).
+
+**Probe:**
+
+| Ce | Unde | Rezultat |
+|---|---|---|
+| Sursa si migratia: permisiunile, matricea scrisa a doua oara rand cu rand, fiecare tabel cu regula de proprietar are rand pentru membri (citit din schema de referinta), niciun membru nu primeste o scriere pe care proprietarul n-o are, cele 87 de coloane din setari impartite, bucata generata la zi, asteptarile pe roluri, migratia fara nicio comanda de scoatere, nicio functie cu drepturi depline deschisa tuturor, amprentele bazei | `src/lib/acces/permisiuni.test.ts` (14) | trec |
+| Ce s-a aplicat pe demo e ce spune codul: patru amprente (permisiuni, roluri, reguli, coloane) | `npm run roluri-amprente` + interogarea ei, pe demo | toate patru egale |
+| „Proprietarul de ieri”: 10 persoane, inainte si dupa migratie | `proba.acces`, `proba.diferente('inainte-a3', 'dupa-a3')` | zero diferente pe cele 100 de tabele existente; apar doar cele 4 noi, pe care nimeni nu le poate scrie din browser |
+| Matricea persoana x tabel x comanda, Casa Lumen: administrator, manager, agent, responsabil produse, operator, rol propriu, membru suspendat | `proba.matrice`, rularea `matrice-e6` | zero abateri pe tabelele magazinului: fiecare vede si poate exact cat proprietarul unde are voie si exact cat un strain unde nu are. Vad ca proprietarul: 70, 69, 35, 20, 29, 14 si 1 tabel |
+| Un om cu roluri diferite in doua magazine; managerul unui magazin, in altul | `matrice-e6-popa` | rolurile nu trec dintr-un magazin in altul; in magazinul strain e un strain |
+| Regulile fine, cu roluri adevarate: functiile de membru, randuri care nu au voie sa existe, tabelele echipei, paza coloanelor din setari (masurata in TABEL), magazin nepublicat si catalog, notificari si facturi, stergerea datelor unui client, suspendare si scoatere pe loc, alt magazin | `select proba.roluri();` (57 de verificari) | toate bune; nimic nu ramane scris |
+| 9 greseli puse dinadins in baza, pe rand, in tranzactii anulate (suspendatul nu mai e oprit, permisiunea nu mai conteaza, paza coloanelor oprita, rolul altui magazin deschide, tabelul membrilor primeste drept de scriere, catalogul doar pentru proprietar, membrii nu-si mai vad magazinul, stergerea datelor pentru orice membru, o regula de adaugare pe comenzi) | pe demo | toate prinse (intre 1 si 15 verificari cazute fiecare); baza neatinsa dupa |
+| Frana de urgenta | pe demo, intr-un bloc anulat | 120 de reguli inchise: managerul 394 -> 0 comenzi, proprietarul 394 |
+| Planul listei de comenzi a proprietarului (cele mai noi 50) | `explain analyze`, pe demo | acelasi index (`idx_orders_business_created`); regula membrilor e un subplan socotit o data; 2,3 ms |
+
+**Ce NU s-a facut sau nu s-a putut proba:**
+
+- **Scoaterea de tot a migratiei** nu s-a rulat pe demo: comenzile de scoatere cer confirmarea lui in conector. E
+  scrisa mai sus si se ruleaza cu el la E9. Frana de urgenta (fara nicio scoatere) e probata.
+- **Viteza pe un tabel mare.** Demo are 394 de comenzi in cel mai mare magazin. Planul arata ca indexul se foloseste
+  la fel si ca regula noua nu se socoteste pe rand; o masuratoare pe 100.000 de randuri se face la E9.
+- **Aplicarea tuturor migratiilor pe o baza goala** (plan, 8.8): la E9.
+- **Poarta de pe server nu stie inca de membri.** Baza ii lasa, dar aplicatia intreaba tot „e magazinul tau?”. E
+  etapa E7.
+
+**Gasit pe drum:**
+
+- ⚠ **O scriere refuzata prin vederea de setari raporteaza „1 rand”.** Vederea `store_settings` scrie in tabel
+  printr-un declansator care intoarce randul oricum: cand regula tabelului respinge scrierea (un membru fara nicio
+  permisiune in setari), nu se scrie nimic, dar cel care a cerut vede „1 rand modificat”, fara eroare. Pentru
+  proprietar nu se intampla (regula lui trece mereu). Urmarea pentru E7: poarta de pe server trebuie sa refuze
+  INAINTE, altfel un membru ar vedea „Salvat” fara sa se fi salvat nimic. Cand paza coloanelor refuza (un membru cu
+  alta permisiune de setari), eroarea e adevarata si poarta numele coloanei.
+- `next_order_number` (functia care urca numarul de comanda) nu poate fi chemata de un om logat, ci doar de server.
+  E bine asa; proba o tine.
+- Dosarul `scripts/` e ignorat de git in afara de ce e enumerat: cele doua unelte noi au trebuit trecute in
+  `.gitignore`, altfel ar fi existat doar pe masina asta (capcana e descrisa chiar in fisier).
+
+**De rezolvat in etapele urmatoare (stiute, nu uitate):**
+
+- E7: poarta `cereAcces(permisiune, magazin)`; cadrul panoului si comutatorul sa stie de magazinele in care omul e
+  membru; actiunile care scriu in `businesses` cu drepturile omului, prin server pentru membri; stergerea unui fisier
+  incarcat de altcineva; clopotelul membrilor pe `notificari_vazute_la`; jurnalul scris din poarta.
+- E8: limita de membri pe plan la invitare (Basic 1, Premium 5, Ultra fara limita: cifrele mele, de confirmat de el);
+  la mutarea proprietatii, noul proprietar nu poate ramane si membru (baza refuza randul, fluxul trebuie sa-l scoata
+  inainte); editorul de roluri sa arate ce permisiuni merg impreuna (o permisiune de scriere fara cea de vedere a
+  aceluiasi modul nu atinge nimic in baza).
+- Tabela „tabel -> permisiune” si impartirea coloanelor din setari, de revazut de el.
+
+**Lectii:**
+
+1. ⚠⚠ **Inainte de a rescrie o suta de reguli, se citesc.** Toate cele 97 spuneau acelasi lucru. Nu era nimic de
+   despartit: se putea adauga langa. Drumul din plan, luat fara masuratoare, ar fi atins fiecare regula a fiecarui
+   proprietar ca sa obtina acelasi acces.
+2. ⚠⚠ **„Cate randuri a modificat” nu e „s-a scris”, cand scrierea trece printr-o vedere cu declansator.** Paza se
+   masoara citind tabelul dupa, cu drepturi depline. Prima forma a probei numara randurile raportate si ar fi luat
+   drept gaura o scriere care nu s-a facut.
+3. ⚠⚠ **Ce se ruleaza de mana pe o baza se verifica dupa, cu o amprenta socotita din doua parti.** 120 de reguli si
+   5 roluri au ajuns in baza prin copiere. Patru amprente (cod si baza) spun ca au ajuns intregi; fara ele, o litera
+   gresita intr-o permisiune ar fi fost o regula care nu deschide nimic, in tacere.
+4. ⚠ **Un declansator care trebuie sa stie cine scrie direct se uita la `current_user` si ramane fara drepturi
+   depline.** Intr-o functie cu drepturi depline, `current_user` e proprietarul functiei; identitatea din cerere
+   (`auth.uid()`) ramane a omului si cand scrie serverul sau o functie de incredere in numele lui.
+5. ⚠ **Persoanele de reper nu se refolosesc ca persoane de proba.** Un cont folosit ca „strain” in reper si facut apoi
+   membru schimba reperul. Membrii de proba sunt alte conturi.
+6. ⚠ **Ordinea din JavaScript nu e ordinea din baza.** `localeCompare` aseaza altfel cratimele, iar sortarea dupa
+   randul intreg aseaza `storefront_design_draft` inaintea lui `storefront_design`. Amprentele se construiesc cu
+   aceeasi ordine in ambele parti: a octetilor, pe aceeasi cheie.
+7. **Cifrele dintr-o proba se numara, nu se ghicesc.** Am scris „61 de permisiuni” si „12 reguli de stergere”;
+   erau 54 si 11. Proba a cazut pe ghicitul meu, nu pe cod.
+8. Conectorul bazei lasa sa treaca o regula `for delete` (nu sterge nimic); cere confirmare doar pentru comenzile
+   care scot sau sterg. O migratie scrisa fara ele se aplica intreaga pe demo, deci demo si productia primesc
+   acelasi fisier.
+9. Un script cu bare inverse nu se scrie printr-un bloc de text al terminalului: barele se pierd pe drum (a treia
+   oara in lucrarea asta). Se scrie cu unealta de fisiere.

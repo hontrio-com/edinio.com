@@ -11,6 +11,7 @@ import {
 import { cn } from "@/lib/utils/cn";
 import { toast } from "sonner";
 import { PLANS, PLAN_LABELS, ROLES, ROLE_LABELS } from "@/lib/plans";
+import { schimbariDeCont } from "@/lib/abonament/schimbari-de-cont";
 const STATUS_COLORS: Record<string, string> = {
   open: "bg-blue-100 text-blue-700",
   in_progress: "bg-amber-100 text-amber-700",
@@ -33,7 +34,7 @@ interface AuthUser {
 export function AdminUserDetail({ profile, authUser, businesses, invoices, tickets, orders, totalRevenue }: {
   profile: Profile;
   authUser: AuthUser;
-  businesses: { id: string; business_name: string; store_name: string | null; slug: string; type: string; is_published: boolean; created_at: string; primary_color: string }[];
+  businesses: { id: string; business_name: string; store_name: string | null; slug: string; type: string; is_published: boolean; created_at: string; primary_color: string; plan?: string | null; faraAbonament?: boolean }[];
   invoices: { id: string; amount: number; plan: string; status: string; created_at: string }[];
   tickets: { id: string; subject: string; status: string; priority: string; created_at: string }[];
   orders: { id: string; order_number: string; total: number; status: string; created_at: string; business_id: string }[];
@@ -81,7 +82,7 @@ export function AdminUserDetail({ profile, authUser, businesses, invoices, ticke
       const res = await fetch(`/api/admin/users/${profile.id}/plan`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan, role }),
+        body: JSON.stringify(schimbariDeCont({ plan: profile.plan, role: profile.role }, { plan, role })),
       });
       if (!res.ok) throw new Error();
       toast.success("Modificarile au fost salvate");
@@ -238,7 +239,8 @@ export function AdminUserDetail({ profile, authUser, businesses, invoices, ticke
                   )}
                 </div>
                 <div className="flex items-center gap-2 mt-1 flex-wrap">
-                  <span className="flex items-center gap-1.5 text-sm text-zinc-500"><Mail className="h-3.5 w-3.5" /> {authUser.email}</span>
+                  {/* O adresa lunga se rupe pe randuri: la 320 px scotea toata pagina din ecran. */}
+                  <span className="flex min-w-0 items-center gap-1.5 break-all text-sm text-zinc-500"><Mail className="h-3.5 w-3.5 flex-shrink-0" /> {authUser.email}</span>
                   {authUser.email_confirmed_at && (
                     <span className="flex items-center gap-1 text-xs text-green-600"><CheckCircle2 className="h-3.5 w-3.5" /> Confirmat</span>
                   )}
@@ -311,6 +313,13 @@ export function AdminUserDetail({ profile, authUser, businesses, invoices, ticke
               className="w-full h-9 px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20">
               {PLANS.map((p) => <option key={p} value={p}>{PLAN_LABELS[p]}</option>)}
             </select>
+            {/* Abonamentul e al magazinului: cu mai multe magazine, planul de aici e cel mai bun dintre ele si le schimba pe toate. */}
+            {businesses.length > 1 && (
+              <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
+                Contul are {businesses.length} magazine, fiecare cu planul lui. Aici apare cel mai bun dintre ele, iar o
+                schimbare se aplică tuturor. Pentru un singur magazin, deschide-l din lista „Magazine” de mai jos.
+              </p>
+            )}
           </div>
           <div>
             <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1.5">Rol</label>
@@ -356,23 +365,32 @@ export function AdminUserDetail({ profile, authUser, businesses, invoices, ticke
           </div>
           <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {businesses.map((b) => (
-              <div key={b.id} className="flex items-center gap-3 px-5 py-3">
+              /* Pe telefon, pe doua randuri: magazinul pe primul, etichetele si legaturile pe al doilea, sub nume. */
+              <div key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3 sm:flex-nowrap">
                 <div className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
                   style={{ backgroundColor: b.primary_color }}>
                   {(b.store_name ?? b.business_name)[0]?.toUpperCase()}
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-zinc-900 dark:text-white truncate">{b.store_name ?? b.business_name}</p>
-                  <p className="text-xs text-zinc-400">/{b.slug} · {b.type}</p>
+                  <p className="text-xs text-zinc-400 truncate">/{b.slug} · {b.type}</p>
                 </div>
-                <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0",
-                  b.is_published ? "bg-green-100 text-green-700" : "bg-zinc-100 text-zinc-500"
-                )}>{b.is_published ? "Publicat" : "Draft"}</span>
-                <a href={`/${b.slug}`} target="_blank" rel="noopener noreferrer"
-                  className="flex items-center gap-1 text-xs text-zinc-500 hover:text-primary transition-colors" title="Viziteaza magazinul">
-                  <ExternalLink className="h-3.5 w-3.5" /> Viziteaza
-                </a>
-                <Link href={`/admin/magazine/${b.id}`} className="text-xs font-semibold text-primary hover:underline flex-shrink-0">Detalii</Link>
+                <div className="flex w-full flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-1 pl-11 max-[359px]:pl-0 sm:w-auto sm:flex-nowrap sm:pl-0">
+                  {/* Planul magazinului: abonamentul e al lui, nu al contului. */}
+                  {(b.plan || b.faraAbonament) && (
+                    <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0",
+                      b.faraAbonament ? "bg-red-100 text-red-700" : "bg-zinc-100 text-zinc-700"
+                    )}>{b.faraAbonament ? "Fără abonament" : PLAN_LABELS[b.plan ?? ""] ?? b.plan}</span>
+                  )}
+                  <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0",
+                    b.is_published ? "bg-green-100 text-green-700" : "bg-zinc-100 text-zinc-500"
+                  )}>{b.is_published ? "Publicat" : "Draft"}</span>
+                  <a href={`/${b.slug}`} target="_blank" rel="noopener noreferrer"
+                    className="flex items-center gap-1 text-xs text-zinc-500 hover:text-primary transition-colors" title="Viziteaza magazinul">
+                    <ExternalLink className="h-3.5 w-3.5" /> Viziteaza
+                  </a>
+                  <Link href={`/admin/magazine/${b.id}`} className="text-xs font-semibold text-primary hover:underline flex-shrink-0">Detalii</Link>
+                </div>
               </div>
             ))}
           </div>

@@ -4,6 +4,7 @@ import { createAdminClient, listAllAuthUsers } from "@/lib/supabase/admin";
 import { logAudit } from "@/lib/audit";
 import type { AuditAction } from "@/lib/audit";
 import { planurileConturilor } from "@/lib/abonament/magazin";
+import { numeleMagazinului } from "@/lib/magazine-multiple/lista";
 
 type ExportType = "users" | "invoices" | "orders";
 
@@ -100,11 +101,24 @@ async function exportInvoices(adminClient: ReturnType<typeof createAdminClient>)
   const invoices = await fetchAllOrThrow((from, to) =>
     adminClient
       .from("invoices")
-      .select("id, user_id, plan, amount, currency, status, smartbill_series, smartbill_number, stripe_invoice_id, created_at")
+      .select("id, user_id, business_id, plan, amount, currency, status, smartbill_series, smartbill_number, stripe_invoice_id, created_at")
       .order("created_at", { ascending: false })
       .order("id")
       .range(from, to)
   );
+
+  /*
+   * Magazinul pentru care s-a platit (etapa E4 din docs/magazine-si-roluri/PLAN.md: factura isi poarta magazinul). Un
+   * cont poate avea mai multe magazine, deci numele omului nu mai spune pentru care e factura. Citire intreaga, in
+   * ferestre, ca la numele utilizatorilor; o citire cazuta opreste exportul, nu lasa coloana goala pe tacute.
+   */
+  const numeMagazine: Record<string, string> = {};
+  if (invoices.some((inv) => inv.business_id)) {
+    const magazine = await fetchAllOrThrow((from, to) =>
+      adminClient.from("businesses").select("id, store_name, business_name").order("id").range(from, to)
+    );
+    for (const m of magazine) numeMagazine[m.id] = numeleMagazinului(m);
+  }
 
   // Fetch user names (windowed full read — .in() cu >1000 de id-uri se
   // trunchiaza si el si depaseste limita de URL)
@@ -118,7 +132,8 @@ async function exportInvoices(adminClient: ReturnType<typeof createAdminClient>)
     }
   }
 
-  const headers = ["ID", "Utilizator", "Nume utilizator", "Plan", "Suma", "Moneda", "Status", "SmartBill serie", "SmartBill numar", "Stripe Invoice ID", "Creat la"];
+  /* „Magazin” e ULTIMA coloana: cine citea fisierul dupa pozitia coloanelor le gaseste pe cele vechi la locul lor. */
+  const headers = ["ID", "Utilizator", "Nume utilizator", "Plan", "Suma", "Moneda", "Status", "SmartBill serie", "SmartBill numar", "Stripe Invoice ID", "Creat la", "Magazin"];
   const rows = invoices.map((inv) =>
     toCsvRow([
       inv.id,
@@ -132,6 +147,7 @@ async function exportInvoices(adminClient: ReturnType<typeof createAdminClient>)
       inv.smartbill_number ?? "",
       inv.stripe_invoice_id ?? "",
       inv.created_at,
+      inv.business_id ? numeMagazine[inv.business_id] ?? "" : "",
     ])
   );
 

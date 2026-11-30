@@ -10,6 +10,8 @@ interface Invoice {
   id: string;
   user_id: string;
   user_name: string;
+  /** Magazinul pentru care s-a platit; gol la facturile de dinaintea magazinului sau ale unui cont cu mai multe. */
+  business_name?: string | null;
   plan: string;
   amount: number;
   currency: string;
@@ -68,6 +70,7 @@ export function AdminInvoicesClient({ invoices: initialInvoices }: { invoices: I
       list = list.filter(
         (i) =>
           i.user_name.toLowerCase().includes(q) ||
+          (i.business_name ?? "").toLowerCase().includes(q) ||
           i.smartbill_number?.toLowerCase().includes(q) ||
           i.stripe_invoice_id?.toLowerCase().includes(q),
       );
@@ -171,7 +174,7 @@ export function AdminInvoicesClient({ invoices: initialInvoices }: { invoices: I
         <div className="relative flex-1 min-w-48">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
           <input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }}
-            placeholder="Cauta dupa client, nr. factura, Stripe ID..."
+            placeholder="Cauta dupa client, magazin, nr. factura, Stripe ID..."
             className="w-full pl-9 pr-3 h-9 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" />
         </div>
         <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
@@ -224,7 +227,12 @@ export function AdminInvoicesClient({ invoices: initialInvoices }: { invoices: I
                         <p className="text-[10px] text-red-500 mt-0.5 max-w-[160px] truncate" title={inv.smartbill_error ?? ""}>{inv.smartbill_error}</p>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-sm font-medium text-zinc-900 dark:text-white">{inv.user_name}</td>
+                    {/* Fara rupere pe cuvinte: pe telefon tabelul se deruleaza in lateral, iar randul ramane de doua linii. */}
+                    <td className="px-4 py-3 text-sm font-medium text-zinc-900 dark:text-white whitespace-nowrap">
+                      {inv.user_name}
+                      {/* Magazinul pentru care s-a platit: un cont poate avea mai multe. */}
+                      {inv.business_name && <span className="block text-xs font-normal text-zinc-500">{inv.business_name}</span>}
+                    </td>
                     <td className="px-4 py-3 text-sm text-zinc-500">{PLAN_LABELS[inv.plan] ?? inv.plan}</td>
                     <td className="px-4 py-3 hidden sm:table-cell">
                       {inv.stripe_invoice_id

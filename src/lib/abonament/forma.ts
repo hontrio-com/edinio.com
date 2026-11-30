@@ -182,3 +182,15 @@ export function abonamentelePlatitoare<T extends { cont: string } & Pick<RandAbo
   }
   return [...unitati.values()];
 }
+
+/**
+ * Ce scrie panoul de Admin langa un magazin, in lista magazinelor unui om: planul lui, „fara abonament”, sau nimic.
+ *
+ * ⚠ „Nu stiu” nu e „nu are”: cand citirea a cazut (`necitit`, sau nicio citire) nu se scrie nici planul, nici „fara
+ * abonament”. Un „Gratuit” ghicit langa un magazin platit l-ar fi facut pe om sa-i schimbe planul de mana.
+ */
+export function planulDeAratatInAdmin(a: Pick<AbonamentMagazin, "stare" | "plan"> | null): { plan: string | null; faraAbonament: boolean } {
+  if (!a || a.stare === "necitit") return { plan: null, faraAbonament: false };
+  if (a.stare === "lipsa") return { plan: null, faraAbonament: true };
+  return { plan: a.plan, faraAbonament: false };
+}

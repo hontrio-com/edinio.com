@@ -5,7 +5,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { AdminUserDetail } from "@/components/admin/AdminUserDetail";
 import { Skeleton } from "@/components/ui/skeleton";
 import { magazineleContului } from "@/lib/acces/magazin-curent";
-import { abonamentulDeAratatAlContului } from "@/lib/abonament/magazin";
+import { abonamentulDeAratatAlContului, abonamenteleMagazinelor } from "@/lib/abonament/magazin";
+import { planulDeAratatInAdmin } from "@/lib/abonament/forma";
 
 export const metadata = { title: "Detalii utilizator" };
 
@@ -94,6 +95,13 @@ async function DetaliiUtilizator({ id, profile }: { id: string; profile: ProfilU
 
   const totalRevenue = (invoices ?? []).filter((i) => i.status === "paid" && i.plan !== "domain").reduce((s, i) => s + i.amount, 0);
 
+  /*
+   * Planul FIECARUI magazin (etapa E3: abonamentul e al magazinului; etapa E5: un om poate avea mai multe). Planul
+   * aratat sus e doar cel mai bun dintre ele. O citire cazuta lasa lista fara planuri, nu le ghiceste.
+   */
+  const abonamente = bizIds.length > 0 ? await abonamenteleMagazinelor(admin, bizIds) : null;
+  const magazineCuPlan = (businesses ?? []).map((b) => ({ ...b, ...planulDeAratatInAdmin(abonamente?.deLa(b.id) ?? null) }));
+
   return (
     <AdminUserDetail
       profile={profile}
@@ -103,7 +111,7 @@ async function DetaliiUtilizator({ id, profile }: { id: string; profile: ProfilU
         last_sign_in_at: authUser?.last_sign_in_at ?? null,
         email_confirmed_at: authUser?.email_confirmed_at ?? null,
       }}
-      businesses={businesses ?? []}
+      businesses={magazineCuPlan}
       invoices={invoices ?? []}
       tickets={tickets ?? []}
       orders={allOrders ?? []}

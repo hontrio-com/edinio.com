@@ -436,12 +436,22 @@ export function emailStoreOffline(name: string, businessName: string): Automatio
 export async function sendAutomationEmail(to: string, email: AutomationEmail): Promise<boolean> {
   if (!process.env.RESEND_API_KEY) return false;
   try {
-    await getResend().emails.send({
+    /*
+     * ⚠ Biblioteca NU ARUNCA la un refuz (cheie gresita, adresa respinsa, prea multe cereri): intoarce `{ error }`.
+     * Fara citirea lui, un e-mail refuzat era socotit „trimis”, iar numarul raportat de cron numara incercarile, nu
+     * plecarile. Urma lui e deja scrisa (intai se revendica), deci e-mailul ramane pierdut, nu repetat; dar acum se
+     * stie.
+     */
+    const { error } = await getResend().emails.send({
       from: FROM,
       to,
       subject: email.subject,
       html: email.html,
     });
+    if (error) {
+      console.error(`[email-automation] Failed to send ${email.key}:`, error.message);
+      return false;
+    }
     return true;
   } catch (e) {
     console.error(`[email-automation] Failed to send ${email.key}:`, (e as Error).message);

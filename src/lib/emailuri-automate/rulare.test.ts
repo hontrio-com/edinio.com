@@ -9,7 +9,7 @@ import { ruleazaEmailurileAutomate, type UtilizatorAuth } from "./rulare";
  * E-MAILURILE AUTOMATE, RULATE CAP-COADA pe o baza in memorie, cu un expeditor care doar tine minte
  * (etapa E4 din docs/magazine-si-roluri/PLAN.md).
  *
- * Cronul adevarat nu se poate rula pe baza demo: mediul local are cheia de trimitere, deci ar pleca e-mailuri. Aici
+ * Cronul adevarat trimite si isi scrie urma, deci nu se poate rula pe o baza cu oameni ca sa vezi ce face. Aici
  * ruleaza ACELASI cod (ruta doar ii da uneltele), iar ce se pazeste e ce l-ar costa pe un comerciant:
  *  - al doilea magazin al unui om isi primeste e-mailurile lui (pana la E4 cronul vedea un singur magazin de om);
  *  - nimeni nu primeste a doua oara un e-mail primit inainte de E4, nici inainte, nici dupa completarea datelor vechi;

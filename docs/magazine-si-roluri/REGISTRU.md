@@ -149,7 +149,8 @@ conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai
 | 30.11.2026 | **Din browser, pe o notificare se mai poate scrie doar `is_read`.** Pana acum rolul logat avea UPDATE pe toate coloanele si o regula care il lasa sa-si rescrie propriile notificari. | Gasit pe drum: cu `business_id` pe rand, un om si-ar fi putut muta o notificare, cu titlul si mesajul lui, in magazinul altcuiva; cand notificarile se vor vedea dupa magazin (E6), ar fi aparut in clopotelul acelui magazin. Codul scria din browser oricum doar `is_read`. La fel e si in productie azi (citit, neschimbat). | Da: un `grant`. |
 | 30.11.2026 | **„Comenzi vazute” (clopotelul) e pe (om, magazin), in tabelul nou `stare_membru`.** Acelasi tabel va tine si „ultimul magazin in care a lucrat” (E5), iar cu rolurile (E6) fiecare membru are randul lui. | Semnul unic de pe cont facea ca „marcheaza ca citite” intr-un magazin sa stinga comenzile noi si in celalalt. | - |
 | 30.11.2026 | **Magazinul nou isi ia, odata cu abonamentul care il astepta, TOATE facturile de abonament fara magazin ale contului.** | Prima factura a unui abonament platit inaintea magazinului se emite cand magazinul inca nu exista. Caz-limita stiut: doua plati facute inaintea a doua magazine, fara ca vreunul sa fie creat; primul magazin creat le ia pe amandoua (documentul fiscal nu e atins, doar lista din Setari). | Da. |
-| 30.11.2026 | **Miezul cronului de e-mailuri automate a iesit din ruta** (`lib/emailuri-automate/rulare.ts`) si a primit un mod de simulare (`?simulare=1`). | Mediul local are cheia de trimitere, deci cronul adevarat nu se poate rula pe demo fara sa plece e-mailuri. Mutat, acelasi cod ruleaza in probe cu un expeditor fals; simularea e plasa din ziua lansarii. Mutarea e mecanica (corpul neschimbat, sapte inlocuiri numarate). | - |
+| 30.11.2026 | **Miezul cronului de e-mailuri automate a iesit din ruta** (`lib/emailuri-automate/rulare.ts`) si a primit un mod de simulare (`?simulare=1`). | Cronul adevarat trimite si isi scrie urma, deci nu se poate rula pe o baza cu oameni doar ca sa vezi ce face. Mutat, acelasi cod ruleaza in probe cu un expeditor fals; simularea e plasa din ziua lansarii. Mutarea e mecanica (corpul neschimbat, sapte inlocuiri numarate). | - |
+| 30.11.2026 | **Un e-mail automat REFUZAT de serviciul de trimitere nu mai e socotit trimis** (`sendAutomationEmail` citeste raspunsul). | Gasit pe drum: biblioteca de trimitere nu arunca la un refuz (cheie gresita, prea multe cereri, adresa respinsa), intoarce eroarea. Functia nu o citea, deci numarul raportat de cron numara incercarile, nu plecarile. Urma e scrisa inainte, deci e-mailul refuzat ramane pierdut, nu repetat. | Da. |
 | 30.11.2026 | Scenariile cu bani sunt probe automate pe o baza in memorie (`src/lib/probe/baza-in-memorie.ts`), nu rulari in Stripe. | Masina de lucru nu are chei Stripe, nici de test (cheia e doar in Vercel). | Se adauga rularea in Stripe de test, cu el, inainte de lansare. |
 
 ## E. Masuratori (reperele de la pornire)
@@ -466,7 +467,7 @@ webhookului de test, puse intr-un mediu de previzualizare sau in `.env.developme
 **Ce NU s-a schimbat pentru cine are un singur magazin:** nimic din ce vede. Aceleasi notificari, aceleasi facturi,
 aceleasi e-mailuri, o singura data.
 
-**Porti, toate verzi:** `tsc` 0 erori; suita 13.197 trecute din 13.199 (2 sarite, ca inainte); `lint:prag --check`
+**Porti, toate verzi:** `tsc` 0 erori; suita 13.199 trecute din 13.201 (2 sarite, ca inainte); `lint:prag --check`
 (51 de erori, ca inainte; un avertisment mai putin); `build:ci`; `tipuri-db --check`.
 
 **Probe:**
@@ -479,6 +480,8 @@ aceleasi e-mailuri, o singura data.
 | 8 mutatii (regula stricata pe rand: randul vechi nu mai tine loc, inactivitatea pe magazin, doar primul magazin, trimite inainte de a revendica, prima comanda pe cont, citirea cazuta nu mai opreste, filtrul primeste orice, o notificare fara magazin) | `scratchpad`, nepastrat | toate prinse de probe |
 | Regulile bazei, cu roluri adevarate, 29 de randuri | `scripts/tests/proba-date-pe-magazin.sql`, pe demo | trec toate |
 | Proba de acces (`reper-e4` fata de `reper-e3`), 10 persoane | demo | 95 de diferente, toate pe cele trei tabele atinse; niciun alt tabel schimbat pentru nimeni |
+| Cronul ADEVARAT, pe serverul local cu baza demo, in modul de simulare | `GET /api/cron/email-automations?simulare=1` | 15 conturi, 25 de e-mailuri de trimis; o socoteala independenta, scrisa in SQL direct pe baza, da aceleasi 25, cheie cu cheie (9 chei) |
+| Trimiterea: un raspuns de refuz al serviciului (401, 429, 422, 502) nu e o trimitere | `src/lib/emailuri-automate/trimitere.test.ts` | trece; cu functia veche, cade |
 
 Cele 95 de diferente, pe intelesul lor: 49 sunt tabelul nou `stare_membru` (fiecare isi vede doar randurile lui,
 nimeni nu scrie din browser). 29 sunt pe `notifications` si 17 pe `invoices`: cu `business_id` pe ele, proba le
@@ -500,8 +503,20 @@ fiecarui magazin; puse la loc la final):
 | Setari, Facturare, in Outlet | FC 0306 (a lui) si FC 0301 (a contului); fara FC 0612 |
 | Jurnalul serverului si consola | fara erori |
 
-**Ce NU s-a rulat:** cronul adevarat de e-mailuri pe demo. Mediul local are cheia de trimitere, deci ar fi plecat
-e-mailuri. Acelasi cod e rulat in probe cu un expeditor fals, iar pentru ziua lansarii exista simularea.
+**Ce NU s-a rulat:** o rulare adevarata (care trimite si scrie urma) a cronului de e-mailuri. Mediul local are, in
+locul cheii de trimitere, intrerupatorul `dezactivat-pe-demo`, deci o asemenea rulare n-ar fi trimis nimic, dar ar fi
+scris urma pentru 25 de e-mailuri care n-au plecat. Scrierea urmei e probata pe baza (proba E4, grupa 7), iar
+trimiterea e functia de pana acum.
+
+**⚠ Corectie la ce am spus pe drum:** am scris ca „mediul local are cheia de trimitere” dupa ce verificasem doar ca
+variabila are o valoare. Valoarea era intrerupatorul de demo. Mutarea miezului si simularea raman bune din motivul
+adevarat: un cron care trimite nu se probeaza ruland-l pe oameni.
+
+**Gasit pe drum, in afara lucrarii (NEREPARAT, de hotarat cu el):** biblioteca de trimitere a e-mailurilor nu arunca
+la un refuz, intoarce eroarea. Din 29 de locuri care trimit e-mailuri, 26 nu citeau raspunsul: un e-mail refuzat e
+socotit trimis. Am reparat doar `sendAutomationEmail` (e pe drumul cronului de aici). Raman cele 25 din
+`src/lib/email.ts` (bun-venit, plata esuata si recuperata, comenzi catre comerciant si altele): acolo un refuz nu lasa
+nicio urma, nici in jurnal.
 
 **De rezolvat in etapele urmatoare (stiute, nu uitate):**
 
@@ -519,12 +534,17 @@ e-mailuri. Acelasi cod e rulat in probe cu un expeditor fals, iar pentru ziua la
    toate coloanele pentru rolul logat si o regula „isi schimba propriile randuri”. `business_id` adaugat acolo era,
    din prima clipa, de scris din browser. Inainte de a adauga o coloana care spune AL CUI e un rand, se citesc
    drepturile pe coloane ale tabelului, nu doar regulile pe randuri.
-2. ⚠⚠ **Un cron care trimite mesaje nu se poate proba „pe demo” daca mediul local are cheia de trimitere.** Se scoate
-   miezul din ruta, cu expeditorul primit din afara, si se ruleaza in probe. Acelasi miez primeste un mod de simulare
-   pentru ziua in care regula „s-a trimis deja” isi schimba forma.
+2. ⚠⚠ **Un cron care trimite mesaje nu se probeaza ruland-l pe oameni.** Se scoate miezul din ruta, cu expeditorul
+   primit din afara, si se ruleaza in probe. Acelasi miez primeste un mod de simulare, care se poate rula pe datele
+   adevarate si se poate verifica cu o socoteala independenta in SQL (aici: 25 din 25).
 3. ⚠ **Proba de acces isi schimba intrebarile cand un tabel primeste `business_id`**, deci diferentele de pe acel
    tabel nu sunt toate schimbari de acces. Se citesc pe feluri (`ce`, inainte, dupa), nu se numara.
 4. ⚠ **Numele persoanelor din proba de acces trebuie luate din rularea de reper**, nu din tabelul scris in registru:
    cu un nume diferit, comparatia arata 2.000 de „diferente” care sunt de fapt doua persoane diferite.
 5. O proba scrisa pentru codul propriu care trece din prima nu dovedeste nimic pana nu e stricat codul: cele 8
    mutatii au luat cinci minute si au aratat ca fiecare regula e chiar tinuta de o proba.
+6. ⚠⚠ **„Variabila are o valoare” nu inseamna „e cheia”.** Am tras o concluzie despre mediul local din faptul ca
+   `RESEND_API_KEY` nu era goala; era intrerupatorul `dezactivat-pe-demo`. O valoare de mediu se compara cu ce ar
+   trebui sa fie (forma cheii, valoarea intrerupatorului), fara s-o afisezi.
+7. ⚠⚠ **Biblioteca de e-mail (resend 6) nu arunca la un refuz.** `await emails.send(...)` intr-un `try` nu prinde
+   nimic: raspunsul are `error`. Citit in sursa bibliotecii si probat cu un raspuns de retea fals.

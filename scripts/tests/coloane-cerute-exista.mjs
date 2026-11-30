@@ -89,6 +89,15 @@ const TABELE = [
   */
   "pepita_articole",
   /*
+    Lucrarea „un cont, mai multe magazine + echipa si roluri” (docs/magazine-si-roluri/, migratiile A1-A4): sase tabele
+    noi si cate o coloana `business_id` pe trei tabele vechi, toate cerute de cod pe coloane numite. Codul nou le
+    cere la FIECARE pagina a panoului (abonamentul magazinului, clopotelul, randul de membru), deci urcat inaintea
+    migratiilor ar rupe tot panoul, nu o functie. Pana la aplicarea lor in productie, unealta TREBUIE sa cada aici.
+    Gasit la verificarea finala (E9): tabelele lipseau din lista, deci poarta ar fi spus „OK” fara sa le fi intrebat.
+  */
+  "abonamente_magazin", "stare_membru", "roluri_magazin", "membri_magazin", "invitatii_magazin", "jurnal_magazin",
+  "notifications", "invoices", "email_automations",
+  /*
     ⚠ LISTA E INCHISA, si asta e limita ei cea mai mare.
 
     Unealta verifica DOAR tabelele scrise aici. Un tabel nou, cu coloane cerute pe fata din cod,

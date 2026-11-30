@@ -53,6 +53,7 @@ declare
   n int; n2 int; n3 int; t text; j jsonb;
   v_rol_propriu uuid; v_rol_admin uuid; v_rol_strain uuid; v_comenzi int; v_produse_n int;
   v_inainte jsonb; v_dupa jsonb;
+  v_membri_n int; v_invitatii_n int; v_jurnal_n int;
 begin
 begin
   select id into v_rol_admin from public.roluri_magazin where cheie = 'administrator' and business_id is null;
@@ -113,6 +114,11 @@ begin
   insert into public.invitatii_magazin (business_id, email, rol_id, amprenta_jeton, invitat_de, expira_la)
     values (v_lumen, 'invitat@exemplu.test', v_rol_admin, 'amprenta-de-proba-e6', v_robert, now() + interval '7 days');
   insert into public.jurnal_magazin (business_id, user_id, nume_om, actiune) values (v_lumen, v_robert, 'Robert', 'proba.e6');
+  -- Cat ARE magazinul, numarat inainte de a lua rolul din browser: administratorul trebuie sa vada exact atat, si nimic
+  -- din alte magazine. (Cifrele fixe „1 invitatie, 1 rand de jurnal” cadeau de indata ce magazinul avea un jurnal al lui.)
+  select count(*) into v_membri_n from public.membri_magazin where business_id = v_lumen;
+  select count(*) into v_invitatii_n from public.invitatii_magazin where business_id = v_lumen;
+  select count(*) into v_jurnal_n from public.jurnal_magazin where business_id = v_lumen;
   execute 'set local role authenticated';
   perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
   begin update public.membri_magazin set stare = 'activ' where user_id = v_admin; r := r || E'3a. administratorul si-a putut scrie randul de membru  <-- RAU\n';
@@ -124,7 +130,11 @@ begin
   select count(*) into n from public.membri_magazin where business_id = v_lumen;
   select count(*) into n2 from public.invitatii_magazin where business_id = v_lumen;
   select count(*) into n3 from public.jurnal_magazin where business_id = v_lumen;
-  r := r || format(E'3d. administratorul (echipa.vede, jurnal.vede) vede: %s membri, %s invitatie, %s rand de jurnal (asteptat 7, 1, 1)%s\n', n, n2, n3, case when (n, n2, n3) = (7, 1, 1) then '' else '  <-- RAU' end);
+  r := r || format(E'3d. administratorul (echipa.vede, jurnal.vede) vede: %s membri, %s invitatii, %s randuri de jurnal (asteptat %s, %s, %s: cate are magazinul)%s\n', n, n2, n3, v_membri_n, v_invitatii_n, v_jurnal_n,
+    case when (n, n2, n3) = (v_membri_n, v_invitatii_n, v_jurnal_n) and v_membri_n = 7 and v_invitatii_n >= 1 and v_jurnal_n >= 1 then '' else '  <-- RAU' end);
+  select count(*) into n from public.jurnal_magazin where business_id <> v_lumen;
+  select count(*) into n2 from public.invitatii_magazin where business_id <> v_lumen;
+  r := r || format(E'3d2. ...si nimic din jurnalul ori invitatiile altor magazine: %s randuri de jurnal, %s invitatii (asteptat 0, 0)%s\n', n, n2, case when (n, n2) = (0, 0) then '' else '  <-- RAU' end);
   perform set_config('request.jwt.claims', json_build_object('sub', v_manager, 'role', 'authenticated')::text, true);
   select count(*), count(*) filter (where user_id <> v_manager) into n, n2 from public.membri_magazin;
   select count(*) into n3 from public.invitatii_magazin;

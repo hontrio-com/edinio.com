@@ -100,10 +100,15 @@ interface RandRol {
 
 /** Rolurile care se pot folosi intr-un magazin: cele de sistem (in ordinea din lista) si cele proprii (dupa nume). */
 export async function rolurileMagazinului(admin: ClientBaza, magazinId: string): Promise<RandRol[] | null> {
-  const coloane = "id, cheie, nume, descriere, permisiuni, business_id";
+  /*
+   * ⚠ Numele constantei e dinadins al ei. Unealta `scripts/tests/coloane-cerute-exista.mjs` leaga orice
+   * `.select(<nume>)` din proiect de constanta de sir cu acel nume: cat s-a numit `coloane`, coloanele rolurilor au
+   * fost cautate in `businesses` (poarta are un parametru `coloane`) si raportate ca lipsa.
+   */
+  const coloaneleRolului = "id, cheie, nume, descriere, permisiuni, business_id";
   const [sistem, proprii] = await Promise.all([
-    admin.from("roluri_magazin").select(coloane).is("business_id", null),
-    admin.from("roluri_magazin").select(coloane).eq("business_id", magazinId),
+    admin.from("roluri_magazin").select(coloaneleRolului).is("business_id", null),
+    admin.from("roluri_magazin").select(coloaneleRolului).eq("business_id", magazinId),
   ]);
   if (sistem.error || proprii.error) return null;
   const deSistem = [...(sistem.data ?? [])].sort(

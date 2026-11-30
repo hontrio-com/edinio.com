@@ -53,6 +53,22 @@ export interface ActiuniComenzi {
    * ei), in afara de cele date aici: „Fluxul" trimite in „Registru" cu fila unei stari.
    */
   alegeAsezarea: (asezare: Asezare, filtre?: Partial<Pick<FiltreComenzi, "status">>) => void;
+  /**
+   * Ce are voie omul sa faca, dupa rolul lui in echipa (etapa E8 din docs/magazine-si-roluri/PLAN.md, 6.3).
+   * Piesele nu deseneaza butonul unei fapte pe care omul n-o are; poarta de pe server o refuza oricum.
+   */
+  poate: PoateInComenzi;
+}
+
+export interface PoateInComenzi {
+  /** Emite, anuleaza si gestioneaza AWB-uri; cheama curierul. */
+  awb: boolean;
+  /** Emite facturi si le trimite in contabilitate. */
+  facturi: boolean;
+  /** Descarca lista de comenzi. */
+  exporta: boolean;
+  /** Are voie sa treaca o comanda in starea asta? Anularea si rambursarea cer mai mult decat restul. */
+  stare: (stare: string) => boolean;
 }
 
 const ContextActiuni = createContext<ActiuniComenzi | null>(null);

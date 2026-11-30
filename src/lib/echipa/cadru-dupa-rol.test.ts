@@ -88,6 +88,9 @@ test("butonul „Adaugă”: doar ce are voie omul sa adauge; fara nimic, nu se 
   const sus = sursa("src/components/dashboard/DashboardTopbar.tsx");
   assert.match(sus, /\{areVoie\(calitate, "integrari\.administreaza"\) && <ButonHontrio \/>\}/);
   assert.match(sus, /\{areVoie\(calitate, "integrari\.administreaza"\) && <ButonScapaDeStoc \/>\}/);
+  /* Si randul din meniul de pe telefon: prins in browser, un operator de comenzi il vedea desi butonul de sus era ascuns. */
+  assert.match(sus, /\{areVoie\(calitate, "integrari\.administreaza"\) && <RandHontrio laApasare=\{\(\) => setMobileOpen\(false\)\} \/>\}/);
+  assert.equal((sus.match(/<RandHontrio\b/g) ?? []).length, 1);
 });
 
 test("panoul principal: lista de pornire e a proprietarului, cifrele de vanzari ale celui care vede comenzile", () => {
@@ -115,8 +118,14 @@ test("invitarea: rolul se alege, nu vine ales (primul din lista e Administrator)
   assert.match(sectiune, /<select id="echipa-rol" value=\{rolAles\} onChange=\{\(e\) => setRolAles\(e\.target\.value\)\} className=\{CAMP\} required>\s*<option value="">Alege rolul<\/option>/);
   assert.match(sectiune, /if \(!adresa \|\| !rolAles\) return;/);
   assert.match(sectiune, /disabled=\{asteapta\("invitatie-noua"\) \|\| !email\.trim\(\) \|\| !rolAles\}/);
-  /* Drumul spre editor din „General” se arata doar celui care poate deschide editorul. */
+  /*
+   * Drumul din „General” spre fila „Setări” a editorului se arata doar celui care o poate folosi: fila scrie date
+   * ale magazinului, ale vanzarii si de design, deci cere cele trei drepturi (aceeasi socoteala ca in editor).
+   * Prins in browser: cu „poate deschide editorul”, managerul era trimis intr-o fila pe care o vedea blocata.
+   */
   const client = sursa("src/components/dashboard/SettingsClient.tsx");
-  assert.match(client, /\{areVoie\(calitate, EDITEAZA_VITRINA\) && \(\s*<div className="bg-card ring-1 ring-foreground\/10 rounded-xl overflow-hidden">\s*<div className="px-5 py-4 border-b border-border">\s*<p className="text-sm font-semibold text-foreground">Datele magazinului<\/p>/);
-  assert.equal(lista.functii["src/app/(dashboard)/dashboard/editor/page.tsx"], "EDITEAZA_VITRINA", "aceeasi cerinta ca pagina editorului");
+  assert.match(client, /\{areVoie\(calitate, "design\.editeaza"\) && areVoie\(calitate, "setari\.magazin\.editeaza"\) && areVoie\(calitate, "setari\.vanzare\.editeaza"\) && \(\s*<div className="bg-card ring-1 ring-foreground\/10 rounded-xl overflow-hidden">\s*<div className="px-5 py-4 border-b border-border">\s*<p className="text-sm font-semibold text-foreground">Datele magazinului<\/p>/);
+  const editor = sursa("src/components/editor-magazin/EditorMagazin.tsx");
+  assert.match(editor, /const poateFilaSetari = poateDesign && poateDateleMagazinului && poateSetarileDeVanzare;/);
+  assert.match(editor, /const corpBlocat = fila === "setari" \? !poateFilaSetari : pePaginaProprie \? !poatePagini : !poateDesign;/);
 });

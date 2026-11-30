@@ -288,11 +288,11 @@ export function ComutatorAsezare({ asezare }: { asezare: FiltreComenzi["asezare"
  * langa el arata uitat acolo (proprietarul, 24.11.2026).
  */
 export function ActiuniAntet({ asezare, areComenzi }: { asezare: FiltreComenzi["asezare"]; areComenzi: boolean }) {
-  const { cuRidicare, cheamaCurierul, exporta, exportInLucru } = useActiuni();
+  const { cuRidicare, cheamaCurierul, exporta, exportInLucru, poate } = useActiuni();
   const sigle = cuRidicare.map((cheie) => ({ cheie, sigla: siglaCurierului(cheie) })).filter((x): x is { cheie: CurierPropriu; sigla: Sigla } => x.sigla !== null);
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-      {sigle.length > 0 && (
+      {sigle.length > 0 && poate.awb && (
         <div className="flex items-center gap-1.5 rounded-xl bg-muted/60 py-1 pl-3 pr-1">
           <span className="mr-auto whitespace-nowrap text-xs font-medium text-muted-foreground sm:mr-0">Cheamă curierul</span>
           {/* Pe telefon siglele isi impart locul ramas, ca randul sa incapa pe orice latime; de la `sm` isi iau marimea lor. */}
@@ -309,12 +309,14 @@ export function ActiuniAntet({ asezare, areComenzi }: { asezare: FiltreComenzi["
         </div>
       )}
       {/* Pe telefon cele doua butoane impart un rand, jumatate fiecare: umplu latimea fara sa ia doua randuri din ecran. */}
-      <div className="grid grid-cols-2 gap-2 sm:contents">
+      <div className={cn("grid gap-2 sm:contents", poate.exporta ? "grid-cols-2" : "grid-cols-1")}>
         <ComutatorAsezare asezare={asezare} />
         {/* Fara nicio comanda in filtru n-are ce exporta: butonul ar raspunde doar cu o eroare. */}
-        <button type="button" onClick={exporta} disabled={exportInLucru || !areComenzi} title="Descarcă .xlsx cu comenzile din filtrul de pe ecran" className={BUTON_ANTET}>
-          {exportInLucru ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export
-        </button>
+        {poate.exporta && (
+          <button type="button" onClick={exporta} disabled={exportInLucru || !areComenzi} title="Descarcă .xlsx cu comenzile din filtrul de pe ecran" className={BUTON_ANTET}>
+            {exportInLucru ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Export
+          </button>
+        )}
       </div>
     </div>
   );
@@ -343,29 +345,32 @@ function Actiune({ lat, eticheta, scurt, Icon }: { lat: boolean; eticheta: strin
  */
 function ActiunileLotului({ lat, comenzi }: { lat: boolean; comenzi: readonly ComandaLista[] }) {
   const { lot, selectie } = useLot();
+  const { poate } = useActiuni();
   const schimba = useSchimbareDeStare();
   const clasa = lat ? ACTIUNE_LATA : ACTIUNE_TELEFON;
   const alese = comenzi.filter((c) => selectie.alese.has(c.id));
   /* Meniurile se deschid in sus: bara sta lipita de marginea de jos a ecranului. */
   const meniu = { side: "top" as const, align: "center" as const, sideOffset: 8 };
-  const cuFacturi = lot.case_.length > 0 || !!lot.saga;
-  const cuAwb = lot.curieri.length > 0 || !!lot.woot;
+  /* Dupa rol: starile in care omul are voie sa treaca o comanda, facturile, AWB-urile si exportul. */
+  const stari = STARI_COMANDA.filter((s) => poate.stare(s.cheie));
+  const cuFacturi = poate.facturi && (lot.case_.length > 0 || !!lot.saga);
+  const cuAwb = poate.awb && (lot.curieri.length > 0 || !!lot.woot);
 
   return (
     <>
-      <DropdownMenu>
+      {stari.length > 0 && <DropdownMenu>
         <DropdownMenuTrigger disabled={lot.ocupat} aria-label="Schimbă starea comenzilor alese" className={clasa}>
           <Actiune lat={lat} eticheta="Schimbă starea" scurt="Stare" Icon={ListChecks} />
         </DropdownMenuTrigger>
         <DropdownMenuContent {...meniu} className="w-52">
           <p className="px-2 pb-1 pt-1.5 text-xs font-medium text-muted-foreground">Mută comenzile alese în</p>
-          {STARI_COMANDA.map((s) => (
+          {stari.map((s) => (
             <DropdownMenuItem key={s.cheie} onClick={() => schimba(alese, s.cheie)}>
               <PunctStare ton={s.ton} /> {s.eticheta}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
-      </DropdownMenu>
+      </DropdownMenu>}
 
       {cuFacturi && (
         <DropdownMenu>
@@ -441,9 +446,11 @@ function ActiunileLotului({ lat, comenzi }: { lat: boolean; comenzi: readonly Co
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <button type="button" onClick={lot.exporta} aria-label="Exportă comenzile alese" title="Descarcă .xlsx cu comenzile alese" className={clasa}>
-        <Actiune lat={lat} eticheta="Export" scurt="Export" Icon={Download} />
-      </button>
+      {poate.exporta && (
+        <button type="button" onClick={lot.exporta} aria-label="Exportă comenzile alese" title="Descarcă .xlsx cu comenzile alese" className={clasa}>
+          <Actiune lat={lat} eticheta="Export" scurt="Export" Icon={Download} />
+        </button>
+      )}
     </>
   );
 }
@@ -606,7 +613,8 @@ export function ButonCurier({ comanda, sigla, marime = "mediu", refuz, className
   refuz?: string | null;
   className?: string;
 }) {
-  const { awb } = useActiuni();
+  const { awb, poate } = useActiuni();
+  if (!poate.awb) return null;
   return (
     <ButonSigla
       sigla={sigla}
@@ -621,9 +629,11 @@ export function ButonCurier({ comanda, sigla, marime = "mediu", refuz, className
 
 /** Meniul „⋯" al unei comenzi: ce se face cu ea in afara de AWB si factura. */
 export function MeniuComanda({ comanda: c, className }: { comanda: ComandaLista; className?: string }) {
-  const { eticheta, stareInLucru } = useActiuni();
+  const { eticheta, stareInLucru, poate } = useActiuni();
   const { mergiLaComanda } = useLista();
   const schimba = useSchimbareDeStare();
+  /* Starea de acum ramane in lista, cu bifa ei; fara nicio alta stare de ales, submeniul nu se mai arata. */
+  const stari = STARI_COMANDA.filter((s) => s.cheie === c.status.cheie || poate.stare(s.cheie));
   return (
     <MeniuLaCerere
       eticheta={`Acțiuni pentru comanda ${c.numar}`}
@@ -637,11 +647,11 @@ export function MeniuComanda({ comanda: c, className }: { comanda: ComandaLista;
       {c.sursa.cuFluxPropriu ? (
         /* Starea o tine marketplace-ul: schimbata de aici, ar fi stearsa la urmatoarea citire de la el. */
         <DropdownMenuItem disabled>Starea vine de la {c.sursa.eticheta}</DropdownMenuItem>
-      ) : (
+      ) : stari.length < 2 ? null : (
         <DropdownMenuSub>
           <DropdownMenuSubTrigger disabled={stareInLucru}>Schimbă starea</DropdownMenuSubTrigger>
           <DropdownMenuSubContent className="w-48">
-            {STARI_COMANDA.map((s) => (
+            {stari.map((s) => (
               <DropdownMenuItem key={s.cheie} disabled={s.cheie === c.status.cheie} onClick={() => schimba([c], s.cheie)}>
                 <PunctStare ton={s.ton} />
                 <span className="flex-1">{s.eticheta}</span>
@@ -704,7 +714,7 @@ export function ZonaExpediere({ comanda: c, marime = "mediu", asezare = "rand", 
   stareImplicita?: string;
   className?: string;
 }) {
-  const { awb } = useActiuni();
+  const { awb, poate } = useActiuni();
   const { mergiLaComanda } = useLista();
   const e = expediere(c);
   if (e.fel === "awb") {
@@ -715,7 +725,7 @@ export function ZonaExpediere({ comanda: c, marime = "mediu", asezare = "rand", 
     const indiciu = [e.awb.curier.nume, e.awb.numar, e.awb.partener, e.awb.stare].filter(Boolean).join(" · ");
     if (asezare === "coloana") {
       return (
-        <button type="button" onClick={deschide} title={indiciu} className={cn("block w-full min-w-0 rounded-sm text-left", INEL, className)}>
+        <button type="button" onClick={deschide} disabled={!poate.awb} title={indiciu} className={cn("block w-full min-w-0 rounded-sm text-left", INEL, className)}>
           <span className={cn("block truncate text-xs text-foreground", !e.awb.inCurs && "font-mono")}>{numarul}</span>
           <span className="mt-1 flex min-w-0 items-center gap-1.5">
             <SiglaMica sigla={e.awb.curier} />
@@ -726,7 +736,7 @@ export function ZonaExpediere({ comanda: c, marime = "mediu", asezare = "rand", 
     }
     return (
       /* Un <button> se intinde dupa continut: fara `max-w-full`, o stare lunga iesea din card. */
-      <button type="button" onClick={deschide} title={indiciu} className={cn("flex min-w-0 max-w-full items-center gap-2 rounded-sm text-left", INEL, className)}>
+      <button type="button" onClick={deschide} disabled={!poate.awb} title={indiciu} className={cn("flex min-w-0 max-w-full items-center gap-2 rounded-sm text-left", INEL, className)}>
         <SiglaMica sigla={e.awb.curier} />
         <span className="min-w-0">
           <span className={cn("block truncate text-xs text-foreground", !e.awb.inCurs && "font-mono")}>{numarul}</span>
@@ -742,6 +752,10 @@ export function ZonaExpediere({ comanda: c, marime = "mediu", asezare = "rand", 
       </span>
     );
   }
+  /* Fara drept de AWB: nicio sigla de apasat, doar faptul ca nu exista niciun AWB (la marketplace ramane drumul spre comanda). */
+  if (!poate.awb && e.fel !== "marketplace") {
+    return <span className={cn("text-xs text-muted-foreground", className)}>Fără AWB</span>;
+  }
   return (
     <span className={cn("inline-flex items-center gap-1", className)}>
       {e.fel === "buton" && <ButonCurier comanda={c} sigla={e.sigla} refuz={e.refuz} marime={marime} />}
@@ -754,7 +768,7 @@ export function ZonaExpediere({ comanda: c, marime = "mediu", asezare = "rand", 
           onClick={(ev) => { ev.stopPropagation(); mergiLaComanda(c.id); }}
         />
       )}
-      {e.altii.length > 0 && (
+      {e.altii.length > 0 && poate.awb && (
         <MeniuCurieri
           comanda={c}
           altii={e.altii}
@@ -791,7 +805,7 @@ export function ZonaFactura({ comanda: c, marime = "mediu", cuFel = false, faraC
   /** Ce se arata cand magazinul n-are nicio casa de facturare conectata. */
   faraCasa?: React.ReactNode;
 }) {
-  const { facturaInLucru, deschideDocumentul } = useActiuni();
+  const { facturaInLucru, deschideDocumentul, poate } = useActiuni();
   const emite = useEmitereFactura();
   const d = c.factura.document;
   if (d) {
@@ -807,6 +821,8 @@ export function ZonaFactura({ comanda: c, marime = "mediu", cuFel = false, faraC
     );
   }
   if (!c.factura.casa) return <>{faraCasa}</>;
+  /* Documentul emis se vede si se deschide; emiterea e a celui cu `comenzi.facturi`. */
+  if (!poate.facturi) return <>{faraCasa}</>;
   if (facturaInLucru === c.id) {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" role="status">
@@ -846,9 +862,9 @@ export function ZonaFactura({ comanda: c, marime = "mediu", cuFel = false, faraC
 
 /** Butonul „Confirmă" al unei comenzi noi: o trece in „Confirmată". E un pas numit, deci nu mai intreaba. */
 export function ButonConfirma({ comanda: c, className }: { comanda: ComandaLista; className?: string }) {
-  const { schimbaStarea, stareInLucru } = useActiuni();
+  const { schimbaStarea, stareInLucru, poate } = useActiuni();
   /* O comanda tinuta de marketplace se confirma la el: de aici serverul ar sari-o. */
-  if (c.status.cheie !== "pending" || c.sursa.cuFluxPropriu) return null;
+  if (c.status.cheie !== "pending" || c.sursa.cuFluxPropriu || !poate.stare("confirmed")) return null;
   return (
     <button
       type="button"

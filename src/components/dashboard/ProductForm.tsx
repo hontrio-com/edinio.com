@@ -25,6 +25,10 @@ import { publishOlxProduct } from "@/lib/actions/olx.actions";
 import { publishTrendyolProduct } from "@/lib/actions/trendyol.actions";
 import { trimiteAcumPeEmag } from "@/lib/actions/emag.actions";
 import { createCategory } from "@/lib/actions/category.actions";
+import { useCalitate } from "@/components/dashboard/CalitateaMea";
+import { ZonaBlocata } from "@/components/ui/zona-blocata";
+import { Callout } from "@/components/ui/callout";
+import { SCHIMBA_LISTARI, areVoie } from "@/lib/acces/cerinte";
 import { flattenCategoryForest } from "@/lib/categories/tree";
 import { RichTextEditor } from "@/components/ui/RichTextEditor";
 import { formatPrice } from "@/lib/utils/format";
@@ -649,6 +653,15 @@ interface Props {
 export function ProductForm({ businessId, product, categories, brands = [], backHref = "/dashboard/products", business, radacinaProduse, olxConnected = false, trendyolConnected = false, emagConnected = false, emagPublicat = false, gmcConnected = false, easysalesConectat = false, shippingClasses = [] }: Props) {
   const router = useRouter();
   const isEditing = !!product;
+  /*
+   * CE POATE FACE OMUL CU PRODUSUL, dupa rolul lui in echipa (etapa E8 din docs/magazine-si-roluri/PLAN.md, 6.3).
+   * Cine doar VEDE produsele (agentul de vanzari, operatorul de comenzi) primeste formularul intreg, cu valorile
+   * lui, intr-o zona pe care nu se poate scrie, fara butoanele de salvare, de stergere si de listare.
+   */
+  const calitate = useCalitate();
+  const poateEdita = areVoie(calitate, "produse.editeaza");
+  const poateSterge = areVoie(calitate, "produse.sterge");
+  const poateListari = areVoie(calitate, SCHIMBA_LISTARI);
   const [olxPublishing, startOlxPublish] = useTransition();
   const [tyPublishing, startTyPublish] = useTransition();
   const [emagPublishing, startEmagPublish] = useTransition();
@@ -1179,6 +1192,11 @@ export function ProductForm({ businessId, product, categories, brands = [], back
   return (
     /* Locul de sub formular, pe telefon, il lasa cadrul panoului (`CadruPanou`): acopera si bara de salvare de mai jos. */
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+      {!poateEdita && (
+        <Callout variant="info" title="Poți doar să vezi produsul" className="mb-5">
+          Rolul tău în echipă nu îți dă voie să schimbi produsele. Vorbește cu proprietarul magazinului sau cu un administrator.
+        </Callout>
+      )}
       {/* Header */}
       <div className="flex items-center gap-4 mb-6 flex-wrap">
         <button type="button" onClick={() => router.push(backHref)}
@@ -1197,7 +1215,7 @@ export function ProductForm({ businessId, product, categories, brands = [], back
         </h1>
         {isEditing && (olxConnected || trendyolConnected || (emagConnected && !emagPublicat) || (product?.is_active && product?.slug && business?.is_published)) && (
           <div className="ml-auto flex items-center gap-2">
-            {olxConnected && (
+            {olxConnected && poateListari && (
               <button type="button" onClick={handlePublishOlx} disabled={olxPublishing}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border border-border hover:bg-muted transition-colors text-foreground disabled:opacity-50">
                 {olxPublishing
@@ -1206,7 +1224,7 @@ export function ProductForm({ businessId, product, categories, brands = [], back
                 Postează pe OLX
               </button>
             )}
-            {trendyolConnected && (
+            {trendyolConnected && poateListari && (
               <button type="button" onClick={handlePublishTrendyol} disabled={tyPublishing}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border border-border hover:bg-muted transition-colors text-foreground disabled:opacity-50">
                 {tyPublishing
@@ -1215,7 +1233,7 @@ export function ProductForm({ businessId, product, categories, brands = [], back
                 Publică pe Trendyol
               </button>
             )}
-            {emagConnected && !emagPublicat && (
+            {emagConnected && !emagPublicat && poateListari && (
               <button type="button" onClick={handlePublishEmag} disabled={emagPublishing}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border border-border hover:bg-muted transition-colors text-foreground disabled:opacity-50">
                 {emagPublishing
@@ -1237,6 +1255,7 @@ export function ProductForm({ businessId, product, categories, brands = [], back
       </div>
 
       <form id="product-form" onSubmit={handleSubmit}>
+        <ZonaBlocata blocata={!poateEdita}>
         <div className="flex flex-col lg:flex-row gap-6 items-start">
           {/* ── Main column ── */}
           <div className="w-full lg:flex-1 lg:min-w-0 space-y-5">
@@ -2247,8 +2266,8 @@ export function ProductForm({ businessId, product, categories, brands = [], back
               </div>
             </div>
 
-            {/* Actions */}
-            <div className={sectionCls}>
+            {/* Actions: doar celui care poate salva */}
+            {poateEdita && <div className={sectionCls}>
               <div className="px-5 py-4 space-y-2.5">
                 <Button type="submit" size="lg" disabled={isPending} className="w-full">
                   {isPending && <Loader2 className="animate-spin" />}
@@ -2258,13 +2277,13 @@ export function ProductForm({ businessId, product, categories, brands = [], back
                   Anuleaza
                 </Button>
               </div>
-            </div>
+            </div>}
 
             {/* easySales: ce se intampla cu produsul in catalogul lor */}
             {isEditing && easysalesConectat && product?.id && <EasySalesProdusPanel businessId={businessId} productId={product.id} />}
 
-            {/* Delete */}
-            {isEditing && (
+            {/* Delete: doar celui care poate sterge produse */}
+            {isEditing && poateSterge && (
               <div className={sectionCls}>
                 <div className="px-5 py-4 border-b border-border">
                   <p className="text-sm font-semibold text-destructive">Sterge produsul</p>
@@ -2294,10 +2313,11 @@ export function ProductForm({ businessId, product, categories, brands = [], back
             )}
           </div>
         </div>
+        </ZonaBlocata>
       </form>
 
       {/* Mobile sticky save bar — sits at the very bottom (the global bottom nav is hidden on this screen) */}
-      <div className="fixed bottom-0 left-0 right-0 z-30 bg-background border-t border-border px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex gap-3 lg:hidden">
+      {poateEdita && <div className="fixed bottom-0 left-0 right-0 z-30 bg-background border-t border-border px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex gap-3 lg:hidden">
         <Button type="button" variant="outline" size="lg" onClick={() => router.push(backHref)} className="flex-1">
           Anuleaza
         </Button>
@@ -2305,7 +2325,7 @@ export function ProductForm({ businessId, product, categories, brands = [], back
           {isPending && <Loader2 className="animate-spin" />}
           {isPending ? "Se salveaza..." : isEditing ? "Salveaza" : "Adauga produs"}
         </Button>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -27,6 +27,7 @@ import { ChevronDown, Loader2, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { pluralRo } from "@/lib/utils/format";
 import { deleteReturnRequest, toggleReturnRead, updateReturnStatus } from "@/lib/actions/return.actions";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BUTON_CONTUR, BUTON_PERICOL_PLIN, INEL } from "@/components/dashboard/atomi-panou";
 import { FileSubliniate, Paginare, RandFiltre, useNavigare, type Navigare } from "@/components/dashboard/liste/navigare";
@@ -143,9 +144,14 @@ export function ListaRetururi({ filtre, telefon, cereri, totalFiltru, numarari, 
     });
   }, [aplicaPeLoc, startScriere, router]);
 
+  /*
+   * Cine doar VEDE retururile (agentul de vanzari) primeste lista si detaliile, fara „Aprobă”, „Respinge”,
+   * „Am rambursat” si fara meniul cererii: piesele citesc `poate` si nu-si mai deseneaza butoanele (etapa E8).
+   */
+  const poate = useAreVoie("retururi.gestioneaza");
   const actiuni = useMemo<ActiuniRetur>(
-    () => ({ schimbaStarea, comutaCitit, sterge: setDeSters, ocupat }),
-    [schimbaStarea, comutaCitit, ocupat],
+    () => ({ schimbaStarea, comutaCitit, sterge: setDeSters, ocupat, poate }),
+    [schimbaStarea, comutaCitit, ocupat, poate],
   );
 
   /* La orice schimbare de fila, de filtru sau de pagina, cererea deschisa e a altei liste: se inchide. */

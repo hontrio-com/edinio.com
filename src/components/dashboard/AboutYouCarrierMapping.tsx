@@ -8,6 +8,7 @@ import {
 } from "@/lib/actions/aboutyou.actions";
 import { CURIERI_ABOUTYOU } from "@/lib/aboutyou/curieri";
 import type { AboutYouCarrier } from "@/lib/aboutyou/types";
+import { DoarCitireFara } from "@/components/dashboard/CalitateaMea";
 
 /*
  * Lista vine din `lib/aboutyou/curieri`, aceeasi pe care o citeste `shipOrderNow`.
@@ -20,7 +21,7 @@ import type { AboutYouCarrier } from "@/lib/aboutyou/types";
  */
 const COURIERS = CURIERI_ABOUTYOU.map((c) => ({ code: c.cod, label: c.eticheta }));
 
-export function AboutYouCarrierMapping({
+function AboutYouCarrierMappingIntreg({
   businessId, carrierMap, returBidirectional,
 }: {
   businessId: string;
@@ -168,5 +169,18 @@ export function AboutYouCarrierMapping({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * `AboutYouCarrierMapping`, asa cum il deseneaza paginile. Tot ce face el tine de administrarea integrarii (conectarea, cheile, setarile):
+ * cine doar VEDE integrarile (managerul) il primeste intreg, dar intr-o zona pe care nu se poate apasa (etapa E8 din
+ * docs/magazine-si-roluri/PLAN.md, 6.3). Proprietarul si administratorul il primesc neatins.
+ */
+export function AboutYouCarrierMapping(props: Parameters<typeof AboutYouCarrierMappingIntreg>[0]) {
+  return (
+    <DoarCitireFara cerinta="integrari.administreaza" nota={null}>
+      <AboutYouCarrierMappingIntreg {...props} />
+    </DoarCitireFara>
   );
 }

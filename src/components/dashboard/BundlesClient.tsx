@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Package, Plus, Pencil, Trash2, Layers, Sparkles, Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { formatPrice } from "@/lib/utils/format";
 import { deleteProduct } from "@/lib/actions/product.actions";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 
 export interface BundleListItem {
   id: string;
@@ -27,6 +28,9 @@ const PER_PAGE = 12;
 export function BundlesClient({ businessId, bundles, initialPage = 1 }: { businessId: string; bundles: BundleListItem[]; initialPage?: number }) {
   const router = useRouter();
   const [deleting, startDelete] = useTransition();
+  /* Un pachet il face cine poate edita produse si il sterge cine le poate sterge; ceilalti il pot doar deschide. */
+  const poateEdita = useAreVoie("produse.editeaza");
+  const poateSterge = useAreVoie("produse.sterge");
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
@@ -90,10 +94,12 @@ export function BundlesClient({ businessId, bundles, initialPage = 1 }: { busine
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Layers className="h-6 w-6" /> Pachete</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Vinde produse grupate la un preț avantajos și crește valoarea coșului.</p>
         </div>
-        <Link href="/dashboard/products/bundles/new"
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-primary rounded-lg transition-all hover:opacity-90 shrink-0">
-          <Plus className="h-4 w-4" /> Pachet nou
-        </Link>
+        {poateEdita && (
+          <Link href="/dashboard/products/bundles/new"
+            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-primary rounded-lg transition-all hover:opacity-90 shrink-0">
+            <Plus className="h-4 w-4" /> Pachet nou
+          </Link>
+        )}
       </div>
 
       {bundles.length === 0 ? (
@@ -105,10 +111,12 @@ export function BundlesClient({ businessId, bundles, initialPage = 1 }: { busine
           <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-5">
             Grupează produse existente (ex: Șampon + Balsam + Mască) la un preț special. Pachetul apare ca un produs în magazin.
           </p>
-          <Link href="/dashboard/products/bundles/new"
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-primary rounded-lg hover:opacity-90 transition-all">
-            <Plus className="h-4 w-4" /> Creează primul pachet
-          </Link>
+          {poateEdita && (
+            <Link href="/dashboard/products/bundles/new"
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-primary rounded-lg hover:opacity-90 transition-all">
+              <Plus className="h-4 w-4" /> Creează primul pachet
+            </Link>
+          )}
         </div>
       ) : (
         <>
@@ -174,7 +182,7 @@ export function BundlesClient({ businessId, bundles, initialPage = 1 }: { busine
                         className="w-9 h-9 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
                         <Pencil className="h-3.5 w-3.5" />
                       </Link>
-                      {confirmId === b.id ? (
+                      {!poateSterge ? null : confirmId === b.id ? (
                         <button onClick={() => remove(b.id)} disabled={deleting}
                           className="px-2.5 h-9 rounded-lg bg-destructive text-white text-xs font-semibold hover:opacity-90 disabled:opacity-60">
                           Confirmă

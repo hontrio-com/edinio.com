@@ -98,6 +98,17 @@ function noteazaFapta(calitate: Calitate, magazinId: string, contId: string, cer
 
 const PROPRIETAR: Calitate = { fel: "proprietar" };
 
+/** Cum e chemata poarta. */
+export interface OptiuniPoarta {
+  /**
+   * E DESCHIDEREA unei pagini, nu o fapta: omul a ajuns pe un ecran, n-a schimbat nimic. Trecerea nu se scrie in
+   * jurnal, chiar daca pagina cere o permisiune de fapta (editorul se deschide cu `pagini.editeaza`, „Produs nou” cu
+   * `produse.editeaza`). Fara ea, jurnalul scria „a editat pagini” la simpla deschidere a editorului, si chiar la
+   * preincarcarea paginii de catre o legatura din meniu. Poarta verifica la fel; doar urma lipseste.
+   */
+  deschidere?: boolean;
+}
+
 // ───────────────────────────── calitatea unui om intr-un magazin ─────────────────────────────
 
 interface RandMembru {
@@ -153,6 +164,7 @@ async function drumulMembrului<C extends string>(
   magazinId: string,
   cerinta: Cerinta,
   coloane: C,
+  optiuni?: OptiuniPoarta,
 ): Promise<{ magazin: PostgrestSingleResponse<RandMagazin<C>> | null; calitate: CalitateAflata }> {
   const [membru, magazin] = await Promise.all([
     calitateaDeMembru(db, contId, magazinId),
@@ -161,7 +173,7 @@ async function drumulMembrului<C extends string>(
   if (membru.fel === "eroare") return { magazin: null, calitate: "eroare" };
   if (membru.fel !== "membru") return { magazin: null, calitate: null };
   if (!trece(membru, cerinta) || magazin.error || !magazin.data) return { magazin: null, calitate: membru };
-  noteazaFapta(membru, magazinId, contId, cerinta);
+  if (!optiuni?.deschidere) noteazaFapta(membru, magazinId, contId, cerinta);
   return { magazin: magazin as unknown as PostgrestSingleResponse<RandMagazin<C>>, calitate: membru };
 }
 
@@ -177,16 +189,17 @@ export async function magazinulMeu<const C extends string = "id">(
   magazinId: string,
   cerinta: Cerinta,
   coloane?: C,
+  optiuni?: OptiuniPoarta,
 ): Promise<PostgrestSingleResponse<RandMagazin<C>>> {
   const cerute = (coloane ?? "id") as C;
   const alLui = await db.from("businesses").select(cerute).eq("id", magazinId).eq("user_id", contId).single();
   if (alLui.data) {
-    noteazaFapta(PROPRIETAR, magazinId, contId, cerinta);
+    if (!optiuni?.deschidere) noteazaFapta(PROPRIETAR, magazinId, contId, cerinta);
     return alLui;
   }
   /* O eroare adevarata a bazei, ori o cerinta pe care o are doar proprietarul: raspunsul e acesta. */
   if (!eZeroRanduri(alLui.error) || cerinta === DOAR_PROPRIETARUL) return alLui;
-  return (await drumulMembrului(db, contId, magazinId, cerinta, cerute)).magazin ?? alLui;
+  return (await drumulMembrului(db, contId, magazinId, cerinta, cerute, optiuni)).magazin ?? alLui;
 }
 
 /**
@@ -202,16 +215,17 @@ export async function magazinulCuCalitate<const C extends string = "id">(
   magazinId: string,
   cerinta: Cerinta,
   coloane?: C,
+  optiuni?: OptiuniPoarta,
 ): Promise<{ raspuns: PostgrestMaybeSingleResponse<RandMagazin<C>>; calitate: CalitateAflata }> {
   const cerute = (coloane ?? "id") as C;
   const alLui = await db.from("businesses").select(cerute).eq("id", magazinId).eq("user_id", contId).maybeSingle();
   if (alLui.data) {
-    noteazaFapta(PROPRIETAR, magazinId, contId, cerinta);
+    if (!optiuni?.deschidere) noteazaFapta(PROPRIETAR, magazinId, contId, cerinta);
     return { raspuns: alLui, calitate: PROPRIETAR };
   }
   if (alLui.error) return { raspuns: alLui, calitate: "eroare" };
   if (cerinta === DOAR_PROPRIETARUL) return { raspuns: alLui, calitate: null };
-  const membru = await drumulMembrului(db, contId, magazinId, cerinta, cerute);
+  const membru = await drumulMembrului(db, contId, magazinId, cerinta, cerute, optiuni);
   return { raspuns: membru.magazin ?? alLui, calitate: membru.calitate };
 }
 
@@ -222,8 +236,9 @@ export async function magazinulMeuSauNimic<const C extends string = "id">(
   magazinId: string,
   cerinta: Cerinta,
   coloane?: C,
+  optiuni?: OptiuniPoarta,
 ): Promise<PostgrestMaybeSingleResponse<RandMagazin<C>>> {
-  return (await magazinulCuCalitate(db, contId, magazinId, cerinta, coloane)).raspuns;
+  return (await magazinulCuCalitate(db, contId, magazinId, cerinta, coloane, optiuni)).raspuns;
 }
 
 /** Raspunsul la „pentru ce magazin e cererea asta?” (vezi `magazinulNumit`). */

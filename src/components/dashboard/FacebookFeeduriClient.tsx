@@ -9,6 +9,8 @@ import { Sectiune } from "@/components/dashboard/integrare/PaginaIntegrare";
 import { salveazaFeeduriFacebook, numaraProduseFeed } from "@/lib/actions/facebook-feeds.actions";
 import type { RegulaFeed } from "@/lib/facebook/feeduri";
 import { SelectorProduseFeed } from "@/components/dashboard/SelectorProduseFeed";
+import { DoarCitireFara } from "@/components/dashboard/CalitateaMea";
+import { NOTA_ADMINISTRARE_INTEGRARE } from "@/lib/integrari/nota-administrare";
 
 export interface CategorieAleasa {
   id: string;
@@ -28,7 +30,7 @@ export interface CategorieAleasa {
  * Un feed separat e pentru cataloage cu adevarat separate. Daca n-am scrie asta
  * aici, am impinge comerciantul catre munca in plus si catre cataloage duplicate.
  */
-export function FacebookFeeduriClient({
+function FacebookFeeduriClientIntreg({
   businessId,
   bazaFeed,
   feeduriInitiale,
@@ -290,5 +292,18 @@ export function FacebookFeeduriClient({
         fiecare feed, fie feeduri care nu se suprapun.
       </Callout>
     </Sectiune>
+  );
+}
+
+/**
+ * `FacebookFeeduriClient`, asa cum il deseneaza paginile. Tot ce face el tine de administrarea integrarii (conectarea, cheile, setarile):
+ * cine doar VEDE integrarile (managerul) il primeste intreg, dar intr-o zona pe care nu se poate apasa (etapa E8 din
+ * docs/magazine-si-roluri/PLAN.md, 6.3). Proprietarul si administratorul il primesc neatins.
+ */
+export function FacebookFeeduriClient(props: Parameters<typeof FacebookFeeduriClientIntreg>[0]) {
+  return (
+    <DoarCitireFara cerinta="integrari.administreaza" nota={NOTA_ADMINISTRARE_INTEGRARE}>
+      <FacebookFeeduriClientIntreg {...props} />
+    </DoarCitireFara>
   );
 }

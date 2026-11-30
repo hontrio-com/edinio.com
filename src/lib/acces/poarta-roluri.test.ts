@@ -13,6 +13,7 @@ import {
   permisiuneaFolosita, permisiunileCerintei, trece, type Calitate, type Cerinta,
 } from "./cerinte";
 import { PERMISIUNI, ROLURI_DE_SISTEM, type Permisiune } from "./permisiuni";
+import { magazinulCurentCu } from "./magazin-curent";
 
 /*
  * POARTA CU ROLURI (etapa E7 din docs/magazine-si-roluri/PLAN.md).
@@ -327,6 +328,29 @@ test("⚠ in jurnal ajung FAPTELE trecute de poarta, cu omul, magazinul, permisi
     /* Fapta proprietarului ajunge si ea la scriitor (rol `null`); el hotaraste daca o scrie (magazin cu echipa, suport). */
     [PROPRIETAR, true, "produse.sterge", null],
   ]);
+});
+
+test("⚠ DESCHIDEREA unei pagini nu e o fapta: „magazinul curent” nu scrie in jurnal, nici cu o cerinta de fapta", async () => {
+  const s = await scena();
+  const db = client(s.b);
+  fapte.length = 0;
+
+  /* Editorul se deschide cu `EDITEAZA_VITRINA` (design SAU pagini): managerul are paginile si trece. */
+  const editor = await magazinulCurentCu(db, membrul("manager"), s.magazin, EDITEAZA_VITRINA, "id");
+  assert.equal(editor.data?.id, s.magazin, "poarta verifica la fel: managerul intra");
+  /* „Produs nou” se deschide cu `produse.editeaza`; proprietarul trece si el fara urma. */
+  assert.equal((await magazinulCurentCu(db, membrul("responsabil-produse"), s.magazin, "produse.editeaza", "id")).data?.id, s.magazin);
+  assert.equal((await magazinulCurentCu(db, PROPRIETAR, s.magazin, "produse.editeaza", "id")).data?.id, s.magazin);
+  /* Si refuzul ramane refuz: operatorul nu deschide editorul. */
+  assert.equal((await magazinulCurentCu(db, membrul("operator-comenzi"), s.magazin, EDITEAZA_VITRINA, "id")).data, null);
+  assert.equal(fapte.length, 0, "nimic in jurnal: prins in browser, deschiderea editorului scria „pagini.editeaza”");
+
+  /* Aceeasi cerinta, pe drumul unei FAPTE (`magazinulMeu`), se scrie; cu `deschidere`, nu. */
+  await magazinulMeu(db, membrul("manager"), s.magazin, EDITEAZA_VITRINA);
+  await magazinulMeu(db, membrul("manager"), s.magazin, EDITEAZA_VITRINA, "id", { deschidere: true });
+  await magazinulMeuSauNimic(db, PROPRIETAR, s.magazin, "produse.editeaza", "id", { deschidere: true });
+  await magazinulCuCalitate(db, membrul("manager"), s.magazin, "pagini.editeaza", "id", { deschidere: true });
+  assert.deepEqual(fapte.map((f) => [f.contId, f.permisiune]), [[membrul("manager"), "pagini.editeaza"]]);
 });
 
 test("un scriitor de jurnal care arunca nu opreste poarta; fara scriitor nu se scrie nimic", async () => {

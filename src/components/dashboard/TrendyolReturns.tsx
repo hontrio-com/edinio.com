@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { Loader2, PackageCheck, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 import { dovadaCeruta, MOTIV_BLOCAT_24H } from "@/lib/trendyol/retur-forma";
 import {
   hotarasteReturTrendyol, motiveRespingereTrendyol, repuneInStocTrendyol, retururiTrendyol,
@@ -97,6 +98,8 @@ export function TrendyolReturns({ businessId }: { businessId: string }) {
       : "Bifează întâi liniile din acest retur.";
   }
   const [seIncarca, incepe] = useTransition();
+  /* Returul il hotaraste si marfa o pune inapoi cine gestioneaza retururile; ceilalti vad lista. */
+  const poate = useAreVoie("retururi.gestioneaza");
 
   /* ⚠ Pagina pleaca la server, nu se taie in browser: altfel ar veni toate cererile prin retea
      ca sa se arate douazeci si cinci. Dupa o hotarare se reincarca CHIAR pagina de pe ecran,
@@ -400,7 +403,7 @@ export function TrendyolReturns({ businessId }: { businessId: string }) {
                               ? "returul nu e încă hotărât; poți pune marfa înapoi după ce îl accepți"
                               : "returul nu s-a acceptat, deci nu punem marfa înapoi automat. Dacă totuși o păstrezi, corectează stocul din fișa produsului"}
                     </span>
-                  ) : (
+                  ) : !poate ? null : (
                     <button
                       type="button"
                       onClick={() => pune(l.claimItemId)}
@@ -414,7 +417,7 @@ export function TrendyolReturns({ businessId }: { businessId: string }) {
               ))}
             </ul>
 
-            <div className="mt-2 flex flex-wrap items-center gap-2">
+            {poate && <div className="mt-2 flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => hotaraste(r.claimId, true)}
@@ -492,7 +495,7 @@ export function TrendyolReturns({ businessId }: { businessId: string }) {
                   </button>
                 </>
               )}
-            </div>
+            </div>}
           </div>
         ))}
       </div>

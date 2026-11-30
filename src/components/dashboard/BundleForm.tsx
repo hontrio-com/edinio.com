@@ -10,6 +10,9 @@ import {
 import { formatPrice } from "@/lib/utils/format";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import { createBundle, updateBundle, type BundleFormData } from "@/lib/actions/bundle.actions";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
+import { ZonaBlocata } from "@/components/ui/zona-blocata";
+import { Callout } from "@/components/ui/callout";
 import { computeBundlePricing, disponibilitatePachet, type BundlePricingMode } from "@/lib/bundles";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -57,6 +60,8 @@ export function BundleForm({ businessId, eligibleProducts, categories, bundle, b
 }) {
   const router = useRouter();
   const [saving, startSave] = useTransition();
+  /* Cine doar vede produsele primeste pachetul intr-o zona blocata, fara butonul de salvare (etapa E8). */
+  const poateEdita = useAreVoie("produse.editeaza");
 
   const [name, setName] = useState(bundle?.name ?? "");
   const [description, setDescription] = useState(bundle?.description ?? "");
@@ -214,6 +219,12 @@ export function BundleForm({ businessId, eligibleProducts, categories, bundle, b
         </button>
         <h1 className="text-xl font-bold text-foreground">{bundle ? "Editează pachetul" : "Pachet nou"}</h1>
       </div>
+      {!poateEdita && (
+        <Callout variant="info" title="Poți doar să vezi pachetul">
+          Rolul tău în echipă nu îți dă voie să schimbi produsele. Vorbește cu proprietarul magazinului sau cu un administrator.
+        </Callout>
+      )}
+      <ZonaBlocata blocata={!poateEdita} className="space-y-6">
 
       {/* Basic info */}
       <div className="rounded-2xl ring-1 ring-foreground/10 bg-card p-5 space-y-4">
@@ -396,12 +407,16 @@ export function BundleForm({ businessId, eligibleProducts, categories, bundle, b
         </div>
       </div>
 
-      <div className="flex justify-end gap-2">
-        <Button variant="outline" size="lg" onClick={() => router.push(backHref)}>Anulează</Button>
-        <Button onClick={save} disabled={saving} size="lg">
-          {saving ? <><Loader2 className="animate-spin" /> Se salvează...</> : <><Save /> {bundle ? "Salvează" : "Creează pachetul"}</>}
-        </Button>
-      </div>
+      </ZonaBlocata>
+
+      {poateEdita && (
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" size="lg" onClick={() => router.push(backHref)}>Anulează</Button>
+          <Button onClick={save} disabled={saving} size="lg">
+            {saving ? <><Loader2 className="animate-spin" /> Se salvează...</> : <><Save /> {bundle ? "Salvează" : "Creează pachetul"}</>}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

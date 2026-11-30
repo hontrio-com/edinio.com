@@ -140,11 +140,11 @@ export function BaraEditor({
           <Redo2 className="h-4 w-4" />
         </button>
         {/* Langa Anuleaza: tot un drum inapoi, dar peste publicari, nu peste pasii de acum (etapa 7). */}
-        <button type="button" onClick={onIstoric} title="Istoricul publicărilor: readu o versiune de dinainte" aria-label="Istoricul publicărilor"
+        {!ciorna.doarCitire && <button type="button" onClick={onIstoric} title="Istoricul publicărilor: readu o versiune de dinainte" aria-label="Istoricul publicărilor"
           className="hidden lg:inline-flex h-9 px-2.5 rounded-lg items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
           <History className="h-4 w-4" />
           <span className="hidden xl:inline">Istoric</span>
-        </button>
+        </button>}
       </div>
 
       <div className="hidden md:flex bg-muted rounded-lg p-0.5 gap-0.5">
@@ -200,14 +200,14 @@ export function BaraEditor({
           </button>
         )}
 
-        <button type="button" onClick={() => setConfirma(true)} disabled={publicareInCurs}
+        {!ciorna.doarCitire && <button type="button" onClick={() => setConfirma(true)} disabled={publicareInCurs}
           title={publicat ? "Magazinul e vizibil pentru clienți" : "Magazinul e ascuns pentru clienți"}
           className="hidden lg:inline-flex h-9 px-3 rounded-lg border border-border text-xs font-medium items-center gap-1.5 hover:bg-muted transition-colors">
           <span className={cn("w-2 h-2 rounded-full", publicat ? "bg-primary" : "bg-muted-foreground/50")} />
           {publicat ? "Vizibil" : "Ascuns"}
-        </button>
+        </button>}
 
-        {ciorna.areModificari && (
+        {ciorna.areModificari && !ciorna.doarCitire && (
           <button type="button" onClick={() => setConfirmaRenuntarea(true)} disabled={ciorna.blocata}
             className="hidden lg:inline-flex h-9 px-3 rounded-lg border border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-40 disabled:pointer-events-none transition-colors items-center">
             Renunță
@@ -231,6 +231,7 @@ export function BaraEditor({
             <DropdownMenuItem className="rounded-lg p-2.5" disabled={!ist.poateReface} onClick={ist.reface}>
               <Redo2 className="h-4 w-4" /> Refă
             </DropdownMenuItem>
+            {!ciorna.doarCitire && (<>
             <DropdownMenuItem className="rounded-lg p-2.5" onClick={onIstoric}>
               <History className="h-4 w-4" /> Istoricul publicărilor
             </DropdownMenuItem>
@@ -238,7 +239,8 @@ export function BaraEditor({
               <span className={cn("w-2 h-2 rounded-full", publicat ? "bg-primary" : "bg-muted-foreground/50")} />
               {publicat ? "Magazin vizibil: ascunde-l" : "Magazin ascuns: fă-l vizibil"}
             </DropdownMenuItem>
-            {ciorna.areModificari && (
+            </>)}
+            {ciorna.areModificari && !ciorna.doarCitire && (
               <DropdownMenuItem className="rounded-lg p-2.5" disabled={ciorna.blocata} onClick={() => setConfirmaRenuntarea(true)}>Renunță la modificările nepublicate</DropdownMenuItem>
             )}
             <DropdownMenuItem className="rounded-lg p-2.5" onClick={onReincarca}><RotateCw className="h-4 w-4" /> Reîncarcă previzualizarea</DropdownMenuItem>
@@ -248,11 +250,11 @@ export function BaraEditor({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <button type="button" onClick={() => void ciorna.publica()} disabled={!ciorna.areModificari || ciorna.blocata || seIncarca}
+        {!ciorna.doarCitire && <button type="button" onClick={() => void ciorna.publica()} disabled={!ciorna.areModificari || ciorna.blocata || seIncarca}
           className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-40 disabled:pointer-events-none inline-flex items-center gap-1.5">
           {ciorna.publicaInCurs ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
           Publică
-        </button>
+        </button>}
       </div>
 
       <Dialog open={confirma} onOpenChange={setConfirma}>

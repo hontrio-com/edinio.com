@@ -40,6 +40,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils/cn";
 import { Switch } from "@/components/ui/switch";
 import { Callout } from "@/components/ui/callout";
+import { ZonaBlocata } from "@/components/ui/zona-blocata";
 import { SeoImageField } from "@/components/dashboard/SeoImageField";
 import { type StoreSeo, SEO_TITLE_MAX, SEO_DESCRIPTION_MAX, SEO_TITLE_IDEAL_MIN, SEO_DESCRIPTION_IDEAL_MIN } from "@/lib/seo";
 import { TIPURI_POLITICI } from "@/lib/storefront/policy-index";
@@ -49,7 +50,7 @@ import { usePlataAbonament } from "@/components/dashboard/PlataAbonament";
 import { CadruSetari } from "@/components/dashboard/setari/CadruSetari";
 import { SECTIUNE, esteSectiune, poateEditaSectiunea, sectiunilePentru, type IdSectiuneSetari } from "@/lib/dashboard/setari-sectiuni";
 import { useCalitate } from "@/components/dashboard/CalitateaMea";
-import { EDITEAZA_VITRINA, areVoie } from "@/lib/acces/cerinte";
+import { areVoie } from "@/lib/acces/cerinte";
 import { EchipaSetari } from "@/components/dashboard/setari/EchipaSetari";
 import { RoluriSetari } from "@/components/dashboard/setari/RoluriSetari";
 import { JurnalSetari } from "@/components/dashboard/setari/JurnalSetari";
@@ -1150,7 +1151,8 @@ export function SettingsClient({ profile, email, businessId, businessData, store
                 in fila „Setări” a editorului (etapa 8, la cererea lui). Aici ramane drumul pana acolo.
               */}
               {/* Drumul duce in editorul magazinului: se arata doar celui care il poate deschide (aceeasi cerinta ca pagina lui). */}
-              {areVoie(calitate, EDITEAZA_VITRINA) && (
+              {/* Fila „Setări” a editorului scrie date ale magazinului, ale vanzarii si de design: cardul e al celui care le are pe toate (vezi `poateFilaSetari` in `EditorMagazin`). */}
+              {areVoie(calitate, "design.editeaza") && areVoie(calitate, "setari.magazin.editeaza") && areVoie(calitate, "setari.vanzare.editeaza") && (
               <div className="bg-card ring-1 ring-foreground/10 rounded-xl overflow-hidden">
                 <div className="px-5 py-4 border-b border-border">
                   <p className="text-sm font-semibold text-foreground">Datele magazinului</p>
@@ -2968,9 +2970,7 @@ export function SettingsClient({ profile, email, businessId, businessData, store
             Rolul tău în echipă nu îți dă voie să le schimbi. Vorbește cu proprietarul magazinului sau cu un administrator.
           </Callout>
         )}
-        <fieldset disabled={!poate} className="m-0 min-w-0 border-0 p-0">
-          {corpulSectiunii(sectiune)}
-        </fieldset>
+        <ZonaBlocata blocata={!poate}>{corpulSectiunii(sectiune)}</ZonaBlocata>
       </>
     );
   };

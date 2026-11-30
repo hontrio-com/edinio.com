@@ -3,12 +3,16 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowLeft, ArrowUpRight, Check, Loader2, type LucideIcon } from "lucide-react";
 import { LegaturaDePanou } from "@/components/dashboard/LegaturaDePanou";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 import { logoIntegrare } from "@/components/dashboard/IntegrationHeader";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Panel } from "@/components/ui/panel";
+import { ZonaBlocata } from "@/components/ui/zona-blocata";
 import { Switch } from "@/components/ui/switch";
 import { EtichetaStare, type TonEticheta } from "@/components/ui/eticheta-stare";
 import { ghidulIntegrarii } from "@/lib/dashboard/ghiduri-integrari";
+import { NOTA_ADMINISTRARE_INTEGRARE } from "@/lib/integrari/nota-administrare";
 import { cn } from "@/lib/utils";
 
 /**
@@ -21,6 +25,14 @@ import { cn } from "@/lib/utils";
  * Explicatiile lungi stau in semne de intrebare (`ExplicatieCard`), nu in paragrafe.
  *
  * Textele sunt pentru COMERCIANT: cu diacritice.
+ *
+ * ⚠ CINE DOAR VEDE INTEGRARILE (managerul, etapa E8 din docs/magazine-si-roluri/PLAN.md) primeste pagina BLOCATA:
+ * comutatorul din antet si tot corpul stau intr-o zona pe care nu se poate apasa (`ui/zona-blocata`), sub o nota.
+ * Asa, un ecran de integrare nou e blocat fiindca foloseste scheletul, nu fiindca si-a adus aminte cineva.
+ * Antetul si legatura de intoarcere raman vii.
+ * ⚠ Se blocheaza TOT corpul, si la paginile care au cate o fapta ce nu tine doar de administrare (retrimiterea unui
+ * articol la easySales, „sincronizeaza acum” la Google Merchant, pe care serverul le-ar ingadui si celui care
+ * editeaza produse): sunt ecrane de configurare, iar o zona blocata pe jumatate ar fi fost mai greu de inteles.
  */
 
 export type StareAntet = { ton: TonEticheta; text: string };
@@ -46,6 +58,7 @@ export function PaginaIntegrare({
   children: ReactNode;
 }) {
   const logo = logoIntegrare(id);
+  const administreaza = useAreVoie("integrari.administreaza");
   return (
     <div className="mx-auto max-w-6xl p-4 pb-16 sm:p-6 sm:pb-16">
       <LegaturaDePanou
@@ -78,17 +91,25 @@ export function PaginaIntegrare({
             )}
           </div>
         </div>
-        {actiune}
+        {actiune && <ZonaBlocata blocata={!administreaza} className="shrink-0">{actiune}</ZonaBlocata>}
       </header>
 
-      {aside ? (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-          <div className="min-w-0 space-y-5">{children}</div>
-          <aside className="space-y-4 lg:sticky lg:top-20">{aside}</aside>
-        </div>
-      ) : (
-        <div className="space-y-5">{children}</div>
+      {!administreaza && (
+        <Callout variant="info" title="Poți doar să vezi integrarea" className="mb-6">
+          {NOTA_ADMINISTRARE_INTEGRARE}
+        </Callout>
       )}
+
+      <ZonaBlocata blocata={!administreaza}>
+        {aside ? (
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+            <div className="min-w-0 space-y-5">{children}</div>
+            <aside className="space-y-4 lg:sticky lg:top-20">{aside}</aside>
+          </div>
+        ) : (
+          <div className="space-y-5">{children}</div>
+        )}
+      </ZonaBlocata>
     </div>
   );
 }

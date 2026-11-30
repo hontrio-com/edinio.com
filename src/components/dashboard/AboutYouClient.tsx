@@ -26,6 +26,8 @@ import {
 } from "@/lib/actions/aboutyou.actions";
 import type { AboutYouBrand, AboutYouCountry } from "@/lib/aboutyou/types";
 import type { PublicTinta } from "@/lib/aboutyou/ro-taxonomy";
+import { DoarCitireFara } from "@/components/dashboard/CalitateaMea";
+import { NOTA_ADMINISTRARE_INTEGRARE } from "@/lib/integrari/nota-administrare";
 
 const PUBLICURI: { valoare: PublicTinta; eticheta: string }[] = [
   { valoare: "women", eticheta: "Femei" },
@@ -67,7 +69,7 @@ type Actiune = null | "conectare" | "deconectare" | "setari" | "notificari" | "v
  * (cheia, vanzatorul, mediul) a urcat in antetul paginii. Neconectat, nu exista file: ecranul arata cerintele
  * si formularul, oricare ar fi `parte`.
  */
-export function AboutYouClient({ businessId, status, parte, dupaSetari }: {
+function AboutYouClientIntreg({ businessId, status, parte, dupaSetari }: {
   businessId: string;
   status: AboutYouStatus | null;
   parte: "prezentare" | "setari";
@@ -726,5 +728,18 @@ export function AboutYouClient({ businessId, status, parte, dupaSetari }: {
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * `AboutYouClient`, asa cum il deseneaza paginile. Tot ce face el tine de administrarea integrarii (conectarea, cheile, setarile):
+ * cine doar VEDE integrarile (managerul) il primeste intreg, dar intr-o zona pe care nu se poate apasa (etapa E8 din
+ * docs/magazine-si-roluri/PLAN.md, 6.3). Proprietarul si administratorul il primesc neatins.
+ */
+export function AboutYouClient(props: Parameters<typeof AboutYouClientIntreg>[0]) {
+  return (
+    <DoarCitireFara cerinta="integrari.administreaza" nota={NOTA_ADMINISTRARE_INTEGRARE}>
+      <AboutYouClientIntreg {...props} />
+    </DoarCitireFara>
   );
 }

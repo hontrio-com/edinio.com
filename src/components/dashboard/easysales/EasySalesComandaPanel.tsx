@@ -9,6 +9,7 @@ import {
 } from "@/lib/actions/easysales.actions";
 import type { StareComandaEasySales } from "@/lib/easysales/panou";
 import { Button } from "@/components/ui/button";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 import { Callout } from "@/components/ui/callout";
 import { Panel } from "@/components/ui/panel";
 import {
@@ -66,6 +67,9 @@ export function EasySalesComandaPanel({ businessId, orderId }: { businessId: str
   const [lucru, setLucru] = useState<string | null>(null);
   const [confirmPreia, setConfirmPreia] = useState(false);
   const [confirmAnuleaza, setConfirmAnuleaza] = useState(false);
+  /* Anularea cere `comenzi.anuleaza`; preluarea si reluarea, `comenzi.editeaza` (ca pe server). */
+  const poateAnula = useAreVoie("comenzi.anuleaza");
+  const poateEdita = useAreVoie("comenzi.editeaza");
 
   useEffect(() => {
     let viu = true;
@@ -104,18 +108,18 @@ export function EasySalesComandaPanel({ businessId, orderId }: { businessId: str
       {s.erori.length > 0 && <Callout variant="danger" icon={AlertTriangle} title="Eroare în easySales">{s.erori.join("; ")}</Callout>}
       {s.stapan === "easysales" && (
         <div className="flex flex-wrap gap-2">
-          {s.poate.anuleaza && (
+          {s.poate.anuleaza && poateAnula && (
             <Button variant="outline" size="sm" disabled={lucru !== null} onClick={() => setConfirmAnuleaza(true)}>
               {lucru === "anuleaza" ? <Loader2 className="animate-spin" /> : <XCircle />} Anulează în easySales
             </Button>
           )}
-          {s.poate.preia && (
+          {s.poate.preia && poateEdita && (
             <Button variant="outline" size="sm" disabled={lucru !== null}
               onClick={() => (trimisa ? setConfirmPreia(true) : faCu("preia", () => preiaInEdinioEasySales(businessId, orderId, false), "Comanda se procesează acum din Edinio."))}>
               {lucru === "preia" ? <Loader2 className="animate-spin" /> : <Undo2 />} Preia în Edinio
             </Button>
           )}
-          {s.poate.reia && (
+          {s.poate.reia && poateEdita && (
             <Button variant="outline" size="sm" disabled={lucru !== null} onClick={() => faCu("reia", () => reiaTrimitereaEasySales(businessId, orderId), "Comanda pleacă din nou în easySales.")}>
               {lucru === "reia" ? <Loader2 className="animate-spin" /> : <RotateCcw />} Reia trimiterea
             </Button>

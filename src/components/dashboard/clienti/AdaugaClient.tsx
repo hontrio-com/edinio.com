@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { useDialogAccesibil } from "../useDialogAccesibil";
 import { CLIENT_GOL, MESAJUL_ADAUGARII, aIntrat, sePoateTrimite, type ClientNou } from "@/lib/customers/gestionare";
 import { adaugaClient } from "@/lib/actions/customer-manage.actions";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -27,6 +28,9 @@ import { adaugaClient } from "@/lib/actions/customer-manage.actions";
 
 export function AdaugaClient({ businessId }: { businessId: string }) {
   const [deschis, setDeschis] = useState(false);
+  /* Butonul e al celui care poate edita clienti (etapa E8, `CalitateaMea`): ceilalti nu-l primesc. */
+  const poate = useAreVoie("clienti.editeaza");
+  if (!poate) return null;
 
   return (
     <>

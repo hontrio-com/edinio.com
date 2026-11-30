@@ -86,6 +86,9 @@ import type { Database } from "@/types/database.types";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils/cn";
 import { INLOCUIESTE_BARA_DE_JOS } from "@/lib/navigatie-panou";
+import { useCalitate } from "@/components/dashboard/CalitateaMea";
+import { ZonaBlocata } from "@/components/ui/zona-blocata";
+import { areVoie, cerintaStariiComenzii } from "@/lib/acces/cerinte";
 import {
   ATINGERE, BUTON_CONTUR, BUTON_MIC, BUTON_PERICOL, BUTON_PERICOL_PLIN, BUTON_PLIN, ButonSigla, ETICHETA, INEL,
   LEGATURA, NOTA, NOTA_PERICOL, PunctStare, SECTIUNE, TITLU,
@@ -613,6 +616,23 @@ export function OrderDetailClient({
 
   const currentStatus = STATUS_OPTIONS.find(s => s.value === status) ?? STATUS_OPTIONS[0];
   const currentPayment = PAYMENT_OPTIONS.find(p => p.value === paymentStatus) ?? PAYMENT_OPTIONS[0];
+  /*
+   * CE POATE FACE OMUL CU COMANDA, dupa rolul lui in echipa (etapa E8 din docs/magazine-si-roluri/PLAN.md, 6.3).
+   * Ce nu poate face nu i se arata: starile de anulare si rambursarea, stergerea, emiterea de facturi si de AWB-uri,
+   * editarea. E doar confort: poarta de pe server refuza fapta oricum. Proprietarul le are pe toate.
+   */
+  const calitate = useCalitate();
+  const poateEdita = areVoie(calitate, "comenzi.editeaza");
+  const poateAnula = areVoie(calitate, "comenzi.anuleaza");
+  const poateAwb = areVoie(calitate, "comenzi.awb");
+  const poateFactura = areVoie(calitate, "comenzi.facturi");
+  /*
+   * Starile in care omul poate trece comanda si plata: aceeasi regula ca pe server (`cerintaStariiComenzii`), unde
+   * anularea si rambursarea cer `comenzi.anuleaza`, iar orice alta schimbare `comenzi.editeaza`. Cea de acum ramane
+   * in lista, ca sa-si arate bifa.
+   */
+  const stariDeAles = STATUS_OPTIONS.filter((o) => o.value === status || areVoie(calitate, cerintaStariiComenzii({ stare: o.value }, { stare: status })));
+  const platiDeAles = PAYMENT_OPTIONS.filter((o) => o.value === paymentStatus || areVoie(calitate, cerintaStariiComenzii({ plata: o.value }, { plata: paymentStatus })));
   const hasChanges = status !== order.status || paymentStatus !== order.payment_status;
 
   // SmartBill state
@@ -1427,7 +1447,7 @@ export function OrderDetailClient({
     ? { label: isPending ? "Se salvează..." : "Salvează modificările", onClick: () => setShowSaveConfirm(true), disabled: isPending }
     /* ⚠ Si bara de jos: era a doua usa catre acelasi buton, si pe telefon e chiar cea
        apasata. Vezi `refuzAwbPropriu`. */
-    : (!isTrendyol && !shippedCourier && !refuzAwbPropriu && primaryCourier)
+    : (poateAwb && !isTrendyol && !shippedCourier && !refuzAwbPropriu && primaryCourier)
       ? { label: `Creează AWB ${primaryCourier.name}`, onClick: primaryCourier.open, disabled: false }
       : null;
 
@@ -1705,21 +1725,21 @@ export function OrderDetailClient({
               */}
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  disabled={tinutaDeEi}
+                  disabled={tinutaDeEi || stariDeAles.length < 2}
                   aria-label={`Starea comenzii: ${currentStatus.label}. Schimbă starea`}
                   className={cn(
                     "inline-flex h-8 items-center gap-2 rounded-lg px-2 text-sm text-foreground transition max-lg:h-10",
-                    tinutaDeEi ? "cursor-default" : "hover:bg-muted",
+                    tinutaDeEi || stariDeAles.length < 2 ? "cursor-default" : "hover:bg-muted",
                     INEL,
                   )}
                 >
                   <PunctStare ton={currentStatus.ton} />
                   {currentStatus.label}
-                  {!tinutaDeEi && <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
+                  {!tinutaDeEi && stariDeAles.length > 1 && <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-52">
                   <p className="px-2 pb-1 pt-1.5 text-xs font-medium text-muted-foreground">Schimbă starea în</p>
-                  {STATUS_OPTIONS.map(opt => (
+                  {stariDeAles.map(opt => (
                     <DropdownMenuItem key={opt.value} onClick={() => alegeStarea(opt.value)}>
                       <PunctStare ton={opt.ton} />
                       <span className="flex-1">{opt.label}</span>
@@ -1736,9 +1756,11 @@ export function OrderDetailClient({
               {origine.device && <><span aria-hidden="true"> · </span>{origine.device}</>}
             </p>
           </div>
-          <button type="button" onClick={() => setEditModalOpen(true)} className={cn(BUTON_CONTUR, "max-sm:w-full")}>
-            <Pencil className="h-3.5 w-3.5" />Editează comanda
-          </button>
+          {poateEdita && (
+            <button type="button" onClick={() => setEditModalOpen(true)} className={cn(BUTON_CONTUR, "max-sm:w-full")}>
+              <Pencil className="h-3.5 w-3.5" />Editează comanda
+            </button>
+          )}
         </div>
 
         <PasiComanda
@@ -2184,8 +2206,8 @@ export function OrderDetailClient({
             </section>
           )}
 
-          {/* ── Mesaj catre client: strans pana e nevoie de el ── */}
-          <section className={SECTIUNE}>
+          {/* ── Mesaj catre client: strans pana e nevoie de el. Il trimite cine poate edita comenzi. ── */}
+          {poateEdita && <section className={SECTIUNE}>
             <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
               <div className="min-w-0">
                 <h2 className={TITLU}>Mesaj către client</h2>
@@ -2287,7 +2309,7 @@ export function OrderDetailClient({
                 )}
               </div>
             )}
-          </section>
+          </section>}
         </div>
 
         {/* DREAPTA: ce se face cu comanda (ramane la vedere cat derulezi, pe ecran lat) */}
@@ -2318,21 +2340,21 @@ export function OrderDetailClient({
               </div>
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  disabled={tinutaDeEi}
+                  disabled={tinutaDeEi || platiDeAles.length < 2}
                   aria-label={`Starea plății: ${currentPayment.label}. Schimbă starea plății`}
                   className={cn(
                     "-mr-2 inline-flex h-8 flex-shrink-0 items-center gap-2 rounded-lg px-2 text-[13px] text-foreground transition max-lg:h-10",
-                    tinutaDeEi ? "cursor-default" : "hover:bg-muted",
+                    tinutaDeEi || platiDeAles.length < 2 ? "cursor-default" : "hover:bg-muted",
                     INEL,
                   )}
                 >
                   <PunctStare ton={currentPayment.ton} />
                   {currentPayment.label}
-                  {!tinutaDeEi && <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
+                  {!tinutaDeEi && platiDeAles.length > 1 && <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
                   <p className="px-2 pb-1 pt-1.5 text-xs font-medium text-muted-foreground">Schimbă plata în</p>
-                  {PAYMENT_OPTIONS.map(opt => (
+                  {platiDeAles.map(opt => (
                     <DropdownMenuItem key={opt.value} onClick={() => alegePlata(opt.value)}>
                       <PunctStare ton={opt.ton} />
                       <span className="flex-1">{opt.label}</span>
@@ -2348,7 +2370,7 @@ export function OrderDetailClient({
               marcata platita, si avem identificatorul lor de tranzactie. Fara oricare dintre
               cele trei, butonul ar fi o promisiune pe care actiunea o refuza oricum.
             */}
-            {order.payment_method === "netopia"
+            {poateAnula && order.payment_method === "netopia"
               && order.payment_status === "paid"
               && Boolean(order.netopia_ntp_id) && (
               <div className="mt-3">
@@ -2363,7 +2385,7 @@ export function OrderDetailClient({
               intrat prin iPay, e marcata platita, si avem identificatorul LOR de tranzactie
               (`refund.do` il cere). Fara oricare dintre cele trei, actiunea refuza oricum.
             */}
-            {order.payment_method === "ipay"
+            {poateAnula && order.payment_method === "ipay"
               && order.payment_status === "paid"
               && Boolean(order.ipay_order_id) && (
               <div className="mt-3">
@@ -2373,7 +2395,7 @@ export function OrderDetailClient({
                 })}
               </div>
             )}
-            {order.payment_method === "klarna"
+            {poateAnula && order.payment_method === "klarna"
               && order.payment_status === "paid"
               && Boolean(order.klarna_order_id) && (
               <div className="mt-3">
@@ -2383,7 +2405,7 @@ export function OrderDetailClient({
                 })}
               </div>
             )}
-            {order.payment_method === "revolut"
+            {poateAnula && order.payment_method === "revolut"
               && order.payment_status === "paid"
               && Boolean(order.revolut_order_id) && (
               <div className="mt-3">
@@ -2430,6 +2452,8 @@ export function OrderDetailClient({
                 </div>
               </div>
               <div className="p-5 pt-4">
+                {!poateFactura && <p className="mb-3 text-xs text-muted-foreground">Vezi documentele comenzii. Rolul tău nu îți dă voie să emiți sau să anulezi facturi.</p>}
+                <ZonaBlocata blocata={!poateFactura}>
                 {activeProvider === "smartbill" && renderSmartbill()}
                 {activeProvider === "oblio" && renderOblio()}
                 {activeProvider === "fgo" && renderFgo()}
@@ -2483,12 +2507,13 @@ export function OrderDetailClient({
                   />
                   </div>
                 )}
+                </ZonaBlocata>
               </div>
             </section>
           )}
 
           {/* Contabilitatea: documentele emise (de oricare casa) pleaca in SAGA. */}
-          {saga && <SagaComandaPanel businessId={businessId} orderId={order.id} stare={saga} />}
+          {saga && <ZonaBlocata blocata={!poateFactura}><SagaComandaPanel businessId={businessId} orderId={order.id} stare={saga} /></ZonaBlocata>}
 
           {/* Expediere */}
           {isEmag && <EmagFulfillmentPanel businessId={businessId} order={order} />}
@@ -2547,9 +2572,11 @@ export function OrderDetailClient({
                         )}
                       </div>
                     )}
-                    <button type="button" onClick={shippedCourier.open} className={cn(BUTON_CONTUR, "w-full")}>
-                      <Package className="h-4 w-4" />Gestionează AWB-ul
-                    </button>
+                    {poateAwb && (
+                      <button type="button" onClick={shippedCourier.open} className={cn(BUTON_CONTUR, "w-full")}>
+                        <Package className="h-4 w-4" />Gestionează AWB-ul
+                      </button>
+                    )}
                   </>
                 ) : refuzAwbPropriu ? (
                   <>
@@ -2593,7 +2620,7 @@ export function OrderDetailClient({
                       </div>
                     )}
                   </>
-                ) : primaryCourier ? (
+                ) : primaryCourier && poateAwb ? (
                   <>
                     {/*
                       Curierul ales de client la comanda (sau primul conectat): butonul alb doar cu
@@ -2628,6 +2655,9 @@ export function OrderDetailClient({
                       </div>
                     )}
                   </>
+                ) : primaryCourier ? (
+                  /* Cine nu emite AWB-uri vede doar ca nu exista niciunul, fara butoanele curierilor. */
+                  <p className="text-xs text-muted-foreground">Niciun AWB emis până acum.</p>
                 ) : null}
               </div>
             </section>
@@ -2647,12 +2677,12 @@ export function OrderDetailClient({
         ⚠ Se ascunde RANDUL intreg, nu doar butonul: un titlu „Șterge comanda” deasupra
         unui buton mort ar fi fost la fel de mincinos.
       */}
-      {!tinutaDeEi && refuzStergere && (
+      {poateAnula && !tinutaDeEi && refuzStergere && (
         <p className="mt-6 border-t border-border pt-4 text-xs text-muted-foreground">
           <span className="font-medium text-foreground">Comanda nu se poate șterge.</span>{" "}{refuzStergere}
         </p>
       )}
-      {!tinutaDeEi && !refuzStergere && (
+      {poateAnula && !tinutaDeEi && !refuzStergere && (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           <p className="text-xs text-muted-foreground">Ștergerea comenzii este definitivă și nu poate fi anulată.</p>
           <button type="button" onClick={() => setShowDeleteConfirm(true)} disabled={deleting} className={cn(BUTON_PERICOL, "max-sm:w-full")}>

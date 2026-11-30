@@ -38,6 +38,8 @@ import { OlxCategoryMapper } from "./OlxCategoryMapper";
 import { OlxAccountPanel } from "./OlxAccountPanel";
 import { OlxMessenger } from "./OlxMessenger";
 import { OlxImport } from "./OlxImport";
+import { DoarCitireFara, useAreVoie } from "@/components/dashboard/CalitateaMea";
+import { NOTA_ADMINISTRARE_INTEGRARE } from "@/lib/integrari/nota-administrare";
 
 /*
   ⚠ NU E UN BLOC DE CERINTE, SI DE-AIA NU E GALBEN. OLX nu cere nicio cheie de la
@@ -88,6 +90,8 @@ export function OlxClient({
   categories: string[];
 }) {
   const [busy, startBusy] = useTransition();
+  /* Conectarea contului e a celui care administreaza integrarile (etapa E8); managerul vede doar ce ar aduce. */
+  const administreaza = useAreVoie("integrari.administreaza");
 
   useEffect(() => {
     /* ⚠ O singura data: fiecare fila montata are ecranul ei, iar mesajul ar fi iesit de cateva ori. */
@@ -164,7 +168,8 @@ export function OlxClient({
             </li>
           ))}
         </ul>
-        <Button
+        {!administreaza && <p className="text-xs text-muted-foreground">{NOTA_ADMINISTRARE_INTEGRARE}</p>}
+        {administreaza && <Button
           onClick={() => startBusy(async () => {
             let res: Awaited<ReturnType<typeof startOlxOAuth>>;
             try {
@@ -184,7 +189,7 @@ export function OlxClient({
           disabled={busy}
         >
           {busy ? <><Loader2 className="animate-spin" /> Se deschide OLX...</> : <><Plug /> Conectează OLX</>}
-        </Button>
+        </Button>}
       </Panel>
     );
   }
@@ -387,7 +392,9 @@ function ConnectedDashboard({
         intampla sa fie deschisa. Panoul si-o cere singur, la deschiderea acordeonului. Vezi
         `getOlxAnunturiVii`.
       */}
-      <OlxAccountPanel businessId={businessId} />
+      <DoarCitireFara cerinta="integrari.administreaza" nota={NOTA_ADMINISTRARE_INTEGRARE}>
+        <OlxAccountPanel businessId={businessId} />
+      </DoarCitireFara>
       </div>
     );
   }
@@ -441,6 +448,7 @@ function ConnectedDashboard({
 
   if (parte === "setari") {
     return (
+      <DoarCitireFara cerinta="integrari.administreaza" nota={NOTA_ADMINISTRARE_INTEGRARE}>
       <div className="space-y-4">
         <OlxSettings businessId={businessId} status={status} onSaved={() => router.refresh()} />
       {/*
@@ -448,7 +456,9 @@ function ConnectedDashboard({
         Se arată aici fiindcă aici e comerciantul când conectează primul marketplace — iar textul
         panoului spune limpede că valorile se folosesc pe toate canalele.
       */}
-        <GpsrSettings businessId={businessId} />
+        <DoarCitireFara cerinta="setari.legal.editeaza" nota={null}>
+          <GpsrSettings businessId={businessId} />
+        </DoarCitireFara>
 
         {/* ⚠ Cartonasul „Conectat la OLX” (numele, felul de vanzator) a urcat in antetul paginii; deconectarea
             sta aici, la final, departe de lucrurile de zi cu zi. Intrebarea o pune `ButonDeconectare`. */}
@@ -463,6 +473,7 @@ function ConnectedDashboard({
           />
         </ZonaDeconectare>
       </div>
+      </DoarCitireFara>
     );
   }
 
@@ -612,7 +623,9 @@ function ConnectedDashboard({
         ⚠ Sănătatea stă SUS, deasupra numerelor de anunțuri. Alea spun cum arată catalogul; asta
         spune dacă mașinăria care îl duce acolo mai merge — și numai a doua e o veste.
       */}
-      <OlxSanatatePanel businessId={businessId} />
+      <DoarCitireFara cerinta="integrari.administreaza" nota={null}>
+        <OlxSanatatePanel businessId={businessId} />
+      </DoarCitireFara>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {cifre.map((x) => (
@@ -911,6 +924,8 @@ function AdvertTable({ businessId, anunturiInitiale, totalInitial, paginiInitial
   const [logoPentru, setLogoPentru] = useState<{ id: number; nume: string } | null>(null);
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
+  /* Cumpararea unui pachet se plateste din creditul OLX: e a celui care administreaza integrarile, nu a oricui listeaza. */
+  const administreaza = useAreVoie("integrari.administreaza");
 
   const [adverts, setAdverts] = useState(anunturiInitiale);
   const [total, setTotal] = useState(totalInitial);
@@ -1044,7 +1059,7 @@ function AdvertTable({ businessId, anunturiInitiale, totalInitial, paginiInitial
                       {canActivate && a.product_id && (
                         <IconBtn title="Activează" onClick={() => act(a.offer_id, () => activateOlxProduct(businessId, a.product_id!), "Anunț activat.")}><Play className="h-3.5 w-3.5" /></IconBtn>
                       )}
-                      {isLimited && (
+                      {isLimited && administreaza && (
                         <IconBtn title="Cumpără pachet și activează" onClick={() => {
                           /*
                             ⚠ ACELAȘI TEXT CA LA CELELALTE DOUĂ BUTOANE CU BANI. Erau trei purtări:

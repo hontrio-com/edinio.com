@@ -14,6 +14,7 @@ import {
   Undo, Redo, FileCode, ImagePlus, Loader2, Type,
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
+import { useZonaBlocata } from "./zona-blocata";
 
 interface Props {
   content: string;
@@ -75,6 +76,12 @@ export function RichTextEditor({
   const [rawHtml, setRawHtml] = useState(content);
   const [urcaPoza, setUrcaPoza] = useState(false);
   const alegePoza = useRef<HTMLInputElement>(null);
+  /*
+    Intr-o zona pe care omul doar o vede (`./zona-blocata`), textul se citeste, dar nu se scrie: suprafata editorului
+    e un `div` cu `contenteditable`, pe care un `fieldset` stins nu-l opreste. Ramane la culoarea lui (nu palit, ca
+    la `disabled`): acolo textul e chiar ce a venit omul sa citeasca.
+  */
+  const inZonaBlocata = useZonaBlocata();
 
   const editor = useEditor({
     extensions: [
@@ -116,7 +123,7 @@ export function RichTextEditor({
       }),
     ],
     content,
-    editable: !disabled,
+    editable: !disabled && !inZonaBlocata,
     immediatelyRender: false,
     editorProps: {
       attributes: {

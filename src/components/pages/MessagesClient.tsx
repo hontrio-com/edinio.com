@@ -6,6 +6,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { ArrowLeft, Inbox, Trash2, MailOpen, Mail } from "lucide-react";
 import { deleteSubmission, toggleSubmissionRead } from "@/lib/actions/form.actions";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 import { Paginatie } from "@/components/dashboard/Paginatie";
 
 interface SubField { label: string; value: string }
@@ -29,6 +30,8 @@ export function MessagesClient({ submissions, pagina, pagini, rezumat, doarNecit
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  /* Marcarea si stergerea unui mesaj cer `mesaje.raspunde` (etapa E8); cine doar vede mesajele le citeste. */
+  const poate = useAreVoie("mesaje.raspunde");
   /*
    * ⚠ A DOUA TRANZIȚIE, nu cea de deasupra: `isPending` stinge butoanele unui
    * rând cât se scrie în bază. Împărțită cu răsfoirea, o ștergere în curs ar fi
@@ -125,7 +128,7 @@ export function MessagesClient({ submissions, pagina, pagini, rezumat, doarNecit
                     {s.cand}<span className="text-muted-foreground/60"> · </span><span className="font-medium text-foreground/70">{s.sursa}</span>
                   </p>
                 </div>
-                <div className="flex items-center gap-1">
+                {poate && <div className="flex items-center gap-1">
                   <button type="button" onClick={() => toggleRead(s)} disabled={isPending} title={s.isRead ? "Marchează necitit" : "Marchează citit"} aria-label={s.isRead ? "Marchează necitit" : "Marchează citit"}
                     className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-muted">
                     {s.isRead ? <Mail className="h-3.5 w-3.5 text-muted-foreground" /> : <MailOpen className="h-3.5 w-3.5 text-muted-foreground" />}
@@ -134,7 +137,7 @@ export function MessagesClient({ submissions, pagina, pagini, rezumat, doarNecit
                     className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-red-50 hover:border-red-200">
                     <Trash2 className="h-3.5 w-3.5 text-red-500" />
                   </button>
-                </div>
+                </div>}
               </div>
               <div className="space-y-2">
                 {s.fields.map((f, i) => (

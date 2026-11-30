@@ -58,6 +58,8 @@ import {
 import { blocUnic } from "@/lib/storefront/design/continut-liber";
 import { actiuniMeniu, aplicaPeDesign, operatiaPeBlocuri, tintaDinId, type CheieActiune, type TintaMeniu } from "@/lib/editor-magazin/meniu-contextual";
 import { FurnizorLegaturi } from "@/components/pages/editor/CampLink";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
+import { ZonaBlocata } from "@/components/ui/zona-blocata";
 
 /** Filele panoului din stanga; „Setări” din etapa 8 (lista lui, 27.10.2026). */
 export type FilaEditor = "sectiuni" | "stil" | "setari";
@@ -139,6 +141,18 @@ export function EditorMagazin({
   /** Reincarcarea previzualizarii, definita mai jos (are nevoie de cadru). */
   const reincarcaAcum = useRef<() => void>(() => {});
   const laContinutInBaza = useCallback(() => reincarcaAcum.current(), []);
+  /*
+   * CINE CE POATE SCHIMBA IN EDITOR (etapa E8 din docs/magazine-si-roluri/PLAN.md, 6.3). Editorul se deschide cu
+   * `design.editeaza` SAU `pagini.editeaza`: managerul are doar paginile. Fara drept de design, tot ce tine de
+   * design (sectiunile magazinului, stilul, setarile) se arata intr-o zona blocata, ciorna nu primeste nimic, iar
+   * bara isi ascunde publicarea; paginile proprii raman de editat. Fila „Setări” scrie date ale magazinului, ale
+   * vanzarii si de design, deci e a celui care le are pe toate trei.
+   */
+  const poateDesign = useAreVoie("design.editeaza");
+  const poatePagini = useAreVoie("pagini.editeaza");
+  const poateDateleMagazinului = useAreVoie("setari.magazin.editeaza");
+  const poateSetarileDeVanzare = useAreVoie("setari.vanzare.editeaza");
+  const poateFilaSetari = poateDesign && poateDateleMagazinului && poateSetarileDeVanzare;
   const ciorna = useCiornaDesign({
     businessId: magazin.id, designInitial, publicatInitial: designPublicat, cioarnaInitiala,
     continutInitial: continutCiornaInitial,
@@ -154,6 +168,7 @@ export function EditorMagazin({
     features: magazin.features,
     tagline: magazin.tagline,
     onContinutInBaza: laContinutInBaza,
+    doarCitire: !poateDesign,
   });
 
   // ── Pagina aleasa si adresa previzualizarii ei ──
@@ -346,6 +361,15 @@ export function EditorMagazin({
     }
     return null;
   }, [selectat, noduri, design.chrome.announcement]);
+
+  /*
+   * Panoul din stanga e BLOCAT cand ce arata nu e al omului (vezi `poateDesign` mai sus): fila „Setări” fara toate
+   * cele trei drepturi ale ei; fila „Stil” ori o sectiune de design fara `design.editeaza`; continutul unei pagini
+   * proprii fara `pagini.editeaza`. „Pe pagina proprie” e aceeasi intrebare pe care o pune si Anuleaza/Refa
+   * (`istoricPagina`): o pagina proprie deschisa, fara nicio sectiune de design aleasa.
+   */
+  const pePaginaProprie = fila === "sectiuni" && !!idPagina && !sectiuneSelectata;
+  const corpBlocat = fila === "setari" ? !poateFilaSetari : pePaginaProprie ? !poatePagini : !poateDesign;
 
   // Un nod disparut (un rand sters, o sectiune scoasa prin Anuleaza) nu are panou:
   // `sectiuneSelectata` e `null`, deci se vede arborele, fara stare de curatat.
@@ -1055,6 +1079,23 @@ export function EditorMagazin({
             ))}
           </div>
           <div className="flex-1 overflow-y-auto px-4 pt-4">
+            {corpBlocat && (
+              <div className="mb-3 rounded-lg border border-border bg-card px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
+                <p>
+                  <span className="font-medium text-foreground">Poți doar să vezi partea aceasta.</span>{" "}
+                  {poatePagini && !poateDesign
+                    ? "Rolul tău îți dă voie să editezi paginile proprii: alege una din lista de sus. Designul, stilul și setările magazinului le schimbă proprietarul sau un administrator."
+                    : "Rolul tău în echipă nu îți dă voie să schimbi ce e aici."}
+                </p>
+                {/* O sectiune de design deschisa de pe o pagina proprie: drumul inapoi la pagina ramane viu. */}
+                {fila === "sectiuni" && idPagina && sectiuneSelectata && (
+                  <button type="button" onClick={() => setSelectat(null)} className="mt-1.5 font-medium text-foreground underline underline-offset-2">
+                    Înapoi la pagină
+                  </button>
+                )}
+              </div>
+            )}
+            <ZonaBlocata blocata={corpBlocat}>
             {fila === "setari" ? (
               <FilaSetari setari={setari} deschisa={setareDeschisa} onDeschide={setSetareDeschisa} onInapoi={() => setSetareDeschisa(null)} />
             ) : fila === "stil" ? (
@@ -1208,9 +1249,10 @@ export function EditorMagazin({
                 />
               </div>
             )}
+            </ZonaBlocata>
           </div>
           {/* Pagina proprie se salveaza explicit, ca in editorul de pagini: direct in magazin (etapa 5). */}
-          {idPagina && paginaDeschisa.stare && (
+          {idPagina && paginaDeschisa.stare && poatePagini && (
             <div className="shrink-0 border-t border-border bg-surface px-4 py-2.5 flex items-center gap-3">
               <p className={`flex-1 min-w-0 text-[11px] leading-snug ${paginaDeschisa.modificata ? "text-amber-600" : "text-muted-foreground"}`}>
                 {paginaDeschisa.modificata ? "Pagina are modificări nesalvate. Salvarea o duce direct în magazin." : "Pagina e salvată."}

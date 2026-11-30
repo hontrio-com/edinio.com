@@ -19,6 +19,7 @@ import type { TrendyolFulfillmentState } from "@/lib/trendyol/fulfillment";
 import { MOTIVE_ANULARE_TRENDYOL } from "@/lib/trendyol/types";
 import { BUTON_CONTUR, BUTON_MIC, BUTON_PERICOL, BUTON_PLIN, SECTIUNE, TITLU } from "@/components/dashboard/atomi-panou";
 import { cn } from "@/lib/utils/cn";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 
 /** Campurile panoului: aceeasi inaltime ca butoanele, cu inel fin. */
 const CAMP = "h-9 w-full rounded-lg bg-surface px-2.5 text-sm text-foreground outline-none ring-1 ring-black/10 focus-visible:ring-2 focus-visible:ring-ring max-lg:h-10";
@@ -43,6 +44,11 @@ export default function TrendyolFulfillmentPanel({ businessId, orderId }: { busi
   const [curier, setCurier] = useState("");
   const [motivAnulare, setMotivAnulare] = useState("");
   const [aratatAnularea, setAratatAnularea] = useState(false);
+  /* Fiecare pas isi cere permisiunea lui, ca pe server: pregatirea, facturarea, AWB-ul, anularea. */
+  const poateEdita = useAreVoie("comenzi.editeaza");
+  const poateFactura = useAreVoie("comenzi.facturi");
+  const poateAwb = useAreVoie("comenzi.awb");
+  const poateAnula = useAreVoie("comenzi.anuleaza");
 
   useEffect(() => {
     let active = true;
@@ -156,27 +162,31 @@ export default function TrendyolFulfillmentPanel({ businessId, orderId }: { busi
           </div>
         )}
 
-        {!shipped && !terminal && (canPicking || canInvoiced) && (
+        {!shipped && !terminal && (canPicking || canInvoiced) && (poateEdita || poateFactura) && (
           <div className="space-y-2">
-            <button type="button" disabled={pending || !canPicking}
-              onClick={() => advance(() => markTrendyolPicking(businessId, orderId), "Pachet marcat „În pregătire” pe Trendyol.")}
-              className={cn(BUTON_CONTUR, "w-full")}>
-              {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Package className="h-4 w-4" />}
-              1. Marchează „În pregătire”
-            </button>
-            <button type="button" disabled={pending || !canInvoiced}
-              onClick={() => advance(() => markTrendyolInvoiced(businessId, orderId), "Pachet marcat „Facturat”. Trendyol preia expedierea.")}
-              className={cn(BUTON_PLIN, "w-full")}>
-              {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Truck className="h-4 w-4" />}
-              2. Marchează „Facturat” (predă curierului)
-            </button>
+            {poateEdita && (
+              <button type="button" disabled={pending || !canPicking}
+                onClick={() => advance(() => markTrendyolPicking(businessId, orderId), "Pachet marcat „În pregătire” pe Trendyol.")}
+                className={cn(BUTON_CONTUR, "w-full")}>
+                {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Package className="h-4 w-4" />}
+                1. Marchează „În pregătire”
+              </button>
+            )}
+            {poateFactura && (
+              <button type="button" disabled={pending || !canInvoiced}
+                onClick={() => advance(() => markTrendyolInvoiced(businessId, orderId), "Pachet marcat „Facturat”. Trendyol preia expedierea.")}
+                className={cn(BUTON_PLIN, "w-full")}>
+                {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Truck className="h-4 w-4" />}
+                2. Marchează „Facturat” (predă curierului)
+              </button>
+            )}
             <p className="text-xs leading-relaxed text-muted-foreground">
               Trendyol preia expedierea cu curierul contractat. După predarea coletului, statusul devine automat „Expediat” și primești numărul de tracking.
             </p>
           </div>
         )}
 
-        {arataAwb && (
+        {arataAwb && poateAwb && (
           <div className="space-y-2 border-t border-border/70 pt-3">
             <p className="text-sm font-medium text-foreground">Trimite AWB-ul tău</p>
             <p className="text-xs leading-relaxed text-muted-foreground">
@@ -213,7 +223,7 @@ export default function TrendyolFulfillmentPanel({ businessId, orderId }: { busi
           ⚠ Nu se afiseaza dupa expediere: coletul e la curier si ei refuza anularea. Ascuns
           acum, comerciantul afla din ecran, nu dintr-un refuz al lor pe care nu-l poate citi.
         */}
-        {!shipped && !terminal && (
+        {poateAnula && !shipped && !terminal && (
           <div className="border-t border-border/70 pt-3">
             {!aratatAnularea ? (
               <button

@@ -55,7 +55,8 @@ test("⚠ pagina are o singura navigare: cadrul; forma veche (coloana cu file, p
   assert.match(client, /<CadruSetari activa=\{activeSection\} alege=\{setActiveSection\} corp=\{corpulCuDrepturi\} rezumate=\{rezumate\} sectiuni=\{sectiuni\} \/>/);
   /* Corpul se cere numai prin cadru: singura chemare directa e a invelisului care il blocheaza pentru cine doar vede (E8). */
   assert.equal((client.match(/corpulSectiunii\(/g) ?? []).length, 1, "corpul se cere numai prin invelisul cu drepturi");
-  assert.match(client, /<fieldset disabled=\{!poate\} className="m-0 min-w-0 border-0 p-0">\s*\{corpulSectiunii\(sectiune\)\}\s*<\/fieldset>/);
+  /* Zona blocata, nu un `fieldset` gol: comutatoarele si editorul de text nu sunt campuri ale browserului (`ui/zona-blocata`). */
+  assert.match(client, /<ZonaBlocata blocata=\{!poate\}>\{corpulSectiunii\(sectiune\)\}<\/ZonaBlocata>/);
   assert.doesNotMatch(client, /NAV_SECTIONS|overflow-x-auto">\s*\{NAV/);
   /* Corpul sectiunii se deseneaza O SINGURA DATA in cadru: doua copii ar dubla formularele si `id`-urile lor. */
   const cadru = sursa("src/components/dashboard/setari/CadruSetari.tsx");

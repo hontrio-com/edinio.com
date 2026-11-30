@@ -16,6 +16,7 @@ import { CardStatistica } from "@/components/dashboard/CardStatistica";
 import { marimeaRandului } from "@/lib/dashboard/cifra-pe-un-rand";
 import { catePagini, rezumatulPaginii } from "@/lib/dashboard/paginare";
 import { toggleOffer, deleteOffer } from "@/lib/actions/offer.actions";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 import { DESPRE_STAREA_OFERTEI, TONUL_STARII_OFERTA, toateMotiveleOfertei } from "@/lib/offers/stare";
 import {
   CUVINTELE_OFERTELOR, NUMELE_FILTRULUI, NUMELE_SORTARII, OFERTE_PE_PAGINA, SORTARI,
@@ -80,6 +81,11 @@ export function OffersClient({
   const router = useRouter();
   const parametriAdresa = useSearchParams();
   const [pending, startTransition] = useTransition();
+  /*
+   * Ofertele le face, le opreste si le sterge cine are `oferte.editeaza` (etapa E8 din
+   * docs/magazine-si-roluri/PLAN.md, 6.3). Agentul de vanzari doar le vede: creionul ii deschide oferta blocata.
+   */
+  const poateEdita = useAreVoie("oferte.editeaza");
   const [deschisa, setDeschisa] = useState<OfertaDinLista | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
@@ -185,11 +191,13 @@ export function OffersClient({
           <p className="text-sm text-muted-foreground mt-0.5">Crește valoarea comenzii și vezi ce au adus</p>
         </div>
         {/* ⚠ LEGĂTURĂ, nu buton: „deschide în filă nouă” trebuie să meargă. */}
+        {poateEdita && (
         <Link href="/dashboard/offers/new" className={buttonVariants()}>
           <Plus />
           <span className="hidden xs:inline sm:inline">Ofertă nouă</span>
           <span className="xs:hidden sm:hidden">Nouă</span>
         </Link>
+        )}
       </div>
 
       {/*
@@ -209,7 +217,7 @@ export function OffersClient({
             Sugerează produse care merg împreună, adaugă unul la checkout sau lasă prețul să scadă
             la cantitate. Crește valoarea comenzii fără reclame în plus.
           </p>
-          <Link href="/dashboard/offers/new" className={buttonVariants()}><Plus /> Fă prima ofertă</Link>
+          {poateEdita && <Link href="/dashboard/offers/new" className={buttonVariants()}><Plus /> Fă prima ofertă</Link>}
         </div>
       ) : (
         <>
@@ -498,6 +506,7 @@ export function OffersClient({
                             spune ce e, butonul schimbă ce se poate schimba.
                           */}
                           <div className="flex items-center gap-2">
+                            {poateEdita && (
                             <button
                               type="button"
                               onClick={() => comuta(o)}
@@ -509,6 +518,7 @@ export function OffersClient({
                                 ? <ToggleRight className="h-5 w-5 text-primary" />
                                 : <ToggleLeft className="h-5 w-5" />}
                             </button>
+                            )}
                             <EtichetaStare ton={TONUL_STARII_OFERTA[o.stare]} marime="mic" title={DESPRE_STAREA_OFERTEI[o.stare].explicatie}>
                               {DESPRE_STAREA_OFERTEI[o.stare].text}
                             </EtichetaStare>
@@ -529,7 +539,7 @@ export function OffersClient({
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </Link>
-                            {confirmId === o.id ? (
+                            {!poateEdita ? null : confirmId === o.id ? (
                               <button
                                 type="button"
                                 onClick={() => sterge(o.id)}
@@ -618,6 +628,7 @@ export function OffersClient({
                   </div>
 
                   <div className="mt-2 flex items-center gap-1 border-t border-border pt-2">
+                    {poateEdita && (
                     <button
                       type="button"
                       onClick={() => comuta(o)}
@@ -627,6 +638,7 @@ export function OffersClient({
                     >
                       {o.is_active ? <ToggleRight className="h-5 w-5 text-primary" /> : <ToggleLeft className="h-5 w-5" />}
                     </button>
+                    )}
                     <Link
                       href={`/dashboard/offers/${o.id}/edit`}
                       aria-label={`Editează oferta ${o.name}`}
@@ -634,7 +646,7 @@ export function OffersClient({
                     >
                       <Pencil className="h-4 w-4" />
                     </Link>
-                    {confirmId === o.id ? (
+                    {!poateEdita ? null : confirmId === o.id ? (
                       <button
                         type="button"
                         onClick={() => sterge(o.id)}

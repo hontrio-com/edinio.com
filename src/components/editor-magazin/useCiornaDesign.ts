@@ -48,6 +48,7 @@ export function useCiornaDesign({
   features,
   tagline,
   onContinutInBaza,
+  doarCitire = false,
 }: {
   businessId: string;
   /** Ciorna daca exista, altfel designul publicat: de unde reia comerciantul. */
@@ -70,6 +71,12 @@ export function useCiornaDesign({
    * randeaza pe server, deci se reincarca. Modificarile doar de design ajung prin mesaje.
    */
   onContinutInBaza: () => void;
+  /**
+   * Omul nu are voie sa schimbe designul (etapa E8 din docs/magazine-si-roluri/PLAN.md: managerul editeaza doar
+   * paginile proprii). Ciorna nu mai primeste nicio modificare: altfel fiecare atingere ar porni o salvare pe care
+   * serverul o refuza, iar bara ar arata „modificari nesalvate” pe care nu le poate salva nimeni.
+   */
+  doarCitire?: boolean;
 }) {
   const [{ ciorna, istoric }, despacha] = useReducer(reductorCiorna, { design: designInitial, continut: continutInitial }, stareInitiala);
   const { design, continut } = ciorna;
@@ -240,9 +247,11 @@ export function useCiornaDesign({
    * Aplica o modificare de design. `cheie` spune ce s-a modificat, ca tastarea intr-un camp sa fie
    * un singur pas la Anuleaza (vezi `istoric.ts`).
    */
+  const doarCitireAcum = useRef(doarCitire);
+  useEffect(() => { doarCitireAcum.current = doarCitire; }, [doarCitire]);
   const aplica = useCallback(
     (urmatorul: StoreDesign | ((d: StoreDesign) => StoreDesign), cheie?: string) => {
-      if (blocata.current) return;
+      if (blocata.current || doarCitireAcum.current) return;
       despacha({ tip: "aplica", urmatorul, cheie: cheie ?? null, acum: Date.now() });
     },
     [],
@@ -250,7 +259,7 @@ export function useCiornaDesign({
   /** Aplica o modificare de continut; designul se re-deriva din el in acelasi pas. */
   const aplicaContinut = useCallback(
     (fn: (c: ContinutCiorna) => ContinutCiorna, cheie?: string) => {
-      if (blocata.current) return;
+      if (blocata.current || doarCitireAcum.current) return;
       despacha({ tip: "aplicaContinut", fn, ctxPublicat: ctxPublicatAcum.current, cheie: cheie ?? null, acum: Date.now() });
     },
     [],
@@ -369,6 +378,8 @@ export function useCiornaDesign({
     publicaInCurs,
     /** „Publică” sau „Renunță” e pe drum: ciorna nu primeste modificari pana se intoarce. */
     blocata: publicaInCurs || renuntaInCurs,
+    /** Omul nu are voie sa schimbe designul: bara isi ascunde publicarea, renuntarea si istoricul. */
+    doarCitire,
     aplica,
     aplicaContinut,
     poateAnula: istoric.trecut.length > 0,

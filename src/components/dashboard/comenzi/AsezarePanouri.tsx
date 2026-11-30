@@ -249,8 +249,11 @@ const RandLista = memo(function RandLista({ comanda: c, deschisa, bifata, deschi
  */
 function AltiCurieri({ comanda, altii, refuz, titlu }: { comanda: ComandaLista; altii: Sigla[]; refuz: string | null; titlu: string }) {
   const [toti, setToti] = useState(false);
+  const { poate } = useActiuni();
   const LA_VEDERE = 5;
   const aratati = toti ? altii : altii.slice(0, LA_VEDERE);
+  /* Lista altor curieri e o lista de butoane de emitere: fara drept de AWB n-are ce arata. */
+  if (!poate.awb) return null;
   return (
     <div className="mt-4">
       <p className="text-xs text-muted-foreground">{titlu}</p>
@@ -274,7 +277,9 @@ const BUTON_FISA = `inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-
 
 function Fisa({ comanda: c }: { comanda: ComandaLista }) {
   const { adresa, mergiLaComanda } = useLista();
-  const { awb, eticheta, deschideDocumentul, facturaInLucru, stareInLucru } = useActiuni();
+  const { awb, eticheta, deschideDocumentul, facturaInLucru, stareInLucru, poate } = useActiuni();
+  /* Starile in care omul are voie sa treaca comanda (etapa E8); cea de acum ramane in lista, cu bifa ei. */
+  const stariDeAles = STARI_COMANDA.filter((st) => st.cheie === c.status.cheie || poate.stare(st.cheie));
   const schimba = useSchimbareDeStare();
   const emite = useEmitereFactura();
   const e = expediere(c);
@@ -296,17 +301,17 @@ function Fisa({ comanda: c }: { comanda: ComandaLista }) {
               /* Starea, cu punctul ei, e si locul din care se schimba. */
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  disabled={stareInLucru}
+                  disabled={stareInLucru || stariDeAles.length < 2}
                   aria-label={`Starea comenzii: ${c.status.eticheta}. Schimbă starea`}
                   className={cn("-mx-1.5 inline-flex h-7 items-center gap-2 rounded-md px-1.5 text-[13px] text-foreground transition hover:bg-muted disabled:opacity-60", INEL)}
                 >
                   <PunctStare ton={c.status.ton} />
                   {c.status.eticheta}
-                  {stareInLucru ? <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" /> : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
+                  {stareInLucru ? <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" /> : stariDeAles.length > 1 ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" /> : null}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-48">
                   <p className="px-2 pb-1 pt-1.5 text-xs font-medium text-muted-foreground">Schimbă starea în</p>
-                  {STARI_COMANDA.map((st) => (
+                  {stariDeAles.map((st) => (
                     <DropdownMenuItem key={st.cheie} disabled={st.cheie === c.status.cheie} onClick={() => schimba([c], st.cheie)}>
                       <PunctStare ton={st.ton} />
                       <span className="flex-1">{st.eticheta}</span>
@@ -345,6 +350,7 @@ function Fisa({ comanda: c }: { comanda: ComandaLista }) {
                   sigla={e.awb.curier}
                   eticheta={`Deschide AWB-ul ${e.awb.curier.nume}`}
                   marime="mare"
+                  refuz={poate.awb ? null : "Rolul tău în echipă nu îți dă voie să gestionezi AWB-uri."}
                   onClick={() => awb(c.id, e.awb.curier.cheie as CurierPropriu, false)}
                 />
                 <div className="min-w-0">
@@ -359,7 +365,8 @@ function Fisa({ comanda: c }: { comanda: ComandaLista }) {
                 )}
               </div>
             )}
-            {e.fel === "buton" && (
+            {e.fel === "buton" && !poate.awb && <p className="text-xs text-muted-foreground">Niciun AWB emis.</p>}
+            {e.fel === "buton" && poate.awb && (
               <>
                 <div className="flex flex-wrap items-center gap-3">
                   <ButonCurier comanda={c} sigla={e.sigla} marime="mare" refuz={e.refuz} />
@@ -386,7 +393,8 @@ function Fisa({ comanda: c }: { comanda: ComandaLista }) {
                 {e.altii.length > 0 && !e.refuz && <AltiCurieri comanda={c} altii={e.altii} refuz={e.refuz} titlu="Sau AWB cu un curier al tău" />}
               </>
             )}
-            {e.fel === "alege" && (
+            {e.fel === "alege" && !poate.awb && <p className="text-xs text-muted-foreground">Niciun AWB emis.</p>}
+            {e.fel === "alege" && poate.awb && (
               <div>
                 <p className="text-xs text-muted-foreground">{e.refuz ?? "Alege curierul"}</p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -433,6 +441,8 @@ function Fisa({ comanda: c }: { comanda: ComandaLista }) {
               </button>
             ) : facturaInLucru === c.id ? (
               <p className="flex items-center gap-2 text-muted-foreground" role="status"><Loader2 className="h-4 w-4 animate-spin" /> Se emite factura…</p>
+            ) : c.factura.casa && !poate.facturi ? (
+              <p className="text-xs text-muted-foreground">Nicio factură emisă.</p>
             ) : c.factura.casa ? (
               <>
                 <div className="flex items-center gap-3">

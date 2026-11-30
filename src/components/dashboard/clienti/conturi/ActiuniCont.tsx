@@ -9,6 +9,7 @@ import {
   reactiveazaContul, scoateDePeDispozitive, stergeContulClientului, suspendaContul,
 } from "@/lib/actions/conturi-panou.actions";
 import { cn } from "@/lib/utils/cn";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 
 /**
  * Actiunile comerciantului pe un cont: iesirea de pe toate dispozitivele,
@@ -48,6 +49,9 @@ export function ActiuniCont({
   const [deschis, setDeschis] = useState<Deschis>(null);
   const [motiv, setMotiv] = useState("");
   const [aCerut, setACerut] = useState(false);
+  /* Iesirea de pe dispozitive si suspendarea cer `clienti.editeaza`; stergerea contului, `clienti.sterge`. */
+  const poateEdita = useAreVoie("clienti.editeaza");
+  const poateSterge = useAreVoie("clienti.sterge");
 
   function deschide(d: Deschis) {
     setDeschis((acum) => (acum === d ? null : d));
@@ -78,9 +82,11 @@ export function ActiuniCont({
   return (
     <div className="space-y-2">
       {/* ═══ Iesirea de peste tot ═══ */}
-      <button type="button" className={BUTON} disabled={lucreaza} onClick={() => deschide("iesire")} aria-expanded={deschis === "iesire"}>
-        <LogOut className="h-4 w-4 text-muted-foreground" /> Deconectează-l de pe toate dispozitivele
-      </button>
+      {poateEdita && (
+        <button type="button" className={BUTON} disabled={lucreaza} onClick={() => deschide("iesire")} aria-expanded={deschis === "iesire"}>
+          <LogOut className="h-4 w-4 text-muted-foreground" /> Deconectează-l de pe toate dispozitivele
+        </button>
+      )}
       {deschis === "iesire" && (
         <Confirmare>
           <p>
@@ -98,7 +104,7 @@ export function ActiuniCont({
       )}
 
       {/* ═══ Suspendarea sau reactivarea ═══ */}
-      {suspendat ? (
+      {!poateEdita ? null : suspendat ? (
         <>
           <button type="button" className={BUTON} disabled={lucreaza} onClick={() => deschide("reactiveaza")} aria-expanded={deschis === "reactiveaza"}>
             <RotateCcw className="h-4 w-4 text-muted-foreground" /> Reactivează contul
@@ -151,9 +157,11 @@ export function ActiuniCont({
       )}
 
       {/* ═══ Stergerea ═══ */}
-      <button type="button" className={BUTON} disabled={lucreaza} onClick={() => deschide("sterge")} aria-expanded={deschis === "sterge"}>
-        <Trash2 className="h-4 w-4 text-destructive" /> Șterge contul
-      </button>
+      {poateSterge && (
+        <button type="button" className={BUTON} disabled={lucreaza} onClick={() => deschide("sterge")} aria-expanded={deschis === "sterge"}>
+          <Trash2 className="h-4 w-4 text-destructive" /> Șterge contul
+        </button>
+      )}
       {deschis === "sterge" && (
         <Confirmare>
           <p>

@@ -125,7 +125,8 @@ test("⚠ bara de selectie publica numai unde exista o cale pe ID-uri", () => {
 
   /* ⚠ Si fiecare buton apare numai daca integrarea lui e chiar conectata. */
   for (const steag of ["olxConnected", "trendyolConnected", "emagConnected"]) {
-    assert.match(cod, new RegExp(`\\{${steag} && \\(`), `butonul nu se ascunde cand lipseste ${steag}`);
+    /* Din E8 (magazine si roluri): si numai celui care are voie sa listeze (`poateListari`). */
+    assert.match(cod, new RegExp(`\\{${steag} && poateListari && \\(`), `butonul nu se ascunde cand lipseste ${steag}`);
   }
   /* ⚠ Iar steagurile vin de la server, citite din configurari. */
   const p = faraComentarii(pagina);

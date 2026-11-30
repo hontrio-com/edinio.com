@@ -29,6 +29,8 @@ import {
 import { CITIRI_PANOU, TIPURI_GARANTIE, type TipGarantie } from "@/lib/pepita/types";
 import { sablonMesajPepita } from "@/lib/pepita/activare";
 import { PietelePepita } from "./pepita/PietelePepita";
+import { DoarCitireFara } from "@/components/dashboard/CalitateaMea";
+import { NOTA_ADMINISTRARE_INTEGRARE } from "@/lib/integrari/nota-administrare";
 
 /**
  * Panoul integrarii Pepita.
@@ -215,8 +217,10 @@ export function PepitaClient({ businessId, stare, parte }: { businessId: string;
   if (!config.activ) {
     return (
       <div className="space-y-4">
+      <DoarCitireFara cerinta="integrari.administreaza" nota={NOTA_ADMINISTRARE_INTEGRARE} className="space-y-4">
         {cerinte}
         {conexiune}
+      </DoarCitireFara>
       </div>
     );
   }
@@ -236,6 +240,7 @@ export function PepitaClient({ businessId, stare, parte }: { businessId: string;
     /* ⚠ Tarile INAINTEA adreselor: ele hotarasc ce feeduri exista, iar adresele trimit la ele. */
     return (
       <div className="space-y-4">
+      <DoarCitireFara cerinta="integrari.administreaza" nota={NOTA_ADMINISTRARE_INTEGRARE} className="space-y-4">
         {conexiune}
             {/*
               ⚠ TARILE STAU INAINTEA SETARILOR SI A PRODUSELOR, fiindca ele
@@ -263,6 +268,7 @@ export function PepitaClient({ businessId, stare, parte }: { businessId: string;
               roteste={(fel) => cu(`rotire-${fel}`, () => rotestePepita(businessId, fel))}
               marcheaza={(v) => cu("trimis", () => marcheazaTrimis(businessId, v))}
             />
+      </DoarCitireFara>
       </div>
     );
   }
@@ -270,8 +276,10 @@ export function PepitaClient({ businessId, stare, parte }: { businessId: string;
   if (parte === "setari") {
     return (
       <div className="space-y-4">
+      <DoarCitireFara cerinta="integrari.administreaza" nota={NOTA_ADMINISTRARE_INTEGRARE} className="space-y-4">
         <Setari businessId={businessId} config={config} />
         {cerinte}
+      </DoarCitireFara>
       </div>
     );
   }

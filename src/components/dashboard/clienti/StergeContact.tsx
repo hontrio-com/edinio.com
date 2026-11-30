@@ -6,6 +6,7 @@ import { Loader2, Trash2, UserX } from "lucide-react";
 import { toast } from "sonner";
 
 import { intrebareaStergerii, sePoateSterge } from "@/lib/customers/gestionare";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 import {
   CE_NU_PUTEM_FACE, CE_RAMANE, CE_SE_STERGE, aAtinsCeva, intrebareaAnonimizarii,
   rezumatulAnonimizarii,
@@ -49,6 +50,8 @@ export function StergeContact({
 }) {
   const router = useRouter();
   const [lucreaza, start] = useTransition();
+  /* Stergerea si anonimizarea sunt ale celui cu `clienti.sterge` (managerul, de pilda, nu o are). */
+  const poate = useAreVoie("clienti.sterge");
   /* Un contact fără comenzi se șterge de tot; un cumpărător se anonimizează. */
   const eContact = sePoateSterge({ orderCount });
 
@@ -99,6 +102,8 @@ export function StergeContact({
       router.refresh();
     });
   }
+
+  if (!poate) return null;
 
   return (
     <div className="border-t border-border pt-3">

@@ -10,6 +10,7 @@ import {
 import { ETICHETA_STARE_TBI, type StareTbi } from "@/lib/tbi/stari";
 import { formatPrice } from "@/lib/utils/format";
 import { Button } from "@/components/ui/button";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 import { Callout } from "@/components/ui/callout";
 import { Panel } from "@/components/ui/panel";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
@@ -61,6 +62,8 @@ export function TbiComandaPanel({
   const [deAnulat, setDeAnulat] = useState<CerereTbiPanou | null>(null);
   const [deRambursat, setDeRambursat] = useState<Rambursare | null>(null);
   const [lucru, setLucru] = useState<number | null>(null);
+  /* Anularea cererii de finantare si rambursarea cer `comenzi.anuleaza` (ca pe server). */
+  const areVoieSaAnuleze = useAreVoie("comenzi.anuleaza");
 
   useEffect(() => {
     let viu = true;
@@ -160,12 +163,12 @@ export function TbiComandaPanel({
                   ))}
                 </ul>
               )}
-              {c.poateAnula && (
+              {c.poateAnula && areVoieSaAnuleze && (
                 <Button type="button" variant="outline" size="sm" className="mt-3" disabled={lucru !== null} onClick={() => setDeAnulat(c)}>
                   {lucru === c.id ? <Loader2 className="animate-spin" /> : <XCircle />} Anulează cererea de finanțare
                 </Button>
               )}
-              {c.poateRambursa && (
+              {c.poateRambursa && areVoieSaAnuleze && (
                 <Button type="button" variant="outline" size="sm" className="mt-3" disabled={lucru !== null}
                   onClick={() => setDeRambursat({ cerere: c, tip: c.rambursatCerut > 0 ? "partial" : "integral", suma: "" })}>
                   {lucru === c.id ? <Loader2 className="animate-spin" /> : <Undo2 />} Rambursează la tbi bank

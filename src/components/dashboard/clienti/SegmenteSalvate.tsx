@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { adresaListei, adresaSegmentului, avertismentulListei, descrieCriteriile } from "@/lib/customers/segmente";
 import { stergeSegment, type SegmentSalvat } from "@/lib/actions/customer-segments.actions";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 
 /*
   ⚠ „Șterge” de aici scoate INTREBAREA, nu oamenii. Butonul sta langa o cifra cu
@@ -27,6 +28,8 @@ export function SegmenteSalvate({
   const router = useRouter();
   const [sterge, startStergere] = useTransition();
   const [careSeSterge, setCareSeSterge] = useState<string | null>(null);
+  /* Un segment il sterge cine poate edita clienti si segmente; ceilalti il pot doar deschide. */
+  const poateSterge = useAreVoie("clienti.editeaza");
 
   function cere(s: SegmentSalvat) {
     if (!window.confirm(
@@ -93,6 +96,7 @@ export function SegmenteSalvate({
               Vezi <ArrowRight className="h-3.5 w-3.5" />
             </Link>
 
+            {poateSterge && (
             <button
               type="button"
               onClick={() => cere(s)}
@@ -102,6 +106,7 @@ export function SegmenteSalvate({
             >
               {aici ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
             </button>
+            )}
           </li>
         );
       })}

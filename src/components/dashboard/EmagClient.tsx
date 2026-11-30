@@ -37,6 +37,8 @@ import {
   type StareEmag,
   importaIstoricEmag,
 } from "@/lib/actions/emag.actions";
+import { DoarCitireFara } from "@/components/dashboard/CalitateaMea";
+import { NOTA_ADMINISTRARE_INTEGRARE } from "@/lib/integrari/nota-administrare";
 
 /**
  * Cardul de conectare la eMAG Marketplace.
@@ -208,7 +210,7 @@ const TEXTAREA =
  * Cat timp contul nu e conectat nu exista file: pagina randeaza o singura data, cu „prezentare”, si
  * ecranul arata formularul de conectare oricare ar fi `parte`.
  */
-export function EmagClient({ businessId, status, parte }: {
+function EmagClientIntreg({ businessId, status, parte }: {
   businessId: string;
   status: StareEmag | null;
   parte: "prezentare" | "setari";
@@ -1813,5 +1815,18 @@ function RandDeComutator({
         className="mt-0.5 flex-shrink-0"
       />
     </div>
+  );
+}
+
+/**
+ * `EmagClient`, asa cum il deseneaza paginile. Tot ce face el tine de administrarea integrarii (conectarea, cheile, setarile):
+ * cine doar VEDE integrarile (managerul) il primeste intreg, dar intr-o zona pe care nu se poate apasa (etapa E8 din
+ * docs/magazine-si-roluri/PLAN.md, 6.3). Proprietarul si administratorul il primesc neatins.
+ */
+export function EmagClient(props: Parameters<typeof EmagClientIntreg>[0]) {
+  return (
+    <DoarCitireFara cerinta="integrari.administreaza" nota={NOTA_ADMINISTRARE_INTEGRARE}>
+      <EmagClientIntreg {...props} />
+    </DoarCitireFara>
   );
 }

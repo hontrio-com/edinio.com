@@ -18,6 +18,8 @@ import { idCategoriiAscunse } from "@/lib/categories/vizibilitate";
 import { stareDescriere, titluEticheta } from "@/lib/categories/descriere-google";
 import { EditorDescriereCategorie } from "@/components/dashboard/EditorDescriereCategorie";
 import { pluralRo } from "@/lib/utils/format";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
+import { ZonaBlocata } from "@/components/ui/zona-blocata";
 
 interface Category {
   id: string;
@@ -110,6 +112,13 @@ function EditableLabel({
 export function CategoriesClient({ businessId, initialCategories, descrieriInitiale, descrieriCitite }: Props) {
   const [categories, setCategories] = useState<Category[]>(initialCategories);
   const [isPending, startTransition] = useTransition();
+  /*
+   * Categoriile le schimba cine poate edita produse si le sterge cine le poate sterge (etapa E8 din
+   * docs/magazine-si-roluri/PLAN.md, 6.3). Cine doar VEDE produsele primeste arborele intreg, de deschis si de
+   * cautat, fara butoanele de pe randuri si fara „Categorie noua”.
+   */
+  const poateEdita = useAreVoie("produse.editeaza");
+  const poateSterge = useAreVoie("produse.sterge");
   // Descrierile pentru Google: eticheta de pe rand si editorul (Sheet) care se deschide din ea.
   const [descrieri, setDescrieri] = useState<Record<string, string>>(descrieriInitiale);
   const [descriereCatId, setDescriereCatId] = useState<string | null>(null);
@@ -463,7 +472,7 @@ export function CategoriesClient({ businessId, initialCategories, descrieriIniti
     const box = size === "root" ? "w-9 h-9" : "w-8 h-8";
     const icon = size === "root" ? "h-4 w-4" : "h-3.5 w-3.5";
     return (
-      <>
+      <ZonaBlocata blocata={!poateEdita} className="contents">
         <label className={`relative ${box} rounded-lg border border-border bg-muted flex items-center justify-center flex-shrink-0 overflow-hidden group hover:border-primary/50 transition-colors ${isTemp ? "pointer-events-none opacity-50" : "cursor-pointer"}`}>
           {uploadingId === cat.id ? (
             <Loader2 className={`${icon} animate-spin text-muted-foreground`} />
@@ -485,7 +494,7 @@ export function CategoriesClient({ businessId, initialCategories, descrieriIniti
           className={`w-7 ${size === "root" ? "h-9" : "h-8"} flex items-center justify-center flex-shrink-0 text-muted-foreground hover:text-primary transition-colors disabled:opacity-40`}>
           <FolderOpen className="h-3.5 w-3.5" />
         </button>
-      </>
+      </ZonaBlocata>
     );
   }
 
@@ -512,6 +521,7 @@ export function CategoriesClient({ businessId, initialCategories, descrieriIniti
    * numesc butoanele dupa locul lor pe rand, iar unul in plus printre ele le-ar fi mutat pe toate.
    */
   function etichetaGoogle(cat: Category, isTemp: boolean) {
+    if (!poateEdita) return null;
     const stare = stareDescriere(descrieri[cat.id], descrieriCitite);
     const titlu = titluEticheta(stare);
     return (
@@ -540,7 +550,7 @@ export function CategoriesClient({ businessId, initialCategories, descrieriIniti
    * decat se vede — un pas peste frati care nu sunt pe ecran.
    */
   function orderActions(cat: Category, isTemp: boolean) {
-    if (searchActive) return null;
+    if (searchActive || !poateEdita) return null;
     const frati = cat.parent_id ? rawChildren(cat.parent_id) : forest.roots;
     const i = frati.findIndex(f => f.id === cat.id);
     const buton = "w-6 h-6 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-25 disabled:hover:bg-transparent";
@@ -560,9 +570,11 @@ export function CategoriesClient({ businessId, initialCategories, descrieriIniti
 
   /** Row action buttons: add subcategory / rename / move / hide / delete — any depth. */
   function rowActions(cat: Category, isTemp: boolean) {
+    if (!poateEdita && !poateSterge) return null;
     const subAscunsa = !cat.is_active ? false : ascunse.has(cat.id);
     return (
       <div className="flex items-center gap-0.5 flex-shrink-0">
+        {poateEdita && (<>
         <button
           type="button"
           onClick={() => handleToggleActive(cat)}
@@ -602,10 +614,11 @@ export function CategoriesClient({ businessId, initialCategories, descrieriIniti
         >
           <CornerUpRight className="h-3.5 w-3.5" />
         </button>
-        <button type="button" onClick={() => setConfirmDelete(cat.id)} disabled={isTemp}
+        </>)}
+        {poateSterge && <button type="button" onClick={() => setConfirmDelete(cat.id)} disabled={isTemp}
           className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-40">
           <Trash2 className="h-3.5 w-3.5" />
-        </button>
+        </button>}
       </div>
     );
   }
@@ -774,10 +787,12 @@ export function CategoriesClient({ businessId, initialCategories, descrieriIniti
               : `${pluralRo(rootCount, "categorie", "categorii")}, ${pluralRo(totalCount - rootCount, "subcategorie", "subcategorii")}`}
           </p>
         </div>
-        <Button onClick={() => setEditing("new-root")} disabled={editing === "new-root"}>
-          <Plus />
-          Categorie noua
-        </Button>
+        {poateEdita && (
+          <Button onClick={() => setEditing("new-root")} disabled={editing === "new-root"}>
+            <Plus />
+            Categorie noua
+          </Button>
+        )}
       </div>
 
       {/* Empty state */}
@@ -788,10 +803,12 @@ export function CategoriesClient({ businessId, initialCategories, descrieriIniti
           </div>
           <p className="font-medium text-foreground mb-1">Nicio categorie creata</p>
           <p className="text-sm text-muted-foreground mb-4">Organizeaza-ti produsele in categorii si subcategorii.</p>
-          <Button onClick={() => setEditing("new-root")}>
-            <Plus />
-            Adauga prima categorie
-          </Button>
+          {poateEdita && (
+            <Button onClick={() => setEditing("new-root")}>
+              <Plus />
+              Adauga prima categorie
+            </Button>
+          )}
         </div>
       )}
 
@@ -902,7 +919,7 @@ export function CategoriesClient({ businessId, initialCategories, descrieriIniti
                     {kids.map((sub) => renderNode(sub, 1))}
 
                     {/* Add sub button (when expanded, not searching, not already adding) */}
-                    {!isAddingSub && !searchActive && (
+                    {!isAddingSub && !searchActive && poateEdita && (
                       <button
                         type="button"
                         onClick={() => setEditing(`new-sub-${cat.id}`)}

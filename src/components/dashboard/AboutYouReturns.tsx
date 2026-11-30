@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { Loader2, PackageCheck, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 import {
   repuneInStocAboutYou, retururiAboutYou, type PaginaRetururiAboutYou,
 } from "@/lib/actions/aboutyou-retururi.actions";
@@ -35,6 +36,8 @@ export function AboutYouReturns({ businessId }: { businessId: string }) {
   const [pagina, setPagina] = useState<PaginaRetururiAboutYou | null>(null);
   const [doarNerezolvate, setDoarNerezolvate] = useState(true);
   const [seIncarca, incepe] = useTransition();
+  /* Marfa o pune inapoi in stoc cine gestioneaza retururile; ceilalti vad lista. */
+  const poate = useAreVoie("retururi.gestioneaza");
   const retururi = pagina?.retururi ?? null;
 
   function incarca(doar = doarNerezolvate, p = 1) {
@@ -107,7 +110,7 @@ export function AboutYouReturns({ businessId }: { businessId: string }) {
               <span className="text-[11px] text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
                 <PackageCheck className="h-3 w-3" /> pusă în stoc
               </span>
-            ) : (
+            ) : !poate ? null : (
               <button
                 type="button"
                 onClick={() => pune(r.id)}

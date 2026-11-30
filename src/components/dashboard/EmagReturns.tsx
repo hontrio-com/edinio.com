@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useLucru } from "@/components/dashboard/useLucru";
 import { Loader2, PackageOpen, RefreshCw, Truck } from "lucide-react";
 import { toast } from "sonner";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 import {
   emiteAwbReturEmag, listaRetururiEmag, schimbaReturEmag, type RandReturEcran,
 } from "@/lib/actions/emag.actions";
@@ -173,6 +174,8 @@ function RandRetur({
   laSchimbare: () => void;
 }) {
   const [seLucreaza, incepe] = useLucru();
+  /* Curierul il cheama si starea o schimba cine gestioneaza retururile; ceilalti vad returul. */
+  const poate = useAreVoie("retururi.gestioneaza");
 
   function treci(inStare: number, eticheta: string) {
     incepe(async () => {
@@ -299,7 +302,7 @@ function RandRetur({
             mai e acolo. Butonul arătat unde nu trebuie nu greșește un ecran, greșește
             o factură.
           */}
-          {rand.ridicare.sePoate && (
+          {rand.ridicare.sePoate && poate && (
             <button
               type="button"
               onClick={cheamaCurierul}
@@ -311,7 +314,7 @@ function RandRetur({
             </button>
           )}
 
-          {rand.treceri.length === 0 && !rand.ridicare.sePoate ? (
+          {!poate ? null : rand.treceri.length === 0 && !rand.ridicare.sePoate ? (
             <span className="text-xs text-muted-foreground">Nimic de făcut</span>
           ) : (
             rand.treceri.map((t) => (

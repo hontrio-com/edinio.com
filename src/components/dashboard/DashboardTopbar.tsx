@@ -568,7 +568,7 @@ export function DashboardTopbar({ userFullName, avatarSvg, plan, recentOrders, n
             Hontrio, cu numele intreg. In bara de sus, sub `xl`, butonul lui e doar
             semnul „H"; aici scrie si ce face. Meniul asta se vede doar sub `lg`.
           */}
-          <RandHontrio laApasare={() => setMobileOpen(false)} />
+          {areVoie(calitate, "integrari.administreaza") && <RandHontrio laApasare={() => setMobileOpen(false)} />}
 
           {/* Admin */}
           {isAdmin && (

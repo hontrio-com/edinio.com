@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { NUME_MAXIM, descrieCriteriile, type CriteriiSegment } from "@/lib/customers/segmente";
 import { salveazaSegment } from "@/lib/actions/customer-segments.actions";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 
 /**
  * „Salvează segmentul”, langa filtrele listei.
@@ -29,6 +30,8 @@ export function SalveazaSegment({
   const [deschis, setDeschis] = useState(false);
   const [nume, setNume] = useState("");
   const [salveaza, startSalvare] = useTransition();
+  /* Un segment il salveaza cine poate edita clienti si segmente. */
+  const poate = useAreVoie("clienti.editeaza");
 
   function trimite(e: React.FormEvent) {
     e.preventDefault();
@@ -48,6 +51,8 @@ export function SalveazaSegment({
       router.refresh();
     });
   }
+
+  if (!poate) return null;
 
   if (!deschis) {
     return (

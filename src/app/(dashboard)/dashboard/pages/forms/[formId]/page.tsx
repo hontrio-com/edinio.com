@@ -22,7 +22,8 @@ export default async function FormEditorPage({ params }: { params: Promise<{ for
   const { data: form } = await supabase.from("forms").select("*").eq("id", formId).single();
   if (!form) notFound();
 
-  const { data: business } = await magazinulMeu(supabase, user.id, form.business_id, "formulare.editeaza", "id, email");
+  /* Deschiderea paginii, nu o fapta: nu se scrie in jurnal (vezi `OptiuniPoarta`). */
+  const { data: business } = await magazinulMeu(supabase, user.id, form.business_id, "formulare.editeaza", "id, email", { deschidere: true });
   if (!business) notFound(); // not the owner
 
   const [statistici, sender] = await Promise.all([

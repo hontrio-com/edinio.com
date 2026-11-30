@@ -28,6 +28,8 @@ import {
   TRENDYOL_STOREFRONTS, curieriVitrina, esteAdresaDe, infoVitrina,
   type TrendyolStoreFront, type TrendyolSupplierAddress,
 } from "@/lib/trendyol/types";
+import { DoarCitireFara } from "@/components/dashboard/CalitateaMea";
+import { NOTA_ADMINISTRARE_INTEGRARE } from "@/lib/integrari/nota-administrare";
 
 /*
   ⚠ CELE PATRU CERINTE SUNT ALE LOR, NU ALE NOASTRE, si de-aia se spun de la
@@ -64,7 +66,7 @@ type Actiune = null | "conectare" | "deconectare" | "setari" | "webhook";
  * cheie, vitrina, mediu) a urcat in antetul paginii. Neconectat, nu exista file: ecranul arata cerintele si
  * formularul, oricare ar fi `parte`.
  */
-export function TrendyolClient({ businessId, status, parte }: {
+function TrendyolClientIntreg({ businessId, status, parte }: {
   businessId: string;
   status: TrendyolStatus | null;
   parte: "prezentare" | "setari";
@@ -894,5 +896,18 @@ function RandDeComutator({
       </div>
       <Switch checked={pornit} onCheckedChange={comuta} className="mt-0.5 flex-shrink-0" />
     </div>
+  );
+}
+
+/**
+ * `TrendyolClient`, asa cum il deseneaza paginile. Tot ce face el tine de administrarea integrarii (conectarea, cheile, setarile):
+ * cine doar VEDE integrarile (managerul) il primeste intreg, dar intr-o zona pe care nu se poate apasa (etapa E8 din
+ * docs/magazine-si-roluri/PLAN.md, 6.3). Proprietarul si administratorul il primesc neatins.
+ */
+export function TrendyolClient(props: Parameters<typeof TrendyolClientIntreg>[0]) {
+  return (
+    <DoarCitireFara cerinta="integrari.administreaza" nota={NOTA_ADMINISTRARE_INTEGRARE}>
+      <TrendyolClientIntreg {...props} />
+    </DoarCitireFara>
   );
 }

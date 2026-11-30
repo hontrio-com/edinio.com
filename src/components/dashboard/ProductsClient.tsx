@@ -18,6 +18,8 @@ import { toast } from "sonner";
 import { formatPrice } from "@/lib/utils/format";
 import { pretVechiDeTaiat } from "@/lib/products/compare-at";
 import { cn } from "@/lib/utils/cn";
+import { useCalitate } from "@/components/dashboard/CalitateaMea";
+import { SCHIMBA_LISTARI, areVoie } from "@/lib/acces/cerinte";
 import { Button } from "@/components/ui/button";
 import type { Database } from "@/types/database.types";
 import type { CategoryOption } from "@/components/dashboard/ProductForm";
@@ -125,6 +127,17 @@ export function ProductsClient({ products, businessId, filtre, totalFiltrate, ca
 
   // ── Bulk selection + actions ──
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  /*
+   * CE POATE FACE OMUL CU PRODUSELE, dupa rolul lui in echipa (etapa E8 din docs/magazine-si-roluri/PLAN.md, 6.3).
+   * Un agent de vanzari ori un operator de comenzi doar le vede: fara „Adauga”, „Importa”, duplicare, stergere si
+   * fara bife (n-ar avea ce face cu selectia). Poarta de pe server refuza oricum; proprietarul le are pe toate.
+   */
+  const calitate = useCalitate();
+  const poateEdita = areVoie(calitate, "produse.editeaza");
+  const poateSterge = areVoie(calitate, "produse.sterge");
+  const poateImporta = areVoie(calitate, ["produse.import", "produse.stoc"]);
+  const poateListari = areVoie(calitate, SCHIMBA_LISTARI);
+  const poateInMasa = poateEdita || poateSterge || poateListari;
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkPanel, setBulkPanel] = useState<null | "price" | "category" | "brand">(null);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
@@ -318,18 +331,22 @@ export function ProductsClient({ products, businessId, filtre, totalFiltrate, ca
           className={cn(iconBtn, "hover:text-foreground hover:bg-muted")}>
           <Pencil className="h-3.5 w-3.5" />
         </Link>
+        {poateEdita && (
         <button type="button" disabled={ocupat} title="Duplica produsul (creeaza o copie)" aria-label="Duplica"
           aria-expanded={deschis === "duplica"}
           onClick={() => setConfirmaRand(deschis === "duplica" ? null : { id: product.id, fel: "duplica" })}
           className={cn(iconBtn, "hover:text-foreground hover:bg-muted", deschis === "duplica" && "bg-muted text-foreground")}>
           {duplicatingId === product.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Copy className="h-3.5 w-3.5" />}
         </button>
+        )}
+        {poateSterge && (
         <button type="button" disabled={ocupat} title="Sterge produsul" aria-label="Sterge"
           aria-expanded={deschis === "sterge"}
           onClick={() => setConfirmaRand(deschis === "sterge" ? null : { id: product.id, fel: "sterge" })}
           className={cn(iconBtn, "hover:text-destructive hover:bg-destructive/10", deschis === "sterge" && "bg-destructive/10 text-destructive")}>
           {stergId === product.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
         </button>
+        )}
       </>
     );
   }
@@ -590,10 +607,12 @@ export function ProductsClient({ products, businessId, filtre, totalFiltrate, ca
             )}
           </div>
           <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
-            <Button variant="outline" onClick={() => router.push("/dashboard/products/import")} className="w-full sm:w-auto whitespace-nowrap">
-              <Upload />
-              Importa
-            </Button>
+            {poateImporta && (
+              <Button variant="outline" onClick={() => router.push("/dashboard/products/import")} className="w-full sm:w-auto whitespace-nowrap">
+                <Upload />
+                Importa
+              </Button>
+            )}
             <Button
               variant="outline"
               onClick={handleExport}
@@ -604,6 +623,7 @@ export function ProductsClient({ products, businessId, filtre, totalFiltrate, ca
               {exporting ? <Loader2 className="animate-spin" /> : <Download />}
               Exporta
             </Button>
+            {poateEdita && (
             <Button
               onClick={() => router.push("/dashboard/products/new")}
               disabled={isAtLimit}
@@ -612,6 +632,7 @@ export function ProductsClient({ products, businessId, filtre, totalFiltrate, ca
               <Plus />
               Adauga produs
             </Button>
+            )}
           </div>
         </div>
       </div>
@@ -742,6 +763,7 @@ export function ProductsClient({ products, businessId, filtre, totalFiltrate, ca
                 Doar pagina curenta
               </button>
             )}
+            {poateEdita && (<>
             <button type="button" disabled={bulkBusy} onClick={() => runBulk({ kind: "active", value: true }, "{n} produse activate")} className={bulkBtn}>Activeaza</button>
             <button type="button" disabled={bulkBusy} onClick={() => runBulk({ kind: "active", value: false }, "{n} produse dezactivate")} className={bulkBtn}>Dezactiveaza</button>
             <button type="button" disabled={bulkBusy} onClick={() => runBulk({ kind: "featured", value: true }, "{n} produse recomandate")} className={bulkBtn}><Star className="h-3.5 w-3.5" /> Recomanda</button>
@@ -749,22 +771,23 @@ export function ProductsClient({ products, businessId, filtre, totalFiltrate, ca
             <button type="button" disabled={bulkBusy} onClick={() => { setBulkPanel(p => p === "price" ? null : "price"); setConfirmBulkDelete(false); }} className={cn(bulkBtn, bulkPanel === "price" && "border-primary ring-1 ring-primary/30")}><Percent className="h-3.5 w-3.5" /> Pret</button>
             <button type="button" disabled={bulkBusy} onClick={() => { setBulkPanel(p => p === "category" ? null : "category"); setConfirmBulkDelete(false); }} className={cn(bulkBtn, bulkPanel === "category" && "border-primary ring-1 ring-primary/30")}><Tag className="h-3.5 w-3.5" /> Categorie</button>
             <button type="button" disabled={bulkBusy} onClick={() => { setBulkPanel(p => p === "brand" ? null : "brand"); setConfirmBulkDelete(false); }} className={cn(bulkBtn, bulkPanel === "brand" && "border-primary ring-1 ring-primary/30")}><Award className="h-3.5 w-3.5" /> Brand</button>
-            {olxConnected && (
+            </>)}
+            {olxConnected && poateListari && (
               <button type="button" disabled={bulkBusy} onClick={publishSelectedToOlx} className={bulkBtn}>
                 <SiglaMarketplace piata="olx" inaltime={14} /> Publică pe OLX
               </button>
             )}
-            {trendyolConnected && (
+            {trendyolConnected && poateListari && (
               <button type="button" disabled={bulkBusy} onClick={publishSelectedToTrendyol} className={bulkBtn}>
                 <SiglaMarketplace piata="trendyol" inaltime={14} latimeMax={56} /> Publică pe Trendyol
               </button>
             )}
-            {emagConnected && (
+            {emagConnected && poateListari && (
               <button type="button" disabled={bulkBusy} onClick={publishSelectedToEmag} className={bulkBtn}>
                 <SiglaMarketplace piata="emag" inaltime={14} latimeMax={56} /> Publică pe eMAG
               </button>
             )}
-            <button type="button" disabled={bulkBusy} onClick={() => { setConfirmBulkDelete(true); setBulkPanel(null); }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-destructive border border-destructive/20 bg-surface hover:bg-destructive/5 rounded-lg transition-colors disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /> Sterge</button>
+            {poateSterge && <button type="button" disabled={bulkBusy} onClick={() => { setConfirmBulkDelete(true); setBulkPanel(null); }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-destructive border border-destructive/20 bg-surface hover:bg-destructive/5 rounded-lg transition-colors disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /> Sterge</button>}
             <div className="flex-1" />
             {bulkBusy && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
             <button type="button" disabled={bulkBusy} onClick={clearSelection} className="inline-flex items-center gap-1 px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"><X className="h-3.5 w-3.5" /> Deselecteaza</button>
@@ -849,12 +872,12 @@ export function ProductsClient({ products, businessId, filtre, totalFiltrate, ca
         <>
           {/* Mobile: card list (the table is too cramped on small screens) */}
           <div className="sm:hidden space-y-2">
-            <label className="flex w-fit items-center gap-2 px-1 pb-0.5 cursor-pointer">
+            {poateInMasa && <label className="flex w-fit items-center gap-2 px-1 pb-0.5 cursor-pointer">
               <input type="checkbox" checked={allSelected} onChange={toggleAll}
                 aria-label="Selecteaza produsele de pe pagina curenta"
                 className="h-4 w-4 rounded border-border accent-primary cursor-pointer" />
               <span className="text-xs font-medium text-muted-foreground">{allSelected ? "Deselecteaza tot" : "Selecteaza pagina"}</span>
-            </label>
+            </label>}
             {paginated.map((product) => {
               const images = Array.isArray(product.images) ? product.images : [];
               const isSel = selected.has(product.id);
@@ -865,9 +888,9 @@ export function ProductsClient({ products, businessId, filtre, totalFiltrate, ca
                     isSel ? "border-primary/40 bg-primary/5" : "border-border bg-surface"
                   )}>
                   <div className="flex items-start gap-3 p-3">
-                  <input type="checkbox" checked={isSel} onChange={() => toggleOne(product.id)}
+                  {poateInMasa && <input type="checkbox" checked={isSel} onChange={() => toggleOne(product.id)}
                     aria-label={`Selecteaza ${product.name}`}
-                    className="mt-1 h-4 w-4 rounded border-border accent-primary cursor-pointer flex-shrink-0" />
+                    className="mt-1 h-4 w-4 rounded border-border accent-primary cursor-pointer flex-shrink-0" />}
                   <Link href={editHref(product.id)} className="flex items-start gap-3 flex-1 min-w-0">
                     {images[0] ? (
                       <Image src={String(images[0])} alt={product.name} width={56} height={56}
@@ -924,9 +947,9 @@ export function ProductsClient({ products, businessId, filtre, totalFiltrate, ca
             <thead>
               <tr className="border-b border-border bg-muted/50">
                 <th className="px-3 py-3 w-10">
-                  <input ref={selectAllRef} type="checkbox" checked={allSelected} onChange={toggleAll}
+                  {poateInMasa && <input ref={selectAllRef} type="checkbox" checked={allSelected} onChange={toggleAll}
                     aria-label="Selecteaza produsele de pe pagina curenta"
-                    className="h-4 w-4 rounded border-border accent-primary cursor-pointer align-middle" />
+                    className="h-4 w-4 rounded border-border accent-primary cursor-pointer align-middle" />}
                 </th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider w-[36%] lg:w-[32%]">Produs</th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden md:table-cell w-[15%]">Categorie</th>
@@ -946,9 +969,9 @@ export function ProductsClient({ products, businessId, filtre, totalFiltrate, ca
                   <tr className={cn("hover:bg-muted/30 transition-colors cursor-pointer", selected.has(product.id) && "bg-primary/5")}
                     onClick={() => router.push(editHref(product.id))}>
                     <td className="px-3 py-3" onClick={e => e.stopPropagation()}>
-                      <input type="checkbox" checked={selected.has(product.id)} onChange={() => toggleOne(product.id)}
+                      {poateInMasa && <input type="checkbox" checked={selected.has(product.id)} onChange={() => toggleOne(product.id)}
                         aria-label={`Selecteaza ${product.name}`}
-                        className="h-4 w-4 rounded border-border accent-primary cursor-pointer align-middle" />
+                        className="h-4 w-4 rounded border-border accent-primary cursor-pointer align-middle" />}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3 min-w-0">
@@ -1071,18 +1094,20 @@ export function ProductsClient({ products, businessId, filtre, totalFiltrate, ca
             ) : (
               <>
                 <p className="text-sm font-medium text-foreground mb-1">Niciun produs inca</p>
-                <p className="text-xs text-muted-foreground mb-5">Adauga primul produs sau importa-le din Shopify / WooCommerce</p>
+                {poateEdita && <p className="text-xs text-muted-foreground mb-5">Adauga primul produs sau importa-le din Shopify / WooCommerce</p>}
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2 max-w-xs mx-auto sm:max-w-none">
-                  {!isAtLimit && (
+                  {!isAtLimit && poateEdita && (
                     <Button onClick={() => router.push("/dashboard/products/new")} className="w-full sm:w-auto">
                       <Plus />
                       Adauga produs
                     </Button>
                   )}
-                  <Button variant="outline" onClick={() => router.push("/dashboard/products/import")} className="w-full sm:w-auto">
-                    <Upload />
-                    Importa produse
-                  </Button>
+                  {poateImporta && (
+                    <Button variant="outline" onClick={() => router.push("/dashboard/products/import")} className="w-full sm:w-auto">
+                      <Upload />
+                      Importa produse
+                    </Button>
+                  )}
                 </div>
               </>
             )}

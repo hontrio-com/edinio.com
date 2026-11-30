@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Upload } from "lucide-react";
 
 import { CustomerImportModal } from "../CustomerImportModal";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 
 /**
  * Butonul de import, scos aparte ca sa poata fi pus si in fila „Importuri”, nu
@@ -15,6 +16,9 @@ import { CustomerImportModal } from "../CustomerImportModal";
  */
 export function ButonImport({ businessId }: { businessId: string }) {
   const [deschis, setDeschis] = useState(false);
+  /* Importul adauga si schimba clienti: il primeste cine ii poate edita. Fereastra lui se deschide doar de aici. */
+  const poate = useAreVoie("clienti.editeaza");
+  if (!poate) return null;
 
   return (
     <>

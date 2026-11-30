@@ -2,6 +2,8 @@
 
 import { createContext, useContext } from "react";
 import { areVoie, type Calitate, type Cerinta } from "@/lib/acces/cerinte";
+import { Callout } from "@/components/ui/callout";
+import { ZonaBlocata } from "@/components/ui/zona-blocata";
 
 /*
  * IN CE CALITATE LUCREAZA OMUL in magazinul in care e randat panoul (proprietar, sau membru cu rolul si permisiunile
@@ -36,4 +38,32 @@ export function useAreVoie(cerinta: Cerinta): boolean {
 /** Arata copiii doar celui care are ce cere `cerinta`. Pentru componentele de server, care nu pot chema `useAreVoie`. */
 export function DoarCu({ cerinta, children, altfel = null }: { cerinta: Cerinta; children: React.ReactNode; altfel?: React.ReactNode }) {
   return <>{areVoie(useContext(Context), cerinta) ? children : altfel}</>;
+}
+
+/**
+ * Un formular sau un panou de fapte pe care omul il VEDE, dar il poate schimba numai cu `cerinta`: fara ea, copiii
+ * se deseneaza intr-o zona blocata (`ui/zona-blocata`), sub o nota care spune de ce nu se poate apasa nimic.
+ *
+ * Pentru liste (cautare, filtre, pagini) NU se foloseste: acolo se ascund butoanele de fapte, cu `useAreVoie`.
+ * `nota` goala (`null`) cand locul isi spune singur povestea ori cand nota ar aparea de mai multe ori pe ecran.
+ */
+export function DoarCitireFara({ cerinta, nota, children, className }: {
+  cerinta: Cerinta;
+  /** Ce nu poate schimba omul, pe intelesul lui. Implicit: textul general. */
+  nota?: React.ReactNode | null;
+  children: React.ReactNode;
+  /** Clasele zonei blocate, cand parintele isi asaza copiii directi. */
+  className?: string;
+}) {
+  const poate = areVoie(useContext(Context), cerinta);
+  return (
+    <>
+      {!poate && nota !== null && (
+        <Callout variant="info" title="Poți doar să vezi" className="mb-4">
+          {nota ?? "Rolul tău în echipă nu îți dă voie să schimbi ce e aici. Vorbește cu proprietarul magazinului sau cu un administrator."}
+        </Callout>
+      )}
+      <ZonaBlocata blocata={!poate} className={className}>{children}</ZonaBlocata>
+    </>
+  );
 }

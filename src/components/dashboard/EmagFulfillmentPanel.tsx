@@ -6,6 +6,7 @@ import { Package } from "lucide-react";
 import { EmagAwbModal } from "./EmagAwbModal";
 import { BUTON_PLIN, SECTIUNE, TITLU } from "@/components/dashboard/atomi-panou";
 import { cn } from "@/lib/utils/cn";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 import type { Database } from "@/types/database.types";
 
 type Order = Database["public"]["Tables"]["orders"]["Row"];
@@ -34,6 +35,9 @@ export function EmagFulfillmentPanel({
 }) {
   const [deschis, setDeschis] = useState(false);
   const router = useRouter();
+  /* Panoul e emiterea AWB-ului prin eMAG si nimic altceva: cine nu emite AWB-uri nu-l primeste deloc. */
+  const poateAwb = useAreVoie("comenzi.awb");
+  if (!poateAwb) return null;
 
   return (
     <>

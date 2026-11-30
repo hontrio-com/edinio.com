@@ -16,6 +16,7 @@ import {
 } from "@/lib/actions/media.actions";
 import { useBulkUpload } from "@/lib/hooks/use-bulk-upload";
 import { UploadProgressPanel } from "@/components/media/UploadProgressPanel";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 
 const FOLDER_LABELS: Record<string, string> = {
   products: "Produse", logos: "Logo", covers: "Coperta",
@@ -37,6 +38,9 @@ export function MediaLibraryClient({ businessId }: { businessId: string }) {
   const [usage, setUsage] = useState<UsageMap>({});
   const [loading, setLoading] = useState(true);
   const [rescanning, setRescanning] = useState(false);
+  /* Cine doar VEDE fisierele le poate cauta si deschide; incarcarea si stergerea sunt ale celui care le are (etapa E8). */
+  const poateIncarca = useAreVoie("media.incarca");
+  const poateSterge = useAreVoie("media.sterge");
 
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
@@ -181,7 +185,7 @@ export function MediaLibraryClient({ businessId }: { businessId: string }) {
             Toate imaginile si videoclipurile magazinului tau, intr-un singur loc.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        {poateIncarca && <div className="flex items-center gap-2">
           <button onClick={rescan} disabled={rescanning}
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-sm font-medium text-foreground hover:bg-accent transition-colors disabled:opacity-50">
             <RefreshCw className={cn("h-4 w-4", rescanning && "animate-spin")} />
@@ -194,7 +198,7 @@ export function MediaLibraryClient({ businessId }: { businessId: string }) {
           </button>
           <input ref={fileRef} type="file" accept="image/*,video/*" multiple className="hidden"
             onChange={(e) => { if (e.target.files) upload.start(e.target.files); if (fileRef.current) fileRef.current.value = ""; }} />
-        </div>
+        </div>}
       </div>
 
       {/* Toolbar */}
@@ -222,12 +226,14 @@ export function MediaLibraryClient({ businessId }: { businessId: string }) {
           <option value="used">Doar folosite</option>
           <option value="unused">Doar nefolosite</option>
         </select>
+        {poateSterge && (
         <button onClick={() => { setSelectionMode((s) => !s); setSelected(new Set()); }}
           className={cn("flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm font-medium transition-colors",
             selectionMode ? "border-primary text-primary bg-primary/5" : "border-border text-foreground hover:bg-accent")}>
           <CheckSquare className="h-4 w-4" />
           Selecteaza
         </button>
+        )}
       </div>
 
       {/* Bulk action bar */}
@@ -384,6 +390,9 @@ function MediaDrawer({
   const [description, setDescription] = useState(row.description ?? "");
   const [tags, setTags] = useState((row.tags ?? []).join(", "));
   const [saving, setSaving] = useState(false);
+  /* Salvarea descrierii cere `media.incarca`, stergerea `media.sterge` (ca pe server). */
+  const poateIncarca = useAreVoie("media.incarca");
+  const poateSterge = useAreVoie("media.sterge");
   const [copied, setCopied] = useState(false);
 
   async function save() {
@@ -457,14 +466,14 @@ function MediaDrawer({
           </div>
 
           <div className="flex items-center gap-2 pt-2">
-            <button onClick={save} disabled={saving}
+            {poateIncarca && <button onClick={save} disabled={saving}
               className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50">
               {saving && <Loader2 className="h-4 w-4 animate-spin" />} Salveaza
-            </button>
-            <button onClick={onDelete}
+            </button>}
+            {poateSterge && <button onClick={onDelete}
               className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-red-300 text-red-600 text-sm font-medium hover:bg-red-50 dark:hover:bg-red-950/20">
               <Trash2 className="h-4 w-4" /> Sterge
-            </button>
+            </button>}
           </div>
         </div>
       </div>

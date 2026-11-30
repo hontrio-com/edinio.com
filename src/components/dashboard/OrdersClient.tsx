@@ -10,6 +10,9 @@ import { exportaComenzileAction } from "@/lib/actions/export-comenzi.actions";
 import { foaiaExportului } from "@/lib/orders/export-comenzi";
 import type { SheetData } from "write-excel-file/browser";
 import { cn } from "@/lib/utils/cn";
+import { useCalitate } from "@/components/dashboard/CalitateaMea";
+import { ZonaBlocata } from "@/components/ui/zona-blocata";
+import { areVoie, cerintaStariiComenzii } from "@/lib/acces/cerinte";
 import { formatDate, formatPrice, pluralRo } from "@/lib/utils/format";
 import { claseSursa, deriveOrigin, monedaComenzii, MARKETPLACE_ORIGINI, procesataInEasySales } from "@/lib/orders/origin";
 import { awburiDinRand, deCeNuSePoateAwbPropriu, type CurierPropriu } from "@/lib/orders/awb-propriu";
@@ -248,6 +251,21 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
   const [bulkBusy, setBulkBusy] = useState(false);
   /* Exportul .xlsx: o citire, deci steag separat, ca la descarcarea etichetelor. */
   const [exportBusy, setExportBusy] = useState(false);
+  /*
+   * CE POATE FACE OMUL CU COMENZILE, dupa rolul lui in echipa (etapa E8 din docs/magazine-si-roluri/PLAN.md, 6.3).
+   * Exportul, starile de anulare, facturile si AWB-urile se arata doar celui care le poate face; poarta de pe
+   * server refuza oricum. Proprietarul le are pe toate.
+   */
+  const calitate = useCalitate();
+  const poateExporta = areVoie(calitate, "comenzi.exporta");
+  const poateAwb = areVoie(calitate, "comenzi.awb");
+  const poateFactura = areVoie(calitate, "comenzi.facturi");
+  /* Starile in care omul poate trece comenzile bifate: ca la o singura comanda (`cerintaStariiComenzii`). */
+  /* `=== true`: compilatorul React trebuie sa le vada ca valori simple, altfel nu mai poate tine memorarea de mai jos. */
+  const poateEdita = areVoie(calitate, "comenzi.editeaza") === true;
+  const poateAnula = areVoie(calitate, "comenzi.anuleaza") === true;
+  const stariInMasa = STATUS_TABS.filter((t) => t.key !== "all"
+    && (cerintaStariiComenzii({ stare: t.key }) === "comenzi.anuleaza" ? poateAnula : poateEdita));
 
   /**
    * Descarca .xlsx: comenzile bifate, sau, fara bifa, toate comenzile filtrului de pe ecran.
@@ -1061,9 +1079,15 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
     cheamaCurierul: (curier) => manereLaZi.current.cheamaCurierul(curier),
     cuRidicare: businessId ? cuRidicare : [],
     exporta: () => manereLaZi.current.exporta(),
+    poate: {
+      awb: poateAwb,
+      facturi: poateFactura,
+      exporta: poateExporta,
+      stare: (stare: string) => (cerintaStariiComenzii({ stare }) === "comenzi.anuleaza" ? poateAnula : poateEdita),
+    },
     exportInLucru: exportBusy,
     alegeAsezarea: (asezare, cu) => manereLaZi.current.alegeAsezarea(asezare, cu),
-  }), [facturaInLucru, bulkBusy, cuRidicare, businessId, exportBusy]);
+  }), [facturaInLucru, bulkBusy, cuRidicare, businessId, exportBusy, poateAwb, poateFactura, poateExporta, poateAnula, poateEdita]);
 
   /* Selectia pentru asezarile noi: aceleasi comenzi bifate ca ale tabelului, cu functii care nu se schimba. */
   const comutaSelectia = useCallback((id: string) => setSelected((prev) => {
@@ -1310,7 +1334,7 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
       </div>
 
       {/* Fara bifa: exportul tuturor comenzilor din filtrul de acum. */}
-      {selected.size === 0 && businessId && totalCount > 0 && (
+      {poateExporta && selected.size === 0 && businessId && totalCount > 0 && (
         <div className="mb-3 flex justify-end">
           <button
             type="button"
@@ -1338,8 +1362,8 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
               </button>
             </div>
 
-            {/* Status change */}
-            <div className="flex items-center gap-1.5">
+            {/* Status change: doar starile in care omul are voie sa treaca o comanda. */}
+            {stariInMasa.length > 0 && <div className="flex items-center gap-1.5">
               <select
                 value={bulkStatus}
                 onChange={(e) => setBulkStatus(e.target.value)}
@@ -1348,7 +1372,7 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                 className="px-2.5 py-1.5 text-xs font-medium rounded-lg ring-1 ring-foreground/10 bg-card text-foreground disabled:opacity-50"
               >
                 <option value="">Schimbă status…</option>
-                {STATUS_TABS.filter((t) => t.key !== "all").map((t) => (
+                {stariInMasa.map((t) => (
                   <option key={t.key} value={t.key}>{t.label}</option>
                 ))}
               </select>
@@ -1360,10 +1384,10 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
               >
                 Aplică
               </button>
-            </div>
+            </div>}
 
             {/* Export .xlsx al comenzilor bifate */}
-            {businessId && (
+            {businessId && poateExporta && (
               <button
                 type="button"
                 onClick={() => void descarcaExcel(true)}
@@ -1375,7 +1399,7 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
             )}
 
             {/* Bulk invoices */}
-            {anyInvoice && businessId && (
+            {anyInvoice && businessId && poateFactura && (
               <div className="flex items-center gap-1.5">
                 {invoiceProviders.length > 1 && (
                   <select
@@ -1401,7 +1425,7 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
             )}
 
             {/* SAGA: documentele emise pleaca in contabilitate */}
-            {sagaEnabled && businessId && (
+            {sagaEnabled && businessId && poateFactura && (
               <button
                 type="button"
                 onClick={runBulkSaga}
@@ -1413,7 +1437,7 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
             )}
 
             {/* Bulk AWBs */}
-            {anyAwb && businessId && (
+            {anyAwb && businessId && poateAwb && (
               <div className="flex items-center gap-1.5">
                 {awbCouriers.length > 1 && (
                   <select
@@ -1444,7 +1468,7 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
               ⚠ Apare doar cand Woot e pornit pe magazin: un buton care deschide o
               fereastra ce raspunde „Woot nu este configurat" e mai rau decat lipsa lui.
             */}
-            {wootEnabled && businessId && (
+            {wootEnabled && businessId && poateAwb && (
               <button
                 type="button"
                 onClick={() => setLotWootDeschis(true)}
@@ -1835,6 +1859,7 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                         </td>
                         {wootEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateAwb}>
                             {order.woot_awb_number ? (
                               <button
                                 type="button"
@@ -1860,10 +1885,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 Creeaza AWB
                               </button>
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {cargusEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateAwb}>
                             {order.cargus_awb_number ? (
                               <button
                                 type="button"
@@ -1889,10 +1916,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 Creeaza AWB
                               </button>
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {dpdEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateAwb}>
                             {(order as unknown as Record<string, unknown>)["dpd_awb_number"] ? (
                               <button
                                 type="button"
@@ -1918,10 +1947,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 Creeaza AWB
                               </button>
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {glsEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateAwb}>
                             {(order as unknown as Record<string, unknown>)["gls_awb_number"] ? (
                               <button
                                 type="button"
@@ -1947,10 +1978,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 Creeaza AWB
                               </button>
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {pallexEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateAwb}>
                             {(order as unknown as Record<string, unknown>)["pallex_awb_number"] ? (
                               <button
                                 type="button"
@@ -1976,10 +2009,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 Creeaza partida
                               </button>
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {ecoletEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateAwb}>
                             {(order as unknown as Record<string, unknown>)["ecolet_awb_number"] ? (
                               <button
                                 type="button"
@@ -2017,10 +2052,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 Creeaza AWB
                               </button>
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {fanCourierEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateAwb}>
                             {(order as unknown as Record<string, unknown>)["fan_courier_awb_number"] ? (
                               <button
                                 type="button"
@@ -2046,10 +2083,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 Creeaza AWB
                               </button>
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {samedayEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateAwb}>
                             {(order as unknown as Record<string, unknown>)["sameday_awb_number"] ? (
                               <button
                                 type="button"
@@ -2075,10 +2114,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 Creeaza AWB
                               </button>
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {coleteEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateAwb}>
                             {(order as unknown as Record<string, unknown>)["colete_awb_number"] ? (
                               <button
                                 type="button"
@@ -2104,10 +2145,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 Creeaza AWB
                               </button>
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {curieraEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateAwb}>
                             {order.curiera_awb_number ? (
                               <>
                                 <button
@@ -2142,10 +2185,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 Creeaza AWB
                               </button>
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {epacketEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateAwb}>
                             {order.epacket_awb_number ? (
                               <>
                                 <button
@@ -2181,10 +2226,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 Creeaza AWB
                               </button>
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {postaEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateAwb}>
                             {(order as unknown as Record<string, unknown>)["posta_awb_number"] ? (
                               <button
                                 type="button"
@@ -2210,10 +2257,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 Creeaza AWB
                               </button>
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {packetaEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateAwb}>
                             {(order as unknown as Record<string, unknown>)["packeta_packet_id"] ? (
                               <button
                                 type="button"
@@ -2239,10 +2288,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 Creeaza AWB
                               </button>
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {smartshipEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateAwb}>
                             {(order as unknown as Record<string, unknown>)["smartship_awb_number"] ? (
                               <button
                                 type="button"
@@ -2268,10 +2319,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 Creeaza AWB
                               </button>
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {shipoEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateAwb}>
                             {(order as unknown as Record<string, unknown>)["shipo_awb_number"] ? (
                               <button
                                 type="button"
@@ -2297,10 +2350,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 Creeaza AWB
                               </button>
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {fedexEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateAwb}>
                             {(order as unknown as Record<string, unknown>)["fedex_awb_number"] ? (
                               <button
                                 type="button"
@@ -2326,10 +2381,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 Creeaza AWB
                               </button>
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {upsEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateAwb}>
                             {(order as unknown as Record<string, unknown>)["ups_awb_number"] ? (
                               <button
                                 type="button"
@@ -2355,10 +2412,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 Creeaza AWB
                               </button>
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {dhlEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateAwb}>
                             {(order as unknown as Record<string, unknown>)["dhl_awb_number"] ? (
                               <button
                                 type="button"
@@ -2384,10 +2443,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 Creeaza AWB
                               </button>
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {innoshipEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateAwb}>
                             {(order as unknown as Record<string, unknown>)["innoship_awb_number"] ? (
                               <button
                                 type="button"
@@ -2413,10 +2474,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 Creeaza AWB
                               </button>
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {oblioEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateFactura}>
                             <div className="flex flex-wrap items-center gap-1.5">
                               {order.oblio_storno_number ? (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-destructive/10 text-destructive">
@@ -2478,10 +2541,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 </>
                               )}
                             </div>
+                            </ZonaBlocata>
                           </td>
                         )}
                         {fgoEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateFactura}>
                             <div className="flex flex-wrap items-center gap-1.5">
                               {(order as unknown as Record<string, unknown>)["fgo_storno_number"] ? (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-destructive/10 text-destructive">
@@ -2528,6 +2593,7 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 </button>
                               )}
                             </div>
+                            </ZonaBlocata>
                           </td>
                         )}
                         {/*
@@ -2536,6 +2602,7 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                         */}
                         {facturisEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateFactura}>
                             {businessId && (
                               <CelulaCaseiCuCheie
                                 casa="Facturis"
@@ -2546,10 +2613,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 emite={() => generateFacturisInvoice(businessId, order.id)}
                               />
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {factureazaEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateFactura}>
                             {businessId && (
                               <CelulaCaseiCuCheie
                                 casa="Factureaza.ro"
@@ -2561,10 +2630,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 emite={() => generateFactureazaInvoice(businessId, order.id)}
                               />
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {easybillEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateFactura}>
                             {businessId && (
                               <CelulaCaseiCuCheie
                                 casa="easybill"
@@ -2575,10 +2646,12 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 emite={() => generateEasybillInvoice(businessId, order.id)}
                               />
                             )}
+                            </ZonaBlocata>
                           </td>
                         )}
                         {smartbillEnabled && (
                           <td className="px-5 py-3.5 hidden lg:table-cell">
+                            <ZonaBlocata blocata={!poateFactura}>
                             <div className="flex items-center gap-1.5">
                               {order.smartbill_storno_number ? (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-destructive/10 text-destructive">
@@ -2611,6 +2684,7 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 </button>
                               )}
                             </div>
+                            </ZonaBlocata>
                           </td>
                         )}
                         <td className="px-5 py-3.5">

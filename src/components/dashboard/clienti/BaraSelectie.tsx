@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 import { BookmarkPlus, Download, Loader2, UserX, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -52,6 +53,13 @@ export function BaraSelectie({
   const router = useRouter();
   const [lucreaza, start] = useTransition();
   const [numeLista, setNumeLista] = useState<string | null>(null);
+  /*
+   * Fiecare buton e al celui care are fapta lui. ⚠ „Descarcă” face fisierul in browser, din clientii deja incarcati
+   * in pagina: `clienti.exporta` ii ascunde butonul, dar nu poate opri pe cineva care VEDE clientii sa-i copieze.
+   */
+  const poateExporta = useAreVoie("clienti.exporta");
+  const poateEdita = useAreVoie("clienti.editeaza");
+  const poateSterge = useAreVoie("clienti.sterge");
 
   const r = rezumatSelectiei(alesi);
   const chei = alesi.map((c) => c.key);
@@ -142,6 +150,7 @@ export function BaraSelectie({
         )}
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          {poateExporta && (
           <button
             type="button"
             onClick={descarca}
@@ -150,7 +159,9 @@ export function BaraSelectie({
           >
             <Download className="h-3.5 w-3.5" /> Descarcă
           </button>
+          )}
 
+          {poateEdita && (
           <button
             type="button"
             onClick={() => setNumeLista(numePropusPentruSegment(segment, r.cati))}
@@ -159,7 +170,9 @@ export function BaraSelectie({
           >
             <BookmarkPlus className="h-3.5 w-3.5" /> Fă un segment
           </button>
+          )}
 
+          {poateSterge && (
           <button
             type="button"
             onClick={sterge}
@@ -169,6 +182,7 @@ export function BaraSelectie({
             {lucreaza ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UserX className="h-3.5 w-3.5" />}
             Șterge datele
           </button>
+          )}
 
           <button
             type="button"

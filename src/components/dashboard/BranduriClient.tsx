@@ -11,6 +11,7 @@ import { uploadImage } from "@/lib/actions/upload.actions";
 import { caleBrand } from "@/lib/storefront/brand-href";
 import { curataBrand, dubluriDeBrand, type BrandCuProduse } from "@/lib/dashboard/branduri";
 import { pluralRo } from "@/lib/utils/format";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 
 /**
  * Produse > Branduri.
@@ -61,6 +62,9 @@ export function BranduriClient({
   const [cuDescriere, setCuDescriere] = useState(false);
   const [incarcLogo, setIncarcLogo] = useState(false);
   const [, startTransition] = useTransition();
+  /* Brandurile le schimba cine poate edita produse si le sterge cine le poate sterge (etapa E8); ceilalti le vad. */
+  const poateEdita = useAreVoie("produse.editeaza");
+  const poateSterge = useAreVoie("produse.sterge");
 
   const cuBrand = branduri.reduce((s, b) => s + b.produse, 0);
   const dubluri = useMemo(() => dubluriDeBrand(branduri), [branduri]);
@@ -156,10 +160,12 @@ export function BranduriClient({
               : `${pluralRo(branduri.length, "brand", "branduri")} · ${cuBrand} din ${pluralRo(totalProduse, "produs", "produse")} au brand`}
           </p>
         </div>
-        <Button onClick={() => { setAdaug(true); setEditez(null); setDeSters(null); }} disabled={adaug}>
-          <Plus />
-          Brand nou
-        </Button>
+        {poateEdita && (
+          <Button onClick={() => { setAdaug(true); setEditez(null); setDeSters(null); }} disabled={adaug}>
+            <Plus />
+            Brand nou
+          </Button>
+        )}
       </div>
 
       {adaug && (
@@ -206,10 +212,12 @@ export function BranduriClient({
           <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
             Adauga brandurile pe care le vinzi, apoi alege-le pe produse.
           </p>
-          <Button onClick={() => setAdaug(true)}>
-            <Plus />
-            Adauga primul brand
-          </Button>
+          {poateEdita && (
+            <Button onClick={() => setAdaug(true)}>
+              <Plus />
+              Adauga primul brand
+            </Button>
+          )}
         </div>
       )}
 
@@ -229,6 +237,7 @@ export function BranduriClient({
                   <span className="text-foreground">
                     {grup.map((b) => `„${b.brand}” (${b.produse})`).join(", ")}
                   </span>
+                  {poateEdita && (
                   <button
                     type="button"
                     disabled={lucreaza !== null}
@@ -249,6 +258,7 @@ export function BranduriClient({
                     {lucreaza === `uneste:${tinta.brand}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <GitMerge className="h-3.5 w-3.5" />}
                     Uneste in „{tinta.brand}”
                   </button>
+                  )}
                 </li>
               );
             })}
@@ -361,6 +371,7 @@ export function BranduriClient({
                             Vezi in magazin
                           </a>
                         )}
+                        {poateEdita && (<>
                         <button
                           type="button"
                           disabled={ocupat}
@@ -382,6 +393,8 @@ export function BranduriClient({
                           <Pencil className="h-3.5 w-3.5" />
                           Redenumeste
                         </button>
+                        </>)}
+                        {poateSterge && (
                         <button
                           type="button"
                           disabled={ocupat}
@@ -392,6 +405,7 @@ export function BranduriClient({
                           <Trash2 className="h-3.5 w-3.5" />
                           Sterge
                         </button>
+                        )}
                       </div>
                     )}
                   </div>

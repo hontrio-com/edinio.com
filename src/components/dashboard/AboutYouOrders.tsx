@@ -4,6 +4,7 @@ import { useCallback, useState, useTransition } from "react";
 import { EtichetaStare, type TonEticheta } from "@/components/ui/eticheta-stare";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 import { FileText, RotateCcw, Truck, XCircle } from "lucide-react";
 import {
   anuleazaComandaAboutYou, getAboutYouOrderDocument, getAboutYouOrders,
@@ -54,6 +55,10 @@ const DE_RELUAT = new Set(["ship_failed"]);
 export function AboutYouOrders({ businessId, pagina }: { businessId: string; pagina: PaginaComenziAboutYou }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  /* Fiecare fapta isi cere permisiunea ei, ca pe server: expedierea, anularea, returul. */
+  const poateAwb = useAreVoie("comenzi.awb");
+  const poateAnula = useAreVoie("comenzi.anuleaza");
+  const poateRetur = useAreVoie("retururi.gestioneaza");
   const [doarProbleme, setDoarProbleme] = useState(false);
   /* Ce rand si-a deschis confirmarea, si pentru ce. `null` = niciunul. */
   const [deschis, setDeschis] = useState<{ orderId: string; fel: "anulare" | "retur" } | null>(null);
@@ -255,13 +260,13 @@ export function AboutYouOrders({ businessId, pagina }: { businessId: string; pag
                         className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground disabled:opacity-60">
                         <FileText className="h-3.5 w-3.5" /> Livrare
                       </button>
-                      {DE_RELUAT.has(c.status) && (
+                      {DE_RELUAT.has(c.status) && poateAwb && (
                         <button onClick={() => reia(c.orderId!)} disabled={pending}
                           className="inline-flex items-center gap-1 text-xs text-primary hover:underline disabled:opacity-60">
                           <Truck className="h-3.5 w-3.5" /> Reia expedierea
                         </button>
                       )}
-                      {c.sePoateAnula && (
+                      {c.sePoateAnula && poateAnula && (
                         <button
                           onClick={() => { setDeschis({ orderId: c.orderId!, fel: "anulare" }); setAwb(""); }}
                           disabled={pending}
@@ -270,7 +275,7 @@ export function AboutYouOrders({ businessId, pagina }: { businessId: string; pag
                           <XCircle className="h-3.5 w-3.5" /> Anulează
                         </button>
                       )}
-                      {c.sePoateReturna && (
+                      {c.sePoateReturna && poateRetur && (
                         <button
                           onClick={() => { setDeschis({ orderId: c.orderId!, fel: "retur" }); setAwb(""); }}
                           disabled={pending}

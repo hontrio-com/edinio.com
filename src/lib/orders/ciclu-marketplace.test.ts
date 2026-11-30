@@ -150,9 +150,12 @@ test("⚠ si selectoarele din pagina comenzii sunt inchise", () => {
   assert.match(ui, /const cineTine = marketplaceCareTineComanda\(order\.order_source\);/);
   assert.match(ui, /const tinutaDeEi = cineTine != null;/);
   const fara = faraComentarii(ui);
-  assert.match(fara, /disabled=\{tinutaDeEi\}/);
+  /* Din E8 (magazine si roluri) selectorul se inchide si cand rolul omului nu-i lasa nicio alta stare de ales. */
+  assert.match(fara, /disabled=\{tinutaDeEi \|\| stariDeAles\.length < 2\}/);
+  assert.match(fara, /disabled=\{tinutaDeEi \|\| platiDeAles\.length < 2\}/);
   /* ⚠ Butoanele raman VIZIBILE — omul trebuie sa vada in ce stare e comanda. */
-  assert.match(fara, /STATUS_OPTIONS\.map/);
+  assert.match(fara, /const stariDeAles = STATUS_OPTIONS\.filter/);
+  assert.match(fara, /stariDeAles\.map/);
 });
 
 test("⚠ textul isi ia numele din comanda, nu il are scris de mana", () => {

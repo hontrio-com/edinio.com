@@ -8,6 +8,8 @@ import { deconecteazaHontrio } from "@/lib/actions/hontrio.actions";
 import { ButonDeconectare } from "@/components/dashboard/ButonDeconectare";
 import { EtichetaStare } from "@/components/ui/eticheta-stare";
 import { Panel } from "@/components/ui/panel";
+import { DoarCitireFara } from "@/components/dashboard/CalitateaMea";
+import { NOTA_ADMINISTRARE_INTEGRARE } from "@/lib/integrari/nota-administrare";
 
 /**
  * Starea legaturii cu Hontrio si deconectarea.
@@ -16,7 +18,7 @@ import { Panel } from "@/components/ui/panel";
  * magazinul, iar Hontrio trebuie sa fie cel care cere (cu `state` si PKCE). Un buton „Conecteaza"
  * aici ar fi trebuit sa ghiceasca in ce cont Hontrio sa ajunga.
  */
-export function HontrioClient({
+function HontrioClientIntreg({
   businessId, conectat, conectatLa, ultimaCitire, siteHontrio,
 }: {
   businessId: string;
@@ -92,5 +94,18 @@ export function HontrioClient({
         />
       </div>
     </Panel>
+  );
+}
+
+/**
+ * `HontrioClient`, asa cum il deseneaza paginile. Tot ce face el tine de administrarea integrarii (conectarea, cheile, setarile):
+ * cine doar VEDE integrarile (managerul) il primeste intreg, dar intr-o zona pe care nu se poate apasa (etapa E8 din
+ * docs/magazine-si-roluri/PLAN.md, 6.3). Proprietarul si administratorul il primesc neatins.
+ */
+export function HontrioClient(props: Parameters<typeof HontrioClientIntreg>[0]) {
+  return (
+    <DoarCitireFara cerinta="integrari.administreaza" nota={NOTA_ADMINISTRARE_INTEGRARE}>
+      <HontrioClientIntreg {...props} />
+    </DoarCitireFara>
   );
 }

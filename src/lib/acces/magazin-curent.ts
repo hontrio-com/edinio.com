@@ -76,6 +76,14 @@ export async function magazinAlesInBrowser(): Promise<string | null> {
   }
 }
 
+/*
+ * ⚠ „MAGAZINUL CURENT” E POARTA UNEI PAGINI, nu a unei fapte. Il cer paginile panoului (care deseneaza magazinul ales
+ * in browser); actiunile si rutele isi primesc magazinul de la pagina si trec prin `magazinulMeu` si rudele lui. De
+ * aceea trecerea pe aici NU se scrie in jurnal: deschiderea editorului nu e „a editat pagini”. O proba
+ * (`permisiuni-pe-functii.test.ts`) nu lasa o actiune ori o ruta sa ceara o fapta pe drumul acesta.
+ */
+const DESCHIDERE = { deschidere: true } as const;
+
 /**
  * Magazinul curent, cu alegerea data din afara. E miezul lui `magazinulCurent`, despartit de citirea cookie-ului ca sa
  * poata fi probat: `ales` e ce a cerut browserul (sau `null`).
@@ -91,7 +99,7 @@ export async function magazinulCurentCu<const C extends string = "id">(
 ): Promise<PostgrestMaybeSingleResponse<RandMagazin<C>>> {
   const cerute = (coloane ?? "id") as C;
   if (ales) {
-    const { raspuns, calitate } = await magazinulCuCalitate(db, contId, ales, cerinta, cerute);
+    const { raspuns, calitate } = await magazinulCuCalitate(db, contId, ales, cerinta, cerute, DESCHIDERE);
     /* Gasit, sau o eroare adevarata a bazei: in ambele cazuri raspunsul e cel de dat mai departe. */
     if (raspuns.data || raspuns.error) return raspuns;
     /*
@@ -120,7 +128,7 @@ export async function magazinulCurentCu<const C extends string = "id">(
     .limit(1)
     .maybeSingle();
   if (primul.error || !primul.data) return alLui;
-  return magazinulMeuSauNimic(db, contId, primul.data.business_id, cerinta, cerute);
+  return magazinulMeuSauNimic(db, contId, primul.data.business_id, cerinta, cerute, DESCHIDERE);
 }
 
 /**

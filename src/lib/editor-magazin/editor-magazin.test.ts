@@ -726,8 +726,9 @@ test("⚠ readusa de pe o pagina proprie, editorul trece pe „Acasă”, unde A
 test("⚠⚠ cat se publica sau se renunta, ciorna nu primeste modificari (nici din panou, nici din Ctrl+Z)", () => {
   // La intoarcere, Publica / Renunta pun pe ecran ciorna goala: o modificare facuta intre timp se pierdea fara semn.
   const h = faraComentarii("src/components/editor-magazin/useCiornaDesign.ts");
-  assert.match(h, /\(urmatorul: StoreDesign \| \(\(d: StoreDesign\) => StoreDesign\), cheie\?: string\) => \{\s*if \(blocata\.current\) return;\s*despacha\(\{ tip: "aplica"/);
-  assert.match(h, /\(fn: \(c: ContinutCiorna\) => ContinutCiorna, cheie\?: string\) => \{\s*if \(blocata\.current\) return;\s*despacha\(\{ tip: "aplicaContinut"/);
+  /* Din E8 (magazine si roluri): nici de la cine nu are voie sa schimbe designul (`doarCitire`). */
+  assert.match(h, /\(urmatorul: StoreDesign \| \(\(d: StoreDesign\) => StoreDesign\), cheie\?: string\) => \{\s*if \(blocata\.current \|\| doarCitireAcum\.current\) return;\s*despacha\(\{ tip: "aplica"/);
+  assert.match(h, /\(fn: \(c: ContinutCiorna\) => ContinutCiorna, cheie\?: string\) => \{\s*if \(blocata\.current \|\| doarCitireAcum\.current\) return;\s*despacha\(\{ tip: "aplicaContinut"/);
   assert.match(h, /const anuleazaPas = useCallback\(\(\) => \{ if \(!blocata\.current\) despacha\(\{ tip: "anuleaza" \}\); \}, \[\]\);/);
   assert.match(h, /const refaPas = useCallback\(\(\) => \{ if \(!blocata\.current\) despacha\(\{ tip: "reface" \}\); \}, \[\]\);/);
   assert.match(h, /\): boolean => \{\s*if \(blocata\.current\) return false;\s*despacha\(\{ tip: "readu"/);

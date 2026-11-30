@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 
 import { dezleagaComandaDeCont } from "@/lib/actions/conturi-panou.actions";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 
 /**
  * Dezleaga o comanda pe care a legat-o comerciantul de mana.
@@ -29,6 +30,9 @@ export function DezleagaComanda({
   const router = useRouter();
   const [lucreaza, start] = useTransition();
   const [sigur, setSigur] = useState(false);
+  /* Legatura dintre o comanda si un cont o schimba cine poate edita clienti. */
+  const poate = useAreVoie("clienti.editeaza");
+  if (!poate) return null;
 
   return (
     <button

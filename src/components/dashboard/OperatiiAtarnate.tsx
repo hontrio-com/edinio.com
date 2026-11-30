@@ -5,6 +5,7 @@ import { AlertTriangle, Loader2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { BUTON_CONTUR, BUTON_PLIN, SECTIUNE } from "@/components/dashboard/atomi-panou";
 import { cn } from "@/lib/utils/cn";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 import { formatDateTime } from "@/lib/utils/format";
 import {
   deblocheazaOperatieAction,
@@ -48,6 +49,8 @@ export function OperatiiAtarnate({
   const [refuzuri, setRefuzuri] = useState<RefuzOperatie[]>([]);
   /** ⚠ Starea a treia: nu „zero refuzuri", ci „n-am putut afla". Vezi `RezultatRefuzuri`. */
   const [refuzuriNecitite, setRefuzuriNecitite] = useState(false);
+  /* Deblocarea unei operatii o face cine emite AWB-uri sau facturi (aceeasi cerinta ca pe server). Ceilalti o vad. */
+  const poateDebloca = useAreVoie(["comenzi.awb", "comenzi.facturi"]);
 
   /*
    * Reincarcarea la FOCUS nu e o rafinare, e chiar drumul comerciantului.
@@ -169,11 +172,11 @@ export function OperatiiAtarnate({
                       </button>
                     </div>
                   </div>
-                ) : (
+                ) : poateDebloca ? (
                   <button type="button" className={cn(BUTON_CONTUR, "mt-3")} onClick={() => setDeschis(op.id)}>
                     Am verificat, deblochează
                   </button>
-                )}
+                ) : null}
               </li>
             ))}
           </ul>

@@ -8,6 +8,7 @@ import { confirmaReturulPrimit } from "@/lib/actions/retur-primit.actions";
 import { asteaptaPrimireaReturului } from "@/lib/curiera/statusuri";
 import { BUTON_PLIN, SECTIUNE } from "@/components/dashboard/atomi-panou";
 import { cn } from "@/lib/utils/cn";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 
 /**
  * Avertizarea si butonul „Retur primit” de pe pagina unei comenzi (cerut de un magazin, 23.11.2026).
@@ -27,6 +28,8 @@ export function ReturDePrimit({ order }: {
 }) {
   const router = useRouter();
   const [inCurs, porneste] = useTransition();
+  /* Primirea o confirma cine gestioneaza retururile. Ceilalti vad doar ca stocul inca n-a fost pus la loc. */
+  const poateConfirma = useAreVoie("retururi.gestioneaza");
 
   if (!asteaptaPrimireaReturului(order)) return null;
 
@@ -51,18 +54,22 @@ export function ReturDePrimit({ order }: {
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-foreground">Coletul se întoarce la tine</p>
         <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-          Stocul acestei comenzi nu a fost pus la loc. Apasă „Retur primit” când coletul ajunge înapoi, iar produsele revin în stoc.
+          {poateConfirma
+            ? "Stocul acestei comenzi nu a fost pus la loc. Apasă „Retur primit” când coletul ajunge înapoi, iar produsele revin în stoc."
+            : "Stocul acestei comenzi nu a fost pus la loc. Revine în stoc când cineva care gestionează retururile confirmă că a ajuns coletul."}
         </p>
       </div>
-      <button
-        type="button"
-        onClick={confirma}
-        disabled={inCurs}
-        className={BUTON_PLIN}
-      >
-        {inCurs ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackageCheck className="h-4 w-4" />}
-        Retur primit
-      </button>
+      {poateConfirma && (
+        <button
+          type="button"
+          onClick={confirma}
+          disabled={inCurs}
+          className={BUTON_PLIN}
+        >
+          {inCurs ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackageCheck className="h-4 w-4" />}
+          Retur primit
+        </button>
+      )}
     </div>
   );
 }

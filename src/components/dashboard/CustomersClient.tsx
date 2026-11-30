@@ -29,6 +29,7 @@ import { AdaugaClient } from "@/components/dashboard/clienti/AdaugaClient";
 import { BaraSelectie } from "@/components/dashboard/clienti/BaraSelectie";
 import { comuta } from "@/lib/customers/selectie";
 import { StergeContact } from "@/components/dashboard/clienti/StergeContact";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 
 type SortKey = "recent" | "spent" | "orders" | "name";
 
@@ -103,6 +104,8 @@ export function CustomersClient({ customers, summary, totalCount, page, searchQu
   const lastNavQ = useRef(searchQuery);
   const [selected, setSelected] = useState<Customer | null>(null);
   const [importing, setImporting] = useState(false);
+  /* Importul adauga si schimba clienti: butonul lui e al celui care ii poate edita (etapa E8). */
+  const poateEdita = useAreVoie("clienti.editeaza");
 
   /*
     ⚠⚠ BIFELE SE TIN PE CHEIE, nu pe pozitie in lista. Tinute pe pozitie, o
@@ -234,17 +237,17 @@ export function CustomersClient({ customers, summary, totalCount, page, searchQu
           dată pe săptămână, înseamnă două ghicitori.
         */}
         <div className="flex gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
-          <button
+          {poateEdita && <button
             onClick={() => setImporting(true)}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-card px-3 py-2 text-sm font-semibold text-foreground ring-1 ring-foreground/10 transition-colors hover:bg-muted"
           >
             <Upload className="h-4 w-4" /> Importă clienți
-          </button>
+          </button>}
           <AdaugaClient businessId={businessId} />
         </div>
       </div>
 
-      {importing && <CustomerImportModal businessId={businessId} onClose={() => setImporting(false)} />}
+      {importing && poateEdita && <CustomerImportModal businessId={businessId} onClose={() => setImporting(false)} />}
 
       {/*
         ═══ CELE PATRU CIFRE ═══

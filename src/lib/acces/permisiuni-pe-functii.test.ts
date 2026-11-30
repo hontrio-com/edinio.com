@@ -194,6 +194,39 @@ test("paginile panoului: fiecare cere o vedere a modulului ei, niciuna o fapta",
   assert.equal(LISTA.functii["src/app/(dashboard)/dashboard/settings/page.tsx"], "ORICE_MEMBRU");
 });
 
+test("⚠ deschiderea unei pagini nu se scrie in jurnal, iar drumul paginilor nu e folosit pentru fapte", () => {
+  /*
+   * Jurnalul il scrie poarta, la orice trecere cu o cerinta de fapta. Zece pagini se deschid cu o astfel de cerinta
+   * (editorul, „Produs nou”, importul): deschiderea lor nu e o fapta. Prins in browser (E8): un manager a deschis
+   * editorul si jurnalul a scris „pagini.editeaza”. De atunci „magazinul curent” (drumul paginilor) nu mai scrie, iar
+   * o pagina care trece pe alt drum spune singura `deschidere: true`.
+   */
+  const eFaptaInText = (text: string) => {
+    const c = cerintaDinText(text);
+    return c !== null && c !== "membru" && permisiunileCerintei(c).length > 0 && permisiunileCerintei(c).every((x) => !x.endsWith(".vede"));
+  };
+  const paginiCuFapta = INTRARI.filter((x) => x.fel === "pagina" && x.cerinte.some(eFaptaInText));
+  assert.ok(paginiCuFapta.length >= 9, `pagini care se deschid cu o permisiune de fapta: ${paginiCuFapta.length}`);
+  const scriuLaDeschidere: string[] = [];
+  for (const pagina of paginiCuFapta) {
+    /* Chemarile portii din pagina, altele decat „magazinul curent”: fiecare trebuie sa spuna ca e o deschidere. */
+    const peAltDrum = [...pagina.corp.matchAll(/\b(magazinulMeu|magazinulMeuSauNimic|magazinulCuCalitate)\(([^;]*);/g)];
+    for (const m of peAltDrum) {
+      if (/"[a-z.]+\.vede"|ORICE_MEMBRU|VEDE_[A-Z_]+/.test(m[2])) continue;
+      if (!/\{ deschidere: true \}/.test(m[2])) scriuLaDeschidere.push(`${pagina.fisier}: ${m[1]}(...) fara { deschidere: true }`);
+    }
+  }
+  assert.deepEqual(scriuLaDeschidere, []);
+
+  /* Invers: o actiune ori o ruta care ar cere o fapta prin „magazinul curent” ar pierde randul ei din jurnal. */
+  const peDrumulPaginilor = INTRARI.filter((x) => x.fel !== "pagina" && /\bmagazinulCurent(Cu)?\(/.test(x.corp) && x.cerinte.some(eFaptaInText))
+    .map((x) => cheiaIntrarii(x));
+  assert.deepEqual(peDrumulPaginilor, []);
+  const curent = citeste("src/lib/acces/magazin-curent.ts");
+  assert.match(curent, /const DESCHIDERE = \{ deschidere: true \} as const;/);
+  assert.equal((curent.match(/, DESCHIDERE\)/g) ?? []).length, 2, "amandoua chemarile portii din „magazinul curent” sunt deschideri");
+});
+
 /*
  * Paginile care NU il intorc pe om cand poarta ii refuza magazinul, fiecare cu motivul. Restul il duc in panou
  * (`redirect("/dashboard")`), la deschiderea unui magazin, sau raspund „negasit”.

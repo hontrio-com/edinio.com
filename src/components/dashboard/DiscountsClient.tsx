@@ -29,6 +29,7 @@ import {
   type FiltruStare, type Sortare,
 } from "@/lib/discounts/filtre";
 import { catePagini, rezumatulPaginii, type CodDinLista, type TotalurileCodurilor } from "@/lib/discounts/lista";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 import {
   DESPRE_STARE, DE_CE_DOUA_CIFRE, TONUL_STARII, sePoateFolosi, stareaCodului, toateMotivele, utilizarile,
   type CifreleCodului,
@@ -651,6 +652,11 @@ export function DiscountsClient({
   const [deleting, setDeleting] = useState<Discount | null>(null);
   const [, startToggle] = useTransition();
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  /*
+   * Codurile le face, le schimba, le opreste si le sterge cine are `discounturi.editeaza` (etapa E8 din
+   * docs/magazine-si-roluri/PLAN.md, 6.3). Agentul de vanzari doar le vede: le poate cauta, deschide si copia.
+   */
+  const poateEdita = useAreVoie("discounturi.editeaza");
 
   function handleEdit(d: Discount) {
     setEditing(d);
@@ -695,11 +701,13 @@ export function DiscountsClient({
           <h1 className="text-xl font-semibold text-foreground">Discounturi</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Creează coduri de reducere și vezi ce au adus</p>
         </div>
-        <Button onClick={handleNew}>
-          <Plus />
-          <span className="hidden xs:inline sm:inline">Cod nou</span>
-          <span className="xs:hidden sm:hidden">Nou</span>
-        </Button>
+        {poateEdita && (
+          <Button onClick={handleNew}>
+            <Plus />
+            <span className="hidden xs:inline sm:inline">Cod nou</span>
+            <span className="xs:hidden sm:hidden">Nou</span>
+          </Button>
+        )}
       </div>
 
       {/*
@@ -738,10 +746,12 @@ export function DiscountsClient({
           <p className="text-sm text-muted-foreground max-w-xs mb-4">
             Fă primul cod de reducere și dă-le cumpărătorilor un motiv să comande.
           </p>
-          <Button onClick={handleNew}>
-            <Plus />
-            Fă primul cod
-          </Button>
+          {poateEdita && (
+            <Button onClick={handleNew}>
+              <Plus />
+              Fă primul cod
+            </Button>
+          )}
         </div>
       ) : (
         <>
@@ -1027,6 +1037,7 @@ export function DiscountsClient({
                             e, butonul schimbă ce se poate schimba.
                           */}
                           <div className="flex items-center gap-2">
+                            {poateEdita && (
                             <button
                               type="button"
                               onClick={() => handleToggle(d)}
@@ -1037,12 +1048,14 @@ export function DiscountsClient({
                                 ? <ToggleRight className="h-5 w-5 text-primary" />
                                 : <ToggleLeft className="h-5 w-5" />}
                             </button>
+                            )}
                             <EtichetaStare ton={TONUL_STARII[stare]} marime="mic" title={DESPRE_STARE[stare].explicatie}>
                               {DESPRE_STARE[stare].text}
                             </EtichetaStare>
                           </div>
                         </td>
                         <td className="px-5 py-3.5">
+                          {poateEdita && (
                           <div className="flex items-center gap-1 justify-end">
                             <button
                               type="button"
@@ -1059,6 +1072,7 @@ export function DiscountsClient({
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           </div>
+                          )}
                         </td>
                       </tr>
                     );
@@ -1121,6 +1135,7 @@ export function DiscountsClient({
                   </div>
 
                   <div className="mt-2 flex items-center gap-1 border-t border-border pt-2">
+                    {poateEdita && (
                     <button
                       type="button"
                       onClick={() => handleToggle(d)}
@@ -1129,6 +1144,7 @@ export function DiscountsClient({
                     >
                       {d.is_active ? <ToggleRight className="h-5 w-5 text-primary" /> : <ToggleLeft className="h-5 w-5" />}
                     </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => copyCode(d.code)}
@@ -1137,6 +1153,7 @@ export function DiscountsClient({
                     >
                       {copiedCode === d.code ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                     </button>
+                    {poateEdita && (<>
                     <button
                       type="button"
                       onClick={() => handleEdit(d)}
@@ -1153,6 +1170,7 @@ export function DiscountsClient({
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
+                    </>)}
                   </div>
                 </li>
               );
@@ -1215,7 +1233,7 @@ export function DiscountsClient({
       )}
 
       {/* Modals */}
-      {modalOpen && (
+      {modalOpen && poateEdita && (
         <DiscountModal
           businessId={businessId}
           editing={editing}

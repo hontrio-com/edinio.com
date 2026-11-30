@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, Link2, Loader2, Search } from "lucide-react";
 
@@ -25,6 +26,8 @@ export function LeagaComanda({ businessId, contId }: { businessId: string; contI
   const [lucreaza, start] = useTransition();
   const [deschis, setDeschis] = useState(false);
   const [numar, setNumar] = useState("");
+  /* Legatura dintre o comanda si un cont o schimba cine poate edita clienti. */
+  const poate = useAreVoie("clienti.editeaza");
   const numarCurent = useRef("");
   const [gasita, setGasita] = useState<ComandaDeLegat | null>(null);
   const [cautata, setCautata] = useState<string | null>(null);
@@ -72,6 +75,8 @@ export function LeagaComanda({ businessId, contId }: { businessId: string; contI
       router.refresh();
     });
   }
+
+  if (!poate) return null;
 
   if (!deschis) {
     return (

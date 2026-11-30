@@ -13,6 +13,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useLucru } from "@/components/dashboard/useLucru";
 import { aplicaTema, puneLaLocDesignulDeDinainte, stergeDateleDemo } from "@/lib/actions/store-design.actions";
 import { CapturaDerulata, useDerulareCaptura, type CapturaTema } from "@/components/teme/CapturaDerulata";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
+import { ZonaBlocata } from "@/components/ui/zona-blocata";
+import { Callout } from "@/components/ui/callout";
 
 export interface TemaPeCard {
   cheie: string;
@@ -82,6 +85,13 @@ export function TemeClient({ businessId, teme, aplicata, aplicataLa, poatePuneLa
   const [laLoc, setLaLoc] = useState(false);
   const [deSters, setDeSters] = useState(false);
   const [lucreaza, porneste] = useLucru();
+  /*
+   * Pagina se deschide cu `design.editeaza`, dar aplicarea unei teme, datele demo si „Pune la loc” cer si
+   * `produse.editeaza` si `produse.sterge` (serverul le cere pe toate trei). Fara ele, temele se vad, blocate.
+   */
+  const poateEditaProduse = useAreVoie("produse.editeaza");
+  const poateStergeProduse = useAreVoie("produse.sterge");
+  const poateAplica = poateEditaProduse && poateStergeProduse;
   const temaActiva = aplicata ? teme.find((t) => t.cheie === aplicata.cheie) ?? null : null;
 
   const deschideAplicarea = (t: TemaPeCard) => {
@@ -137,6 +147,13 @@ export function TemeClient({ businessId, teme, aplicata, aplicataLa, poatePuneLa
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      {!poateAplica && (
+        <Callout variant="info" title="Poți doar să vezi temele" className="mb-6">
+          O temă poate aduce și scoate produse demo, deci aplicarea ei cere și dreptul de a edita și de a șterge produse.
+          Vorbește cu proprietarul magazinului sau cu un administrator.
+        </Callout>
+      )}
+      <ZonaBlocata blocata={!poateAplica}>
       {/* Capul paginii */}
       <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
@@ -347,6 +364,7 @@ export function TemeClient({ businessId, teme, aplicata, aplicataLa, poatePuneLa
           </div>
         </DialogContent>
       </Dialog>
+      </ZonaBlocata>
     </div>
   );
 }

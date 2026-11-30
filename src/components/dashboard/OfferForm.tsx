@@ -19,6 +19,9 @@ import { TIPURI_DE_ALES, metaTip, type MetaTip } from "@/components/dashboard/of
 import { DESPRE_PORTI } from "@/lib/offers/porti";
 import { AMPLASARI, DESPRE_AMPLASARE, type AmplasareSet } from "@/lib/offers/amplasare";
 import type { ProdusPentruOferta } from "@/lib/offers/produse-pentru-formular";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
+import { ZonaBlocata } from "@/components/ui/zona-blocata";
+import { Callout } from "@/components/ui/callout";
 
 /* ⚠ Chiar forma intoarsa de `produsePentruOferte`. Scrisa camp cu camp aici, s-ar
    fi putut desincroniza tacut de cea adevarata. */
@@ -49,6 +52,8 @@ export function OfferForm({ businessId, products, categories, offer }: {
   const router = useRouter();
   const [saving, startSave] = useTransition();
   const isEdit = !!offer;
+  /* Cine doar vede ofertele (agentul de vanzari) primeste oferta intr-o zona blocata, fara butonul de salvare (etapa E8). */
+  const poateEdita = useAreVoie("oferte.editeaza");
 
   const [type, setType] = useState<OfferType>(offer?.type ?? "frequently_bought");
   const meta = metaFor(type);
@@ -434,6 +439,12 @@ export function OfferForm({ businessId, products, categories, offer }: {
         <h1 className="text-xl font-bold text-foreground">{isEdit ? "Editeaza oferta" : "Oferta noua"}</h1>
         {isEdit && <span className="text-xs px-2 py-1 rounded-full bg-primary/10 text-primary font-medium">{meta.eticheta}</span>}
       </div>
+      {!poateEdita && (
+        <Callout variant="info" title="Poți doar să vezi oferta">
+          Rolul tău în echipă nu îți dă voie să schimbi ofertele. Vorbește cu proprietarul magazinului sau cu un administrator.
+        </Callout>
+      )}
+      <ZonaBlocata blocata={!poateEdita} className="space-y-6">
 
       {/* Type picker (create only) */}
       {!isEdit && (
@@ -961,12 +972,16 @@ export function OfferForm({ businessId, products, categories, offer }: {
         </div>
       </div>
 
-      <div className="flex justify-end gap-2">
-        <Button variant="outline" size="lg" onClick={() => router.push("/dashboard/offers")}>Anulează</Button>
-        <Button onClick={save} disabled={saving} size="lg">
-          {saving ? <><Loader2 className="animate-spin" /> Se salvează...</> : <><Save /> {isEdit ? "Salvează" : "Creează oferta"}</>}
-        </Button>
-      </div>
+      </ZonaBlocata>
+
+      {poateEdita && (
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" size="lg" onClick={() => router.push("/dashboard/offers")}>Anulează</Button>
+          <Button onClick={save} disabled={saving} size="lg">
+            {saving ? <><Loader2 className="animate-spin" /> Se salvează...</> : <><Save /> {isEdit ? "Salvează" : "Creează oferta"}</>}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

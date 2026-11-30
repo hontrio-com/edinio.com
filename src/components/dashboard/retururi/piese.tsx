@@ -45,6 +45,8 @@ export interface ActiuniRetur {
   sterge: (retur: CerereRetur) => void;
   /** Adevarat cat se scrie in baza: butoanele se sting, ca aceeasi apasare sa nu plece de doua ori. */
   ocupat: boolean;
+  /** Are omul voie sa gestioneze retururile? Fara ea, butoanele de fapte nu se deseneaza deloc. */
+  poate: boolean;
 }
 
 const ContextActiuni = createContext<ActiuniRetur | null>(null);
@@ -109,9 +111,10 @@ const BUTON_CONTUR = "inline-flex items-center justify-center gap-1 whitespace-n
  * incheie cand banii au plecat. Una incheiata nu mai are nimic de apasat.
  */
 export function PasulUrmator({ retur: r, mic = false, className }: { retur: CerereRetur; mic?: boolean; className?: string }) {
-  const { schimbaStarea, ocupat } = useActiuni();
+  const { schimbaStarea, ocupat, poate } = useActiuni();
   /* Sub `lg` tinta de atins trece de inaltimea butonului (vezi `ATINGERE`). */
   const marime = cn(mic ? "h-8 text-xs" : "h-9 text-[13px]", ATINGERE);
+  if (!poate) return null;
   if (r.status.cheie === "nou") {
     return (
       <span className={cn("inline-flex items-center gap-1.5", className)}>
@@ -138,7 +141,8 @@ export function PasulUrmator({ retur: r, mic = false, className }: { retur: Cere
 
 /** Meniul „⋯" al unei cereri: citit/necitit, mutarea in alta stare, stergerea. */
 export function MeniuCerere({ retur: r, className }: { retur: CerereRetur; className?: string }) {
-  const { schimbaStarea, comutaCitit, sterge, ocupat } = useActiuni();
+  const { schimbaStarea, comutaCitit, sterge, ocupat, poate } = useActiuni();
+  if (!poate) return null;
   return (
     <MeniuLaCerere
       eticheta={`Acțiuni pentru cererea comenzii ${r.numarComanda}`}

@@ -189,7 +189,8 @@ describe("ecranele", () => {
     assert.match(d, /storneaza=\{\(\) => stornoFactureazaInvoiceAction\(businessId, order\.id\)\}/);
     assert.match(d, /deTest=\{eDocumentDeTestFactureaza\(/);
     assert.match(d, /stornareInAfara=\{<EasybillStornareManuala businessId=\{businessId\} orderId=\{order\.id\} \/>\}/);
-    assert.match(d, /\{saga && <SagaComandaPanel businessId=\{businessId\} orderId=\{order\.id\} stare=\{saga\} \/>\}/);
+    /* Din E8 (magazine si roluri) panoul sta intr-o zona blocata pentru cine nu emite facturi; se deseneaza la fel. */
+    assert.match(d, /\{saga && <ZonaBlocata blocata=\{!poateFactura\}><SagaComandaPanel businessId=\{businessId\} orderId=\{order\.id\} stare=\{saga\} \/><\/ZonaBlocata>\}/);
   });
   test("⚠ easybill n-are stornare din Edinio: nici actiune, nici buton (se storneaza la ei, apoi se inregistreaza)", () => {
     const a = viu("src/lib/actions/easybill.actions.ts");

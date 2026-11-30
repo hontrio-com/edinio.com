@@ -13,6 +13,7 @@ import {
   type ProdusSubPrag,
 } from "@/lib/actions/stoc-scazut.actions";
 import { PRAG_STOC_SCAZUT } from "@/lib/stoc-prag";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 
 /*
   ═══════════════════════════════════════════════════════════════════════════════
@@ -76,6 +77,8 @@ export function ModalStocScazut({
   const [mod, setMod] = useState<ModScriere>("adauga");
   const [cantitate, setCantitate] = useState("10");
   const [seScrie, setSeScrie] = useState(false);
+  /* Lista o vede oricine vede produsele; bifele si schimbarea stocului sunt ale celui cu `produse.stoc`. */
+  const poateStoc = useAreVoie("produse.stoc");
   const [seReincarca, porneste] = useTransition();
 
   // Escape inchide, ca la celelalte modale din panou.
@@ -211,7 +214,7 @@ export function ModalStocScazut({
 
         {produse && produse.length > 0 && (
           <>
-            <div className="flex items-center gap-2 border-b border-border bg-muted/50 px-5 py-2">
+            {poateStoc && <div className="flex items-center gap-2 border-b border-border bg-muted/50 px-5 py-2">
               <input
                 id="bifa-toate"
                 type="checkbox"
@@ -222,7 +225,7 @@ export function ModalStocScazut({
               <label htmlFor="bifa-toate" className="cursor-pointer text-xs font-medium text-muted-foreground">
                 Bifeaza tot ({toateRandurile.length})
               </label>
-            </div>
+            </div>}
 
             <ul className="flex-1 divide-y divide-border overflow-y-auto">
               {produse.map(p => {
@@ -241,14 +244,14 @@ export function ModalStocScazut({
                         >
                           {desfacut ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                         </button>
-                      ) : (
+                      ) : poateStoc ? (
                         <input
                           type="checkbox"
                           checked={alese.has(cheieProdus(p))}
                           onChange={() => comuta(cheieProdus(p))}
                           className="h-4 w-4 flex-shrink-0 cursor-pointer rounded accent-primary"
                         />
-                      )}
+                      ) : null}
 
                       {p.imagine ? (
                         <Image
@@ -285,12 +288,12 @@ export function ModalStocScazut({
                       <ul className="bg-muted/30">
                         {p.variante.map(v => (
                           <li key={v.id} className="flex items-center gap-3 py-2 pl-16 pr-5">
-                            <input
+                            {poateStoc && <input
                               type="checkbox"
                               checked={alese.has(cheieVarianta(p, v.id))}
                               onChange={() => comuta(cheieVarianta(p, v.id))}
                               className="h-4 w-4 flex-shrink-0 cursor-pointer rounded accent-primary"
-                            />
+                            />}
                             <span className="min-w-0 flex-1 truncate text-sm text-foreground">{v.eticheta}</span>
                             {v.sku && (
                               <span className="flex-shrink-0 font-mono text-xs text-muted-foreground">{v.sku}</span>
@@ -305,6 +308,7 @@ export function ModalStocScazut({
               })}
             </ul>
 
+            {poateStoc && (
             <footer className="flex flex-wrap items-center gap-3 border-t border-border bg-muted/50 px-5 py-3">
               <div className="flex overflow-hidden rounded-lg ring-1 ring-foreground/10">
                 {(["adauga", "seteaza"] as const).map(m => (
@@ -343,6 +347,7 @@ export function ModalStocScazut({
                 {nrAlese === 0 ? "Bifeaza randuri" : `Aplica la ${nrAlese} ${nrAlese === 1 ? "rand" : "randuri"}`}
               </button>
             </footer>
+            )}
           </>
         )}
       </div>

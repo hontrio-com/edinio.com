@@ -7,6 +7,7 @@ import { StockFeedWizard } from "./StockFeedWizard";
 import { StockFeedSources } from "./StockFeedSources";
 import type { StockFeedSource } from "@/lib/import/stock-feed/sources";
 import { cn } from "@/lib/utils/cn";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 
 /**
  * Alegerea dintre cele doua feluri de fisier.
@@ -39,12 +40,18 @@ export function ImportEntry({
 }) {
   const [mode, setMode] = useState<Mode>("choose");
   const [tab, setTab] = useState<"file" | "auto">("file");
+  /*
+   * Pagina se deschide cu `produse.import` SAU `produse.stoc` (etapa E8): importul de produse il porneste cine are
+   * prima, actualizarea de stocuri cine o are pe a doua. Un rol propriu cu una singura vede doar drumul lui.
+   */
+  const poateImporta = useAreVoie("produse.import");
+  const poateStoc = useAreVoie("produse.stoc");
 
-  if (mode === "products") {
+  if (mode === "products" && poateImporta) {
     return <ImportWizard businessId={businessId} plan={plan} productLimit={productLimit} productCount={productCount} />;
   }
 
-  if (mode === "stock") {
+  if (mode === "stock" && poateStoc) {
     return (
       <div className="space-y-4">
         {/* Aceeasi conducta, doua feluri de a o porni: un fisier acum, sau o
@@ -85,20 +92,24 @@ export function ImportEntry({
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Choice
-          icon={PackagePlus}
-          title="Import produse"
-          description="Adauga produse noi sau actualizeaza tot: nume, preturi, descrieri, imagini, categorii si variante."
-          note="CSV sau Excel, de la Shopify, WooCommerce sau al tau."
-          onClick={() => setMode("products")}
-        />
-        <Choice
-          icon={Boxes}
-          title="Actualizare stocuri"
-          description="Schimba doar cantitatile. Nu atinge nume, descrieri, imagini sau categorii."
-          note="CSV sau Excel. Doua coloane sunt de ajuns: un cod si cantitatea."
-          onClick={() => setMode("stock")}
-        />
+        {poateImporta && (
+          <Choice
+            icon={PackagePlus}
+            title="Import produse"
+            description="Adauga produse noi sau actualizeaza tot: nume, preturi, descrieri, imagini, categorii si variante."
+            note="CSV sau Excel, de la Shopify, WooCommerce sau al tau."
+            onClick={() => setMode("products")}
+          />
+        )}
+        {poateStoc && (
+          <Choice
+            icon={Boxes}
+            title="Actualizare stocuri"
+            description="Schimba doar cantitatile. Nu atinge nume, descrieri, imagini sau categorii."
+            note="CSV sau Excel. Doua coloane sunt de ajuns: un cod si cantitatea."
+            onClick={() => setMode("stock")}
+          />
+        )}
       </div>
     </div>
   );

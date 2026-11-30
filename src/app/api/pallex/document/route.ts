@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Neautorizat" }, { status: 401 });
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "comenzi.vede");
   if (!biz) return NextResponse.json({ error: "Acces interzis" }, { status: 403 });
 
   /*

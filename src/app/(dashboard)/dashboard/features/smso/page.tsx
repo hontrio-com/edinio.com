@@ -9,7 +9,7 @@ export default async function SmsoPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { business, settings } = await getCachedBusinessWithSettings(user.id);
+  const { business, settings } = await getCachedBusinessWithSettings(user.id, "integrari.vede");
   if (!business) redirect("/dashboard");
 
   const smsoConfig: SmsoConfig = (mascheazaConfig("smso_config", settings?.smso_config) as SmsoConfig | null) ?? {

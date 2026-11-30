@@ -38,6 +38,7 @@ import { ziuaInRomania } from "@/lib/utils/zile-lucratoare";
 import type { Json } from "@/types/database.types";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Actiunile Innoship.
@@ -59,12 +60,12 @@ type Proprietar =
   | { ok: false; error: string }
   | { ok: true; supabase: Awaited<ReturnType<typeof createClient>> };
 
-async function proprietar(businessId: string): Promise<Proprietar> {
+async function proprietar(cerinta: Cerinta, businessId: string): Promise<Proprietar> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { ok: false, error: "Acces interzis" };
 
   return { ok: true, supabase };
@@ -92,7 +93,7 @@ export async function saveInnoshipConfig(
   businessId: string,
   config: InnoshipConfig,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase } = ctx;
 
@@ -128,7 +129,7 @@ export async function saveInnoshipConfig(
 export async function disconnectInnoship(
   businessId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
 
   const { error } = await ctx.supabase.from("store_settings").update({
@@ -152,7 +153,7 @@ export async function testInnoshipConnectionAction(
   businessId: string,
   config: InnoshipConfig,
 ): Promise<{ ok: true; curieri: CurierInnoship[] } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const cheie = await secretDinConfig(businessId, "innoship_config", "api_key", config.api_key);
@@ -179,7 +180,7 @@ export async function diagnosticInnoshipAction(
     }
   | { ok: false; error: string }
 > {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const config = await configDinBaza(businessId);
@@ -207,8 +208,8 @@ export async function diagnosticInnoshipAction(
 
 // ─── Context pentru AWB ───────────────────────────────────────────────────────
 
-async function configSiComanda(businessId: string, orderId: string) {
-  const ctx = await proprietar(businessId);
+async function configSiComanda(cerinta: Cerinta, businessId: string, orderId: string) {
+  const ctx = await proprietar(cerinta, businessId);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase } = ctx;
 
@@ -296,7 +297,7 @@ export async function coteazaInnoshipAction(
   orderId: string,
   date: DateAwbInnoship,
 ): Promise<{ ok: true; oferte: OfertaInnoship[] } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config, order } = ctx;
 
@@ -318,7 +319,7 @@ export async function createInnoshipAwbAction(
   orderId: string,
   date: DateAwbInnoship,
 ): Promise<{ awb: string; avertismente: string[] } | { error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
 
   /* ⚠ POARTA E PRIMA, INAINTE de orice apel la curier: un refuz de dupa emitere ar fi un
@@ -462,7 +463,7 @@ export async function verificaInnoshipAwbAction(
   businessId: string,
   orderId: string,
 ): Promise<{ ok: true; gasit: boolean; awb: string | null; mesaj: string } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { supabase, admin, config, order } = ctx;
 
@@ -541,7 +542,7 @@ export async function deleteInnoshipAwbAction(
   businessId: string,
   orderId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { supabase, admin, config, order } = ctx;
 
@@ -609,7 +610,7 @@ export async function getInnoshipLabelAction(
   businessId: string,
   orderId: string,
 ): Promise<{ ok: true; etichete: string[]; tip: string | null } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.vede", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config, order } = ctx;
 
@@ -644,7 +645,7 @@ export async function getInnoshipTraceAction(
   | { ok: true; stari: StareAfisata[]; ramburs: StareAfisata[]; trackUrl: string | null }
   | { ok: false; error: string }
 > {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.vede", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config, order } = ctx;
 

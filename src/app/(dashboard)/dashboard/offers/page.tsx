@@ -40,7 +40,7 @@ export default async function OffersPage({
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await magazinulCurent(supabase, user.id);
+  const { data: biz } = await magazinulCurent(supabase, user.id, "oferte.vede");
   if (!biz) redirect("/dashboard");
 
   const sp = await searchParams;

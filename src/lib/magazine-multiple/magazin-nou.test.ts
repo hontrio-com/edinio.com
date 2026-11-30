@@ -126,7 +126,7 @@ test("⚠⚠ pagina „Adaugă un magazin” se deschide doar conturilor numite,
 test("⚠⚠ `createBusiness`: un cont care are deja un magazin mai deschide unul doar cu functia pornita, si se intreaba INAINTE de plata", () => {
   const actiune = citeste("src/lib/actions/business.actions.ts");
   const corp = actiune.slice(actiune.indexOf("export async function createBusiness("), actiune.indexOf("export async function updateBusiness("));
-  const iPoarta = corp.indexOf("const areMagazin = await magazinulNumit(supabase, user.id, undefined);");
+  const iPoarta = corp.indexOf("const areMagazin = await magazinulNumit(supabase, user.id, undefined, DOAR_PROPRIETARUL);");
   const iPlata = corp.indexOf("await aduSiVerificaPlata(data.sesiuneStripe, user.id)");
   const iScriere = corp.indexOf('.from("businesses")\n    .insert({');
   assert.ok(iPoarta > 0 && iPlata > iPoarta && iScriere > iPlata, "poarta, apoi plata, apoi scrierea");
@@ -137,7 +137,7 @@ test("⚠⚠ `createBusiness`: un cont care are deja un magazin mai deschide unu
 
 test("⚠⚠ ruta de plata: poarta functiei sta inaintea pretului, iar intoarcerea duce inapoi la pagina, cu sesiunea", () => {
   const ruta = citeste("src/app/api/stripe/checkout/route.ts");
-  const iPoarta = ruta.indexOf("if (magazin_nou === true) {\n    const areMagazin = await magazinulNumit(supabase, user.id, undefined);");
+  const iPoarta = ruta.indexOf("if (magazin_nou === true) {\n    const areMagazin = await magazinulNumit(supabase, user.id, undefined, DOAR_PROPRIETARUL);");
   const iPret = ruta.indexOf("const priceId = getPriceId(plan, interval);");
   assert.ok(iPoarta > 0 && iPret > iPoarta, "intai „are voie contul?”, apoi „e bun planul?”");
   assert.match(ruta, /if \(areMagazin\.fel !== "fara-magazin" && !poateAdaugaMagazine\(user\.id\)\) \{\s*return NextResponse\.json\(\{ error: "Contul tau are deja un magazin\." \}, \{ status: 403 \}\);/);

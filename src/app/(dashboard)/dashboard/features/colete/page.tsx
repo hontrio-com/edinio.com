@@ -8,7 +8,7 @@ export default async function ColetePage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { business, settings } = await getCachedBusinessWithSettings(user.id);
+  const { business, settings } = await getCachedBusinessWithSettings(user.id, "integrari.vede");
   if (!business) redirect("/dashboard");
 
   const coleteConfig = (mascheazaConfig("colete_config", settings?.colete_config) as COConfig | null) ?? null;

@@ -115,6 +115,18 @@ test("⚠ facturile platformei isi poarta si ele magazinul", () => {
 test("clopotelul, lista de facturi si webhookul folosesc ACEEASI regula", () => {
   const cadru = readFileSync(path.join(RADACINA, "src/app/(dashboard)/layout.tsx"), "utf8");
   assert.match(cadru, /notificarileMagazinului\(\s*supabase\.from\("notifications"\)\.select\([^)]*\)\.eq\("user_id", user\.id\),\s*currentBusiness\?\.id \?\? null,\s*\)/);
+  /*
+   * Un MEMBRU al echipei vede notificarile magazinului (randurile sunt ale proprietarului, deci fara `user_id`), nu si
+   * pe cele ale contului proprietarului; „citita” e, pentru el, tot ce e mai vechi decat semnul lui din `stare_membru`.
+   */
+  assert.match(cadru, /eMembru && currentBusiness\s*\? supabase\.from\("notifications"\)\.select\([^)]*\)\.eq\("business_id", currentBusiness\.id\)/);
+  assert.match(cadru, /eMembru \? \{ \.\.\.n, is_read: notificariVazuteLa !== null && n\.created_at <= notificariVazuteLa \} : n/);
+  const actiune = readFileSync(path.join(RADACINA, "src/lib/actions/notification.actions.ts"), "utf8");
+  const citite = actiune.slice(actiune.indexOf("export async function markNotificationsRead("), actiune.indexOf("export async function markOrderNotificationsSeen("));
+  /* Membrul isi scrie semnul lui (cu cheia de serviciu, dupa poarta); randurile proprietarului nu le atinge. */
+  assert.match(citite, /if \(calitate !== null && calitate\.fel === "membru"\) \{[\s\S]*?\.from\("stare_membru"\)\s*\.upsert\(\{ user_id: user\.id, business_id: businessId, notificari_vazute_la: /);
+  assert.ok(citite.indexOf('.from("stare_membru")') < citite.indexOf('.from("notifications")'), "membrul iese inainte de scrierea pe randurile de notificare");
+  assert.match(citite, /\.update\(\{ is_read: true \}\)\s*\.in\("id", ids\)\s*\.eq\("user_id", user\.id\);/, "proprietarul isi marcheaza doar randurile lui");
 
   const facturi = readFileSync(path.join(RADACINA, "src/components/dashboard/BillingSection.tsx"), "utf8");
   assert.match(facturi, /notificarileMagazinului\(supabase\.from\("invoices"\)\.select\("\*"\), businessId\)/);
@@ -128,7 +140,7 @@ test("clopotelul, lista de facturi si webhookul folosesc ACEEASI regula", () => 
 test("⚠ „comenzi vazute” se scrie pe (om, magazin), dupa ce magazinul a trecut prin poarta", () => {
   const actiune = readFileSync(path.join(RADACINA, "src/lib/actions/notification.actions.ts"), "utf8");
   const corp = actiune.slice(actiune.indexOf("export async function markOrderNotificationsSeen("));
-  const poarta = corp.indexOf("await magazinulMeuSauNimic(supabase, user.id, businessId)");
+  const poarta = corp.indexOf("await magazinulMeuSauNimic(supabase, user.id, businessId, ORICE_MEMBRU)");
   const scriere = corp.indexOf('.from("stare_membru")');
   assert.ok(poarta > 0 && scriere > poarta, "magazinul primit de la pagina se verifica INAINTE de scriere");
   assert.match(corp, /if \(!magazin\) return;/, "un magazin strain nu primeste nimic");
@@ -137,8 +149,9 @@ test("⚠ „comenzi vazute” se scrie pe (om, magazin), dupa ce magazinul a tr
 
   /* Cadrul citeste semnul magazinului curent si cade pe cel vechi, de pe cont, doar cand randul lipseste. */
   const cadru = readFileSync(path.join(RADACINA, "src/app/(dashboard)/layout.tsx"), "utf8");
-  assert.match(cadru, /from\("stare_membru"\)\.select\("comenzi_vazute_la"\)\.eq\("user_id", user\.id\)\.eq\("business_id", currentBusiness\.id\)\.maybeSingle\(\)/);
-  assert.match(cadru, /const comenziVazuteLa = stareResult\.data\?\.comenzi_vazute_la \?\? profile\.orders_seen_at;/);
+  assert.match(cadru, /from\("stare_membru"\)\.select\("comenzi_vazute_la, notificari_vazute_la"\)\.eq\("user_id", user\.id\)\.eq\("business_id", currentBusiness\.id\)\.maybeSingle\(\)/);
+  /* Semnul vechi de pe cont e al PROPRIETARULUI: un membru al echipei nu cade pe el (ar fi al altui om). */
+  assert.match(cadru, /const comenziVazuteLa = stareResult\.data\?\.comenzi_vazute_la \?\? \(eMembru \? null : profile\.orders_seen_at\);/);
 
   const bara = readFileSync(path.join(RADACINA, "src/components/dashboard/DashboardTopbar.tsx"), "utf8");
   assert.match(bara, /if \(currentBusiness\) await markOrderNotificationsSeen\(currentBusiness\.id\);/);

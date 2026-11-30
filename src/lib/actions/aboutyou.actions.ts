@@ -47,6 +47,7 @@ import type {
 import { DEFAULT_COUNTRY_OF_ORIGIN } from "@/lib/aboutyou/types";
 import { amprentaCheii, refuzaContFolositDeAltMagazin } from "@/lib/integrari/cont-marketplace-unic";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import { SCHIMBA_LISTARI, VEDE_COMENZI_DIN_AFARA, VEDE_LISTARI, type Cerinta } from "@/lib/acces/cerinte";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 const FEATURE_PATH = "/dashboard/features/aboutyou";
@@ -55,16 +56,16 @@ interface OwnBiz {
   id: string; slug: string; store_name: string | null; business_name: string;
 }
 
-async function ownedBusiness(supabase: ServerClient, businessId: string, userId: string): Promise<OwnBiz | null> {
-  const { data } = await magazinulMeu(supabase, userId, businessId, "id, slug, store_name, business_name");
+async function ownedBusiness(cerinta: Cerinta, supabase: ServerClient, businessId: string, userId: string): Promise<OwnBiz | null> {
+  const { data } = await magazinulMeu(supabase, userId, businessId, cerinta, "id, slug, store_name, business_name");
   return (data as OwnBiz) ?? null;
 }
 
-async function guard(businessId: string): Promise<{ supabase: ServerClient; userId: string; biz: OwnBiz } | { error: string }> {
+async function guard(cerinta: Cerinta, businessId: string): Promise<{ supabase: ServerClient; userId: string; biz: OwnBiz } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const biz = await ownedBusiness(supabase, businessId, user.id);
+  const biz = await ownedBusiness(cerinta, supabase, businessId, user.id);
   if (!biz) return { error: "Magazin negasit" };
   return { supabase, userId: user.id, biz };
 }
@@ -173,7 +174,7 @@ export interface AboutYouStatus {
 }
 
 export async function getAboutYouStatus(businessId: string): Promise<AboutYouStatus | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.vede", businessId);
   if ("error" in g) return g;
   const { supabase } = g;
   const config = await loadConfig(businessId);
@@ -227,7 +228,7 @@ export async function getAboutYouStatus(businessId: string): Promise<AboutYouSta
 export async function connectAboutYou(
   businessId: string, apiKeyRaw: string, environment: AboutYouEnvironment, label?: string,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
   if (!aboutyouGloballyEnabled()) return { error: "Integrarea About You nu este disponibilă momentan." };
 
@@ -279,7 +280,7 @@ export async function connectAboutYou(
  * pe care numai comerciantul il poate duce la capat — vezi mai jos, la dezabonare.
  */
 export async function disconnectAboutYou(businessId: string): Promise<{ success: true; avertisment?: string } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
 
   /*
@@ -489,7 +490,7 @@ async function tariNeEuro(auth: AboutYouAuth, coduri: string[]): Promise<string[
 export async function saveAboutYouSettings(
   businessId: string, input: AboutYouSettingsInput,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
   const config = await loadConfig(businessId);
 
@@ -601,9 +602,9 @@ function authFromConfig(config: AboutYouConfig): AboutYouAuth | null {
 }
 
 async function guardedAuth(
-  businessId: string,
+  cerinta: Cerinta, businessId: string,
 ): Promise<{ supabase: ServerClient; userId: string; config: AboutYouConfig; auth: AboutYouAuth } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(cerinta, businessId);
   if ("error" in g) return g;
   const config = await loadConfig(businessId);
   const auth = authFromConfig(config);
@@ -641,7 +642,7 @@ async function esecNomenclator(
 }
 
 export async function getAboutYouBrands(businessId: string): Promise<{ brands: AboutYouBrand[] } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
   const r = await getBrandsCached(g.auth);
   if (!r.ok) return esecNomenclator(businessId, g.userId, "Nu am putut încărca brandurile About You.", "brands", r);
@@ -649,7 +650,7 @@ export async function getAboutYouBrands(businessId: string): Promise<{ brands: A
 }
 
 export async function getAboutYouCountries(businessId: string): Promise<{ data: AboutYouCountriesResponse } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth("integrari.vede", businessId);
   if ("error" in g) return g;
   const r = await getCountriesCached(g.auth);
   if (!r.ok) return esecNomenclator(businessId, g.userId, "Nu am putut încărca țările About You.", "countries", r);
@@ -657,7 +658,7 @@ export async function getAboutYouCountries(businessId: string): Promise<{ data: 
 }
 
 export async function getAboutYouCategoryChildren(businessId: string, parentId?: number): Promise<{ categories: AboutYouCategory[] } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
   const r = await getCategoryChildrenCached(g.auth, parentId);
   if (!r.ok) return esecNomenclator(businessId, g.userId, "Nu am putut încărca categoriile About You.", "categories", r);
@@ -665,7 +666,7 @@ export async function getAboutYouCategoryChildren(businessId: string, parentId?:
 }
 
 export async function searchAboutYouCategories(businessId: string, query: string): Promise<{ categories: AboutYouCategory[] } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
   const r = await searchCategories(g.auth, query, { publicImplicit: g.config.target_audience ?? null });
   if (!r.ok) return esecNomenclator(businessId, g.userId, "Nu am putut căuta categorii.", "categories.search", r);
@@ -673,7 +674,7 @@ export async function searchAboutYouCategories(businessId: string, query: string
 }
 
 export async function getAboutYouAttributeGroups(businessId: string, categoryId: number): Promise<{ groups: AboutYouAttributeGroup[] } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
   const r = await getAttributeGroupsCached(g.auth, categoryId);
   if (!r.ok) return esecNomenclator(businessId, g.userId, "Nu am putut încărca atributele categoriei.", "attribute-groups", r);
@@ -684,7 +685,7 @@ export async function getAboutYouAttributeGroups(businessId: string, categoryId:
 export async function saveAboutYouCategoryMapEntry(
   businessId: string, edinioCategory: string, entry: AboutYouCategoryMapEntry | null,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
   const config = await loadConfig(businessId);
 
@@ -740,7 +741,7 @@ function optiuneDinSugestie(s: SugestieCategorie) {
 export async function suggestAboutYouCategoryMap(
   businessId: string, categorii: string[],
 ): Promise<{ sugestii: SugestieMapare[] } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
 
   const r = await getAllCategoriesCached(g.auth);
@@ -769,7 +770,7 @@ export async function suggestAboutYouCategoryMap(
 export async function applyAboutYouCategoryMap(
   businessId: string, categorii: string[], suprascrie = false,
 ): Promise<{ aplicate: number; ramase: number } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
 
   const r = await getAllCategoriesCached(g.auth);
@@ -798,7 +799,7 @@ export async function applyAboutYouCategoryMap(
 
 // ── Carriers (courier -> About You carrier_key mapping) ─────────────────────────
 export async function getAboutYouCarriers(businessId: string): Promise<{ carriers: AboutYouCarrier[] } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth("integrari.vede", businessId);
   if ("error" in g) return g;
   const r = await getCarriersCached(g.auth);
   if (!r.ok) return esecNomenclator(businessId, g.userId, "Nu am putut încărca curierii About You.", "carriers", r);
@@ -816,7 +817,7 @@ export async function getAboutYouCarriers(businessId: string): Promise<{ carrier
 export async function saveAboutYouReturBidirectional(
   businessId: string, courierCode: string, valoare: boolean,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
   const config = await loadConfig(businessId);
   const harta = { ...(config.retur_bidirectional ?? {}) };
@@ -832,7 +833,7 @@ export async function saveAboutYouReturBidirectional(
 export async function saveAboutYouCarrierMap(
   businessId: string, courierCode: string, carrierKey: string | null,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
   const config = await loadConfig(businessId);
   const map = { ...(config.carrier_map ?? {}) };
@@ -902,7 +903,7 @@ interface StoredVariantRow {
 }
 
 export async function getAboutYouListingEditor(businessId: string, productId: string): Promise<AboutYouEditorData | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
   const config = await loadConfig(businessId);
 
@@ -1044,7 +1045,7 @@ export interface AboutYouListingInput {
 export async function validateAboutYouListing(
   businessId: string, productId: string, input: AboutYouListingInput,
 ): Promise<{ issues: string[]; warnings: string[] } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
   const config = await loadConfig(businessId);
 
@@ -1191,7 +1192,7 @@ export async function saveAboutYouListing(
    */
   siTrimite = false,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
 
   if (siTrimite) {
@@ -1584,8 +1585,8 @@ export async function saveAboutYouListing(
 }
 
 // ── Push / publish / remove ─────────────────────────────────────────────────────
-async function withContext<T>(businessId: string, fn: (admin: ReturnType<typeof createAdminClient>, ctx: NonNullable<Awaited<ReturnType<typeof loadAboutYouContext>>>) => Promise<T>): Promise<T | { error: string }> {
-  const g = await guard(businessId);
+async function withContext<T>(cerinta: Cerinta, businessId: string, fn: (admin: ReturnType<typeof createAdminClient>, ctx: NonNullable<Awaited<ReturnType<typeof loadAboutYouContext>>>) => Promise<T>): Promise<T | { error: string }> {
+  const g = await guard(cerinta, businessId);
   if ("error" in g) return { error: g.error };
   const admin = createAdminClient();
   const ctx = await loadAboutYouContext(admin, businessId);
@@ -1594,7 +1595,7 @@ async function withContext<T>(businessId: string, fn: (admin: ReturnType<typeof 
 }
 
 export async function syncAboutYouProduct(businessId: string, productId: string): Promise<{ success: true } | { error: string }> {
-  const res = await withContext(businessId, (admin, ctx) => syncProductNow(admin, ctx, productId));
+  const res = await withContext(SCHIMBA_LISTARI, businessId, (admin, ctx) => syncProductNow(admin, ctx, productId));
   if ("error" in res) {
     logError({ action: "aboutyou.sync", message: res.error, details: { businessId, productId }, businessId });
     return { error: res.error };
@@ -1605,21 +1606,21 @@ export async function syncAboutYouProduct(businessId: string, productId: string)
 }
 
 export async function publishAboutYouProduct(businessId: string, productId: string): Promise<{ success: true } | { error: string }> {
-  const res = await withContext(businessId, (admin, ctx) => publishProductNow(admin, ctx, productId));
+  const res = await withContext(SCHIMBA_LISTARI, businessId, (admin, ctx) => publishProductNow(admin, ctx, productId));
   if ("error" in res) return { error: res.error };
   revalidatePath(FEATURE_PATH);
   return { success: true };
 }
 
 export async function unpublishAboutYouProduct(businessId: string, productId: string): Promise<{ success: true } | { error: string }> {
-  const res = await withContext(businessId, (admin, ctx) => unpublishProductNow(admin, ctx, productId));
+  const res = await withContext(SCHIMBA_LISTARI, businessId, (admin, ctx) => unpublishProductNow(admin, ctx, productId));
   if ("error" in res) return { error: res.error };
   revalidatePath(FEATURE_PATH);
   return { success: true };
 }
 
 export async function removeAboutYouListing(businessId: string, productId: string): Promise<{ success: true } | { error: string }> {
-  const res = await withContext(businessId, (admin, ctx) => removeProductNow(admin, ctx, productId));
+  const res = await withContext(SCHIMBA_LISTARI, businessId, (admin, ctx) => removeProductNow(admin, ctx, productId));
   if ("error" in res) return { error: res.error };
   revalidatePath(FEATURE_PATH);
   revalidatePath("/dashboard/products");
@@ -1661,7 +1662,7 @@ export interface PreVerificareAboutYou {
 }
 
 export async function getAboutYouPreVerificare(businessId: string): Promise<PreVerificareAboutYou | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.vede", businessId);
   if ("error" in g) return g;
   const config = await loadConfig(businessId);
   const sb = g.supabase;
@@ -1816,7 +1817,7 @@ export interface AboutYouProductPage {
 export async function getAboutYouProductPage(
   businessId: string, page = 1, q = "",
 ): Promise<AboutYouProductPage | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
 
   const pagina = Math.max(1, Math.floor(page));
@@ -1873,7 +1874,7 @@ function randListare(r: {
 }
 
 export async function getAboutYouListings(businessId: string): Promise<AboutYouListingRow[]> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_LISTARI, businessId);
   if ("error" in g) return [];
   const { data } = await g.supabase
     .from("aboutyou_listings")
@@ -1900,7 +1901,7 @@ export async function getAboutYouListings(businessId: string): Promise<AboutYouL
 export async function getAboutYouOrderDocument(
   businessId: string, orderId: string, fel: "invoices" | "delivery-document",
 ): Promise<{ base64: string; tip: string; numeFisier: string } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth(VEDE_COMENZI_DIN_AFARA, businessId);
   if ("error" in g) return g;
 
   const admin = createAdminClient();
@@ -1993,7 +1994,7 @@ export async function getAboutYouOrders(
   const goala: PaginaComenziAboutYou = {
     randuri: [], total: 0, pagina: 1, pagini: 1, pePagina: ABOUTYOU_ORDERS_PER_PAGE, cuProbleme: 0,
   };
-  const g = await guard(businessId);
+  const g = await guard(VEDE_COMENZI_DIN_AFARA, businessId);
   if ("error" in g) return goala;
 
   const contor = (doar: boolean) => {
@@ -2064,7 +2065,7 @@ export async function getAboutYouOrders(
 
 /** Repune la coada expedierea unei comenzi About You care a eșuat. */
 export async function reincearcaExpediereaAboutYou(businessId: string, orderId: string): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("comenzi.awb", businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   const { error } = await admin.from("aboutyou_sync_queue").upsert(
@@ -2092,7 +2093,7 @@ export async function reincearcaExpediereaAboutYou(businessId: string, orderId: 
 export async function anuleazaComandaAboutYou(
   businessId: string, orderId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth("comenzi.anuleaza", businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   const ctx = await loadAboutYouContext(admin, businessId);
@@ -2106,7 +2107,7 @@ export async function anuleazaComandaAboutYou(
 export async function returneazaComandaAboutYou(
   businessId: string, orderId: string, awbRetur: string,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth("retururi.gestioneaza", businessId);
   if ("error" in g) return g;
   /* ⚠ Verificat AICI, nu doar in ecran: o actiune de server e o ruta, si oricine o poate chema. */
   if (!awbRetur.trim()) return { error: "Completează numărul AWB de retur." };
@@ -2140,7 +2141,7 @@ export interface DiagnozaWebhookAboutYou {
 }
 
 export async function getAboutYouWebhookDiagnoza(businessId: string): Promise<DiagnozaWebhookAboutYou | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth("integrari.vede", businessId);
   if ("error" in g) return g;
   const gol = {
     abonamentLocal: null as string | null, existaLaEi: false, activLaEi: false,
@@ -2183,7 +2184,7 @@ export async function getAboutYouWebhookDiagnoza(businessId: string): Promise<Di
 }
 
 export async function subscribeAboutYouWebhook(businessId: string): Promise<{ success: true } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth("integrari.administreaza", businessId);
   if ("error" in g) return g;
   /*
    * Tokenul din URL e a doua incuietoare a rutei de webhook.
@@ -2222,7 +2223,7 @@ export async function subscribeAboutYouWebhook(businessId: string): Promise<{ su
 }
 
 export async function unsubscribeAboutYouWebhook(businessId: string): Promise<{ success: true } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth("integrari.administreaza", businessId);
   if ("error" in g) return g;
   if (g.config.webhook_subscription_id) {
     /*
@@ -2408,7 +2409,7 @@ async function enqueueForListings(
 
 // Re-send every enriched listing to About You (create/update).
 export async function syncAllAboutYou(businessId: string): Promise<{ queued: number; incomplet: boolean } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
   const lucrare = await deschideLucrarea(businessId, "upsert");
   /* ⚠ Fara lucrare, nimic n-ar relua ce nu incape acum: mai bine o eroare limpede decat „Salvat". */
@@ -2421,7 +2422,7 @@ export async function syncAllAboutYou(businessId: string): Promise<{ queued: num
 
 // Publish every listing that already exists on About You as a draft.
 export async function publishAllAboutYou(businessId: string): Promise<{ queued: number; incomplet: boolean } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
   const lucrare = await deschideLucrarea(businessId, "publish", "draft", true);
   if (!lucrare) return { error: "Nu am putut porni publicarea. Încearcă din nou." };

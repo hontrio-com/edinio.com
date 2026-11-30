@@ -21,6 +21,7 @@ import { curierDupaId, normalizeazaCurieri } from "@/lib/packeta/puncte";
 import type { Json } from "@/types/database.types";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 
 /**
@@ -50,12 +51,12 @@ type Proprietar =
   | { ok: false; error: string }
   | { ok: true; supabase: Awaited<ReturnType<typeof createClient>> };
 
-async function proprietar(businessId: string): Promise<Proprietar> {
+async function proprietar(cerinta: Cerinta, businessId: string): Promise<Proprietar> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { ok: false, error: "Acces interzis" };
 
   return { ok: true, supabase };
@@ -68,7 +69,7 @@ export async function savePacketaConfig(
   businessId: string,
   config: PacketaConfig,
 ): Promise<{ success: true } | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("integrari.administreaza", businessId);
   if (!p.ok) return { error: p.error };
 
   const admin = createAdminClient();
@@ -101,7 +102,7 @@ export async function savePacketaConfig(
 }
 
 export async function disconnectPacketa(businessId: string): Promise<{ success: true } | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("integrari.administreaza", businessId);
   if (!p.ok) return { error: p.error };
 
   const admin = createAdminClient();
@@ -131,7 +132,7 @@ async function configDinBaza(businessId: string): Promise<PacketaConfig | null> 
 export async function testPacketaConnectionAction(
   businessId: string,
 ): Promise<{ ok: boolean; api_key: boolean; api_password: boolean; mesaj: string } | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("integrari.administreaza", businessId);
   if (!p.ok) return { error: p.error };
 
   const config = await configDinBaza(businessId);
@@ -163,7 +164,7 @@ export async function testPacketaConnectionAction(
 export async function getPacketaCurieriAction(
   businessId: string,
 ): Promise<{ curieri: { id: string; nume: string; arePuncte: boolean; faraRamburs: boolean }[] } | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar(["comenzi.awb", "integrari.vede"], businessId);
   if (!p.ok) return { error: p.error };
 
   const config = await configDinBaza(businessId);
@@ -196,8 +197,8 @@ export interface DateColetPacketa {
   dimensiuniMm?: { lungime: number; latime: number; inaltime: number } | null;
 }
 
-async function configSiComanda(businessId: string, orderId: string) {
-  const p = await proprietar(businessId);
+async function configSiComanda(cerinta: Cerinta, businessId: string, orderId: string) {
+  const p = await proprietar(cerinta, businessId);
   if (!p.ok) return { error: p.error };
 
   const admin = createAdminClient();
@@ -229,7 +230,7 @@ export async function createPacketaAwbAction(
   orderId: string,
   date: DateColetPacketa,
 ): Promise<{ packetId: string; barcode: string } | { error: string; campuri?: { nume: string; motiv: string }[] }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
 
   /* ⚠ POARTA E PRIMA, INAINTE de orice apel la curier: un refuz de dupa emitere ar fi un
@@ -485,7 +486,7 @@ export async function getPacketaLabelAction(
   businessId: string,
   orderId: string,
 ): Promise<{ pdf: string; fel: "packeta" | "curier"; avertisment?: string } | { error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.vede", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { admin, config, order } = ctx;
 
@@ -549,7 +550,7 @@ export async function dezleagaPacketaAction(
   businessId: string,
   orderId: string,
 ): Promise<{ success: true; avertisment: string } | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("comenzi.awb", businessId);
   if (!p.ok) return { error: p.error };
 
   const admin = createAdminClient();
@@ -612,7 +613,7 @@ export async function getPacketaTrackingAction(
   businessId: string,
   orderId: string,
 ): Promise<{ stari: StareAfisata[] } | { error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.vede", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { config, order } = ctx;
 

@@ -18,6 +18,7 @@
     "tipuri-db": "node scripts/verifica-tipuri-db.mjs",
     "roluri-baza": "node --import ./scripts/tests/register.mjs scripts/roluri-in-baza.mjs",
     "roluri-amprente": "node --import ./scripts/tests/register.mjs scripts/roluri-amprente.mjs",
+    "permisiuni-functii": "node --import ./scripts/tests/register.mjs scripts/permisiuni-pe-functii.mjs",
     "compare": "node scripts/tests/compare-storefront.mjs",
     "verifica:coloane-publice": "node scripts/tests/coloane-publice-citibile.mjs",
     "verifica:surse-vs": "node --import ./scripts/tests/register.mjs scripts/tests/surse-vs-prospete.mjs"

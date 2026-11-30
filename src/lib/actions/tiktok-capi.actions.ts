@@ -7,6 +7,7 @@ import { parseTikTokPixelId, type MarketingConfig } from "@/lib/marketing-config
 import { intreabaDespreToken } from "@/lib/tiktok/capi";
 import type { ConfigCapiTikTok } from "@/lib/orders/tiktok-comanda";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /*
   ═══════════════════════════════════════════════════════════════════════════════
@@ -28,11 +29,11 @@ import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 type Rezultat = { success: true; avertisment?: string } | { error: string };
 
-async function magazinulUtilizatorului(businessId: string): Promise<{ ok: true } | { error: string }> {
+async function magazinulUtilizatorului(cerinta: Cerinta, businessId: string): Promise<{ ok: true } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId, cerinta);
   return biz ? { ok: true } : { error: "Magazin negasit" };
 }
 
@@ -56,7 +57,7 @@ export interface StareTikTokCapi {
 }
 
 export async function getTikTokCapiStare(businessId: string): Promise<StareTikTokCapi | { error: string }> {
-  const acces = await magazinulUtilizatorului(businessId);
+  const acces = await magazinulUtilizatorului("integrari.vede", businessId);
   if ("error" in acces) return acces;
   const { marketing, capi } = await citesteSetarile(businessId);
   return {
@@ -69,7 +70,7 @@ export async function getTikTokCapiStare(businessId: string): Promise<StareTikTo
 }
 
 export async function saveTikTokCapi(businessId: string, intrare: { token?: string }): Promise<Rezultat> {
-  const acces = await magazinulUtilizatorului(businessId);
+  const acces = await magazinulUtilizatorului("integrari.administreaza", businessId);
   if ("error" in acces) return acces;
   const { marketing, capi } = await citesteSetarile(businessId);
   const pixelId = parseTikTokPixelId(marketing.tiktok_pixel_id);
@@ -108,7 +109,7 @@ export async function saveTikTokCapi(businessId: string, intrare: { token?: stri
 }
 
 export async function removeTikTokCapi(businessId: string): Promise<Rezultat> {
-  const acces = await magazinulUtilizatorului(businessId);
+  const acces = await magazinulUtilizatorului("integrari.administreaza", businessId);
   if ("error" in acces) return acces;
   const { marketing } = await citesteSetarile(businessId);
   const { tiktok_capi_activ: _stins, ...restul } = marketing;

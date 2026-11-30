@@ -80,7 +80,7 @@ export async function saveMarketingConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
   if (!biz) return { error: "Business negasit" };
 
   const cleaned = cleanMarketingConfig(config);

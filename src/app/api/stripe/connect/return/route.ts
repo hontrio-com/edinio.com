@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.redirect(new URL("/login", request.nextUrl.origin).toString());
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
   if (!biz) return NextResponse.redirect(dashboardUrl);
 
   const admin = createAdminClient(

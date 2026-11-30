@@ -74,7 +74,9 @@ function functia(s: string, nume: string): string {
 test("⚠⚠ actiunea: proprietarul, nu peste o ciorna, apoi „Publică”, produsele, categoriile, si urma LA URMA", () => {
   const f = functia(cod("src/lib/actions/store-design.actions.ts"), "stergeDateleDemo");
   const ordine = [
-    "const owned = await loadOwnedStore(businessId);",
+    "const owned = await loadOwnedStore(\"design.editeaza\", businessId);",
+    /* Datele demo sunt produse adevarate: se cere si voia la catalog, INAINTE de orice schimbare (etapa E7). */
+    "if (!(await areVoieLaCatalog(owned))) return { error: FARA_VOIE_LA_CATALOG };",
     "if (row?.storefront_design_draft) {",
     "const publicat = await publishDesign(owned.businessId, ciornaCuContinut(fara.design, continut));",
     "await bulkProductAction(owned.businessId, iduri, { kind: \"delete\" });",

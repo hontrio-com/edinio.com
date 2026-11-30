@@ -29,7 +29,7 @@ export async function rezumatulFeeduluiCompariAlMeu(magazinCerut: string): Promi
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: "Neautorizat" };
-    const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, magazinCerut);
+    const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, magazinCerut, "integrari.vede");
     if (!biz) return { error: "Neautorizat" };
 
     /* ⚠ De aici se citeste cu cheia de serviciu: `biz.id`, luat cu clientul omului, e singura granita. */

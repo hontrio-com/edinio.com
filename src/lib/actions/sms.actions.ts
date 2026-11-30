@@ -13,6 +13,7 @@ import {
 } from "@/lib/sms/campanie";
 import { costEstimatEurocenti, estimeazaMesaj, MAX_PARTI, textDeTrimis } from "@/lib/sms/mesaj";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /*
   ═══════════════════════════════════════════════════════════════════════════
@@ -46,17 +47,17 @@ const MARIME_LOT = 20;
 
 type Admin = ReturnType<typeof createAdminClient>;
 
-async function proprietar(businessId: string): Promise<{ userId: string } | { error: string }> {
+async function proprietar(cerinta: Cerinta, businessId: string): Promise<{ userId: string } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { error: "Acces interzis" };
   return { userId: user.id };
 }
 
-async function getSmsoConfigForBiz(businessId: string): Promise<SmsoConfig | null | { error: string }> {
-  const p = await proprietar(businessId);
+async function getSmsoConfigForBiz(cerinta: Cerinta, businessId: string): Promise<SmsoConfig | null | { error: string }> {
+  const p = await proprietar(cerinta, businessId);
   if ("error" in p) return p;
   // Cheia se citeste cu SERVICE ROLE, dupa verificarea de proprietate de mai sus:
   // `privat.decripteaza_config` nu decripteaza pentru `authenticated`, deci pe
@@ -67,8 +68,8 @@ async function getSmsoConfigForBiz(businessId: string): Promise<SmsoConfig | nul
   return (settings?.smso_config as SmsoConfig | null) ?? null;
 }
 
-async function configGata(businessId: string): Promise<SmsoConfig | { error: string }> {
-  const c = await getSmsoConfigForBiz(businessId);
+async function configGata(cerinta: Cerinta, businessId: string): Promise<SmsoConfig | { error: string }> {
+  const c = await getSmsoConfigForBiz(cerinta, businessId);
   if (c && "error" in c) return c;
   if (!c?.enabled || !c.api_key || !c.sender_id) return { error: "SMSO nu este activat sau configurat complet." };
   return c;
@@ -82,7 +83,7 @@ async function numeleMagazinului(admin: Admin, businessId: string): Promise<stri
 export async function getSmsoCredit(
   businessId: string
 ): Promise<{ credit: number } | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("sms.vede", businessId);
   if ("error" in p) return p;
   // Service role, dupa verificarea de proprietate de mai sus: vezi comentariul
   // din `getSmsoConfigForBiz`.
@@ -105,7 +106,7 @@ export async function previewSmsRecipients(
   businessId: string,
   filtre: SmsFilters,
 ): Promise<RezumatPublic | { error: string }> {
-  const c = await configGata(businessId);
+  const c = await configGata("sms.vede", businessId);
   if ("error" in c) return c;
   const { data, error } = await createAdminClient()
     .rpc("sms_audienta_rezumat" as never, { p_business: businessId, p_filtre: curataFiltre(filtre) } as never);
@@ -131,7 +132,7 @@ export async function creeazaCampanie(
   businessId: string,
   input: { mesaj: string; filtre: SmsFilters; cheie: string; acceptaCostul?: boolean },
 ): Promise<RezultatCreare> {
-  const config = await configGata(businessId);
+  const config = await configGata("sms.trimite", businessId);
   if ("error" in config) return config;
 
   const mesaj = typeof input?.mesaj === "string" ? input.mesaj.trim() : "";
@@ -241,7 +242,7 @@ async function incheie(admin: Admin, campaignId: string, total: number): Promise
  * Ecranul il cheama pana cand `status` nu mai e `in_curs`.
  */
 export async function trimiteLot(businessId: string, campaignId: string): Promise<ProgresCampanie | { error: string }> {
-  const config = await configGata(businessId);
+  const config = await configGata("sms.trimite", businessId);
   if ("error" in config) return config;
   const admin = createAdminClient();
 
@@ -306,7 +307,7 @@ export async function trimiteLot(businessId: string, campaignId: string): Promis
 
 /** Opreste campania. Ce n-a plecat ramane in coada si se poate relua. */
 export async function opresteCampania(businessId: string, campaignId: string): Promise<{ success: true } | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("sms.trimite", businessId);
   if ("error" in p) return p;
   const { error } = await createAdminClient().from("sms_campaigns")
     .update({ status: "oprita", motiv_oprire: "Oprită de tine.", actualizata_la: new Date().toISOString() } as never)
@@ -317,7 +318,7 @@ export async function opresteCampania(businessId: string, campaignId: string): P
 
 /** Reia o campanie oprita (dupa ce ai incarcat creditul, de exemplu). */
 export async function reiaCampania(businessId: string, campaignId: string): Promise<{ success: true } | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("sms.trimite", businessId);
   if ("error" in p) return p;
   const admin = createAdminClient();
   const { data: alta } = await admin.from("sms_campaigns").select("id")
@@ -336,7 +337,7 @@ export interface DetaliiCampanie {
 }
 
 export async function detaliiCampanie(businessId: string, campaignId: string): Promise<DetaliiCampanie | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("sms.vede", businessId);
   if ("error" in p) return p;
   const admin = createAdminClient();
   const { data: c } = await admin.from("sms_campaigns").select("id").eq("id", campaignId).eq("business_id", businessId).maybeSingle();
@@ -359,9 +360,9 @@ export async function detaliiCampanie(businessId: string, campaignId: string): P
 export async function trimiteTestCampanie(
   businessId: string, mesaj: string, telefon: string,
 ): Promise<{ success: true } | { error: string }> {
-  const config = await configGata(businessId);
+  const config = await configGata("sms.trimite", businessId);
   if ("error" in config) return config;
-  const p = await proprietar(businessId);
+  const p = await proprietar("sms.trimite", businessId);
   if ("error" in p) return p;
   if (!rateLimit(`sms-test-campanie:${p.userId}`, 3, 60_000)) return { error: "Prea multe teste deodată. Așteaptă un minut." };
   if (!(await consumaLimita(`sms-test-campanie:${p.userId}`, 10, 3600)).permis) {
@@ -387,6 +388,9 @@ export async function getSmsCampaigns(businessId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return [];
 
+  const { data: magazin } = await magazinulMeu(supabase, user.id, businessId, "sms.vede");
+  if (!magazin) return [];
+
   const { data } = await supabase
     .from("sms_campaigns")
     .select("*")
@@ -401,6 +405,9 @@ export async function getSmsTemplates(businessId: string): Promise<{ id: string;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return [];
+
+  const { data: magazin } = await magazinulMeu(supabase, user.id, businessId, "sms.vede");
+  if (!magazin) return [];
 
   const { data } = await supabase
     .from("sms_templates")
@@ -418,7 +425,7 @@ export async function saveSmsTemplate(
   name: string,
   message: string
 ): Promise<{ id: string } | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("sms.trimite", businessId);
   if ("error" in p) return p;
   const nume = typeof name === "string" ? name.trim() : "";
   const text = typeof message === "string" ? message.trim() : "";
@@ -443,7 +450,7 @@ export async function deleteSmsTemplate(
   businessId: string,
   templateId: string
 ): Promise<{ success: true } | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("sms.trimite", businessId);
   if ("error" in p) return p;
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -469,7 +476,7 @@ export async function deleteSmsTemplate(
 export async function getSmsoWebhookUrl(
   businessId: string,
 ): Promise<{ url: string } | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("integrari.administreaza", businessId);
   if ("error" in p) return p;
   /* ⚠ ACELASI loc de compunere ca la trimitere. Vezi `adresaWebhookSmso`. */
   const url = adresaWebhookSmso(businessId);
@@ -490,7 +497,7 @@ export async function getSmsDezabonati(
   businessId: string,
 ): Promise<{ randuri: { phone: string; sursa: string; creat_la: string }[]; cateSunt: number }> {
   const gol = { randuri: [], cateSunt: 0 };
-  const p = await proprietar(businessId);
+  const p = await proprietar(["sms.vede", "integrari.vede"], businessId);
   if ("error" in p) return gol;
   const supabase = await createClient();
   const { data, count } = await supabase

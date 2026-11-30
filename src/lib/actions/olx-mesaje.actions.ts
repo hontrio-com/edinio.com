@@ -17,6 +17,7 @@ import {
 } from "@/lib/olx/client";
 import type { OlxConfig, OlxMessage, OlxMessageFull, OlxThread } from "@/lib/olx/types";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -28,11 +29,11 @@ type ServerClient = Awaited<ReturnType<typeof createClient>>;
  * i-ar spune comerciantului ca magazinul lui nu exista — un mesaj care il trimite sa caute in
  * locul gresit.
  */
-async function guard(businessId: string): Promise<{ supabase: ServerClient; userId: string } | { error: string }> {
+async function guard(cerinta: Cerinta, businessId: string): Promise<{ supabase: ServerClient; userId: string } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data, error } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data, error } = await magazinulMeuSauNimic(supabase, user.id, businessId, cerinta);
   if (error) return { error: "Nu am putut verifica magazinul. Încearcă din nou." };
   if (!data) return { error: "Magazin negăsit" };
   return { supabase, userId: user.id };
@@ -61,10 +62,10 @@ async function loadConfig(businessId: string): Promise<OlxConfig> {
  * ajunge la ecran ca „a apărut o eroare neașteptată", fara nimic de facut pentru comerciant.
  */
 async function withToken<T>(
-  businessId: string,
+  cerinta: Cerinta, businessId: string,
   fn: (token: string, config: OlxConfig) => Promise<T>,
 ): Promise<T | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(cerinta, businessId);
   if ("error" in g) return { error: g.error };
   let config: OlxConfig;
   try {
@@ -111,7 +112,7 @@ export async function getOlxThreadsPage(
   const off = Number.isFinite(offset) && offset > 0 ? Math.floor(offset) : 0;
   const lim = Number.isFinite(limit) && limit > 0 ? Math.min(Math.floor(limit), 100) : PAGINA_CONVERSATII;
 
-  const res = await withToken(businessId, (token) => getThreadsPaged(token, { offset: off, limit: lim }));
+  const res = await withToken(["integrari.vede", "mesaje.vede"], businessId, (token) => getThreadsPaged(token, { offset: off, limit: lim }));
   /* Amandoua caile de esec poarta `error: string` — a lui `withToken` si a lui OLX. */
   if ("error" in res) return { error: res.error };
 
@@ -136,7 +137,7 @@ export async function setOlxThreadFavorit(
   businessId: string, threadId: number, favorit: boolean,
 ): Promise<{ success: true; favorit: boolean } | { error: string }> {
   if (!Number.isFinite(threadId)) return { error: "Conversație necunoscută." };
-  const res = await withToken(businessId, (token) => setThreadFavourite(token, threadId, favorit));
+  const res = await withToken(["integrari.administreaza", "mesaje.raspunde"], businessId, (token) => setThreadFavourite(token, threadId, favorit));
   if ("error" in res) return { error: res.error };
   return { success: true, favorit };
 }
@@ -207,7 +208,7 @@ export async function getOlxAtasamente(
     .slice(-MAX_MESAJE_DETALIATE);
   if (ids.length === 0) return { mesaje: [], necitite: 0 };
 
-  const res = await withToken(businessId, (token) =>
+  const res = await withToken(["integrari.vede", "mesaje.vede"], businessId, (token) =>
     Promise.all(ids.map((id) => getMessage(token, threadId, id))));
   if (!Array.isArray(res)) return { error: res.error };
 
@@ -272,7 +273,7 @@ export async function deschideOlxConversatia(
 ): Promise<OlxConversatie | { error: string }> {
   if (!Number.isFinite(threadId)) return { error: "Conversație necunoscută." };
 
-  const res = await withToken(businessId, async (token, config) => {
+  const res = await withToken(["integrari.vede", "mesaje.vede"], businessId, async (token, config) => {
     const [msgsRes, buyerRes, advertRes, citRes] = await Promise.all([
       getThreadMessages(token, threadId),
       opts.interlocutorId ? getUser(token, opts.interlocutorId) : Promise.resolve(null),

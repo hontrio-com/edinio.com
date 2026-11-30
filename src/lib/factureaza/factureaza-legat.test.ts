@@ -195,14 +195,24 @@ describe("securitatea", () => {
     };
     for (const nume of ["saveFactureazaConfig", "disconnectFactureaza"]) {
       const c = corp(nume);
-      assert.ok(c.indexOf("await proprietar(businessId)") > 0 && c.indexOf("await proprietar(businessId)") < c.indexOf(".update("), nume);
+      assert.ok(c.indexOf('await proprietar("integrari.administreaza", businessId)') > 0 && c.indexOf('await proprietar("integrari.administreaza", businessId)') < c.indexOf(".update("), nume);
     }
     const t = corp("testFactureazaConfig");
     assert.ok(t.indexOf("secretDinConfig(") > 0 && t.indexOf("secretDinConfig(") < t.indexOf("testeazaConexiunea("));
-    for (const nume of ["generateFactureazaInvoice", "stornoFactureazaInvoiceAction", "refreshFactureazaDocuments"]) {
-      assert.match(corp(nume), /const ctx = await context\(businessId, orderId/, nume);
+    for (const nume of ["stornoFactureazaInvoiceAction", "refreshFactureazaDocuments"]) {
+      assert.match(corp(nume), /const ctx = await context\("comenzi\.facturi", businessId, orderId/, nume);
     }
-    assert.match(a, /if \(!eSistem\(sistem\)\) \{\s*const p = await proprietar\(businessId\);/);
+    /*
+     * Emiterea: butonul din panou cere `comenzi.facturi`; facturarea automata trece cu orice fapta pe comanda, fiindca
+     * e automatizarea magazinului, nu hotararea omului care a schimbat starea (etapa E7). Functia care primeste
+     * cerinta NU e exportata: altfel s-ar putea chema din browser cu o cerinta mai slaba.
+     */
+    const emitere = corp("generateFactureazaInvoice");
+    assert.match(emitere, /return emiteFacturaFactureaza\("comenzi\.facturi", businessId, orderId, sistem\);/);
+    assert.match(emitere, /\nasync function emiteFacturaFactureaza\(\s*cerinta: Cerinta,[\s\S]{0,200}const ctx = await context\(cerinta, businessId, orderId, sistem\);/);
+    assert.doesNotMatch(a, /export async function emiteFacturaFactureaza/);
+    assert.match(corp("maybeAutoGenerateInvoice"), /await emiteFacturaFactureaza\(ORICE_FAPTA_PE_COMENZI, businessId, orderId, sistem\);/);
+    assert.match(a, /if \(!eSistem\(sistem\)\) \{\s*const p = await proprietar\(cerinta, businessId\);/);
   });
   test("⚠ salvarea face proba INAINTE de scriere si se opreste la refuzul lor", () => {
     const a = viu(ACTIUNI);

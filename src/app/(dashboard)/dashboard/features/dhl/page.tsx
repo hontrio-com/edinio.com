@@ -7,7 +7,7 @@ import type { DhlConfig } from "@/lib/dhl/client";
 export default async function DhlPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
-  const { business, settings } = await getCachedBusinessWithSettings(user.id);
+  const { business, settings } = await getCachedBusinessWithSettings(user.id, "integrari.vede");
   if (!business) redirect("/dashboard");
 
   /* ⚠ `mascheazaConfig` inlocuieste `password` cu un substituent inainte sa ajunga in browser.

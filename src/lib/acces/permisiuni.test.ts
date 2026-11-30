@@ -347,8 +347,8 @@ test("⚠⚠ amprentele rolurilor sunt cele ale bazei pe care s-a aplicat migrat
   assert.deepEqual(amprenteRoluri(), {
     permisiuni: "f4ccf13b1b9f1a08a89013e89c239e02",
     roluri: "1c7f07d0db843afeb9d9ee9a469bc9eb",
-    reguli: "e9283cfe02f4585e03a71b79936e3874",
-    coloane: "0d46a3ac86f27328a40ae895df6a0b3f",
+    reguli: "e752f90819894240807e97b093fd350a",
+    coloane: "652abbf6b8f8edf63cd45215783b5324",
   });
   /* Interogarea citeste regulile dupa numele lor si doar pe cele ale omului logat. */
   assert.match(INTEROGARE_AMPRENTE, /when 'select' then 'membri_citesc' when 'insert' then 'membri_adauga' when 'update' then 'membri_modifica' when 'delete' then 'membri_sterg'/);

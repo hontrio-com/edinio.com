@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { bazaAbonamente, client, contNou, magazinNou } from "@/lib/abonament/baza-de-proba";
 import { magazinulNumit } from "./magazin";
+import { ORICE_MEMBRU } from "./cerinte";
 
 /*
  * ACTIUNILE SI RUTELE ISI PRIMESC MAGAZINUL DE LA PAGINA (etapa E5 din docs/magazine-si-roluri/PLAN.md).
@@ -77,8 +78,8 @@ test("⚠ incarcarile de fisiere isi numesc magazinul: ruta il ia din formular, 
 
   /* Biblioteca media verifica magazinul primit prin poarta, la fiecare fapta. */
   const media = readFileSync(path.join(RADACINA, "src/lib/actions/media.actions.ts"), "utf8");
-  assert.match(media, /async function resolveBusiness\(magazinCerut: string\)/);
-  assert.match(media, /await magazinulMeuSauNimic\(supabase, user\.id, magazinCerut\)/);
+  assert.match(media, /async function resolveBusiness\(cerinta: Cerinta, magazinCerut: string\)/);
+  assert.match(media, /await magazinulMeuSauNimic\(supabase, user\.id, magazinCerut, cerinta\)/);
   assert.match(media, /export async function registerMedia\(magazinCerut: string, input: RegisterMediaInput\)/);
 });
 
@@ -97,7 +98,7 @@ async function baza() {
 test("magazinul numit si al omului: gasit, cu coloanele cerute", async () => {
   const b = await baza();
   const m1 = await magazinNou(b, U1, { slug: "unu" });
-  const r = await magazinulNumit(client(b), U1, m1, "id, slug");
+  const r = await magazinulNumit(client(b), U1, m1, ORICE_MEMBRU, "id, slug");
   assert.deepEqual(r, { fel: "gasit", magazin: { id: m1, slug: "unu" } });
 });
 
@@ -106,11 +107,11 @@ test("⚠⚠ magazinul altcuiva, unul care nu exista sau un text oarecare: strai
   await magazinNou(b, U1);
   const alLuiU2 = await magazinNou(b, U2);
   for (const numit of [alLuiU2, "00000000-0000-4000-8000-999999999999", "nu-e-un-magazin", `${alLuiU2},user_id.neq.x`, " "]) {
-    assert.deepEqual(await magazinulNumit(client(b), U1, numit), { fel: "strain" }, numit);
+    assert.deepEqual(await magazinulNumit(client(b), U1, numit, ORICE_MEMBRU), { fel: "strain" }, numit);
   }
   /* Un text care nu arata a identificator nici nu ajunge la baza. */
   const citiriInainte = b.jurnal.length;
-  await magazinulNumit(client(b), U1, "nu-e-un-magazin");
+  await magazinulNumit(client(b), U1, "nu-e-un-magazin", ORICE_MEMBRU);
   assert.equal(b.jurnal.length, citiriInainte);
 });
 
@@ -118,7 +119,7 @@ test("⚠ ceva care nu e text (un numar, un obiect, o lista) nu e tratat ca „n
   const b = await baza();
   await magazinNou(b, U1);
   for (const numit of [5, {}, [], true]) {
-    assert.deepEqual(await magazinulNumit(client(b), U1, numit), { fel: "strain" }, JSON.stringify(numit));
+    assert.deepEqual(await magazinulNumit(client(b), U1, numit, ORICE_MEMBRU), { fel: "strain" }, JSON.stringify(numit));
   }
 });
 
@@ -126,29 +127,29 @@ test("⚠⚠ fara nume: contul cu UN magazin lucreaza in el; cel cu mai multe nu
   const b = await baza();
   const m1 = await magazinNou(b, U1);
   for (const numit of [undefined, null, ""]) {
-    assert.deepEqual(await magazinulNumit(client(b), U1, numit), { fel: "gasit", magazin: { id: m1 } }, String(numit));
+    assert.deepEqual(await magazinulNumit(client(b), U1, numit, ORICE_MEMBRU), { fel: "gasit", magazin: { id: m1 } }, String(numit));
   }
 
   await magazinNou(b, U1);
   for (const numit of [undefined, null, ""]) {
-    assert.deepEqual(await magazinulNumit(client(b), U1, numit), { fel: "nenumit" }, String(numit));
+    assert.deepEqual(await magazinulNumit(client(b), U1, numit, ORICE_MEMBRU), { fel: "nenumit" }, String(numit));
   }
   /* Cu nume, acelasi cont merge: pagina stie ce magazin arata. */
-  assert.deepEqual(await magazinulNumit(client(b), U1, m1), { fel: "gasit", magazin: { id: m1 } });
+  assert.deepEqual(await magazinulNumit(client(b), U1, m1, ORICE_MEMBRU), { fel: "gasit", magazin: { id: m1 } });
 });
 
 test("fara nume si fara niciun magazin: „fara-magazin” (inscrierea plateste pentru unul nou)", async () => {
   const b = await baza();
-  assert.deepEqual(await magazinulNumit(client(b), U1, undefined), { fel: "fara-magazin" });
+  assert.deepEqual(await magazinulNumit(client(b), U1, undefined, ORICE_MEMBRU), { fel: "fara-magazin" });
 });
 
 test("⚠ baza care nu raspunde e „nu stiu”, nu „nu ai voie” si nu „n-ai magazin”", async () => {
   const b = await baza();
   const m1 = await magazinNou(b, U1);
   b.cade("businesses", "select");
-  assert.deepEqual(await magazinulNumit(client(b), U1, m1), { fel: "eroare" });
+  assert.deepEqual(await magazinulNumit(client(b), U1, m1, ORICE_MEMBRU), { fel: "eroare" });
   b.cade("businesses", "select");
-  assert.deepEqual(await magazinulNumit(client(b), U1, undefined), { fel: "eroare" });
+  assert.deepEqual(await magazinulNumit(client(b), U1, undefined, ORICE_MEMBRU), { fel: "eroare" });
 });
 
 test("rutele raspund la fiecare fel: strain 404 sau 400, nenumit 400, eroare 500", () => {
@@ -166,7 +167,7 @@ test("rutele raspund la fiecare fel: strain 404 sau 400, nenumit 400, eroare 500
   }
   for (const cale of ["src/app/api/stripe/connect/create/route.ts", "src/app/api/stripe/connect/disconnect/route.ts"]) {
     const text = citeste(cale);
-    assert.match(text, /const numit = await magazinulNumit\(supabase, user\.id, cerut\);\s*if \(numit\.fel !== "gasit"\) return NextResponse\.json\(\{ error: "No business found" \}, \{ status: 400 \}\);/, cale);
+    assert.match(text, /const numit = await magazinulNumit\(supabase, user\.id, cerut, "integrari\.administreaza"\);\s*if \(numit\.fel !== "gasit"\) return NextResponse\.json\(\{ error: "No business found" \}, \{ status: 400 \}\);/, cale);
   }
 });
 

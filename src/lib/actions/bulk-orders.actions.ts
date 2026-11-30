@@ -62,6 +62,7 @@ import { liniaAdresei, stradaDestinatarului } from "@/lib/orders/adresa";
 import { punctulAltuiCurier } from "@/lib/orders/punctul-altui-curier";
 import { campuriDinConfigurare, detaliiPentruAwb, type CampCheckoutAwb } from "@/lib/orders/detalii-pentru-awb";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import { cerintaStariiComenzii, type Cerinta } from "@/lib/acces/cerinte";
 
 // Uniform result shape for every bulk operation, so the UI reports consistently.
 export interface BulkResult {
@@ -167,11 +168,11 @@ interface ShippingAddr {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────────
 
-async function guardBusiness(businessId: string): Promise<{ userId: string } | { error: string }> {
+async function guardBusiness(cerinta: Cerinta, businessId: string): Promise<{ userId: string } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { error: "Magazin negasit" };
   return { userId: user.id };
 }
@@ -325,7 +326,7 @@ async function greutatileDinCatalog(
 export async function greutateaComenziiPentruAwb(
   businessId: string, orderId: string,
 ): Promise<{ kg: number; dinCatalog: boolean; liniiFaraGreutate: number } | { error: string }> {
-  const g = await guardBusiness(businessId);
+  const g = await guardBusiness("comenzi.awb", businessId);
   if ("error" in g) return g;
 
   const admin = createAdminClient();
@@ -344,7 +345,7 @@ export async function greutateaComenziiPentruAwb(
 export async function bulkGenerateInvoices(
   businessId: string, orderIds: string[], provider: InvoiceProvider = "auto",
 ): Promise<BulkResult | { error: string }> {
-  const g = await guardBusiness(businessId);
+  const g = await guardBusiness("comenzi.facturi", businessId);
   if ("error" in g) return g;
   const curatate = cleanIds(orderIds);
   if ("error" in curatate) return curatate;
@@ -442,7 +443,7 @@ export async function bulkGenerateInvoices(
 export async function bulkGenerateAwbs(
   businessId: string, orderIds: string[], courier: BulkCourier = "auto",
 ): Promise<BulkResult | { error: string }> {
-  const g = await guardBusiness(businessId);
+  const g = await guardBusiness("comenzi.awb", businessId);
   if ("error" in g) return g;
   const curatate = cleanIds(orderIds);
   if ("error" in curatate) return curatate;
@@ -1431,7 +1432,8 @@ async function createAwbForOrder(
 export async function bulkUpdateOrderStatus(
   businessId: string, orderIds: string[], status: string,
 ): Promise<{ updated: number; esuate?: number; sarite?: number } | { error: string }> {
-  const g = await guardBusiness(businessId);
+  /* Anularea si rambursarea in masa cer `comenzi.anuleaza`, ca la o singura comanda. */
+  const g = await guardBusiness(cerintaStariiComenzii({ stare: status }), businessId);
   if ("error" in g) return g;
   if (!(status in ORDER_STATUS)) return { error: "Status invalid." };
   const curatate = cleanIds(orderIds);

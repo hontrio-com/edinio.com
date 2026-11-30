@@ -39,7 +39,7 @@ export default async function OlxPage() {
     trimitea comerciantul înapoi în `/dashboard` fără niciun cuvânt — adică exact ce se întâmplă dacă
     magazinul chiar nu există. `maybeSingle`, fiindcă `single` face din zero rânduri o eroare.
   */
-  const { data: biz, error: eBiz } = await magazinulCurent(supabase, user.id);
+  const { data: biz, error: eBiz } = await magazinulCurent(supabase, user.id, "integrari.vede");
   if (eBiz) throw new Error("Nu am putut citi magazinul. Încearcă din nou peste câteva momente.");
   if (!biz) redirect("/dashboard");
 

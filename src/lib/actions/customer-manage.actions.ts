@@ -40,6 +40,9 @@ export async function adaugaClient(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Trebuie să fii autentificat." };
 
+  const { data: magazin } = await magazinulMeuSauNimic(supabase, user.id, businessId, "clienti.editeaza");
+  if (!magazin) return { error: "Nu ai voie să adaugi clienți în acest magazin." };
+
   const { data, error } = await supabase.rpc("customer_add_manual", {
     bid: businessId,
     p_name: date.name.trim().slice(0, 120),
@@ -81,6 +84,9 @@ export async function stergeContact(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Trebuie să fii autentificat." };
+
+  const { data: magazin } = await magazinulMeuSauNimic(supabase, user.id, businessId, "clienti.sterge");
+  if (!magazin) return { error: "Nu ai voie să ștergi clienți din acest magazin." };
 
   const { data, error } = await supabase.rpc("customer_delete_contact", {
     bid: businessId,
@@ -148,7 +154,7 @@ export async function anonimizeazaClienti(
    */
   let emailuriTheMarketer: string[] = [];
   try {
-    const { data: alLui } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+    const { data: alLui } = await magazinulMeuSauNimic(supabase, user.id, businessId, "clienti.sterge");
     if (alLui && modulPornit(await citesteConfig(businessId), "anonimizare")) {
       const { data: adrese, error: eAdrese } = await createAdminClient().rpc("themarketer_emailurile_clientilor", { bid: businessId, p_keys: curate });
       if (eAdrese) throw new Error(eAdrese.message);

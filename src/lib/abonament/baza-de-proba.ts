@@ -6,7 +6,7 @@ import { celMaiBunAbonament } from "./forma";
 
 /*
  * Baza de proba a abonamentului: cele trei tabele pe care le atinge (`abonamente_magazin`, `businesses`,
- * `users_profile`), in memorie, cu regulile din migratia etapei E3
+ * `users_profile`) si cele doua ale echipei (`roluri_magazin`, `membri_magazin`), in memorie, cu regulile din migratia etapei E3
  * (docs/magazine-si-roluri/migratii/2027-02-15-abonament-pe-magazin.sql).
  *
  * ⚠ Regulile de aici sunt COPII ale celor din baza: un rand e al unui magazin sau in asteptare; un magazin are cel
@@ -83,7 +83,32 @@ export function bazaAbonamente(): BazaInMemorie {
     ],
   });
 
+  /*
+   * Echipa (etapa E6, docs/magazine-si-roluri/migratii/2027-02-17-roluri-in-baza.sql). Poarta (`lib/acces/magazin`)
+   * citeste randul omului din `membri_magazin` impreuna cu rolul lui cand magazinul nu e al contului, deci tabelele
+   * trebuie sa existe si in probele in care nu e niciun membru.
+   */
+  baza.tabel("roluri_magazin", {
+    implicite: (b) => ({ id: `rol-${b.numar()}`, business_id: null, cheie: null, nume: "", descriere: "", permisiuni: [] }),
+  });
+  baza.tabel("membri_magazin", {
+    implicite: (b) => ({ stare: "activ", invitat_de: null, created_at: b.clipa() }),
+    unice: [{ nume: "membri_magazin_pkey", coloane: ["business_id", "user_id"] }],
+    legaturi: { roluri_magazin: "rol_id" },
+  });
+
   return baza;
+}
+
+/** Un rol: de sistem (fara `business_id`) sau al unui magazin. Intoarce identificatorul. */
+export async function rolNou(baza: BazaInMemorie, campuri: Rand = {}): Promise<string> {
+  const { data } = await baza.from("roluri_magazin").insert(campuri).select("id").single();
+  return (data as { id: string }).id;
+}
+
+/** Un membru al magazinului, cu rolul dat (activ, daca `campuri` nu spune altfel). */
+export async function membruNou(baza: BazaInMemorie, businessId: string, userId: string, rolId: string, campuri: Rand = {}): Promise<void> {
+  await baza.from("membri_magazin").insert({ business_id: businessId, user_id: userId, rol_id: rolId, ...campuri });
 }
 
 /** Baza de proba, turnata la tipul clientului pe care il cere codul. */

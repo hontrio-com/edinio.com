@@ -10,6 +10,7 @@ import { logError } from "@/lib/error-logger";
 import { patchOlxConfig } from "@/lib/olx/config";
 import type { OlxAdvert, OlxConfig } from "@/lib/olx/types";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { SCHIMBA_LISTARI, type Cerinta } from "@/lib/acces/cerinte";
 
 /*
  * ═══ ANUNTURILE PE CARE LE AVEA INAINTE SA NE CUNOASCA ═══
@@ -69,17 +70,17 @@ const MAX_RANDURI = 200;
  */
 type Proprietate = { biz: OwnBiz } | { nuEAlTau: true } | { cazut: true };
 
-async function ownedBusiness(supabase: ServerClient, businessId: string, userId: string): Promise<Proprietate> {
-  const { data, error } = await magazinulMeuSauNimic(supabase, userId, businessId);
+async function ownedBusiness(cerinta: Cerinta, supabase: ServerClient, businessId: string, userId: string): Promise<Proprietate> {
+  const { data, error } = await magazinulMeuSauNimic(supabase, userId, businessId, cerinta);
   if (error) return { cazut: true };
   return data ? { biz: data as OwnBiz } : { nuEAlTau: true };
 }
 
-async function guard(businessId: string): Promise<{ supabase: ServerClient; userId: string } | { error: string }> {
+async function guard(cerinta: Cerinta, businessId: string): Promise<{ supabase: ServerClient; userId: string } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const p = await ownedBusiness(supabase, businessId, user.id);
+  const p = await ownedBusiness(cerinta, supabase, businessId, user.id);
   if ("cazut" in p) return { error: "Nu am putut verifica magazinul. Încearcă din nou peste câteva momente." };
   if ("nuEAlTau" in p) return { error: "Magazin negăsit" };
   return { supabase, userId: user.id };
@@ -99,9 +100,9 @@ async function loadConfig(businessId: string): Promise<OlxConfig> {
 
 /** Aceeasi usa ca `withToken` din `olx.actions.ts`: proprietate dovedita, apoi jeton proaspat. */
 async function cuJeton<T>(
-  businessId: string, fn: (token: string) => Promise<T>,
+  cerinta: Cerinta, businessId: string, fn: (token: string) => Promise<T>,
 ): Promise<T | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(cerinta, businessId);
   if ("error" in g) return { error: g.error };
   let config: OlxConfig;
   try {
@@ -358,7 +359,7 @@ const STARI_VII = new Set(["active", "limited", "new", "unconfirmed", "unpaid"])
  * reporneasca din Edinio. Starea se ARATA pe fiecare rand, si cele vii se sorteaza primele.
  */
 export async function scaneazaAnunturileOlx(businessId: string): Promise<OlxScanare | { error: string }> {
-  return cuJeton(businessId, async (token): Promise<OlxScanare | { error: string }> => {
+  return cuJeton(SCHIMBA_LISTARI, businessId, async (token): Promise<OlxScanare | { error: string }> => {
     const admin = createAdminClient();
 
     /*
@@ -535,7 +536,7 @@ export async function conecteazaAnuntOlx(
   if (!Number.isInteger(advertId) || advertId <= 0) return { error: "Anunț nevalid." };
   if (!productId) return { error: "Produs nevalid." };
 
-  return cuJeton(businessId, async (token): Promise<{ success: true; status: string } | { error: string }> => {
+  return cuJeton(SCHIMBA_LISTARI, businessId, async (token): Promise<{ success: true; status: string } | { error: string }> => {
     const admin = createAdminClient();
 
     // 1. Produsul e al magazinului. ⚠ `maybeSingle` + `error` citit: „nu exista" si „n-am putut
@@ -646,7 +647,7 @@ export async function conecteazaAnuntOlx(
 export async function ignoraAnuntOlx(
   businessId: string, advertId: number,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   const { data: ss, error: eConfig } = await admin

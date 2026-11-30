@@ -19,6 +19,7 @@ import {
   type ExistingCustomer,
 } from "@/lib/import/customers/types";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Importul de clienti dintr-un fisier.
@@ -40,8 +41,8 @@ const WRITE_BATCH = 500;
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
-async function getOwnedBusinessId(magazinCerut: string, supabase: ServerClient, userId: string): Promise<string | null> {
-  const { data } = await magazinulMeuSauNimic(supabase, userId, magazinCerut);
+async function getOwnedBusinessId(cerinta: Cerinta, magazinCerut: string, supabase: ServerClient, userId: string): Promise<string | null> {
+  const { data } = await magazinulMeuSauNimic(supabase, userId, magazinCerut, cerinta);
   return data?.id ?? null;
 }
 
@@ -49,12 +50,12 @@ type Owner =
   | { ok: false; error: string }
   | { ok: true; admin: ReturnType<typeof createAdminClient>; businessId: string; userId: string };
 
-async function requireOwner(magazinCerut: string): Promise<Owner> {
+async function requireOwner(cerinta: Cerinta, magazinCerut: string): Promise<Owner> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
 
-  const businessId = await getOwnedBusinessId(magazinCerut, supabase, user.id);
+  const businessId = await getOwnedBusinessId(cerinta, magazinCerut, supabase, user.id);
   if (!businessId) return { ok: false, error: "Magazin negasit" };
 
   return { ok: true, admin: createAdminClient(), businessId, userId: user.id };
@@ -107,7 +108,7 @@ export interface CustomerFileInfo {
 export async function analyzeCustomerFile(
   magazinCerut: string, formData: FormData,
 ): Promise<CustomerFileInfo | { error: string }> {
-  const owner = await requireOwner(magazinCerut);
+  const owner = await requireOwner("clienti.editeaza", magazinCerut);
   if (!owner.ok) return { error: owner.error };
 
   const read = await readFile(formData);
@@ -209,7 +210,7 @@ export interface CustomerImportPreview {
 export async function previewCustomerImport(
   magazinCerut: string, formData: FormData,
 ): Promise<CustomerImportPreview | { error: string }> {
-  const owner = await requireOwner(magazinCerut);
+  const owner = await requireOwner("clienti.editeaza", magazinCerut);
   if (!owner.ok) return { error: owner.error };
 
   try {
@@ -239,7 +240,7 @@ export interface CustomerImportResult {
 export async function commitCustomerImport(
   magazinCerut: string, formData: FormData,
 ): Promise<CustomerImportResult | { error: string }> {
-  const owner = await requireOwner(magazinCerut);
+  const owner = await requireOwner("clienti.editeaza", magazinCerut);
   if (!owner.ok) return { error: owner.error };
   const { admin, businessId } = owner;
 

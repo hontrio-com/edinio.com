@@ -19,7 +19,8 @@ import { aplicaTema } from "@/lib/actions/store-design.actions";
 import { abonamentulMagazinului, abonamentulSeCitesteDePeCont } from "@/lib/abonament/magazin";
 import { abonamentulPentruMagazinNou } from "@/lib/abonament/magazin-nou";
 import { eAbonamentPlatitActiv } from "@/lib/abonament/forma";
-import { magazinulNumit } from "@/lib/acces/magazin";
+import { magazinulMeu, magazinulNumit } from "@/lib/acces/magazin";
+import { DOAR_PROPRIETARUL, type Cerinta } from "@/lib/acces/cerinte";
 import { poateAdaugaMagazine } from "@/lib/magazine-multiple/comutator-functie";
 
 /*
@@ -146,7 +147,7 @@ export async function createBusiness(data: {
     pagina si pe buton: actiunea se poate chema direct. Primul magazin al unui cont (inscrierea) nu e atins.
     `magazinulNumit` fara nume raspunde „fara-magazin” doar cand contul chiar n-are niciunul.
   */
-  const areMagazin = await magazinulNumit(supabase, user.id, undefined);
+  const areMagazin = await magazinulNumit(supabase, user.id, undefined, DOAR_PROPRIETARUL);
   if (areMagazin.fel === "eroare") return { error: "Nu am putut verifica magazinele contului. Încearcă din nou." };
   if (areMagazin.fel !== "fara-magazin" && !poateAdaugaMagazine(user.id)) {
     return { error: "Contul tău are deja un magazin." };
@@ -408,6 +409,23 @@ export async function createBusiness(data: {
   return { success: true, businessId: business.id, slug: business.slug };
 }
 
+/*
+ * Coloanele magazinului scrise prin `updateBusiness`, fiecare cu cine are voie s-o schimbe (etapa E7 din
+ * docs/magazine-si-roluri/PLAN.md). `features` sunt comutatoarele din Integrari; publicarea magazinului si infatisarea
+ * lui se schimba si din editor, si din Setari; restul sunt datele magazinului.
+ */
+const SETARI_SAU_DESIGN: Cerinta = ["setari.magazin.editeaza", "design.editeaza"];
+const CERINTA_DATELOR: Cerinta = "setari.magazin.editeaza";
+const CERINTA_COLOANEI: Readonly<Record<string, Cerinta>> = {
+  features: "integrari.administreaza",
+  is_published: SETARI_SAU_DESIGN,
+  logo_url: SETARI_SAU_DESIGN,
+  cover_url: SETARI_SAU_DESIGN,
+  primary_color: SETARI_SAU_DESIGN,
+  gallery: SETARI_SAU_DESIGN,
+  tagline: SETARI_SAU_DESIGN,
+};
+
 export async function updateBusiness(
   businessId: string,
   data: Partial<{
@@ -475,12 +493,22 @@ export async function updateBusiness(
     return { error: "Culoarea principală nu este validă. Alege o culoare din selector." };
   }
 
-  const { error } = await supabase
+  /*
+   * Fiecare coloana isi cere permisiunea ei (`CERINTA_COLOANEI`). Scrierea se face apoi cu cheia de serviciu: baza
+   * lasa doar PROPRIETARUL sa scrie in `businesses`, deci cu drepturile unui membru n-ar fi schimbat niciun rand si
+   * n-ar fi spus nimic.
+   */
+  const cerute = new Set(Object.keys(payload).map((coloana) => CERINTA_COLOANEI[coloana] ?? CERINTA_DATELOR));
+  for (const cerinta of cerute) {
+    const { data: alLui } = await magazinulMeu(supabase, user.id, businessId, cerinta);
+    if (!alLui) return { error: "Nu am putut salva modificarile." };
+  }
+
+  const { error } = await createAdminClient()
     .from("businesses")
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     .update(payload as any)
-    .eq("id", businessId)
-    .eq("user_id", user.id);
+    .eq("id", businessId);
 
   if (error) {
     logError({ action: "updateBusiness", message: error.message, details: { code: error.code, hint: error.hint, businessId }, userId: user.id });

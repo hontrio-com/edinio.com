@@ -10,7 +10,7 @@ export default async function NewBundlePage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await magazinulCurent(supabase, user.id, "id, categories(id, name)");
+  const { data: biz } = await magazinulCurent(supabase, user.id, "produse.editeaza", "id, categories(id, name)");
   if (!biz) redirect("/dashboard");
 
   const eligible = await getBundleEligibleProducts(biz.id);

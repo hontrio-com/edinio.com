@@ -46,7 +46,7 @@ export default async function PageMessagesPage({
   if (!user) redirect("/login");
 
   const [{ data: business }, sp] = await Promise.all([
-    magazinulCurent(supabase, user.id),
+    magazinulCurent(supabase, user.id, "mesaje.vede"),
     searchParams,
   ]);
   if (!business) redirect("/dashboard");

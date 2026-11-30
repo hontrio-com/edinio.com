@@ -32,6 +32,7 @@ import {
 } from "@/lib/factureaza/document";
 import { acreditari, configurareaMagazinului } from "@/lib/factureaza/server";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { ORICE_FAPTA_PE_COMENZI, type Cerinta } from "@/lib/acces/cerinte";
 
 /*
  * Factureaza.ro: emiterea facturii, stornarea, incasarea si configurarea.
@@ -46,12 +47,12 @@ import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
    AJUTOARE (neexportate)
    ═══════════════════════════════════════════════════════════════════════════ */
 
-async function proprietar(businessId: string): Promise<{ ok: true } | { error: string }> {
+async function proprietar(cerinta: Cerinta, businessId: string): Promise<{ ok: true } | { error: string }> {
   if (!businessId) return { error: "Magazin negăsit." };
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat." };
-  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId, cerinta);
   if (!biz) return { error: "Magazin negăsit." };
   return { ok: true };
 }
@@ -94,10 +95,10 @@ type Context = {
  * proprietate. Pe clientul comerciantului cheia API ar fi sosit `enc.v1.…`. Comanda si TVA-ul NU
  * sunt secrete si raman pe clientul apelantului: pe calea manuala, RLS-ul e inca o paza.
  */
-async function context(businessId: string, orderId: string, sistem?: SistemClient): Promise<Context | { error: string }> {
+async function context(cerinta: Cerinta, businessId: string, orderId: string, sistem?: SistemClient): Promise<Context | { error: string }> {
   const supabase = await clientFacturare(sistem);
   if (!eSistem(sistem)) {
-    const p = await proprietar(businessId);
+    const p = await proprietar(cerinta, businessId);
     if ("error" in p) return p;
   }
   const [config, { data: setari, error: eSetari }, { data: comanda, error: eComanda }] = await Promise.all([
@@ -197,7 +198,7 @@ export async function saveFactureazaConfig(
   businessId: string,
   input: FactureazaConfig,
 ): Promise<{ success: true; avertisment?: string } | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("integrari.administreaza", businessId);
   if ("error" in p) return p;
 
   const trigger = AUTO_INVOICE_TRIGGERS.some((t) => t.value === input.auto_invoice_trigger)
@@ -303,7 +304,7 @@ export async function testFactureazaConfig(
 }
 
 export async function disconnectFactureaza(businessId: string): Promise<{ success: true } | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("integrari.administreaza", businessId);
   if ("error" in p) return p;
   const supabase = await createClient();
   const { error } = await supabase.from("store_settings").update({
@@ -338,7 +339,22 @@ export async function generateFactureazaInvoice(
   orderId: string,
   sistem?: SistemClient,
 ): Promise<RezultatFactureaza | { error: string }> {
-  const ctx = await context(businessId, orderId, sistem);
+  return emiteFacturaFactureaza("comenzi.facturi", businessId, orderId, sistem);
+}
+
+/*
+ * Emiterea propriu-zisa. `cerinta` vine de la cel care cheama: butonul din panou cere `comenzi.facturi`, iar
+ * facturarea automata trece cu orice fapta pe comanda (`ORICE_FAPTA_PE_COMENZI`): e automatizarea magazinului,
+ * nu hotararea omului care a schimbat starea comenzii. Nu e exportata, deci nu se poate chema din browser cu o
+ * cerinta mai slaba.
+ */
+async function emiteFacturaFactureaza(
+  cerinta: Cerinta,
+  businessId: string,
+  orderId: string,
+  sistem?: SistemClient,
+): Promise<RezultatFactureaza | { error: string }> {
+  const ctx = await context(cerinta, businessId, orderId, sistem);
   if ("error" in ctx) return ctx;
   const { supabase, config, a, mediu, comanda, magazin } = ctx;
 
@@ -634,7 +650,7 @@ export async function refreshFactureazaDocuments(
   businessId: string,
   orderId: string,
 ): Promise<{ number: string; series: string } | { error: string }> {
-  const ctx = await context(businessId, orderId);
+  const ctx = await context("comenzi.facturi", businessId, orderId);
   if ("error" in ctx) return ctx;
   const { supabase, a, mediu, comanda } = ctx;
   const f = citesteCheia(comanda.factureaza_invoice_key);
@@ -681,7 +697,7 @@ export async function stornoFactureazaInvoiceAction(
   businessId: string,
   orderId: string,
 ): Promise<RezultatFactureaza | { error: string }> {
-  const ctx = await context(businessId, orderId);
+  const ctx = await context("comenzi.facturi", businessId, orderId);
   if ("error" in ctx) return ctx;
   const { supabase, config, a, mediu, comanda } = ctx;
 
@@ -831,7 +847,7 @@ export async function maybeAutoGenerateInvoice(
     if (!factureazaGata(config) || !config.auto_invoice) return false;
     if (!autoInvoiceTriggerMatches(config.auto_invoice_trigger, newStatus, newPaymentStatus)) return false;
 
-    const result = await generateFactureazaInvoice(businessId, orderId, sistem);
+    const result = await emiteFacturaFactureaza(ORICE_FAPTA_PE_COMENZI, businessId, orderId, sistem);
     if ("error" in result) {
       await logError({
         action: "factureaza.autoInvoiceEsuat",

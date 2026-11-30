@@ -18,7 +18,7 @@ export async function saveKlarnaConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { success: false, error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza", "id, slug");
   if (!biz) return { success: false, error: "Acces interzis" };
 
   // Trim credentials: pasted keys often carry stray whitespace or a trailing
@@ -61,7 +61,7 @@ export async function disconnectKlarna(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { success: false, error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza", "id, slug");
   if (!biz) return { success: false, error: "Acces interzis" };
 
   const { error } = await supabase
@@ -110,7 +110,7 @@ export async function rambourseazaPrinKlarna(
     .single();
   if (!order) return { success: false, error: "Comanda nu exista" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id);
+  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id, "comenzi.anuleaza");
   if (!biz) return { success: false, error: "Acces interzis" };
 
   if (order.payment_method !== "klarna") {
@@ -137,7 +137,7 @@ export async function rambourseazaPrinKlarna(
   const cfg = st?.klarna_config as KlarnaConfig | null;
   if (!klarnaReady(cfg)) return { success: false, error: "Klarna nu e configurat pentru acest magazin." };
 
-  const parola = await secretDinConfig(order.business_id, "klarna_config", "password");
+  const parola = await secretDinConfig(order.business_id, "klarna_config", "password", undefined, "comenzi.anuleaza");
   const cheamaCu: KlarnaConfig = { ...cfg!, ...(parola ? { password: parola } : {}) };
 
   const r = await cuRegistru(

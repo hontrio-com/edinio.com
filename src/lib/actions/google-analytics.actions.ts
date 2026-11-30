@@ -12,6 +12,7 @@ import {
 import type { GoogleAnalyticsConfig } from "@/lib/google-analytics/types";
 import { logError } from "@/lib/error-logger";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -30,8 +31,8 @@ const MESAJ_TOKEN: Record<EroareToken, string> = {
 
 interface OwnBiz { id: string; slug: string; custom_domain: string | null }
 
-async function ownedBusiness(supabase: ServerClient, businessId: string, userId: string): Promise<OwnBiz | null> {
-  const { data } = await magazinulMeu(supabase, userId, businessId, "id, slug, custom_domain");
+async function ownedBusiness(cerinta: Cerinta, supabase: ServerClient, businessId: string, userId: string): Promise<OwnBiz | null> {
+  const { data } = await magazinulMeu(supabase, userId, businessId, cerinta, "id, slug, custom_domain");
   return (data as OwnBiz) ?? null;
 }
 
@@ -112,7 +113,7 @@ export async function getGaStatus(businessId: string): Promise<GaStatus | { erro
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownedBusiness("integrari.vede", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
   return {
@@ -137,7 +138,7 @@ export async function startGoogleAnalyticsOAuth(businessId: string): Promise<{ u
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownedBusiness("integrari.administreaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
   if (!googleAnalyticsConfigured()) return { error: "Integrarea Google nu este configurata pe server." };
   return { url: buildAuthUrl(signState(businessId)) };
 }
@@ -152,7 +153,7 @@ export async function connectGaManual(businessId: string, measurementId: string)
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownedBusiness("integrari.administreaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const id = (measurementId ?? "").trim().toUpperCase().replace(/\s+/g, "");
   if (id.startsWith("UA-")) return { error: "Acesta este un ID Universal Analytics (UA-), care nu mai functioneaza. Creeaza o proprietate GA4 si foloseste ID-ul de masurare care incepe cu G-." };
@@ -187,7 +188,7 @@ export async function listGaProperties(businessId: string): Promise<{ groups: Ga
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownedBusiness("integrari.administreaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
   if (!config.refresh_token) return { error: "Conecteaza-te mai intai cu Google." };
@@ -220,7 +221,7 @@ export async function selectGaProperty(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const biz = await ownedBusiness(supabase, businessId, user.id);
+  const biz = await ownedBusiness("integrari.administreaza", supabase, businessId, user.id);
   if (!biz) return { error: "Magazin negasit" };
 
   const cleanId = propertyId.replace(/\D/g, "");
@@ -266,7 +267,7 @@ export async function setGaTracking(businessId: string, enabled: boolean): Promi
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownedBusiness("integrari.administreaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
   if (!config.connected) return { error: "Conecteaza mai intai Google Analytics." };
@@ -302,7 +303,7 @@ export async function setGaApiSecret(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownedBusiness("integrari.administreaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const secret = (apiSecret ?? "").trim();
   const config = await loadConfig(businessId);
@@ -335,7 +336,7 @@ export async function verificaGaApiSecret(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownedBusiness("integrari.administreaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
   if (!config.api_secret) return { error: "Nu exista niciun secret salvat." };
@@ -354,7 +355,7 @@ export async function disconnectGoogleAnalytics(businessId: string): Promise<{ s
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownedBusiness("integrari.administreaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
   if (config.property_id) clearDashboardCache(config.property_id);
@@ -469,7 +470,7 @@ export async function getGaDashboard(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownedBusiness(["integrari.vede", "statistici.vede"], supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
   if (!config.connected || !config.property_id || !config.refresh_token) {
@@ -576,7 +577,7 @@ export async function getGaRealtime(businessId: string): Promise<{ data: GaRealt
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownedBusiness(["integrari.vede", "statistici.vede"], supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
   if (!config.connected || !config.property_id || !config.refresh_token) {

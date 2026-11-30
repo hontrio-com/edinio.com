@@ -234,8 +234,8 @@ test("⚠ capatul citeste TOT catalogul, si aceleasi produse ca feedul", () => {
 
   /* Fiecare export dintr-un fisier `"use server"` e un endpoint: isi verifica singur omul. */
   /* Din etapa E5 magazinul il numeste pagina; `magazinulMeu` il verifica prin poarta, cu clientul omului. */
-  assert.match(corp, /magazinulMeu\(magazinCerut\)/, "capatul nu mai verifica cine intreaba");
-  assert.match(s, /async function magazinulMeu\(magazinCerut: string\)[\s\S]{0,400}await magazinulMeuSauNimic\(supabase, user\.id, magazinCerut\)/, "magazinul cerut nu mai trece prin poarta");
+  assert.match(corp, /magazinulMeu\("integrari\.vede", magazinCerut\)/, "capatul nu mai verifica cine intreaba");
+  assert.match(s, /async function magazinulMeu\(cerinta: Cerinta, magazinCerut: string\)[\s\S]{0,400}await magazinulMeuSauNimic\(supabase, user\.id, magazinCerut, cerinta\)/, "magazinul cerut nu mai trece prin poarta");
   assert.match(corp, /"Neautorizat"/);
   /*
    * ⚠ PostgREST taie tacut la 1000 de randuri. Cu o citire obisnuita, un magazin de 1200 de produse

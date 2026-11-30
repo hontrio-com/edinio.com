@@ -8,6 +8,7 @@ import { fetchAllRowsStrict } from "@/lib/supabase/fetch-all";
 import { curataTextSeo, SEO_DESCRIERE_CATEGORIE_MAX } from "@/lib/seo";
 import { descriereAutomataCategoriei, type DescriereAutomataCategorie } from "@/lib/storefront/catalog/descriere-automata";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -52,8 +53,8 @@ async function remapeazaProduse(
   return mutate;
 }
 
-async function getBusinessId(magazinCerut: string, supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<string | null> {
-  const { data } = await magazinulMeuSauNimic(supabase, userId, magazinCerut);
+async function getBusinessId(cerinta: Cerinta, magazinCerut: string, supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<string | null> {
+  const { data } = await magazinulMeuSauNimic(supabase, userId, magazinCerut, cerinta);
   return data?.id ?? null;
 }
 
@@ -94,7 +95,7 @@ export async function createCategory(magazinCerut: string, data: {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getBusinessId(magazinCerut, supabase, user.id);
+  const businessId = await getBusinessId("produse.editeaza", magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   const name = data.name.trim();
@@ -146,7 +147,7 @@ export async function updateCategory(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getBusinessId(magazinCerut, supabase, user.id);
+  const businessId = await getBusinessId("produse.editeaza", magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   /*
@@ -249,7 +250,7 @@ export async function moveCategory(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getBusinessId(magazinCerut, supabase, user.id);
+  const businessId = await getBusinessId("produse.editeaza", magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   const { data: cat } = await supabase
@@ -329,7 +330,7 @@ export async function deleteCategory(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getBusinessId(magazinCerut, supabase, user.id);
+  const businessId = await getBusinessId("produse.sterge", magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   /*
@@ -397,7 +398,7 @@ export async function reorderCategories(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getBusinessId(magazinCerut, supabase, user.id);
+  const businessId = await getBusinessId("produse.editeaza", magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   if (items.length === 0) return { success: true };
@@ -457,7 +458,7 @@ export async function salveazaSeoCategorie(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getBusinessId(magazinCerut, supabase, user.id);
+  const businessId = await getBusinessId("produse.editeaza", magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   // Tipurile nu exista la rulare: o cerere mestesugita poate trimite orice. `undefined` nu
@@ -499,7 +500,7 @@ export async function descriereAutomataCategorie(magazinCerut: string, id: strin
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const businessId = await getBusinessId(magazinCerut, supabase, user.id);
+  const businessId = await getBusinessId("produse.editeaza", magazinCerut, supabase, user.id);
   if (!businessId) return null;
   if (typeof id !== "string" || !id) return null;
 

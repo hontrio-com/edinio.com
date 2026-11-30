@@ -76,7 +76,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
   const sluguriInCurs = sluguriProduselor(supabase, order.business_id, order.items);
 
   const [{ data: biz }, { data: settings }, miniaturi] = await Promise.all([
-    magazinulMeu(supabase, user.id, order.business_id, "id, slug, custom_domain"),
+    magazinulMeu(supabase, user.id, order.business_id, "comenzi.vede", "id, slug, custom_domain"),
     supabase
       .from("store_settings")
       .select("smartbill_config, woot_config, colete_config, oblio_config, fgo_config, facturis_config, factureaza_config, easybill_config, cargus_config, dpd_config, fan_courier_config, sameday_config, gls_config, pallex_config, ecolet_config, posta_config, curiera_config, epacket_config, innoship_config, packeta_config, smartship_config, shipo_config, fedex_config, ups_config, dhl_config, smso_config, vat_enabled, prices_include_vat, checkout:page_content->checkout_config, permalinks:page_content->permalinks")

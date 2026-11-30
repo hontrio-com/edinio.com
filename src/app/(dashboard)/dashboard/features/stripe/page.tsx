@@ -6,9 +6,10 @@ export default async function StripeFeaturePage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { business, settings } = await getCachedBusinessWithSettings(user.id);
+  const { business, settings } = await getCachedBusinessWithSettings(user.id, "integrari.vede");
+  if (!business) redirect("/dashboard");
 
   const stripeConfig = (settings?.stripe_config as StripeConfig | null) ?? null;
 
-  return <StripeConnectClient config={stripeConfig} businessId={business?.id ?? ""} />;
+  return <StripeConnectClient config={stripeConfig} businessId={business.id} />;
 }

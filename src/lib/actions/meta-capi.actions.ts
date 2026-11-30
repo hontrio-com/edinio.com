@@ -11,6 +11,7 @@ import { storeBaseUrl } from "@/lib/seo";
 import { trimiteLaMeta, verificaTokenul } from "@/lib/facebook/capi";
 import type { ConfigCapi } from "@/lib/orders/meta-comanda";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /*
   ═══════════════════════════════════════════════════════════════════════════════
@@ -31,11 +32,11 @@ import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 type Rezultat = { success: true } | { error: string };
 
-async function magazinulUtilizatorului(businessId: string): Promise<{ ok: true } | { error: string }> {
+async function magazinulUtilizatorului(cerinta: Cerinta, businessId: string): Promise<{ ok: true } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId, cerinta);
   return biz ? { ok: true } : { error: "Magazin negasit" };
 }
 
@@ -60,7 +61,7 @@ export interface StareMetaCapi {
 }
 
 export async function getMetaCapiStare(businessId: string): Promise<StareMetaCapi | { error: string }> {
-  const acces = await magazinulUtilizatorului(businessId);
+  const acces = await magazinulUtilizatorului("integrari.vede", businessId);
   if ("error" in acces) return acces;
   const { marketing, capi } = await citesteSetarile(businessId);
   return {
@@ -77,7 +78,7 @@ export async function saveMetaCapi(
   businessId: string,
   intrare: { token?: string; testEventCode?: string },
 ): Promise<Rezultat> {
-  const acces = await magazinulUtilizatorului(businessId);
+  const acces = await magazinulUtilizatorului("integrari.administreaza", businessId);
   if ("error" in acces) return acces;
   const { marketing, capi } = await citesteSetarile(businessId);
   const pixelId = parseMetaPixelId(marketing.facebook_pixel_id);
@@ -113,7 +114,7 @@ export async function saveMetaCapi(
 }
 
 export async function removeMetaCapi(businessId: string): Promise<Rezultat> {
-  const acces = await magazinulUtilizatorului(businessId);
+  const acces = await magazinulUtilizatorului("integrari.administreaza", businessId);
   if ("error" in acces) return acces;
   const { marketing } = await citesteSetarile(businessId);
   const { facebook_capi_activ: _stins, ...restul } = marketing;
@@ -133,7 +134,7 @@ export async function removeMetaCapi(businessId: string): Promise<Rezultat> {
  * rapoartele comerciantului. Documentatia: evenimentele cu `test_event_code` apar in Test Events.
  */
 export async function trimiteEvenimentDeTestMeta(businessId: string): Promise<{ success: true; primite: number } | { error: string }> {
-  const acces = await magazinulUtilizatorului(businessId);
+  const acces = await magazinulUtilizatorului("integrari.administreaza", businessId);
   if ("error" in acces) return acces;
   const { marketing, capi } = await citesteSetarile(businessId);
   const pixelId = parseMetaPixelId(marketing.facebook_pixel_id);

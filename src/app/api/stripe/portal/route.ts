@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     const corp = (await request.json()) as { business_id?: string } | null;
     cerut = typeof corp?.business_id === "string" ? corp.business_id : null;
   } catch { /* fara corp: merge doar la contul cu un singur magazin */ }
-  const numit = await magazinulNumit(supabase, user.id, cerut);
+  const numit = await magazinulNumit(supabase, user.id, cerut, "abonament.administreaza");
   if (numit.fel === "eroare") return NextResponse.json({ error: "Magazinul nu a putut fi verificat. Incearca din nou." }, { status: 500 });
   if (numit.fel === "nenumit") return NextResponse.json({ error: "Reincarca pagina si incearca din nou." }, { status: 400 });
   const magazin = numit.fel === "gasit" ? numit.magazin : null;

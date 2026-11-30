@@ -208,8 +208,11 @@ test("⚠ fiecare actiune isi verifica magazinul", () => {
   /* ⚠ NUMARUL CRESTE ODATA CU ACTIUNILE, si de-aia se cere „toate", nu „patru": o actiune noua
      fara garda ar fi trecut nevazuta printr-un numar fix. */
   const cateActiuni = (act.match(/export async function \w+\(/g) ?? []).length;
-  assert.equal((act.match(/const g = await guard\(businessId\);/g) ?? []).length, cateActiuni,
+  assert.equal((act.match(/const g = await guard\((?:VEDE_COMENZI_DIN_AFARA|"retururi\.gestioneaza"), businessId\);/g) ?? []).length, cateActiuni,
     "fiecare actiune exportata isi verifica magazinul");
+  /* Citirile (lista si motivele) cu lista comenzilor din afara; hotararea, respingerea si repunerea in stoc cer `retururi.gestioneaza`. */
+  assert.equal((act.match(/const g = await guard\(VEDE_COMENZI_DIN_AFARA, businessId\);/g) ?? []).length, 2);
+  assert.equal((act.match(/const g = await guard\("retururi\.gestioneaza", businessId\);/g) ?? []).length, 3);
   assert.ok(cateActiuni >= 5, "si sunt cel putin cinci");
   /* ⚠ Si o citire picata nu se citeste ca „nu e magazinul lui". */
   assert.match(act, /if \(error\) return \{ error: "Nu am putut verifica magazinul/);

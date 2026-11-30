@@ -25,6 +25,7 @@ import {
   type StockRowIssue,
 } from "@/lib/import/stock-feed/types";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Feedul de actualizare a stocurilor.
@@ -40,8 +41,8 @@ const SAMPLE_SIZE = 8;
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
-async function getOwnedBusinessId(magazinCerut: string, supabase: ServerClient, userId: string): Promise<string | null> {
-  const { data } = await magazinulMeuSauNimic(supabase, userId, magazinCerut);
+async function getOwnedBusinessId(cerinta: Cerinta, magazinCerut: string, supabase: ServerClient, userId: string): Promise<string | null> {
+  const { data } = await magazinulMeuSauNimic(supabase, userId, magazinCerut, cerinta);
   return data?.id ?? null;
 }
 
@@ -70,12 +71,12 @@ type JobContext =
       job: OwnedJob;
     };
 
-async function loadOwnedJob(magazinCerut: string, importId: string): Promise<JobContext> {
+async function loadOwnedJob(cerinta: Cerinta, magazinCerut: string, importId: string): Promise<JobContext> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
 
-  const businessId = await getOwnedBusinessId(magazinCerut, supabase, user.id);
+  const businessId = await getOwnedBusinessId(cerinta, magazinCerut, supabase, user.id);
   if (!businessId) return { ok: false, error: "Magazin negasit" };
 
   const admin = createAdminClient();
@@ -115,7 +116,7 @@ export async function createStockFeedJob(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getOwnedBusinessId(magazinCerut, supabase, user.id);
+  const businessId = await getOwnedBusinessId("produse.stoc", magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   const file = formData.get("file");
@@ -231,7 +232,7 @@ export async function previewStockFeed(
   mapping: StockFeedMapping,
   options: StockFeedOptions,
 ): Promise<StockFeedPreview | { error: string }> {
-  const ctx = await loadOwnedJob(magazinCerut, importId);
+  const ctx = await loadOwnedJob("produse.stoc", magazinCerut, importId);
   if (!ctx.ok) return { error: ctx.error };
   const { admin, businessId, job } = ctx;
 
@@ -277,7 +278,7 @@ export async function startStockFeed(
   mapping: StockFeedMapping,
   options: StockFeedOptions,
 ): Promise<{ ok: true; pending: number } | { error: string }> {
-  const ctx = await loadOwnedJob(magazinCerut, importId);
+  const ctx = await loadOwnedJob("produse.stoc", magazinCerut, importId);
   if (!ctx.ok) return { error: ctx.error };
   const { admin, businessId, job } = ctx;
 
@@ -342,7 +343,7 @@ export async function startStockFeed(
 export async function processStockFeedChunk(
   magazinCerut: string, importId: string,
 ): Promise<{ status: string; totals: StockTotals; done: boolean } | { error: string }> {
-  const ctx = await loadOwnedJob(magazinCerut, importId);
+  const ctx = await loadOwnedJob("produse.stoc", magazinCerut, importId);
   if (!ctx.ok) return { error: ctx.error };
   const { admin, businessId } = ctx;
 
@@ -364,7 +365,7 @@ export async function processStockFeedChunk(
 }
 
 export async function cancelStockFeed(magazinCerut: string, importId: string): Promise<{ ok: true } | { error: string }> {
-  const ctx = await loadOwnedJob(magazinCerut, importId);
+  const ctx = await loadOwnedJob("produse.stoc", magazinCerut, importId);
   if (!ctx.ok) return { error: ctx.error };
   const { admin } = ctx;
 

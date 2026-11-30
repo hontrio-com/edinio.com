@@ -8,7 +8,7 @@ export default async function SamedayPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { business, settings } = await getCachedBusinessWithSettings(user.id);
+  const { business, settings } = await getCachedBusinessWithSettings(user.id, "integrari.vede");
   if (!business) redirect("/dashboard");
 
   const config = (mascheazaConfig("sameday_config", settings?.sameday_config) as SamedayConfig | null) ?? null;

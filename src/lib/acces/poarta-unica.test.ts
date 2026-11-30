@@ -5,6 +5,7 @@ import path from "node:path";
 import ts from "typescript";
 
 import { magazinulMeu, magazinulMeuSauNimic } from "./magazin";
+import { ORICE_MEMBRU } from "./cerinte";
 import { DOVADA_MAGAZIN, pozitiaDovezii } from "./dovada-in-sursa";
 
 /*
@@ -40,18 +41,20 @@ const LISTE: Record<string, number> = {
 };
 
 /*
- * Scrieri pe `businesses` in care filtrul `user_id` E autorizarea: ale proprietarului, pe magazinul lui
- * (`business.actions`, `store-design.actions`, `domains/connect`). Trec prin poarta in etapa E7, cand un membru cu
- * drept pe setari trebuie sa le poata face si el.
+ * Scrieri pe `businesses` in care filtrul `user_id` E autorizarea. A ramas una singura: culoarea pusa de
+ * `createBusiness` pe magazinul abia creat de omul logat (acolo el e, prin constructie, proprietarul).
+ *
+ * Celelalte patru (`updateBusiness`, „Publică” din editor, legarea si dezlegarea domeniului) au trecut prin poarta in
+ * etapa E7: magazinul se dovedeste cu `magazinulMeu` si cerinta lui, iar scrierea se face apoi cu cheia de serviciu,
+ * dupa identificatorul magazinului. Cu filtrul `user_id`, scrierea unui membru cu voie la setari n-ar fi schimbat
+ * niciun rand si n-ar fi spus nimic.
  *
  * Cele patru scrieri pe TOATE magazinele unui cont, la plata si la neplata (`stripe/webhook`,
  * `reconcile-subscriptions`), au plecat in etapa E3: suspendarea se pune si se ridica pe magazinele ABONAMENTULUI,
  * numite dupa identificator (`lib/abonament/evenimente-stripe.ts`).
  */
 const SCRIERI: Record<string, number> = {
-  "src/app/api/domains/connect/route.ts": 2,
-  "src/lib/actions/business.actions.ts": 2,
-  "src/lib/actions/store-design.actions.ts": 1,
+  "src/lib/actions/business.actions.ts": 1,
 };
 
 /* ── Unelte ────────────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -114,25 +117,25 @@ function clientFals() {
 test("⚠⚠ poarta intreaba exact ce intreba lantul scris de mana: magazinul DAT si contul DAT", async () => {
   {
     const { db, pasi } = clientFals();
-    const r = await magazinulMeu(db, "cont", "magazin");
+    const r = await magazinulMeu(db, "cont", "magazin", ORICE_MEMBRU);
     assert.deepEqual(pasi, [["from", "businesses"], ["select", "id"], ["eq", "id", "magazin"], ["eq", "user_id", "cont"], ["single"]]);
     assert.deepEqual(r, { data: { id: "magazin" }, error: null }, "raspunsul bazei se intoarce neatins");
   }
   {
     const { db, pasi } = clientFals();
-    await magazinulMeu(db, "cont", "magazin", "id, slug");
+    await magazinulMeu(db, "cont", "magazin", "comenzi.vede", "id, slug");
     assert.deepEqual(pasi[1], ["select", "id, slug"], "coloanele cerute ajung la baza asa cum au fost date");
     assert.deepEqual(pasi[pasi.length - 1], ["single"]);
   }
   {
     const { db, pasi } = clientFals();
-    await magazinulMeuSauNimic(db, "cont", "magazin");
+    await magazinulMeuSauNimic(db, "cont", "magazin", ORICE_MEMBRU);
     assert.deepEqual(pasi, [["from", "businesses"], ["select", "id"], ["eq", "id", "magazin"], ["eq", "user_id", "cont"], ["maybeSingle"]]);
   }
   /* ⚠ Ordinea argumentelor: intai CONTUL, apoi MAGAZINUL. Inversate, intrebarea ar deveni „e contul X al magazinului Y”. */
   {
     const { db, pasi } = clientFals();
-    await magazinulMeuSauNimic(db, "AL-CUI", "CE-MAGAZIN", "*");
+    await magazinulMeuSauNimic(db, "AL-CUI", "CE-MAGAZIN", "produse.vede", "*");
     assert.deepEqual(pasi.slice(2, 4), [["eq", "id", "CE-MAGAZIN"], ["eq", "user_id", "AL-CUI"]]);
   }
 });
@@ -169,23 +172,31 @@ test("⚠⚠ nicio verificare de proprietate scrisa de mana in afara portii (doa
   );
 });
 
-test("numaratoarea: 0 citiri „magazinul contului”, 2 liste si 9 scrieri ramase de mana (pot doar sa scada)", () => {
+test("numaratoarea: 0 citiri „magazinul contului”, o lista si o scriere ramase de mana (pot doar sa scada)", () => {
   const suma = (o: Record<string, number>) => Object.values(o).reduce((a, n) => a + n, 0);
-  /* Dupa E1 erau 56 + 7 + 9. Dupa E2: 0 + 2 + 9. Daca le schimbi in sus, citeste intai mesajul probei de mai sus. */
+  /* Dupa E1 erau 56 + 7 + 9. Dupa E2: 0 + 2 + 9. Dupa E7: 0 + 1 + 1. Daca le schimbi in sus, citeste intai mesajul probei de mai sus. */
   assert.equal(suma(MAGAZINUL_CONTULUI), 0, "o citire „magazinul contului” scrisa de mana alege tacut un magazin oarecare");
-  assert.ok(suma(LISTE) <= 2, "au aparut liste noi scrise de mana");
-  assert.ok(suma(SCRIERI) <= 9, "au aparut scrieri noi pazite doar de filtru");
+  assert.ok(suma(LISTE) <= 1, "au aparut liste noi scrise de mana");
+  assert.ok(suma(SCRIERI) <= 1, "au aparut scrieri noi pazite doar de filtru");
 });
 
 test("⚠ poarta e singurul loc din `src/lib/acces` care intreaba baza, si intreaba in forma stiuta", () => {
   const s = readFileSync(path.join(RADACINA, "src/lib/acces/magazin.ts"), "utf8");
   /*
-   * Trei lanturi: magazinul dat cu un rand obligatoriu, magazinul dat „sau nimic”, si (din etapa E5) lista de cel mult
-   * doua magazine ale contului, din `magazinulNumit`: destul ca sa stii daca omul are unul singur, cand cererea n-a
-   * numit magazinul.
+   * Trei lanturi „magazinul e al contului”: magazinul dat cu un rand obligatoriu, magazinul dat „sau nimic” (cu
+   * calitatea omului, `magazinulCuCalitate`) si (din etapa E5) lista de cel mult doua magazine ale contului, din
+   * `magazinulNumit`: destul ca sa stii daca omul are unul singur, cand cererea n-a numit magazinul.
    */
-  assert.equal(lanturiDeMana(s, "magazin.ts"), 3, "poarta are exact trei lanturi");
-  assert.equal((s.match(/\.eq\("id", magazinId\)\s*\.eq\("user_id", contId\)/g) ?? []).length, 2);
+  assert.equal(lanturiDeMana(s, "magazin.ts"), 3, "poarta are exact trei lanturi de proprietar");
+  assert.equal((s.match(/\.eq\("id", magazinId\)\.eq\("user_id", contId\)/g) ?? []).length, 2);
+  /*
+   * Si un singur drum de MEMBRU (etapa E7): randul omului din `membri_magazin`, cerut cu magazinul SI cu contul lui,
+   * citit deodata cu magazinul. Un al doilea loc care ar citi calitatea de membru ar putea uita starea „suspendat”.
+   */
+  assert.equal((s.match(/\.from\("membri_magazin"\)/g) ?? []).length, 1, "calitatea de membru se citeste intr-un singur loc");
+  assert.match(s, /\.from\("membri_magazin"\)\s*\.select\("stare, rol:roluri_magazin\(id, cheie, nume, permisiuni, business_id\)"\)\s*\.eq\("business_id", magazinId\)\s*\.eq\("user_id", contId\)/);
+  assert.match(s, /rand\.stare !== "activ"/, "un membru suspendat nu trece");
+  assert.match(s, /rand\.rol\.business_id !== null && rand\.rol\.business_id !== magazinId/, "un rol al altui magazin nu deschide nimic");
   assert.equal((s.match(/\.eq\("user_id", contId\)\s*\.order\("created_at", \{ ascending: false \}\)\s*\.limit\(2\)/g) ?? []).length, 1);
 });
 
@@ -197,36 +208,42 @@ test("⚠⚠ tipul intors de poarta e scris de mana (altfel `tsc` ramane fara me
    * mana, semnatura e un rand si verificarea intregului proiect foloseste mai putina memorie decat inainte de poarta.
    */
   const s = readFileSync(path.join(RADACINA, "src/lib/acces/magazin.ts"), "utf8");
-  assert.match(s, /\): PromiseLike<PostgrestSingleResponse<RandMagazin<C>>> \{/);
-  assert.match(s, /\): PromiseLike<PostgrestMaybeSingleResponse<RandMagazin<C>>> \{/);
+  assert.match(s, /\): Promise<PostgrestSingleResponse<RandMagazin<C>>> \{/);
+  assert.match(s, /\): Promise<PostgrestMaybeSingleResponse<RandMagazin<C>>> \{/);
   const exportate = [...s.matchAll(/^export (?:async )?function (\w+)/gm)].map((m) => m[1]);
-  assert.deepEqual(exportate, ["magazinulMeu", "magazinulMeuSauNimic", "magazinulNumit"], "o functie noua exportata de aici isi scrie si ea tipul intors");
+  assert.deepEqual(
+    exportate,
+    ["puneScriitorulDeJurnal", "calitateaDeMembru", "magazinulMeu", "magazinulCuCalitate", "magazinulMeuSauNimic", "magazinulNumit"],
+    "o functie noua exportata de aici isi scrie si ea tipul intors",
+  );
+  /* Fiecare functie exportata are tipul intors scris: nicio semnatura lasata pe seama compilatorului. */
+  for (const m of s.matchAll(/^export (?:async )?function \w+[^{]*?\)(: [^{]+)? \{$/gm)) assert.ok(m[1], m[0]);
   /* `magazinulNumit` nu intoarce un lant, ci un raspuns cu forma lui, tot scrisa de mana. */
   assert.match(s, /\): Promise<MagazinNumit<C>> \{/);
 });
 
 test("dovada din sursa: se potriveste pe chemarea portii cu clientul de sesiune, nu pe import si nu pe alt client", () => {
   for (const bun of [
-    "const { data: biz } = await magazinulMeu(supabase, user.id, businessId);",
-    'const { data } = await magazinulMeuSauNimic(supabase, userId, page.business_id, "id, slug");',
-    "const { data: biz } = await magazinulVerificat(supabase, user.id, businessId);",
-    "const { data: business } = await magazinulCurent(supabase, user.id);",
-    'const { data } = await magazinulCurent(supabase, userId, "id, slug");',
-    'const numit = await magazinulNumit(supabase, user.id, cerut);',
-    'const numit = await magazinulNumit(supabase, user.id, business_id, COLOANE_MAGAZIN);',
+    'const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "comenzi.editeaza");',
+    'const { data } = await magazinulMeuSauNimic(supabase, userId, page.business_id, EDITEAZA_VITRINA, "id, slug");',
+    "const { data: biz } = await magazinulVerificat(supabase, user.id, businessId, cerinta);",
+    "const { data: business } = await magazinulCurent(supabase, user.id, ORICE_MEMBRU);",
+    'const { data } = await magazinulCurent(supabase, userId, "produse.vede", "id, slug");',
+    'const numit = await magazinulNumit(supabase, user.id, cerut, "abonament.administreaza");',
+    'const numit = await magazinulNumit(supabase, user.id, business_id, "produse.vede", COLOANE_MAGAZIN);',
   ]) assert.match(bun, DOVADA_MAGAZIN, bun);
 
   for (const rau of [
     'import { magazinulMeu } from "@/lib/acces/magazin";',
-    "const { data } = await magazinulMeu(admin, user.id, businessId);",
-    "const { data } = await magazinulMeu(createAdminClient(), user.id, businessId);",
-    "const { data } = await magazinulMeu(supabase, businessId, user.id);",
-    "const { data } = await magazinulCurent(admin, user.id);",
+    'const { data } = await magazinulMeu(admin, user.id, businessId, "comenzi.vede");',
+    'const { data } = await magazinulMeu(createAdminClient(), user.id, businessId, "comenzi.vede");',
+    'const { data } = await magazinulMeu(supabase, businessId, user.id, "comenzi.vede");',
+    "const { data } = await magazinulCurent(admin, user.id, ORICE_MEMBRU);",
     "const { data } = await magazinulContului(admin, userId);",
-    "const numit = await magazinulNumit(admin, user.id, cerut);",
+    'const numit = await magazinulNumit(admin, user.id, cerut, "produse.vede");',
   ]) assert.doesNotMatch(rau, DOVADA_MAGAZIN, rau);
 
-  const text = 'import { magazinulMeu } from "@/lib/acces/magazin";\n\nawait citeste();\nawait magazinulMeu(supabase, user.id, id);';
+  const text = 'import { magazinulMeu } from "@/lib/acces/magazin";\n\nawait citeste();\nawait magazinulMeu(supabase, user.id, id, "comenzi.vede");';
   assert.equal(pozitiaDovezii(text), text.indexOf("magazinulMeu(supabase"), "pozitia e a chemarii, nu a importului");
   assert.equal(pozitiaDovezii("nimic aici"), -1);
 });

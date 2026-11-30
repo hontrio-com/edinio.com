@@ -6,11 +6,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { parseEmailConfig, smtpReady, type SmtpConfig, type EmailConfig, type EmailTemplateKind } from "@/lib/email/config";
 import { sendViaSmtp, verifySmtp } from "@/lib/email/smtp";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
-async function owns(supabase: ServerClient, businessId: string, userId: string): Promise<boolean> {
-  const { data } = await magazinulMeu(supabase, userId, businessId);
+async function owns(cerinta: Cerinta, supabase: ServerClient, businessId: string, userId: string): Promise<boolean> {
+  const { data } = await magazinulMeu(supabase, userId, businessId, cerinta);
   return !!data;
 }
 
@@ -73,7 +74,7 @@ export async function updateSmtpConfig(businessId: string, input: SmtpInput): Pr
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await owns(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await owns("integrari.administreaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
   const prevPass = config.smtp?.pass ?? "";
@@ -106,7 +107,7 @@ export async function sendTestEmail(businessId: string): Promise<{ success: true
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await owns(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await owns("integrari.administreaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const smtp = (await loadConfig(businessId)).smtp;
   if (!smtpReady(smtp)) return { error: "Configureaza si salveaza SMTP-ul mai intai." };
@@ -133,7 +134,7 @@ export async function updateEmailTemplate(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await owns(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await owns("integrari.administreaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
   const templates = { ...(config.templates ?? {}) };
@@ -160,7 +161,7 @@ export async function updateEmailBranding(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await owns(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await owns("integrari.administreaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
   const branding = { ...(config.branding ?? {}) };

@@ -91,3 +91,5 @@ next-env.d.ts
 # doar pe masina care le-a scris.
 !/scripts/roluri-in-baza.mjs
 !/scripts/roluri-amprente.mjs
+# La fel `permisiuni-pe-functii.mjs` (etapa E7): scrie din cod lista „functie -> permisiune” (`npm run permisiuni-functii`).
+!/scripts/permisiuni-pe-functii.mjs

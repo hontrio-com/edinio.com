@@ -15,6 +15,7 @@ import { normalizePhone, normalizeEmail } from "@/lib/customers";
 import { parseNotificationsConfig, sendReturnConfirmationToCustomer, sendReturnRequestToMerchant } from "@/lib/email";
 import { getStoreEmailSender } from "@/lib/email/sender";
 import { logError } from "@/lib/error-logger";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 // Fereastra self-service: dreptul legal e 14 zile de la primire, dar data primirii nu
 // e mereu cunoscuta, asa ca permitem cererea mult peste 14 zile (comerciantul adjudeca
@@ -354,6 +355,12 @@ export async function updateReturnStatus(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
+  const { data: cerere } = await supabase
+    .from("return_requests").select("business_id").eq("id", returnId).maybeSingle();
+  if (!cerere) return { error: "Neautorizat" };
+  const { data: magazin } = await magazinulMeu(supabase, user.id, cerere.business_id, "retururi.gestioneaza");
+  if (!magazin) return { error: "Neautorizat" };
+
   // RLS restricts the update to the owner's businesses; a non-owner matches no rows.
   /* O cerere careia i s-a hotarat starea a fost si citita: fara `is_read`, una abia aprobata
      ramanea in lista ingrosata, cu punctul de „necitita”, si se numara mai departe la necitite. */
@@ -375,6 +382,12 @@ export async function toggleReturnRead(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
+
+  const { data: cerere } = await supabase
+    .from("return_requests").select("business_id").eq("id", returnId).maybeSingle();
+  if (!cerere) return { error: "Neautorizat" };
+  const { data: magazin } = await magazinulMeu(supabase, user.id, cerere.business_id, "retururi.gestioneaza");
+  if (!magazin) return { error: "Neautorizat" };
   const { data, error } = await supabase
     .from("return_requests")
     .update({ is_read: isRead })
@@ -390,6 +403,12 @@ export async function deleteReturnRequest(returnId: string): Promise<{ error: st
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
+
+  const { data: cerere } = await supabase
+    .from("return_requests").select("business_id").eq("id", returnId).maybeSingle();
+  if (!cerere) return { error: "Neautorizat" };
+  const { data: magazin } = await magazinulMeu(supabase, user.id, cerere.business_id, "retururi.gestioneaza");
+  if (!magazin) return { error: "Neautorizat" };
   // Owner DELETE policy exists on return_requests; RLS ensures only the owner's rows go.
   const { data, error } = await supabase
     .from("return_requests")

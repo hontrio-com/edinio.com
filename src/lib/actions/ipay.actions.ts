@@ -18,7 +18,7 @@ export async function saveIpayConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { success: false, error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza", "id, slug");
   if (!biz) return { success: false, error: "Acces interzis" };
 
   // Campurile secrete venite GOALE isi pastreaza valoarea salvata: formularul le
@@ -52,7 +52,7 @@ export async function disconnectIpay(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { success: false, error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza", "id, slug");
   if (!biz) return { success: false, error: "Acces interzis" };
 
   const { error } = await supabase
@@ -105,7 +105,7 @@ export async function rambourseazaPrinIpay(
 
   /* Proprietatea magazinului, cu clientul UTILIZATORULUI: randul de mai sus a venit cu rol de
      serviciu, deci pana aici nu s-a dovedit nimic despre cine cheama. */
-  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id);
+  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id, "comenzi.anuleaza");
   if (!biz) return { success: false, error: "Acces interzis" };
 
   if (order.payment_method !== "ipay") {
@@ -133,7 +133,7 @@ export async function rambourseazaPrinIpay(
   const cfg = st?.ipay_config as IPayConfig | null;
   if (!ipayReady(cfg)) return { success: false, error: "iPay nu e configurat pentru acest magazin." };
 
-  const parola = await secretDinConfig(order.business_id, "ipay_config", "password");
+  const parola = await secretDinConfig(order.business_id, "ipay_config", "password", undefined, "comenzi.anuleaza");
   if (!parola) return { success: false, error: "Parola iPay nu a putut fi citita." };
   const cheamaCu: IPayConfig = { ...cfg!, password: parola };
 

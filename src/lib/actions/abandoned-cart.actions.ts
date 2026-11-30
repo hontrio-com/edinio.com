@@ -272,7 +272,7 @@ export async function setAbandonedCartEnabled(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "cosuri.recupereaza", "id, slug");
   if (!biz) return { error: "Magazin negasit" };
 
   const { data: existing } = await supabase
@@ -323,7 +323,7 @@ export async function getAbandonedCartsData(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug, custom_domain, store_name, business_name, primary_color");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "cosuri.vede", "id, slug, custom_domain, store_name, business_name, primary_color");
   if (!biz) return { error: "Magazin negasit" };
 
   const { data: settings } = await supabase
@@ -592,7 +592,7 @@ export async function trimiteProbaAutomatizare(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug, custom_domain, store_name, business_name, primary_color, phone");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "cosuri.recupereaza", "id, slug, custom_domain, store_name, business_name, primary_color, phone");
   if (!biz) return { error: "Neautorizat" };
 
   const storeName = biz.store_name ?? biz.business_name;
@@ -677,7 +677,7 @@ export async function saveAbandonedCartAutomation(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "cosuri.recupereaza");
   if (!biz) return { error: "Magazin negasit" };
 
   if (!isPremiumPlan(await planulMagazinului(supabase, businessId))) {
@@ -819,7 +819,7 @@ export async function sendAbandonedCartEmail(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug, custom_domain, store_name, business_name, primary_color");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "cosuri.recupereaza", "id, slug, custom_domain, store_name, business_name, primary_color");
   if (!biz) return { error: "Magazin negasit" };
 
   const { data: cart } = await supabase
@@ -930,7 +930,7 @@ export async function sendAbandonedCartSms(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug, custom_domain, store_name, business_name");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "cosuri.recupereaza", "id, slug, custom_domain, store_name, business_name");
   if (!biz) return { error: "Magazin negasit" };
 
   // Service role, dupa verificarea de proprietate de mai sus: pe clientul
@@ -1062,7 +1062,7 @@ export async function ignoraCosAbandonat(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "cosuri.recupereaza");
   if (!biz) return { error: "Neautorizat" };
 
   const { error } = await supabase
@@ -1096,7 +1096,7 @@ export async function inMasaCosuri(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "cosuri.recupereaza");
   if (!biz) return { error: "Neautorizat" };
 
   const ids = [...new Set(cartIds.filter(Boolean))];
@@ -1140,6 +1140,9 @@ export async function deleteAbandonedCart(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
+
+  const { data: magazin } = await magazinulMeu(supabase, user.id, businessId, "cosuri.recupereaza");
+  if (!magazin) return { error: "Neautorizat" };
 
   const { error } = await supabase
     .from("abandoned_carts").delete().eq("id", cartId).eq("business_id", businessId);

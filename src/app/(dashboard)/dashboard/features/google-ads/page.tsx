@@ -7,7 +7,7 @@ export default async function GoogleAdsPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { business, settings } = await getCachedBusinessWithSettings(user.id);
+  const { business, settings } = await getCachedBusinessWithSettings(user.id, "integrari.vede");
   if (!business) redirect("/dashboard");
 
   const config = (settings?.marketing_config as MarketingConfig | null) ?? null;

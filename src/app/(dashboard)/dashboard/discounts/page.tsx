@@ -39,7 +39,7 @@ export default async function DiscountsPage({
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: row } = await magazinulCurent(supabase, user.id);
+  const { data: row } = await magazinulCurent(supabase, user.id, "discounturi.vede");
 
   if (!row) redirect("/dashboard");
 

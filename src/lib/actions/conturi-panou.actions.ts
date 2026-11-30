@@ -7,6 +7,7 @@ import { esteUuid } from "@/lib/supabase/ids";
 import { logError } from "@/lib/error-logger";
 import { mesajulDezlegarii, mesajulLegarii } from "@/lib/cont/panou-texte";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /*
  * Actiunile comerciantului pe conturile clientilor lui (Clienti > Conturi).
@@ -23,12 +24,12 @@ import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 type Rezultat = { ok: true; mesaj: string } | { error: string };
 
-async function garda(businessId: unknown, contId: unknown): Promise<{ ok: true } | { error: string }> {
+async function garda(cerinta: Cerinta, businessId: unknown, contId: unknown): Promise<{ ok: true } | { error: string }> {
   if (!esteUuid(businessId) || !esteUuid(contId)) return { error: "Cerere nevalidă." };
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Nu ești autentificat." };
-  const { data, error } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data, error } = await magazinulMeuSauNimic(supabase, user.id, businessId, cerinta);
   if (error) return { error: "Nu am putut verifica magazinul. Încearcă din nou." };
   if (!data) return { error: "Magazin negăsit." };
   return { ok: true };
@@ -54,7 +55,7 @@ async function esec(actiune: string, businessId: string, e: unknown, text: strin
  * pe loc. Comenzile raman legate; se vad din nou la reactivare.
  */
 export async function suspendaContul(businessId: string, contId: string, motiv: string): Promise<Rezultat> {
-  const g = await garda(businessId, contId);
+  const g = await garda("clienti.editeaza", businessId, contId);
   if ("error" in g) return g;
   const text = typeof motiv === "string" ? motiv.trim().slice(0, 200) : "";
   try {
@@ -72,7 +73,7 @@ export async function suspendaContul(businessId: string, contId: string, motiv: 
 }
 
 export async function reactiveazaContul(businessId: string, contId: string): Promise<Rezultat> {
-  const g = await garda(businessId, contId);
+  const g = await garda("clienti.editeaza", businessId, contId);
   if ("error" in g) return g;
   try {
     const { data, error } = await createAdminClient().rpc("cont_panou_reactiveaza", { p_business: businessId, p_cont: contId });
@@ -88,7 +89,7 @@ export async function reactiveazaContul(businessId: string, contId: string): Pro
 
 /** Inchide toate sesiunile contului si uita dispozitivele tinute minte. */
 export async function scoateDePeDispozitive(businessId: string, contId: string): Promise<Rezultat> {
-  const g = await garda(businessId, contId);
+  const g = await garda("clienti.editeaza", businessId, contId);
   if ("error" in g) return g;
   try {
     const { data, error } = await createAdminClient().rpc("cont_panou_iesire", { p_business: businessId, p_cont: contId });
@@ -114,7 +115,7 @@ export async function scoateDePeDispozitive(businessId: string, contId: string):
  * COMENZILE RAMAN (au documente fiscale in spate).
  */
 export async function stergeContulClientului(businessId: string, contId: string): Promise<Rezultat> {
-  const g = await garda(businessId, contId);
+  const g = await garda("clienti.sterge", businessId, contId);
   if ("error" in g) return g;
   try {
     const { data, error } = await createAdminClient().rpc("cont_panou_sterge", { p_business: businessId, p_cont: contId });
@@ -159,7 +160,7 @@ export async function cautaComandaDeLegat(
   contId: string,
   numar: string,
 ): Promise<{ ok: true; comanda: ComandaDeLegat | null } | { error: string }> {
-  const g = await garda(businessId, contId);
+  const g = await garda("clienti.editeaza", businessId, contId);
   if ("error" in g) return g;
   const n = typeof numar === "string" ? numar.trim().slice(0, 40) : "";
   if (!n) return { error: "Scrie numărul comenzii." };
@@ -192,7 +193,7 @@ export async function cautaComandaDeLegat(
 }
 
 export async function leagaComandaDeCont(businessId: string, contId: string, orderId: string): Promise<Rezultat> {
-  const g = await garda(businessId, contId);
+  const g = await garda("clienti.editeaza", businessId, contId);
   if ("error" in g) return g;
   if (!esteUuid(orderId)) return { error: "Cerere nevalidă." };
   try {
@@ -210,7 +211,7 @@ export async function leagaComandaDeCont(businessId: string, contId: string, ord
 }
 
 export async function dezleagaComandaDeCont(businessId: string, contId: string, orderId: string): Promise<Rezultat> {
-  const g = await garda(businessId, contId);
+  const g = await garda("clienti.editeaza", businessId, contId);
   if ("error" in g) return g;
   if (!esteUuid(orderId)) return { error: "Cerere nevalidă." };
   try {

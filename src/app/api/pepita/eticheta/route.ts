@@ -5,6 +5,7 @@ import { rateLimit } from "@/lib/utils/rate-limit";
 import { areEticheta, linkEticheta } from "@/lib/pepita/eticheta";
 import { logError } from "@/lib/error-logger";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { VEDE_COMENZI_DIN_AFARA } from "@/lib/acces/cerinte";
 
 export const runtime = "nodejs";
 
@@ -68,7 +69,7 @@ export async function GET(req: NextRequest) {
    * ⚠ Poarta 3, cu clientul OMULUI, nu cu cel de sistem: aici chiar vrem ca RLS sa lucreze pentru
    * noi. `user_id` se cere oricum explicit, ca poarta sa nu atarne doar de politici.
    */
-  const { data: biz, error: eBiz } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data: biz, error: eBiz } = await magazinulMeuSauNimic(supabase, user.id, businessId, VEDE_COMENZI_DIN_AFARA);
   if (eBiz) return refuz(503, "Nu s-a putut verifica magazinul. Încearcă din nou.");
   if (!biz) return refuz(404, "Comandă negăsită.");
 

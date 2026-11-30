@@ -60,7 +60,7 @@ test("⚠⚠ citirea cazuta din baza NU se mai intoarce ca lista goala", () => {
 
 test("⚠ si lipsa dreptului pe magazin iese tot `{ ok: false }`", () => {
   const s = sursa(ACTIUNE);
-  assert.match(s, /if \(!\(await detineMagazinul\(businessId\)\)\) return \{ ok: false \};/,
+  assert.match(s, /if \(!\(await detineMagazinul\("comenzi\.vede", businessId\)\)\) return \{ ok: false \};/,
     "actiunea intoarce iar lista goala cand omul nu detine magazinul");
   assert.match(s, /Promise<RezultatRefuzuri>/, "actiunea si-a pierdut forma de rezultat");
 });

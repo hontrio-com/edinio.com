@@ -15,7 +15,7 @@ export default async function FactureazaPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { business, settings } = await getCachedBusinessWithSettings(user.id);
+  const { business, settings } = await getCachedBusinessWithSettings(user.id, "integrari.vede");
   if (!business) redirect("/dashboard");
 
   const config = mascheazaFactureaza((settings as { factureaza_config?: unknown } | null)?.factureaza_config);

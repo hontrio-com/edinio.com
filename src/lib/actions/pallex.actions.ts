@@ -42,6 +42,7 @@ import { deleteFromR2 } from "@/lib/r2";
 import type { Json } from "@/types/database.types";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Actiunile Pall-Ex (ClientPlus).
@@ -69,12 +70,12 @@ type Proprietar =
   | { ok: false; error: string }
   | { ok: true; supabase: Awaited<ReturnType<typeof createClient>> };
 
-async function proprietar(businessId: string): Promise<Proprietar> {
+async function proprietar(cerinta: Cerinta, businessId: string): Promise<Proprietar> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { ok: false, error: "Acces interzis" };
 
   return { ok: true, supabase };
@@ -86,7 +87,7 @@ export async function savePallexConfig(
   businessId: string,
   config: PallExConfig,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase } = ctx;
 
@@ -115,7 +116,7 @@ export async function savePallexConfig(
 export async function disconnectPallex(
   businessId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
 
   const { error } = await ctx.supabase.from("store_settings").update({
@@ -151,7 +152,7 @@ export async function testPallexConnectionAction(
   businessId: string,
   config: PallExConfig,
 ): Promise<{ ok: true; statusuri: StatusAratat[] } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
 
   if (!config.username?.trim()) return { error: "Completeaza utilizatorul ClientPlus." };
@@ -180,8 +181,8 @@ export async function testPallexConnectionAction(
 
 // ─── Context pentru partida ───────────────────────────────────────────────────
 
-async function configSiComanda(businessId: string, orderId: string) {
-  const ctx = await proprietar(businessId);
+async function configSiComanda(cerinta: Cerinta, businessId: string, orderId: string) {
+  const ctx = await proprietar(cerinta, businessId);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase } = ctx;
 
@@ -260,7 +261,7 @@ export async function createPallexAwbAction(
   | { awb: string; consignmentId: number; bordereauId: number | null; validat: boolean }
   | { error: string }
 > {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
 
   /* ⚠ POARTA E PRIMA, INAINTE de orice apel la curier: un refuz de dupa emitere ar fi un
@@ -569,7 +570,7 @@ export async function stareBorderouAction(
   businessId: string,
   orderId: string,
 ): Promise<{ stare: StareBorderou | null } | { error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.vede", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { config, order } = ctx;
 
@@ -610,7 +611,7 @@ export async function valideazaBorderouAction(
   businessId: string,
   orderId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { config, order } = ctx;
 
@@ -653,7 +654,7 @@ export async function deletePallexAwbAction(
   businessId: string,
   orderId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { supabase, config, order } = ctx;
 

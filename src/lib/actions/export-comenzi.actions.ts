@@ -34,7 +34,7 @@ export async function exportaComenzileAction(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
   if (!esteUuid(businessId)) return { ok: false, error: "Magazin negasit" };
-  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId, "comenzi.exporta");
   if (!biz) return { ok: false, error: "Magazin negasit" };
 
   let comenzi: ComandaExport[] = [];

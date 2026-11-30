@@ -12,7 +12,7 @@ export default async function FacturisPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { business, settings } = await getCachedBusinessWithSettings(user.id);
+  const { business, settings } = await getCachedBusinessWithSettings(user.id, "integrari.vede");
   if (!business) redirect("/dashboard");
 
   const config = (mascheazaConfig("facturis_config", settings?.facturis_config) as FacturisConfig | null) ?? null;

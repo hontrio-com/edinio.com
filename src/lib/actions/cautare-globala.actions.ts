@@ -2,6 +2,8 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { curataTermen } from "@/lib/cautare-termen";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { ORICE_MEMBRU } from "@/lib/acces/cerinte";
 
 /*
   ═══════════════════════════════════════════════════════════════════════════
@@ -37,6 +39,11 @@ export async function cautaInPanou(businessId: string, termenBrut: string): Prom
   if (termen.length < 2 || !businessId) return GOL;
 
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return GOL;
+  /* Cauta doar cine lucreaza in magazin. Ce gaseste in fiecare lista hotaraste baza, dupa permisiunile lui. */
+  const { data: magazin } = await magazinulMeuSauNimic(supabase, user.id, businessId, ORICE_MEMBRU);
+  if (!magazin) return GOL;
   const tipar = `*${termen}*`;
 
   const [produse, comenzi, clienti] = await Promise.all([

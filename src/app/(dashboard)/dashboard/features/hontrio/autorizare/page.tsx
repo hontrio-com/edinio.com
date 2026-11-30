@@ -26,7 +26,7 @@ export default async function AutorizareHontrioPage() {
   if (!user) redirect("/login");
 
   const supabase = await createClient();
-  const { data: biz, error } = await magazinulCurent(supabase, user.id, "id, store_name, business_name");
+  const { data: biz, error } = await magazinulCurent(supabase, user.id, "integrari.administreaza", "id, store_name, business_name");
   if (error) throw new Error("Nu am putut citi magazinul. Încearcă din nou peste câteva momente.");
 
   const cerere = await cerereaCurenta();
@@ -45,7 +45,9 @@ export default async function AutorizareHontrioPage() {
       <IntegrationHeader id="hontrio" description="Aprobă sau refuză cererea de conectare venită de la Hontrio." />
       {!biz ? (
         <Callout variant="warning">
-          Contul tău nu are încă un magazin Edinio. Creează magazinul, apoi pornește din nou conectarea din Hontrio.
+          Nu ești într-un magazin Edinio în care să poți conecta integrări. Dacă nu ai încă un magazin, creează-l; dacă
+          lucrezi în magazinul altcuiva, conectarea o face proprietarul sau un administrator. Apoi pornește din nou
+          conectarea din Hontrio.
         </Callout>
       ) : !cerere ? (
         <Callout variant="neutral" icon={Clock}>

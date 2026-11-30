@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import type { CustomerOrder } from "@/lib/customers";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 const HISTORY_PAGE_SIZE = 50;
 
@@ -19,6 +20,9 @@ export async function getCustomerOrders(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Trebuie sa fii autentificat." };
+
+  const { data: magazin } = await magazinulMeu(supabase, user.id, businessId, "clienti.vede");
+  if (!magazin) return { error: "Nu ai acces la clienții acestui magazin." };
 
   const { data, error } = await supabase.rpc("customer_orders", {
     bid: businessId,
@@ -70,6 +74,9 @@ export async function getCustomerActivity(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Trebuie sa fii autentificat." };
+
+  const { data: magazin } = await magazinulMeu(supabase, user.id, businessId, "clienti.vede");
+  if (!magazin) return { error: "Nu ai acces la clienții acestui magazin." };
 
   const { data, error } = await supabase.rpc("customer_activity", {
     bid: businessId,

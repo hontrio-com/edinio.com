@@ -43,7 +43,7 @@ export default async function EditProductPage({ params, searchParams }: Props) {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: business } = await magazinulCurent(supabase, user.id, "id, slug, custom_domain, is_published, store_settings(olx_config, trendyol_config, emag_config, google_merchant_config, shipping_classes, permalinks:page_content->permalinks, easysales_conectat:easysales_config->connected)");
+  const { data: business } = await magazinulCurent(supabase, user.id, "produse.vede", "id, slug, custom_domain, is_published, store_settings(olx_config, trendyol_config, emag_config, google_merchant_config, shipping_classes, permalinks:page_content->permalinks, easysales_conectat:easysales_config->connected)");
   if (!business) redirect("/dashboard");
 
   const settings = Array.isArray(business.store_settings) ? business.store_settings[0] : business.store_settings;

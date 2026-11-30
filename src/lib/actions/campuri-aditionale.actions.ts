@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { esteUuid } from "@/lib/supabase/ids";
 import { logError } from "@/lib/error-logger";
 import { campuriAditionaleDinConfigurare, noteleDupaEditare } from "@/lib/orders/campuri-aditionale";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /**
  * Salveaza „Campurile aditionale” ale unei comenzi, din „Editeaza comanda”.
@@ -36,6 +37,9 @@ export async function salveazaCampurileAditionale(
     .eq("id", orderId)
     .maybeSingle();
   if (!order) return { error: "Comanda negasita" };
+
+  const { data: magazin } = await magazinulMeu(supabase, user.id, order.business_id, "comenzi.editeaza");
+  if (!magazin) return { error: "Comanda negasita" };
 
   const { data: setari, error: eSetari } = await supabase
     .from("store_settings")

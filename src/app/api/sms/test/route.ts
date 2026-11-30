@@ -67,11 +67,11 @@ export async function POST(req: NextRequest) {
    */
   let magazinVerificat: string | null = null;
   if (businessId) {
-    const { data: alLui } = await magazinulMeu(supabase, user.id, businessId);
+    const { data: alLui } = await magazinulMeu(supabase, user.id, businessId, ["integrari.administreaza", "sms.trimite"]);
     if (alLui) magazinVerificat = businessId;
   }
   if (!cheie && businessId) {
-    const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+    const { data: biz } = await magazinulMeu(supabase, user.id, businessId, ["integrari.administreaza", "sms.trimite"]);
     if (biz) {
       // Cheia pleaca spre SMSO, deci trebuie sa fie in CLAR: vederea
       // `store_settings` nu mai decripteaza pentru `authenticated`, iar cu

@@ -12,6 +12,7 @@ import { enqueueAboutYouStockMany } from "@/lib/aboutyou/queue";
 import { enqueueTrendyolInventoryMany } from "@/lib/trendyol/queue";
 import { enqueueEmagStocMany } from "@/lib/emag/queue";
 import { asteaptaPrimireaReturului } from "@/lib/curiera/statusuri";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /**
  * „Retur primit”: comerciantul confirma ca i-a ajuns coletul returnat, iar marfa lui revine in stoc.
@@ -45,6 +46,9 @@ export async function confirmaReturulPrimit(
     .eq("id", orderId)
     .maybeSingle();
   if (!order) return { error: "Comanda negasita" };
+
+  const { data: magazin } = await magazinulMeu(supabase, user.id, order.business_id, "retururi.gestioneaza");
+  if (!magazin) return { error: "Comanda negasita" };
 
   if (order.stoc_eliberat_la) return { error: "Stocul acestei comenzi a fost deja pus la loc." };
   if (!asteaptaPrimireaReturului(order)) {

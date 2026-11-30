@@ -15,7 +15,7 @@ export default async function EditBundlePage({ params, searchParams }: { params:
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await magazinulCurent(supabase, user.id, "id, categories(id, name)");
+  const { data: biz } = await magazinulCurent(supabase, user.id, "produse.vede", "id, categories(id, name)");
   if (!biz) redirect("/dashboard");
 
   const { data: row } = await supabase

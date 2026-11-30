@@ -32,6 +32,7 @@ import { hotarareaDezlegarii, type CitireaStarii } from "@/lib/epacket/dezlegare
 import { descriereStare, normalizeazaStatus } from "@/lib/epacket/statusuri";
 import type { Json } from "@/types/database.types";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Actiunile e-packet.
@@ -54,12 +55,12 @@ type Proprietar =
   | { ok: false; error: string }
   | { ok: true; supabase: Awaited<ReturnType<typeof createClient>> };
 
-async function proprietar(businessId: string): Promise<Proprietar> {
+async function proprietar(cerinta: Cerinta, businessId: string): Promise<Proprietar> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { ok: false, error: "Acces interzis" };
 
   return { ok: true, supabase };
@@ -123,7 +124,7 @@ export async function saveEpacketConfig(
   businessId: string,
   config: EpacketConfig,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
 
   const primit = configCurata(config);
@@ -151,7 +152,7 @@ export async function saveEpacketConfig(
 export async function disconnectEpacket(
   businessId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
 
   /*
@@ -191,7 +192,7 @@ export async function testEpacketConnectionAction(
   businessId: string,
   apiKey: string,
 ): Promise<{ ok: true; proba: RezultatProbaEpacket } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const cheie = await secretDinConfig(businessId, "epacket_config", "api_key", cheiaPrimita(apiKey));
@@ -217,11 +218,13 @@ export async function cautaLocalitatiEpacketAction(
   judet: string,
   apiKey?: string,
 ): Promise<{ ok: true; localitati: LocalitateEpacket[] } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  /* Cautarea se face si din fereastra de AWB, si din pagina de setari: trece cu oricare dintre cele doua. */
+  const cerinta: Cerinta = ["comenzi.awb", "integrari.administreaza"];
+  const ctx = await proprietar(cerinta, businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
   const q = text(cauta, 60);
   if (q.length < 2) return { ok: true, localitati: [] };
-  const cheie = await secretDinConfig(businessId, "epacket_config", "api_key", cheiaPrimita(apiKey));
+  const cheie = await secretDinConfig(businessId, "epacket_config", "api_key", cheiaPrimita(apiKey), cerinta);
   if (!cheie) return { ok: false, error: "Salveaza intai cheia API e-packet." };
   try {
     const localitati = await cautaLocalitati({ api_key: cheie }, q, text(judet, 3).toUpperCase());
@@ -240,7 +243,7 @@ export async function codPostalRidicareEpacketAction(
   localitateId: number,
   apiKey?: string,
 ): Promise<{ ok: true; cod: string | null } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
   if (!Number.isInteger(localitateId) || localitateId <= 0) return { ok: true, cod: null };
   const cheie = await secretDinConfig(businessId, "epacket_config", "api_key", cheiaPrimita(apiKey));
@@ -258,8 +261,8 @@ type AdresaComenzii = AdresaCuPunct & {
   city?: string; county?: string; postal_code?: string; postalCode?: string;
 };
 
-async function configSiComanda(businessId: string, orderId: string) {
-  const ctx = await proprietar(businessId);
+async function configSiComanda(cerinta: Cerinta, businessId: string, orderId: string) {
+  const ctx = await proprietar(cerinta, businessId);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase } = ctx;
 
@@ -331,7 +334,7 @@ export async function pregatesteAwbEpacketAction(
   businessId: string,
   orderId: string,
 ): Promise<{ ok: true; pregatire: PregatireAwbEpacket } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config, order } = ctx;
   const addr = (order.shipping_address ?? {}) as AdresaComenzii;
@@ -377,7 +380,7 @@ export async function codPostalEpacketAction(
   orderId: string,
   localitateId: number,
 ): Promise<{ ok: true; codPostal: { cod: string; sursa: SursaCodPostal } | null } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   if (!Number.isInteger(localitateId) || localitateId <= 0) return { ok: true, codPostal: null };
   return { ok: true, codPostal: await codulLocalitatii(ctx.config, localitateId) };
@@ -400,7 +403,7 @@ export async function tarifeEpacketAction(
     deschidere?: boolean;
   },
 ): Promise<{ ok: true; oferte: OfertaEpacket[]; test: boolean } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config } = ctx;
   if (!Number.isInteger(cerere.localitateId) || cerere.localitateId <= 0) {
@@ -463,7 +466,7 @@ export async function createEpacketAwbAction(
   | { awb: string; curier: string; pret: number | null; test: boolean; ridicare: AwbEpacket["ridicare"]; avertismente: string[] }
   | { error: string }
 > {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
 
   /* ⚠ POARTA E PRIMA, INAINTE de orice apel la curier: un refuz de dupa emitere ar fi un colet
@@ -628,7 +631,7 @@ export async function leagaAwbEpacketAction(
   orderId: string,
   awbScris: string,
 ): Promise<{ ok: true; awb: string; mesaj: string } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { supabase, admin, config, order } = ctx;
 
@@ -713,7 +716,7 @@ export async function dezleagaEpacketAwbAction(
   businessId: string,
   orderId: string,
 ): Promise<{ success: true; mesaj: string; anulatLaCuriera: boolean } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("comenzi.awb", businessId);
   if (!ctx.ok) return { error: ctx.error };
 
   const admin = createAdminClient();
@@ -813,7 +816,7 @@ export async function getEpacketEtichetaAction(
   businessId: string,
   orderId: string,
 ): Promise<{ ok: true; base64: string; nume: string; avertisment?: string } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("comenzi.vede", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const oprit = await motivContInactiv(businessId);

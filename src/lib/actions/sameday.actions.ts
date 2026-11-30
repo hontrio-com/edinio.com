@@ -25,6 +25,7 @@ import { eComandaDePunct } from "@/lib/orders/punctul-altui-curier";
 import { adresaDupaEmitereSameday, type LockerAles } from "@/lib/sameday/punctul-de-pe-awb";
 import { destinatarulLaPunct } from "@/lib/shipping/punctul-de-pe-comanda";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /** Reexportata ca fereastra sa n-o caute in doua locuri. Tipurile nu devin usi chemabile. */
 export type { LockerAles };
@@ -39,7 +40,7 @@ export async function saveSamedayConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
   if (!biz) return { error: "Business negasit" };
 
   // Campurile secrete venite GOALE isi pastreaza valoarea salvata: formularul le
@@ -71,7 +72,7 @@ export async function disconnectSameday(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
   if (!biz) return { error: "Business negasit" };
 
   const { error } = await supabase.from("store_settings").update({
@@ -115,7 +116,7 @@ export async function loadSamedayAccountAction(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Sesiunea a expirat. Autentifica-te din nou." };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
   if (!biz) return { error: "Business negasit" };
 
   try {
@@ -130,12 +131,12 @@ export async function loadSamedayAccountAction(
 
 // ─── AWB actions ──────────────────────────────────────────────────────────────
 
-async function getConfigAndOrder(businessId: string, orderId: string) {
+async function getConfigAndOrder(cerinta: Cerinta, businessId: string, orderId: string) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" as const };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { error: "Acces interzis" as const };
 
   // Configul se citeste cu service role: vederea public.store_settings nu mai
@@ -178,7 +179,7 @@ export async function createSamedayAwbAction(
   | { awbNumber: string; awbCost: number | null; lockerReturnChargeCode: string | null }
   | { error: string }
 > {
-  const ctx = await getConfigAndOrder(businessId, orderId);
+  const ctx = await getConfigAndOrder("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
 
   /* ⚠ POARTA E PRIMA, INAINTE de orice apel la curier: un refuz de dupa emitere ar fi un
@@ -430,7 +431,7 @@ export async function optiuniSamedayAction(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "comenzi.awb");
   if (!biz) return { error: "Acces interzis" };
 
   const { data: settings } = await createAdminClient()
@@ -483,7 +484,7 @@ export async function createSamedayReturnAwbAction(
   | { awbNumber: string; lockerReturnChargeCode: string | null }
   | { error: string }
 > {
-  const ctx = await getConfigAndOrder(businessId, orderId);
+  const ctx = await getConfigAndOrder("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { supabase, config, order } = ctx;
 
@@ -625,7 +626,7 @@ export async function deleteSamedayAwbAction(
   businessId: string,
   orderId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await getConfigAndOrder(businessId, orderId);
+  const ctx = await getConfigAndOrder("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { supabase, config, order } = ctx;
 

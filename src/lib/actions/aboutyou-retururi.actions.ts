@@ -7,6 +7,7 @@ import { randuriCitite } from "@/lib/supabase/rand-citit";
 import { fereastraPaginii } from "@/lib/paginare";
 import { logError } from "@/lib/error-logger";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { VEDE_COMENZI_DIN_AFARA, type Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Retururile About You, din panoul nostru.
@@ -29,12 +30,12 @@ const FEATURE_PATH = "/dashboard/features/aboutyou";
 
 type Garda = { error: string } | { userId: string };
 
-async function guard(businessId: string): Promise<Garda> {
+async function guard(cerinta: Cerinta, businessId: string): Promise<Garda> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz, error } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data: biz, error } = await magazinulMeuSauNimic(supabase, user.id, businessId, cerinta);
   /* ⚠ O citire picata NU se citeste ca „nu e magazinul lui": s-ar fi refuzat o actiune
      legitima, iar comerciantul n-ar fi avut de unde sti de ce. */
   if (error) return { error: "Nu am putut verifica magazinul. Încearcă din nou." };
@@ -74,7 +75,7 @@ export interface PaginaRetururiAboutYou {
 export async function retururiAboutYou(
   businessId: string, doarNerezolvate = true, pagina = 1,
 ): Promise<PaginaRetururiAboutYou | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_COMENZI_DIN_AFARA, businessId);
   if ("error" in g) return g;
 
   const admin = createAdminClient();
@@ -131,7 +132,7 @@ export async function retururiAboutYou(
 export async function repuneInStocAboutYou(
   businessId: string, returId: string,
 ): Promise<{ success: true; pus: number } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("retururi.gestioneaza", businessId);
   if ("error" in g) return g;
 
   const admin = createAdminClient();
@@ -160,7 +161,7 @@ export async function repuneInStocAboutYou(
 
 /** Cate linii intoarse asteapta. Pentru pastila din panou. */
 export async function cateRetururiAsteaptaAboutYou(businessId: string): Promise<number> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_COMENZI_DIN_AFARA, businessId);
   if ("error" in g) return 0;
   const randuri = randuriCitite<{ id: string }>("aboutyou.retururiDeRezolvat", await createAdminClient()
     .from("aboutyou_retururi").select("id")

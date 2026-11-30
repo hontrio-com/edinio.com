@@ -185,7 +185,7 @@ test("⚠ omul are o usa catre lucrarile oprite", () => {
   assert.match(actiuni, /export async function reincearcaOlxOprite\(/);
   const i = actiuni.indexOf("export async function reincearcaOlxOprite");
   const corp = actiuni.slice(i, actiuni.indexOf("\nexport ", i + 10));
-  assert.match(corp, /const g = await guard\(businessId\);/, "usa e a proprietarului, nu a oricui");
+  assert.match(corp, /const g = await guard\(SCHIMBA_LISTARI, businessId\);/, "usa e a celui care are voie la listari, nu a oricui");
   assert.match(corp, /if \(!r\.ok\) return \{ error:/);
 });
 

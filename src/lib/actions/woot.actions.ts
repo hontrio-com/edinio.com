@@ -19,6 +19,7 @@ import {
 } from "@/lib/woot";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /*
  * Clientul de sistem vine acum din `@/lib/supabase/admin`, nu se mai construieste
@@ -30,11 +31,11 @@ import { magazinulMeu } from "@/lib/acces/magazin";
  */
 const adminClient = createAdminClient;
 
-async function checkAccess(businessId: string): Promise<boolean> {
+async function checkAccess(cerinta: Cerinta, businessId: string): Promise<boolean> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return false;
-  const { data } = await magazinulMeu(supabase, user.id, businessId);
+  const { data } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   return !!data;
 }
 
@@ -84,7 +85,7 @@ export async function saveWootConfig(
   businessId: string,
   config: WootConfig
 ): Promise<{ success: boolean; error?: string }> {
-  if (!(await checkAccess(businessId))) return { success: false, error: "Neautorizat" };
+  if (!(await checkAccess("integrari.administreaza", businessId))) return { success: false, error: "Neautorizat" };
 
   const supabase = await createClient();
   // Campurile secrete venite GOALE isi pastreaza valoarea salvata: formularul le
@@ -115,7 +116,7 @@ export async function saveWootConfig(
 export async function disconnectWoot(
   businessId: string
 ): Promise<{ success: boolean; error?: string }> {
-  if (!(await checkAccess(businessId))) return { success: false, error: "Neautorizat" };
+  if (!(await checkAccess("integrari.administreaza", businessId))) return { success: false, error: "Neautorizat" };
 
   const supabase = await createClient();
   const { error } = await supabase
@@ -164,7 +165,7 @@ export async function testWootConnection(businessId: string, config?: WootConfig
   email?: string;
   credit?: number;
 }> {
-  if (!(await checkAccess(businessId))) return { success: false, error: "Neautorizat" };
+  if (!(await checkAccess("integrari.administreaza", businessId))) return { success: false, error: "Neautorizat" };
 
   const publicKey = await secretDinConfig(businessId, "woot_config", "public_key", config?.public_key);
   const secretKey = await secretDinConfig(businessId, "woot_config", "secret_key", config?.secret_key);
@@ -196,7 +197,7 @@ export async function getWootPrices(
   /** When set and the merchant opted into insurance, the order's product value is insured. */
   orderId?: string
 ): Promise<{ success: boolean; error?: string; prices?: WootPriceResult[]; credit?: number | null }> {
-  if (!(await checkAccess(businessId))) return { success: false, error: "Neautorizat" };
+  if (!(await checkAccess("comenzi.awb", businessId))) return { success: false, error: "Neautorizat" };
 
   const config = await loadConfig(businessId);
   if (!config?.enabled || !config.public_key || !config.secret_key) {
@@ -249,7 +250,7 @@ export async function getWootReceiverLocations(
   courierId: number,
   cityId: number
 ): Promise<{ success: boolean; error?: string; locations?: WootLocation[] }> {
-  if (!(await checkAccess(businessId))) return { success: false, error: "Neautorizat" };
+  if (!(await checkAccess("comenzi.awb", businessId))) return { success: false, error: "Neautorizat" };
 
   const config = await loadConfig(businessId);
   if (!config?.public_key || !config?.secret_key) return { success: false, error: "Woot nu este configurat" };
@@ -274,7 +275,7 @@ export async function getWootSenderLocations(
   businessId: string,
   courierId: number
 ): Promise<{ success: boolean; error?: string; locations?: WootLocation[] }> {
-  if (!(await checkAccess(businessId))) return { success: false, error: "Neautorizat" };
+  if (!(await checkAccess("comenzi.awb", businessId))) return { success: false, error: "Neautorizat" };
 
   const config = await loadConfig(businessId);
   if (!config?.public_key || !config?.secret_key) return { success: false, error: "Woot nu este configurat" };
@@ -312,7 +313,7 @@ export async function createWootAwb(
   /** Delivery-to-location services: id of the Woot location the customer picks up from. */
   receiverLocationId?: number
 ): Promise<{ success: boolean; error?: string; awbNumber?: string; wootOrderId?: number }> {
-  if (!(await checkAccess(businessId))) return { success: false, error: "Neautorizat" };
+  if (!(await checkAccess("comenzi.awb", businessId))) return { success: false, error: "Neautorizat" };
 
   /* ⚠ POARTA E PRIMA, INAINTE de orice apel la curier: un refuz de dupa emitere ar fi un
      colet deja platit si o eticheta deja tiparita. Vezi `src/lib/orders/poarta-awb.ts`. */
@@ -500,7 +501,7 @@ export async function cancelWootAwb(
   businessId: string,
   orderId: string,
 ): Promise<{ success: boolean; error?: string; mesaj?: string }> {
-  if (!(await checkAccess(businessId))) return { success: false, error: "Neautorizat" };
+  if (!(await checkAccess("comenzi.awb", businessId))) return { success: false, error: "Neautorizat" };
 
   const config = await loadConfig(businessId);
   if (!config?.public_key || !config?.secret_key) return { success: false, error: "Woot nu este configurat" };

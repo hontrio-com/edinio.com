@@ -14,6 +14,7 @@ import {
 } from "@/lib/themarketer/config";
 import { citesteConfig } from "@/lib/themarketer/server";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /*
   Actiunile paginii theMarketer.
@@ -31,11 +32,11 @@ import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
-async function requireOwned(businessId: string): Promise<{ supabase: Supa } | { error: string }> {
+async function requireOwned(cerinta: Cerinta, businessId: string): Promise<{ supabase: Supa } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId, cerinta);
   if (!biz) return { error: "Magazin negăsit" };
   return { supabase };
 }
@@ -81,7 +82,7 @@ function cheileCerute(chei: Chei, salvata: TheMarketerConfig | null): { tracking
 
 /** „Testează conexiunea”: verifica toate cele trei chei la theMarketer, fara sa salveze nimic. */
 export async function testeazaTheMarketer(businessId: string, chei: Chei): Promise<Raspuns> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
   const citit = await citesteSigur(businessId);
   if ("error" in citit) return citit;
@@ -96,7 +97,7 @@ export async function testeazaTheMarketer(businessId: string, chei: Chei): Promi
  * salveaza. La prima legare se nasc cheia adreselor si modulele implicite.
  */
 export async function conecteazaTheMarketer(businessId: string, chei: Chei): Promise<Raspuns> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
   const citit = await citesteSigur(businessId);
   if ("error" in citit) return citit;
@@ -154,7 +155,7 @@ const MODULE = ["urmarire", "captura_email", "comenzi", "coduri", "export_comenz
 
 /** Salveaza comutatoarele modulelor. Nu atinge cheile. */
 export async function salveazaModuleleTheMarketer(businessId: string, module: ModuleTheMarketer): Promise<Raspuns> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
   const citit = await citesteSigur(businessId);
   if ("error" in citit) return citit;
@@ -181,7 +182,7 @@ export async function salveazaModuleleTheMarketer(businessId: string, module: Mo
  * lipite din nou in theMarketer. Pentru o adresa scapata pe undeva (o captura de ecran, un email).
  */
 export async function rotesteCheiaTheMarketer(businessId: string): Promise<Raspuns> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
   const citit = await citesteSigur(businessId);
   if ("error" in citit) return citit;
@@ -217,7 +218,7 @@ export async function rotesteCheiaTheMarketer(businessId: string): Promise<Raspu
  * configurarea citita DECRIPTAT, cu cheile ei, iar stergerea e `null`, nu o configurare pe jumatate goala.
  */
 export async function deconecteazaTheMarketer(businessId: string): Promise<Raspuns> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
   if (!(await scrie(owned.supabase, businessId, null))) return { error: "Eroare la deconectare. Încearcă din nou." };
   try {
@@ -231,7 +232,7 @@ export async function deconecteazaTheMarketer(businessId: string): Promise<Raspu
 
 /** Ascunde (sau arata din nou) o recenzie adusa din theMarketer. Ramane ascunsa si la sincronizarile urmatoare. */
 export async function ascundeRecenziaTheMarketer(businessId: string, id: number, ascunsa: boolean): Promise<Raspuns> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
   if (!Number.isSafeInteger(id) || typeof ascunsa !== "boolean") return { error: "Cerere nevalidă." };
   const { error } = await createAdminClient()

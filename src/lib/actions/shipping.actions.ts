@@ -103,6 +103,7 @@ import { contextulCosului , subtotalMaximDinCatalog } from "@/lib/shipping/cart-
 import { GREUTATE_REZERVA_KG } from "@/lib/shipping/awb-weight";
 import { orasulSePotriveste } from "@/lib/shipping/orasul-punctului";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Potrivirea orasului unui punct cu ce a scris cumparatorul. Regula sta in
@@ -397,11 +398,11 @@ function lockerLabel(custom: string | undefined, fallback: string): string {
  * `guard`). Un ajutor comun pentru toate ar fi o lucrare de sine statatoare; aici se urmeaza
  * idiomul casei, si se scrie ca e repetat, ca urmatorul sa stie ce mosteneste.
  */
-async function esteProprietarulMagazinului(businessId: string): Promise<boolean> {
+async function esteProprietarulMagazinului(cerinta: Cerinta, businessId: string): Promise<boolean> {
   const sesiune = await createClient();
   const { data: { user } } = await sesiune.auth.getUser();
   if (!user) return false;
-  const { data } = await magazinulMeuSauNimic(sesiune, user.id, businessId);
+  const { data } = await magazinulMeuSauNimic(sesiune, user.id, businessId, cerinta);
   return !!data;
 }
 
@@ -710,7 +711,7 @@ export async function getShippingOptions(
    * face `notFound()` altfel, fara exceptie de admin. Un administrator nici nu poate deschide
    * comanda altui comerciant, deci fluxul acela nu exista.
    */
-  const potCitiComanda = destination.comanda ? await esteProprietarulMagazinului(businessId) : false;
+  const potCitiComanda = destination.comanda ? await esteProprietarulMagazinului("comenzi.editeaza", businessId) : false;
   if (destination.comanda && !potCitiComanda) {
     /*
      * ⚠ NU SE OPRESTE COTAREA, SI NU SE TACE.

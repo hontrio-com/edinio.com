@@ -84,7 +84,7 @@ export default async function OrdersPage({
   /* Un telefon are mereu loc doar pentru fise, deci lui nu i se mai trimite si tabelul „Registrului". */
   const telefon = /Mobi/i.test(antete.get("user-agent") ?? "");
 
-  const { data: bizRow } = await magazinulCurent(supabase, user.id, "id, business_name, store_settings(smartbill_config, woot_config, colete_config, oblio_config, fgo_config, facturis_config, factureaza_config, easybill_config, saga_config, cargus_config, dpd_config, fan_courier_config, sameday_config, gls_config, pallex_config, ecolet_config, posta_config, curiera_config, epacket_config, innoship_config, packeta_config, smartship_config, shipo_config, fedex_config, ups_config, dhl_config)");
+  const { data: bizRow } = await magazinulCurent(supabase, user.id, "comenzi.vede", "id, business_name, store_settings(smartbill_config, woot_config, colete_config, oblio_config, fgo_config, facturis_config, factureaza_config, easybill_config, saga_config, cargus_config, dpd_config, fan_courier_config, sameday_config, gls_config, pallex_config, ecolet_config, posta_config, curiera_config, epacket_config, innoship_config, packeta_config, smartship_config, shipo_config, fedex_config, ups_config, dhl_config)");
 
   if (!bizRow) redirect("/dashboard");
   const business = { id: bizRow.id, business_name: bizRow.business_name };

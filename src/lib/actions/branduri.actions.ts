@@ -12,6 +12,7 @@ import { enqueueTrendyolSyncMany } from "@/lib/trendyol/queue";
 import { enqueueEmagSyncMany } from "@/lib/emag/queue";
 import { logError } from "@/lib/error-logger";
 import { magazinulMeu as magazinulVerificat } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Administrarea brandurilor, din Produse > Branduri. Lista magazinului sta in
@@ -30,16 +31,16 @@ import { magazinulMeu as magazinulVerificat } from "@/lib/acces/magazin";
 
 type Rezultat = { success: true; count: number } | { error: string };
 
-async function magazinulMeu(businessId: string) {
+async function magazinulMeu(cerinta: Cerinta, businessId: string) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { supabase, ok: false as const };
-  const { data: biz } = await magazinulVerificat(supabase, user.id, businessId);
+  const { data: biz } = await magazinulVerificat(supabase, user.id, businessId, cerinta);
   return { supabase, ok: !!biz };
 }
 
-async function schimba(businessId: string, vechi: string, nou: string | null): Promise<Rezultat> {
-  const { supabase, ok } = await magazinulMeu(businessId);
+async function schimba(cerinta: Cerinta, businessId: string, vechi: string, nou: string | null): Promise<Rezultat> {
+  const { supabase, ok } = await magazinulMeu(cerinta, businessId);
   if (!ok) return { error: "Magazin negasit." };
 
   const { data: atinse, error } = await supabase.rpc("produse_redenumeste_brandul", {
@@ -76,14 +77,14 @@ export async function redenumesteBrandul(businessId: string, vechi: string, nou:
   if (!brandVechi) return { error: "Brand negasit." };
   if (!scris) return { error: "Scrie noul nume al brandului." };
 
-  const { supabase, ok } = await magazinulMeu(businessId);
+  const { supabase, ok } = await magazinulMeu("produse.editeaza", businessId);
   if (!ok) return { error: "Magazin negasit." };
   const { data: existente } = await supabase.rpc("produse_branduri", { p_business: businessId });
   /* Forma existenta castiga, cu exceptia brandului redenumit insusi (altfel „ARMAF” -> „Armaf” n-ar schimba nimic). */
   const altele = (existente ?? []).map((b) => b.brand).filter((b) => b !== brandVechi);
   const tinta = brandCanonic(scris, altele);
   if (tinta === brandVechi) return { success: true, count: 0 };
-  return schimba(businessId, brandVechi, tinta);
+  return schimba("produse.editeaza", businessId, brandVechi, tinta);
 }
 
 /**
@@ -95,7 +96,7 @@ export async function adaugaBrandul(businessId: string, nume: string): Promise<R
   const scris = curataBrand(nume);
   if (!scris) return { error: "Scrie numele brandului." };
 
-  const { supabase, ok } = await magazinulMeu(businessId);
+  const { supabase, ok } = await magazinulMeu("produse.editeaza", businessId);
   if (!ok) return { error: "Magazin negasit." };
   const { data: existente } = await supabase.rpc("produse_branduri", { p_business: businessId });
   const cheie = scris.toLocaleLowerCase("ro");
@@ -133,7 +134,7 @@ export async function salveazaDetaliileBrandului(
   const descriere = typeof detalii.descriere === "string" ? detalii.descriere.trim() : "";
   if (descriere.length > 5000) return { error: "Descrierea poate avea cel mult 5000 de caractere." };
 
-  const { supabase, ok } = await magazinulMeu(businessId);
+  const { supabase, ok } = await magazinulMeu("produse.editeaza", businessId);
   if (!ok) return { error: "Magazin negasit." };
   const { error } = await supabase.rpc("brand_salveaza_detalii", {
     p_business: businessId,
@@ -155,12 +156,12 @@ export async function unesteBrandul(businessId: string, dinBrand: string, inBran
   const in_ = curataBrand(inBrand);
   if (!din || !in_) return { error: "Alege brandurile de unit." };
   if (din === in_) return { success: true, count: 0 };
-  return schimba(businessId, din, in_);
+  return schimba("produse.editeaza", businessId, din, in_);
 }
 
 /** Scoate brandul de pe toate produsele lui. Produsele raman; numai brandul pleaca. */
 export async function stergeBrandul(businessId: string, brand: string): Promise<Rezultat> {
   const b = curataBrand(brand);
   if (!b) return { error: "Brand negasit." };
-  return schimba(businessId, b, null);
+  return schimba("produse.sterge", businessId, b, null);
 }

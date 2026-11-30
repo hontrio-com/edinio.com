@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { stripe, getPriceId } from "@/lib/stripe";
 import { consimtamantulCererii } from "@/lib/edinio-marketing/server/consimtamant-server";
 import { lookupAnaf } from "@/lib/anaf/lookup";
@@ -9,6 +10,7 @@ import {
   type FirmaFacturare, type FirmaManuala,
 } from "@/lib/billing/firma-abonament";
 import { magazinulNumit } from "@/lib/acces/magazin";
+import { DOAR_PROPRIETARUL } from "@/lib/acces/cerinte";
 import { clientulStripeAlPlatii } from "@/lib/abonament/client-stripe";
 import { metadateleMagazinului } from "@/lib/abonament/eveniment";
 import { poateAdaugaMagazine } from "@/lib/magazine-multiple/comutator-functie";
@@ -32,7 +34,7 @@ export async function POST(req: NextRequest) {
    * intai „are voie contul?”, apoi „e bun planul?”.
    */
   if (magazin_nou === true) {
-    const areMagazin = await magazinulNumit(supabase, user.id, undefined);
+    const areMagazin = await magazinulNumit(supabase, user.id, undefined, DOAR_PROPRIETARUL);
     if (areMagazin.fel === "eroare") return NextResponse.json({ error: "Magazinul nu a putut fi verificat. Incearca din nou." }, { status: 500 });
     if (areMagazin.fel !== "fara-magazin" && !poateAdaugaMagazine(user.id)) {
       return NextResponse.json({ error: "Contul tau are deja un magazin." }, { status: 403 });
@@ -69,7 +71,7 @@ export async function POST(req: NextRequest) {
   if (magazin_nou === true) {
     magazin = null;
   } else {
-    const numit = await magazinulNumit(supabase, user.id, business_id, COLOANE_MAGAZIN);
+    const numit = await magazinulNumit(supabase, user.id, business_id, "abonament.administreaza", COLOANE_MAGAZIN);
     if (numit.fel === "eroare") return NextResponse.json({ error: "Magazinul nu a putut fi verificat. Incearca din nou." }, { status: 500 });
     if (numit.fel === "strain") return NextResponse.json({ error: "Magazin negasit." }, { status: 404 });
     if (numit.fel === "nenumit") return NextResponse.json({ error: "Reincarca pagina si incearca din nou." }, { status: 400 });
@@ -116,7 +118,8 @@ export async function POST(req: NextRequest) {
     if (magazin) {
       // Numele afisat in magazin nu se schimba: vitrina arata `store_name ?? business_name`,
       // deci cand `store_name` lipseste, numele de pana acum se muta acolo.
-      const { error: eFirma } = await supabase
+      /* Cu cheia de serviciu, dupa poarta: in `businesses` baza lasa sa scrie doar proprietarul, nu si un membru. */
+      const { error: eFirma } = await createAdminClient()
         .from("businesses")
         .update({
           cui: firma.cui,

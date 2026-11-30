@@ -28,6 +28,7 @@ import { descriereStatus } from "@/lib/smartship/statusuri";
 import type { Json } from "@/types/database.types";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Actiunile SmartShip.
@@ -52,12 +53,12 @@ type Proprietar =
   | { ok: false; error: string }
   | { ok: true; supabase: Awaited<ReturnType<typeof createClient>> };
 
-async function proprietar(businessId: string): Promise<Proprietar> {
+async function proprietar(cerinta: Cerinta, businessId: string): Promise<Proprietar> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { ok: false, error: "Acces interzis" };
 
   return { ok: true, supabase };
@@ -87,7 +88,7 @@ export async function saveSmartshipConfig(
   businessId: string,
   config: SmartshipConfig,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase } = ctx;
 
@@ -110,7 +111,7 @@ export async function saveSmartshipConfig(
 export async function disconnectSmartship(
   businessId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
 
   const { error } = await ctx.supabase.from("store_settings").update({
@@ -137,7 +138,7 @@ export async function testSmartshipConnectionAction(
   | { ok: true; expeditori: ExpeditorSalvat[]; sold: SoldSmartship | null }
   | { ok: false; error: string }
 > {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const cheie = await secretDinConfig(businessId, "smartship_config", "api_key", cheieDinFormular);
@@ -151,7 +152,7 @@ export async function testSmartshipConnectionAction(
 export async function getSmartshipSoldAction(
   businessId: string,
 ): Promise<{ ok: true; sold: SoldSmartship } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("comenzi.awb", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const config = await configDinBaza(businessId);
@@ -180,7 +181,7 @@ export async function getSmartshipCurieriAction(
   businessId: string,
   destinatie?: { oras?: string; judet?: string },
 ): Promise<{ ok: true; curieri: { id: number; nume: string; siContractPropriu: boolean }[] } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.vede", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const config = await configDinBaza(businessId);
@@ -265,7 +266,7 @@ export async function diagnosticSmartshipAction(
     }
   | { ok: false; error: string }
 > {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const config = await configDinBaza(businessId);
@@ -300,8 +301,8 @@ export async function diagnosticSmartshipAction(
 
 // ─── Context pentru AWB ───────────────────────────────────────────────────────
 
-async function configSiComanda(businessId: string, orderId: string) {
-  const ctx = await proprietar(businessId);
+async function configSiComanda(cerinta: Cerinta, businessId: string, orderId: string) {
+  const ctx = await proprietar(cerinta, businessId);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase } = ctx;
 
@@ -416,7 +417,7 @@ export async function coteazaSmartshipAction(
   orderId: string,
   date: DateAwbSmartship,
 ): Promise<{ ok: true; oferte: OfertaAratata[]; greutateFacturata: number | null } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config, order } = ctx;
 
@@ -448,7 +449,7 @@ export async function createSmartshipAwbAction(
   orderId: string,
   date: DateAwbSmartship,
 ): Promise<{ awb: string; avertismente: string[] } | { error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
 
   /* ⚠ POARTA E PRIMA, INAINTE de orice apel la curier: un refuz de dupa emitere ar fi un
@@ -586,7 +587,7 @@ export async function verificaSmartshipAwbAction(
   businessId: string,
   orderId: string,
 ): Promise<{ ok: true; gasit: boolean; awb: string | null; mesaj: string } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { supabase, admin, config, order } = ctx;
 
@@ -703,7 +704,7 @@ export async function deleteSmartshipAwbAction(
   businessId: string,
   orderId: string,
 ): Promise<{ success: true; mesaj: string } | { error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { supabase, admin, config, order } = ctx;
 
@@ -789,7 +790,7 @@ export async function getSmartshipLabelAction(
   orderId: string,
   format?: FormatEticheta,
 ): Promise<{ ok: true; pdfBase64: string } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.vede", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config, order } = ctx;
 
@@ -816,7 +817,7 @@ export async function getSmartshipTraceAction(
   | { ok: true; status: number | null; descriere: string; stari: StareAfisata[]; trackingUrl: string | null; curier: string | null }
   | { ok: false; error: string }
 > {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.vede", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config, order } = ctx;
 
@@ -853,7 +854,7 @@ export async function getSmartshipPickupSlotsAction(
   businessId: string,
   orderId: string,
 ): Promise<{ ok: true; optiuni: RidicareFedex[] } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config, order } = ctx;
 
@@ -880,7 +881,7 @@ export async function programeazaSmartshipPickupAction(
   orderId: string,
   interval: { pickup_date: string; ready_time: string; latest_time: string },
 ): Promise<{ ok: true; cod: string | null; mesaj: string } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { supabase, admin, config, order } = ctx;
 
@@ -971,7 +972,7 @@ export async function cereOfertaTransportAction(
     mesaj?: string | null;
   },
 ): Promise<{ ok: true; ref: string; stare: string | null } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { supabase, config, order } = ctx;
 
@@ -1031,7 +1032,7 @@ export async function getOfertaTransportAction(
   businessId: string,
   orderId: string,
 ): Promise<{ ok: true; oferta: OfertaTransport } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { supabase, config, order } = ctx;
 
@@ -1065,7 +1066,7 @@ export async function acceptaOfertaTransportAction(
   businessId: string,
   orderId: string,
 ): Promise<{ ok: true; awb: string } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { supabase, admin, config, order } = ctx;
 
@@ -1131,7 +1132,7 @@ export async function refuzaOfertaTransportAction(
   orderId: string,
   motiv?: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { supabase, config, order } = ctx;
 
@@ -1164,7 +1165,7 @@ export async function getSmartshipDeconturiAction(
   businessId: string,
   pagina = 1,
 ): Promise<{ ok: true; deconturi: DecontSmartship[]; pagini: number } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar(["decontari.vede", "integrari.vede"], businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const config = await configDinBaza(businessId);
@@ -1182,7 +1183,7 @@ export async function getSmartshipDecontAction(
   businessId: string,
   numar: string,
 ): Promise<{ ok: true; numar: string | null; data: string | null; valoare: number | null; linii: LinieDecont[] } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar(["decontari.vede", "integrari.vede"], businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const config = await configDinBaza(businessId);
@@ -1200,7 +1201,7 @@ export async function getSmartshipFacturiAction(
   businessId: string,
   pagina = 1,
 ): Promise<{ ok: true; facturi: FacturaSmartship[]; pagini: number } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.vede", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const config = await configDinBaza(businessId);

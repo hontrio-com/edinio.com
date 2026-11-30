@@ -113,7 +113,9 @@ test("⚠ usa functiei e inchisa, si tabela are RLS", () => {
 
 test("⚠ fiecare actiune isi verifica magazinul", () => {
   /* Actiunile de server se pot chema cu orice argumente, printr-un POST direct. */
-  assert.equal((act.match(/const g = await guard\(businessId\);/g) ?? []).length, 3);
+  assert.equal((act.match(/const g = await guard\(VEDE_COMENZI_DIN_AFARA, businessId\);/g) ?? []).length, 2, "cele doua citiri");
+  assert.equal((act.match(/const g = await guard\("retururi\.gestioneaza", businessId\);/g) ?? []).length, 1, "repunerea in stoc");
+  assert.equal((act.match(/await guard\(/g) ?? []).length, 3, "nicio alta chemare a garzii, cu alta cerinta");
   /* ⚠ Si o citire picata nu se citeste ca „nu e magazinul lui". */
   assert.match(act, /if \(error\) return \{ error: "Nu am putut verifica magazinul/);
 });

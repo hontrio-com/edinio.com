@@ -22,7 +22,7 @@ export default async function BundlesPage({ searchParams }: { searchParams: Prom
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await magazinulCurent(supabase, user.id);
+  const { data: biz } = await magazinulCurent(supabase, user.id, "produse.vede");
   if (!biz) redirect("/dashboard");
 
   return (

@@ -53,7 +53,7 @@ export async function saveCOConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
   if (!biz) return { error: "Business negasit" };
 
   // Campurile secrete venite GOALE isi pastreaza valoarea salvata: formularul le
@@ -79,7 +79,7 @@ export async function disconnectCO(businessId: string): Promise<{ success: true 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
   if (!biz) return { error: "Business negasit" };
 
   const { error } = await supabase.from("store_settings").update({ colete_config: null, updated_at: new Date().toISOString() }).eq("business_id", businessId);
@@ -122,7 +122,7 @@ export async function getCOPrices(
     // Proprietatea asupra magazinului, INAINTE de a folosi clientul cu service
     // role: fara ea, orice comerciant logat cerea cotatii pe contul Colete al
     // ALTUI magazin — ii consuma cota de API si ii vedea tarifele negociate.
-    const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+    const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId, "comenzi.awb");
     if (!biz) return { error: "Magazin negasit" };
 
     const admin = adminClient();
@@ -179,7 +179,7 @@ export async function createCOAwb(
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: "Neautorizat" };
 
-    const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+    const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "comenzi.awb");
     if (!biz) return { error: "Business negasit" };
 
     /* ⚠ POARTA E PRIMA, INAINTE de orice apel la curier: un refuz de dupa emitere ar fi un
@@ -314,7 +314,7 @@ export async function detachCOAwb(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "comenzi.awb");
   if (!biz) return { error: "Business negasit" };
 
   const admin = adminClient();

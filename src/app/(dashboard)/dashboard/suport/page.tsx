@@ -4,7 +4,8 @@ import { getCachedUser } from "@/lib/supabase/cached-queries";
 import { SupportClient, type TichetDinLista } from "@/components/dashboard/SupportClient";
 import { acumCatTimp } from "@/lib/utils/format";
 import { mediana, stareaTichetului, timpiDePrimRaspuns } from "@/lib/support/tichete";
-import { magazineleContului } from "@/lib/acces/magazin-curent";
+import { magazineleInCareLucrez } from "@/lib/acces/magazin-curent";
+import { areVoie } from "@/lib/acces/cerinte";
 
 export const metadata = { title: "Suport" };
 
@@ -27,14 +28,16 @@ export default async function SupportPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const [{ data: tichete }, { data: businesses }] = await Promise.all([
+  const [{ data: tichete }, lucru] = await Promise.all([
     supabase
       .from("support_tickets")
       .select("id, created_at, updated_at, subject, category, priority, status, has_unread_reply, business_id, support_messages(sender_type, content, created_at)")
       .eq("user_id", user.id)
       .order("updated_at", { ascending: false }),
-    magazineleContului(supabase, user.id, "id, business_name, store_name"),
+    magazineleInCareLucrez(supabase, user.id, "id, business_name, store_name"),
   ]);
+  /* Magazinele despre care omul poate scrie suportului: ale lui si cele in care rolul lui are `suport.scrie` (etapa E7). */
+  const businesses = lucru.magazine.filter((m) => areVoie(m.calitate, "suport.scrie")).map((m) => m.magazin);
 
   const acum = new Date();
   const toate = (tichete ?? []).map((t) => ({

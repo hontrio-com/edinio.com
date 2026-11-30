@@ -17,6 +17,7 @@ import {
 } from "@/lib/saga/server";
 import { motivOprireLot } from "@/lib/saga/reguli";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /*
  * SAGA Web: configurarea si trimiterea in contabilitate a documentelor deja emise.
@@ -31,12 +32,12 @@ import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
    AJUTOARE (neexportate)
    ═══════════════════════════════════════════════════════════════════════════ */
 
-async function proprietar(businessId: string): Promise<{ ok: true; userId: string } | { error: string }> {
+async function proprietar(cerinta: Cerinta, businessId: string): Promise<{ ok: true; userId: string } | { error: string }> {
   if (!businessId) return { error: "Magazin negăsit." };
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat." };
-  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId, cerinta);
   if (!biz) return { error: "Magazin negăsit." };
   return { ok: true, userId: user.id };
 }
@@ -67,7 +68,7 @@ export async function saveSagaConfig(
   businessId: string,
   input: SagaConfig,
 ): Promise<{ success: true; avertisment?: string } | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("integrari.administreaza", businessId);
   if ("error" in p) return p;
 
   const codFiscal = codFiscalCurat(input?.cod_fiscal);
@@ -187,7 +188,7 @@ export async function testSagaConfig(
   }
   if (!salvata) {
     /* Fara cheie salvata, sau omul nu e proprietarul (`secretDinConfig` intoarce gol in ambele). */
-    const p = await proprietar(businessId);
+    const p = await proprietar("integrari.administreaza", businessId);
     if ("error" in p) return p;
     return { error: "Completează cheia de acces SAGA și apasă „Salvează”: salvarea face și proba." };
   }
@@ -199,7 +200,7 @@ export async function testSagaConfig(
 }
 
 export async function disconnectSaga(businessId: string): Promise<{ success: true } | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("integrari.administreaza", businessId);
   if ("error" in p) return p;
   /* ⚠ Cu `.select()`: zero randuri atinse nu e o deconectare, iar cheia ar ramane in baza. */
   const supabase = await createClient();
@@ -225,7 +226,7 @@ export async function exportaComandaInSaga(
   businessId: string,
   orderId: string,
 ): Promise<{ trimise: number; avertisment?: string } | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("comenzi.facturi", businessId);
   if ("error" in p) return p;
   if (!orderId) return { error: "Comanda negăsită." };
 
@@ -267,7 +268,7 @@ export async function exportaComenzileInSaga(
   businessId: string,
   orderIds: string[],
 ): Promise<BulkResult | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("comenzi.facturi", businessId);
   if ("error" in p) return p;
 
   const ids = [...new Set((Array.isArray(orderIds) ? orderIds : []).filter((x) => typeof x === "string" && x))];

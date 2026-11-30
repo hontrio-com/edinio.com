@@ -41,13 +41,14 @@ import {
   type OblioInvoiceData,
 } from "@/lib/oblio";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import { ORICE_FAPTA_PE_COMENZI, type Cerinta } from "@/lib/acces/cerinte";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 type OrderItem = { name: string; price: number; quantity: number; product_id?: string };
 type ShippingAddress = { county?: string; city?: string; address?: string };
 
-async function getConfigAndOrder(businessId: string, orderId: string, sistem?: SistemClient) {
+async function getConfigAndOrder(cerinta: Cerinta, businessId: string, orderId: string, sistem?: SistemClient) {
   const supabase = await clientFacturare(sistem);
   // Apelul de sistem sare peste verificarea de proprietar fiindca apelantul e
   // server-ul insusi, dupa ce a confirmat plata la furnizor. Vezi
@@ -56,7 +57,7 @@ async function getConfigAndOrder(businessId: string, orderId: string, sistem?: S
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: "Neautorizat" as const };
 
-    const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+    const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
     if (!biz) return { error: "Acces interzis" as const };
   }
 
@@ -577,7 +578,7 @@ export async function saveOblioConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
   if (!biz) return { error: "Business negasit" };
 
   // Campurile secrete venite GOALE isi pastreaza valoarea salvata: formularul le
@@ -624,7 +625,7 @@ export async function disconnectOblio(businessId: string): Promise<{ success: tr
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
   if (!biz) return { error: "Business negasit" };
 
   const { error } = await supabase.from("store_settings").update({
@@ -732,7 +733,22 @@ export async function generateOblioInvoice(
   orderId: string,
   sistem?: SistemClient,
 ): Promise<{ number: string; series: string } | { error: string }> {
-  const ctx = await getConfigAndOrder(businessId, orderId, sistem);
+  return emiteFacturaOblio("comenzi.facturi", businessId, orderId, sistem);
+}
+
+/*
+ * Emiterea propriu-zisa. `cerinta` vine de la cel care cheama: butonul din panou cere `comenzi.facturi`, iar
+ * facturarea automata trece cu orice fapta pe comanda (`ORICE_FAPTA_PE_COMENZI`): e automatizarea magazinului,
+ * nu hotararea omului care a schimbat starea comenzii. Nu e exportata, deci nu se poate chema din browser cu o
+ * cerinta mai slaba.
+ */
+async function emiteFacturaOblio(
+  cerinta: Cerinta,
+  businessId: string,
+  orderId: string,
+  sistem?: SistemClient,
+): Promise<{ number: string; series: string } | { error: string }> {
+  const ctx = await getConfigAndOrder(cerinta, businessId, orderId, sistem);
   if ("error" in ctx) return { error: ctx.error as string };
   const { supabase, config, order, pricesIncludeVat, vatEnabled, vatRate } = ctx;
   /* ⚠ easySales: comanda stampilata „procesata in easySales" isi primeste factura ACOLO; a doua,
@@ -863,7 +879,7 @@ export async function maybeAutoGenerateInvoice(
     if (!config?.enabled || !config.auto_invoice) return false;
     if (!autoInvoiceTriggerMatches(config.auto_invoice_trigger, newStatus, newPaymentStatus)) return false;
 
-    const result = await generateOblioInvoice(businessId, orderId, sistem);
+    const result = await emiteFacturaOblio(ORICE_FAPTA_PE_COMENZI, businessId, orderId, sistem);
     /*
      * Pe calea automata esecul e MUT (dispecerul inghite `false`), deci o comanda
      * pe care garda de reconciliere o refuza ar ramane tacit nefacturata.
@@ -909,7 +925,7 @@ export async function generateOblioProforma(
   businessId: string,
   orderId: string,
 ): Promise<{ number: string; series: string } | { error: string }> {
-  const ctx = await getConfigAndOrder(businessId, orderId);
+  const ctx = await getConfigAndOrder("comenzi.facturi", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { supabase, config, order, pricesIncludeVat, vatEnabled, vatRate } = ctx;
 
@@ -979,7 +995,7 @@ export async function stornoOblioInvoice(
   businessId: string,
   orderId: string,
 ): Promise<{ number: string; series: string } | { error: string }> {
-  const ctx = await getConfigAndOrder(businessId, orderId);
+  const ctx = await getConfigAndOrder("comenzi.facturi", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { supabase, config, order } = ctx;
 
@@ -1108,7 +1124,7 @@ export async function cancelOblioProforma(
   businessId: string,
   orderId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await getConfigAndOrder(businessId, orderId);
+  const ctx = await getConfigAndOrder("comenzi.facturi", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { supabase, config, order } = ctx;
 

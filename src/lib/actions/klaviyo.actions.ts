@@ -13,14 +13,15 @@ import { dupaRaspuns } from "@/lib/marketplace/dupa-raspuns";
 import { logError } from "@/lib/error-logger";
 import { sincronizeazaProduseleKlaviyo } from "@/lib/klaviyo-sync";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
-async function requireOwned(businessId: string): Promise<{ supabase: Supa } | { error: string }> {
+async function requireOwned(cerinta: Cerinta, businessId: string): Promise<{ supabase: Supa } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { error: "Magazin negasit" };
   return { supabase };
 }
@@ -64,7 +65,7 @@ export async function connectKlaviyo(
   businessId: string,
   apiKey: string,
 ): Promise<{ config: KlaviyoPublicConfig; lists: KlaviyoList[] } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
 
   const key = apiKey.trim();
@@ -91,7 +92,7 @@ export async function connectKlaviyo(
 export async function getKlaviyoLists(
   businessId: string,
 ): Promise<{ lists: KlaviyoList[] } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.vede", businessId);
   if ("error" in owned) return owned;
   const config = await readConfig(businessId);
   if (!config?.api_key) return { error: "Conecteaza-ti contul Klaviyo intai." };
@@ -110,7 +111,7 @@ export async function saveKlaviyoSettings(
     ecommerce_sync?: boolean;
   },
 ): Promise<{ config: KlaviyoPublicConfig } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
 
   const current = await readConfig(businessId);
@@ -144,7 +145,7 @@ export async function saveKlaviyoSettings(
 export async function syncKlaviyoCatalog(
   businessId: string,
 ): Promise<{ active: number; inactive: number } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
   try {
     const r = await sincronizeazaProduseleKlaviyo(businessId);
@@ -159,7 +160,7 @@ export async function syncKlaviyoCatalog(
 export async function disconnectKlaviyo(
   businessId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
   if (!(await writeConfig(owned.supabase, businessId, null))) return { error: "Eroare la salvare." };
   revalidate();
@@ -175,7 +176,7 @@ export async function disconnectKlaviyo(
 export async function syncExistingCustomers(
   businessId: string,
 ): Promise<{ total: number; sariti: number } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
 
   const config = await readConfig(businessId);

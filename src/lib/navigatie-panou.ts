@@ -3,6 +3,7 @@ import {
   ShoppingBag, ShoppingCart, Sparkles, Ticket, Users, Zap,
   type LucideIcon,
 } from "lucide-react";
+import { EDITEAZA_VITRINA, ORICE_MEMBRU, areVoie, type Calitate, type Cerinta } from "@/lib/acces/cerinte";
 
 /*
   ═══════════════════════════════════════════════════════════════════════════
@@ -31,43 +32,51 @@ import {
   magazinului, nu de lucrul zilnic.
 */
 
+/*
+  ⚠ CERINTA FIECAREI INTRARI (etapa E7 a lucrarii „magazine si roluri”). Un membru al echipei vede in meniu doar ce
+  poate deschide. Cerinta de aici e ACEEASI cu cea pe care o cere pagina la poarta: o proba
+  (`permisiuni-pe-functii.test.ts`) le compara, ca meniul sa nu arate o legatura spre o pagina care il intoarce.
+  Meniul e doar confort: adevarul e la poarta de pe server si in baza.
+*/
 export type IntrarePanou = {
   href: string;
   icon: LucideIcon;
   label: string;
+  /** Ce trebuie sa aiba omul ca sa vada intrarea. Un grup cu copii nu are cerinta lui: apare cat are macar un copil la vedere. */
+  cerinta?: Cerinta;
   /** Adevarat doar pentru intrarile care apar cand comerciantul are functia pornita. */
   cheieOptionala?: "smso";
   /** Grupul se deschide la clic pe nume, fara sa duca nicaieri: pagina lui principala e pe tot ecranul. */
   doarDeschide?: true;
-  children?: { href: string; label: string; beta?: boolean }[];
+  children?: { href: string; label: string; cerinta: Cerinta; beta?: boolean }[];
 };
 
 export const MENIU_PANOU: IntrarePanou[] = [
-  { href: "/dashboard", icon: LayoutDashboard, label: "Panou principal" },
+  { href: "/dashboard", icon: LayoutDashboard, label: "Panou principal", cerinta: ORICE_MEMBRU },
   {
     href: "/dashboard/orders", icon: ShoppingCart, label: "Comenzi",
     children: [
-      { href: "/dashboard/orders", label: "Toate comenzile" },
-      { href: "/dashboard/returns", label: "Retururi" },
-      { href: "/dashboard/settlements", label: "Decontări" },
+      { href: "/dashboard/orders", label: "Toate comenzile", cerinta: "comenzi.vede" },
+      { href: "/dashboard/returns", label: "Retururi", cerinta: "retururi.vede" },
+      { href: "/dashboard/settlements", label: "Decontări", cerinta: "decontari.vede" },
     ],
   },
-  { href: "/dashboard/customers", icon: Users, label: "Clienți" },
+  { href: "/dashboard/customers", icon: Users, label: "Clienți", cerinta: "clienti.vede" },
   {
     href: "/dashboard/products", icon: Package, label: "Produse",
     children: [
-      { href: "/dashboard/products", label: "Toate produsele" },
-      { href: "/dashboard/products/categories", label: "Categorii" },
-      { href: "/dashboard/products/brands", label: "Branduri" },
-      { href: "/dashboard/products/bundles", label: "Pachete" },
+      { href: "/dashboard/products", label: "Toate produsele", cerinta: "produse.vede" },
+      { href: "/dashboard/products/categories", label: "Categorii", cerinta: "produse.vede" },
+      { href: "/dashboard/products/brands", label: "Branduri", cerinta: "produse.vede" },
+      { href: "/dashboard/products/bundles", label: "Pachete", cerinta: "produse.vede" },
     ],
   },
-  { href: "/dashboard/discounts", icon: Ticket, label: "Discounturi" },
-  { href: "/dashboard/offers", icon: Sparkles, label: "Oferte" },
-  { href: "/dashboard/analytics", icon: BarChart2, label: "Statistici" },
-  { href: "/dashboard/abandoned", icon: ShoppingBag, label: "Coșuri abandonate" },
-  { href: "/dashboard/sms", icon: MessageSquare, label: "SMS Marketing", cheieOptionala: "smso" },
-  { href: "/dashboard/features", icon: Zap, label: "Integrări" },
+  { href: "/dashboard/discounts", icon: Ticket, label: "Discounturi", cerinta: "discounturi.vede" },
+  { href: "/dashboard/offers", icon: Sparkles, label: "Oferte", cerinta: "oferte.vede" },
+  { href: "/dashboard/analytics", icon: BarChart2, label: "Statistici", cerinta: "statistici.vede" },
+  { href: "/dashboard/abandoned", icon: ShoppingBag, label: "Coșuri abandonate", cerinta: "cosuri.vede" },
+  { href: "/dashboard/sms", icon: MessageSquare, label: "SMS Marketing", cerinta: "sms.vede", cheieOptionala: "smso" },
+  { href: "/dashboard/features", icon: Zap, label: "Integrări", cerinta: "integrari.vede" },
   {
     href: "/dashboard/editor", icon: Pencil, label: "Editează magazinul",
     /*
@@ -79,25 +88,53 @@ export const MENIU_PANOU: IntrarePanou[] = [
      */
     doarDeschide: true,
     children: [
-      { href: "/dashboard/editor", label: "Editor" },
+      { href: "/dashboard/editor", label: "Editor", cerinta: EDITEAZA_VITRINA },
       // Etapa 17 a editorului unic (28.10.2026, raspunsul lui: „Pagină nouă „Teme””).
-      { href: "/dashboard/editor/teme", label: "Teme" },
-      { href: "/dashboard/editor/media", label: "Biblioteca Media" },
+      { href: "/dashboard/editor/teme", label: "Teme", cerinta: "design.editeaza" },
+      { href: "/dashboard/editor/media", label: "Biblioteca Media", cerinta: "media.vede" },
     ],
   },
   {
     href: "/dashboard/pages", icon: FileText, label: "Pagini",
     children: [
-      { href: "/dashboard/pages", label: "Toate paginile" },
-      { href: "/dashboard/pages/forms", label: "Formulare" },
-      { href: "/dashboard/pages/messages", label: "Mesaje" },
+      { href: "/dashboard/pages", label: "Toate paginile", cerinta: "pagini.editeaza" },
+      { href: "/dashboard/pages/forms", label: "Formulare", cerinta: "formulare.editeaza" },
+      { href: "/dashboard/pages/messages", label: "Mesaje", cerinta: "mesaje.vede" },
     ],
   },
 ];
 
-/** Intrarile de aratat, dupa ce se stie ce are pornit comerciantul. */
-export function meniuPentru({ smsoEnabled }: { smsoEnabled: boolean }): IntrarePanou[] {
-  return MENIU_PANOU.filter((i) => i.cheieOptionala !== "smso" || smsoEnabled);
+/**
+ * Intrarile de aratat: dupa ce are pornit comerciantul si dupa calitatea omului in magazin. Proprietarul le vede pe
+ * toate. Un membru vede ce ii lasa rolul; un grup din care nu vede niciun copil dispare, iar unul din care vede doar o
+ * parte duce spre primul copil vazut.
+ */
+export function meniuPentru({ smsoEnabled, calitate }: { smsoEnabled: boolean; calitate: Calitate | null }): IntrarePanou[] {
+  const meniu: IntrarePanou[] = [];
+  for (const intrare of MENIU_PANOU) {
+    if (intrare.cheieOptionala === "smso" && !smsoEnabled) continue;
+    if (!intrare.children) {
+      if (areVoie(calitate, intrare.cerinta ?? ORICE_MEMBRU)) meniu.push(intrare);
+      continue;
+    }
+    const copii = intrare.children.filter((c) => areVoie(calitate, c.cerinta));
+    if (copii.length === 0) continue;
+    if (copii.length === intrare.children.length) { meniu.push(intrare); continue; }
+    meniu.push({ ...intrare, href: copii.some((c) => c.href === intrare.href) ? intrare.href : copii[0].href, children: copii });
+  }
+  return meniu;
+}
+
+/**
+ * Prima pagina din meniu pe care omul o poate deschide, in afara de „Panou principal” (care se deschide oricui din
+ * echipa). `null` = rolul lui nu deschide nicio pagina din meniu.
+ */
+export function primaPaginaPermisa(calitate: Calitate | null): string | null {
+  for (const intrare of meniuPentru({ smsoEnabled: true, calitate })) {
+    if (intrare.href === "/dashboard") continue;
+    return intrare.children?.[0]?.href ?? intrare.href;
+  }
+  return null;
 }
 
 /**

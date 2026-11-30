@@ -241,8 +241,11 @@
 @source "../lib/aboutyou/queue.ts";
 @source "../lib/aboutyou/types.ts";
 @source "../lib/acces/alt-magazin.ts";
+@source "../lib/acces/cerinte.ts";
+@source "../lib/acces/jurnal.ts";
 @source "../lib/acces/magazin-curent.ts";
 @source "../lib/acces/magazin.ts";
+@source "../lib/acces/permisiuni.ts";
 @source "../lib/actions/abandoned-cart.actions.ts";
 @source "../lib/actions/anaf.actions.ts";
 @source "../lib/actions/branding.actions.ts";
@@ -273,6 +276,7 @@
 @source "../lib/analitice/scrie.ts";
 @source "../lib/analitice/semnal.ts";
 @source "../lib/auth/cere-mfa.ts";
+@source "../lib/auth/marcaj-impersonare.ts";
 @source "../lib/auth/mfa.ts";
 @source "../lib/auth/stare-mfa.ts";
 @source "../lib/avatar-blob.ts";

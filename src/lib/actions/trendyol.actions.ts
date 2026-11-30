@@ -48,22 +48,23 @@ import {
 } from "@/lib/trendyol/types";
 import { refuzaContFolositDeAltMagazin } from "@/lib/integrari/cont-marketplace-unic";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import { SCHIMBA_LISTARI, VEDE_COMENZI_DIN_AFARA, VEDE_LISTARI, type Cerinta } from "@/lib/acces/cerinte";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 const FEATURE_PATH = "/dashboard/features/trendyol";
 
 interface OwnBiz { id: string; slug: string; store_name: string | null; business_name: string }
 
-async function ownedBusiness(supabase: ServerClient, businessId: string, userId: string): Promise<OwnBiz | null> {
-  const { data } = await magazinulMeu(supabase, userId, businessId, "id, slug, store_name, business_name");
+async function ownedBusiness(cerinta: Cerinta, supabase: ServerClient, businessId: string, userId: string): Promise<OwnBiz | null> {
+  const { data } = await magazinulMeu(supabase, userId, businessId, cerinta, "id, slug, store_name, business_name");
   return (data as OwnBiz) ?? null;
 }
 
-async function guard(businessId: string): Promise<{ supabase: ServerClient; userId: string; biz: OwnBiz } | { error: string }> {
+async function guard(cerinta: Cerinta, businessId: string): Promise<{ supabase: ServerClient; userId: string; biz: OwnBiz } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const biz = await ownedBusiness(supabase, businessId, user.id);
+  const biz = await ownedBusiness(cerinta, supabase, businessId, user.id);
   if (!biz) return { error: "Magazin negasit" };
   return { supabase, userId: user.id, biz };
 }
@@ -186,7 +187,7 @@ export interface TrendyolStatus {
 }
 
 export async function getTrendyolStatus(businessId: string): Promise<TrendyolStatus | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.vede", businessId);
   if ("error" in g) return g;
   const { supabase } = g;
   const config = await loadConfig(businessId);
@@ -278,7 +279,7 @@ export async function getTrendyolStatus(businessId: string): Promise<TrendyolSta
 export async function pornesteSincronizareaAdoptatelor(
   businessId: string,
 ): Promise<{ success: true; cate: number } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
 
   /*
@@ -310,7 +311,7 @@ export async function connectTrendyol(
   businessId: string,
   input: { supplierId: string; apiKey: string; apiSecret: string; environment: TrendyolEnvironment; storefront?: TrendyolStoreFront; company?: string },
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
   if (!trendyolGloballyEnabled()) return { error: "Integrarea Trendyol nu este disponibilă momentan." };
 
@@ -365,7 +366,7 @@ export async function connectTrendyol(
 }
 
 export async function disconnectTrendyol(businessId: string): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
   // Best-effort: remove the order webhook on Trendyol before we drop the credentials.
   const prev = await loadConfig(businessId);
@@ -421,7 +422,7 @@ export interface TrendyolSettingsInput {
 export async function saveTrendyolSettings(
   businessId: string, input: TrendyolSettingsInput,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
   const config = await loadConfig(businessId);
 
@@ -560,7 +561,7 @@ export async function saveTrendyolSettings(
 export async function leagaProduseleExistente(
   businessId: string, deLa: number,
 ): Promise<{ success: true; verificate: number; legate: number; total: number; urmatorul: number; oprit?: string } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   const ctx = await loadTrendyolContext(admin, businessId);
@@ -576,7 +577,7 @@ export async function leagaProduseleExistente(
 // back in the x-api-key header. Re-subscribing is idempotent (any prior webhook on
 // the same URL is deleted first, since Trendyol rejects duplicate URLs).
 export async function subscribeTrendyolWebhook(businessId: string): Promise<{ success: true } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth("integrari.administreaza", businessId);
   if ("error" in g) return g;
 
   const url = `${trendyolWebhookUrl()}?businessId=${encodeURIComponent(businessId)}`;
@@ -605,7 +606,7 @@ export async function subscribeTrendyolWebhook(businessId: string): Promise<{ su
 }
 
 export async function unsubscribeTrendyolWebhook(businessId: string): Promise<{ success: true } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth("integrari.administreaza", businessId);
   if ("error" in g) return g;
   if (g.config.webhook_id) await deleteWebhook(g.auth, g.config.webhook_id);
   const next: TrendyolConfig = { ...g.config, webhook_id: undefined, webhook_secret: undefined };
@@ -624,9 +625,9 @@ function authFromConfig(config: TrendyolConfig): TrendyolAuth | null {
   };
 }
 async function guardedAuth(
-  businessId: string,
+  cerinta: Cerinta, businessId: string,
 ): Promise<{ supabase: ServerClient; userId: string; config: TrendyolConfig; auth: TrendyolAuth } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(cerinta, businessId);
   if ("error" in g) return g;
   const config = await loadConfig(businessId);
   const auth = authFromConfig(config);
@@ -635,21 +636,21 @@ async function guardedAuth(
 }
 
 export async function searchTrendyolCategories(businessId: string, query: string): Promise<{ categories: { id: number; label: string }[] } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
   const categories = await searchLeafCategories(g.auth, query);
   if (categories === null) return { error: "Nu am putut încărca categoriile Trendyol." };
   return { categories };
 }
 export async function getTrendyolCategoryAttributes(businessId: string, categoryId: number): Promise<{ attributes: TrendyolCategoryAttribute[] } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
   const attributes = await getCategoryAttributesCached(g.auth, categoryId);
   if (attributes === null) return { error: "Nu am putut încărca atributele categoriei." };
   return { attributes };
 }
 export async function getTrendyolAttributeValues(businessId: string, categoryId: number, attributeId: number): Promise<{ values: { attributeValueId: number; attributeValue: string }[] } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
   const values = await getCategoryAttributeValuesCached(g.auth, categoryId, attributeId);
   if (values === null) return { error: "Nu am putut încărca valorile atributului." };
@@ -665,7 +666,7 @@ export async function getTrendyolAttributeValues(businessId: string, categoryId:
 export async function suggestTrendyolAttributes(
   businessId: string, productId: string, categoryId: number,
 ): Promise<{ sugestii: SugestieAtribut[] } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
 
   const [{ data: product }, { data: biz }] = await Promise.all([
@@ -709,7 +710,7 @@ export async function suggestTrendyolAttributes(
 }
 
 export async function searchTrendyolBrands(businessId: string, query: string): Promise<{ brands: TrendyolBrand[] } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
   const q = query.trim();
 
@@ -731,7 +732,7 @@ export async function searchTrendyolBrands(businessId: string, query: string): P
   return { brands };
 }
 export async function getTrendyolAddresses(businessId: string): Promise<{ addresses: TrendyolSupplierAddress[] } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth("integrari.vede", businessId);
   if ("error" in g) return g;
   const data = await getSupplierAddressesCached(g.auth, true);
   if (data === null) return { error: "Nu am putut încărca adresele Trendyol." };
@@ -758,7 +759,7 @@ export interface TrendyolMapSuggestion {
 export async function suggestTrendyolCategoryMap(
   businessId: string, categories: string[],
 ): Promise<{ sugestii: TrendyolMapSuggestion[]; totalFrunze: number } | { error: string }> {
-  const g = await guardedAuth(businessId);
+  const g = await guardedAuth(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
 
   const frunze = await getLeafCategoriesCached(g.auth);
@@ -781,7 +782,7 @@ export async function suggestTrendyolCategoryMap(
 export async function applyTrendyolCategoryMap(
   businessId: string, intrari: { edinioCategory: string; category_id: number; label: string }[],
 ): Promise<{ success: true; aplicate: number } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
   if (intrari.length === 0) return { error: "Nu ai selectat nicio mapare." };
 
@@ -810,7 +811,7 @@ export async function applyTrendyolCategoryMap(
 export async function saveTrendyolCategoryMapEntry(
   businessId: string, edinioCategory: string, entry: TrendyolCategoryMapEntry | null,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
   const config = await loadConfig(businessId);
   const map = { ...(config.category_map ?? {}) };
@@ -858,7 +859,7 @@ interface StoredVariantRow {
 }
 
 export async function getTrendyolListingEditor(businessId: string, productId: string): Promise<TrendyolEditorData | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
   const config = await loadConfig(businessId);
 
@@ -1026,7 +1027,7 @@ export interface TrendyolListingInput {
 export async function saveTrendyolListing(
   businessId: string, productId: string, input: TrendyolListingInput,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
   const { data: product } = await g.supabase
     // `page_sections` si `sku`: din ele se rededuc combinatiile, ca sa putem
@@ -1188,8 +1189,8 @@ export async function saveTrendyolListing(
 }
 
 // ── Push / remove ─────────────────────────────────────────────────────────────
-async function withContext<T>(businessId: string, fn: (admin: ReturnType<typeof createAdminClient>, ctx: NonNullable<Awaited<ReturnType<typeof loadTrendyolContext>>>) => Promise<T>): Promise<T | { error: string }> {
-  const g = await guard(businessId);
+async function withContext<T>(cerinta: Cerinta, businessId: string, fn: (admin: ReturnType<typeof createAdminClient>, ctx: NonNullable<Awaited<ReturnType<typeof loadTrendyolContext>>>) => Promise<T>): Promise<T | { error: string }> {
+  const g = await guard(cerinta, businessId);
   if ("error" in g) return { error: g.error };
   const admin = createAdminClient();
   const ctx = await loadTrendyolContext(admin, businessId);
@@ -1199,7 +1200,7 @@ async function withContext<T>(businessId: string, fn: (admin: ReturnType<typeof 
 
 export async function syncTrendyolProduct(businessId: string, productId: string): Promise<{ success: true } | { error: string }> {
   // `manual`: apasarea comerciantului trece si peste garda listarilor adoptate.
-  const res = await withContext(businessId, (admin, ctx) => syncProductNow(admin, ctx, productId, true));
+  const res = await withContext(SCHIMBA_LISTARI, businessId, (admin, ctx) => syncProductNow(admin, ctx, productId, true));
   if ("error" in res) {
     logError({ action: "trendyol.sync", message: res.error, details: { businessId, productId }, businessId });
     return { error: res.error };
@@ -1220,7 +1221,7 @@ export async function syncTrendyolProduct(businessId: string, productId: string)
 export async function pushTrendyolInventory(
   businessId: string, productId: string,
 ): Promise<{ success: true; trimis: boolean } | { error: string }> {
-  const res = await withContext(businessId, (admin, ctx) =>
+  const res = await withContext(SCHIMBA_LISTARI, businessId, (admin, ctx) =>
     pushInventoryNow(admin, ctx, productId, false, true));
   if ("error" in res) {
     logError({ action: "trendyol.inventory", message: res.error, details: { businessId, productId }, businessId });
@@ -1245,7 +1246,7 @@ export async function pushTrendyolInventory(
 export async function publishTrendyolProduct(
   businessId: string, productId: string,
 ): Promise<{ success: true; creatAcum: boolean } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
   const config = await loadConfig(businessId);
   const gata = trendyolReadinessError(config);
@@ -1331,7 +1332,7 @@ export async function publishTrendyolProduct(
 }
 
 export async function removeTrendyolListing(businessId: string, productId: string): Promise<{ success: true } | { error: string }> {
-  const res = await withContext(businessId, (admin, ctx) => removeProductNow(admin, ctx, productId));
+  const res = await withContext(SCHIMBA_LISTARI, businessId, (admin, ctx) => removeProductNow(admin, ctx, productId));
   if ("error" in res) return { error: res.error };
   revalidatePath(FEATURE_PATH);
   revalidatePath("/dashboard/products");
@@ -1424,7 +1425,7 @@ interface ProdusBrut { id: string; name: string; category: string | null; is_act
 export async function getTrendyolProductPage(
   businessId: string, filters: TrendyolProductFilters = {},
 ): Promise<TrendyolProductPage | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
   const { supabase } = g;
 
@@ -1587,7 +1588,7 @@ export async function getTrendyolProductIds(
 export async function bulkPublishTrendyol(
   businessId: string, productIds: string[],
 ): Promise<{ submitted: number; failed: number; errors: { product: string; message: string }[] } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
   const config = await loadConfig(businessId);
   const gata = trendyolReadinessError(config);
@@ -1647,7 +1648,7 @@ export async function bulkPublishTrendyol(
 }
 
 export async function getTrendyolListings(businessId: string): Promise<TrendyolListingRow[]> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_LISTARI, businessId);
   if ("error" in g) return [];
   const { data } = await g.supabase
     .from("trendyol_listings")
@@ -1676,13 +1677,13 @@ export async function getTrendyolListings(businessId: string): Promise<TrendyolL
 export async function getTrendyolOrderFulfillment(
   businessId: string, orderId: string,
 ): Promise<TrendyolFulfillmentState | null | { error: string }> {
-  return withContext(businessId, (admin, ctx) => getFulfillmentState(admin, ctx, orderId));
+  return withContext(VEDE_COMENZI_DIN_AFARA, businessId, (admin, ctx) => getFulfillmentState(admin, ctx, orderId));
 }
 
 export async function markTrendyolPicking(
   businessId: string, orderId: string,
 ): Promise<{ success: true; status: string; avertisment?: string } | { error: string }> {
-  const res = await withContext(businessId, (admin, ctx) => setPackageStatus(admin, ctx, orderId, "Picking"));
+  const res = await withContext("comenzi.editeaza", businessId, (admin, ctx) => setPackageStatus(admin, ctx, orderId, "Picking"));
   if ("error" in res) return { error: res.error };
   revalidatePath("/dashboard/orders");
   // `avertisment` = s-a facut la Trendyol, dar comanda locala n-a preluat starea.
@@ -1693,7 +1694,7 @@ export async function markTrendyolPicking(
 export async function markTrendyolInvoiced(
   businessId: string, orderId: string, invoiceNumber?: string,
 ): Promise<{ success: true; status: string; avertisment?: string } | { error: string }> {
-  const res = await withContext(businessId, (admin, ctx) => setPackageStatus(admin, ctx, orderId, "Invoiced", invoiceNumber?.trim() || undefined));
+  const res = await withContext("comenzi.facturi", businessId, (admin, ctx) => setPackageStatus(admin, ctx, orderId, "Invoiced", invoiceNumber?.trim() || undefined));
   if ("error" in res) return { error: res.error };
   revalidatePath("/dashboard/orders");
   return { success: true, status: res.status, avertisment: res.avertisment };
@@ -1717,7 +1718,7 @@ export async function anuleazaComandaTrendyol(
      comenzii pleaca mai departe la client. */
   liniiAlese?: { lineId: number; quantity: number }[],
 ): Promise<{ success: true; status: string; avertisment?: string } | { error: string }> {
-  const res = await withContext(businessId, (admin, ctx) => nuPotFurniza(admin, ctx, orderId, reasonId, liniiAlese));
+  const res = await withContext("comenzi.anuleaza", businessId, (admin, ctx) => nuPotFurniza(admin, ctx, orderId, reasonId, liniiAlese));
   if ("error" in res) return { error: res.error };
   revalidatePath("/dashboard/orders");
   return { success: true, status: res.status, avertisment: res.avertisment };
@@ -1734,7 +1735,7 @@ export async function sendTrendyolTracking(
   businessId: string, orderId: string,
   input: { trackingNumber: string; providerCode: string; returnTrackingNumber?: string },
 ): Promise<{ success: true; avertisment?: string } | { error: string }> {
-  const res = await withContext(businessId, (admin, ctx) => sendTrackingNumber(admin, ctx, orderId, input));
+  const res = await withContext("comenzi.awb", businessId, (admin, ctx) => sendTrackingNumber(admin, ctx, orderId, input));
   if ("error" in res) return { error: res.error };
   revalidatePath("/dashboard/orders");
   return { success: true, avertisment: res.avertisment };

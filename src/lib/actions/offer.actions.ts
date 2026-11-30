@@ -16,11 +16,12 @@ import { cosulDinLinii } from "@/lib/offers/porti";
 import { idsDeAfisare, scrieStatisticiOferte } from "@/lib/offers/statistici";
 import { perioadaOfertei } from "@/lib/zi-romaneasca";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
-async function ownsBusiness(supabase: ServerClient, businessId: string, userId: string): Promise<boolean> {
-  const { data } = await magazinulMeu(supabase, userId, businessId);
+async function ownsBusiness(cerinta: Cerinta, supabase: ServerClient, businessId: string, userId: string): Promise<boolean> {
+  const { data } = await magazinulMeu(supabase, userId, businessId, cerinta);
   return !!data;
 }
 
@@ -149,7 +150,7 @@ export async function getOffer(offerId: string, businessId: string): Promise<Off
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
-  if (!(await ownsBusiness(supabase, businessId, user.id))) return null;
+  if (!(await ownsBusiness("oferte.vede", supabase, businessId, user.id))) return null;
   const { data } = await supabase
     .from("offers").select("*").eq("id", offerId).eq("business_id", businessId).single();
   return data ? toOfferRow(data) : null;
@@ -204,7 +205,7 @@ export async function createOffer(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownsBusiness(supabase, businessId, user.id))) return { error: "Magazin negăsit" };
+  if (!(await ownsBusiness("oferte.editeaza", supabase, businessId, user.id))) return { error: "Magazin negăsit" };
   const invalid = validateOffer(data);
   if (invalid) return { error: invalid };
 
@@ -249,7 +250,7 @@ export async function updateOffer(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownsBusiness(supabase, businessId, user.id))) return { error: "Magazin negăsit" };
+  if (!(await ownsBusiness("oferte.editeaza", supabase, businessId, user.id))) return { error: "Magazin negăsit" };
   const invalid = validateOffer(data);
   if (invalid) return { error: invalid };
 
@@ -294,7 +295,7 @@ export async function toggleOffer(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownsBusiness(supabase, businessId, user.id))) return { error: "Magazin negăsit" };
+  if (!(await ownsBusiness("oferte.editeaza", supabase, businessId, user.id))) return { error: "Magazin negăsit" };
   const { error } = await supabase
     .from("offers")
     .update({ is_active: isActive, updated_at: new Date().toISOString() })
@@ -322,7 +323,7 @@ export async function deleteOffer(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownsBusiness(supabase, businessId, user.id))) return { error: "Magazin negăsit" };
+  if (!(await ownsBusiness("oferte.editeaza", supabase, businessId, user.id))) return { error: "Magazin negăsit" };
 
   /* ⚠ Se retrag INAINTE de stergere. Dupa ce randul dispare nu se mai stie ce
      tip a fost, iar pragurile ar fi ramas pe produse fara nimeni care sa le
@@ -488,7 +489,7 @@ export async function getOfferTargets(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownsBusiness(supabase, businessId, user.id))) return { error: "Magazin negăsit" };
+  if (!(await ownsBusiness("oferte.vede", supabase, businessId, user.id))) return { error: "Magazin negăsit" };
 
   const { data: o } = await supabase
     .from("offers").select("trigger, config").eq("id", offerId).eq("business_id", businessId).single();

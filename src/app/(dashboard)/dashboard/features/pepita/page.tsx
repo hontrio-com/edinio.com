@@ -43,7 +43,7 @@ export default async function PepitaPage() {
    * se intampla daca magazinul chiar nu exista. `maybeSingle`, fiindca `single`
    * face din zero randuri o eroare.
    */
-  const { data: biz, error } = await magazinulCurent(supabase, user.id);
+  const { data: biz, error } = await magazinulCurent(supabase, user.id, "integrari.vede");
   if (error) throw new Error("Nu am putut citi magazinul. Încearcă din nou peste câteva momente.");
   if (!biz) redirect("/dashboard");
 

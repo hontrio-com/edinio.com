@@ -12,7 +12,7 @@ export default async function EditOfferPage({ params }: { params: Promise<{ offe
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await magazinulCurent(supabase, user.id, "id, categories(id, name)");
+  const { data: biz } = await magazinulCurent(supabase, user.id, "oferte.vede", "id, categories(id, name)");
   if (!biz) redirect("/dashboard");
 
   const offer = await getOffer(offerId, biz.id);

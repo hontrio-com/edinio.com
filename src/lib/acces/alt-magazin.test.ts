@@ -70,7 +70,7 @@ test("⚠⚠ pagina trecerii: magazinul trece prin poarta, calea prin regula ei,
   const pagina = citeste("src/app/(dashboard)/dashboard/alt-magazin/page.tsx");
   assert.match(pagina, /const cale = caleaDeIntoarcere\(inapoi\);/);
   assert.match(pagina, /const id = magazinulTrecerii\(cerut\);\s*if \(!id\) redirect\("\/dashboard"\);/);
-  assert.match(pagina, /magazinulMeuSauNimic\(supabase, user\.id, id, "id, store_name, business_name"\)/);
+  assert.match(pagina, /magazinulMeuSauNimic\(supabase, user\.id, id, ORICE_MEMBRU, "id, store_name, business_name"\)/);
   assert.match(pagina, /if \(!magazin\) redirect\("\/dashboard"\);/, "un magazin strain nu primeste trecerea");
   /* Browserul e deja in magazin: direct la pagina, fara inca o trecere (altfel adresa redeschisa ar invarti rotita). */
   assert.match(pagina, /if \(curent\?\.id === magazin\.id\) redirect\(cale\);/);

@@ -10,7 +10,7 @@ export default async function AbandonedCartsPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await magazinulCurent(supabase, user.id);
+  const { data: biz } = await magazinulCurent(supabase, user.id, "cosuri.vede");
   if (!biz) redirect("/dashboard");
 
   const data = await getAbandonedCartsData(biz.id);

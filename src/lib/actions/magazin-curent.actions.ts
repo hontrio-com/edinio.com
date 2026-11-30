@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 import { COOKIE_MAGAZIN, OPTIUNI_COOKIE_MAGAZIN, magazinulCurent } from "@/lib/acces/magazin-curent";
+import { ORICE_MEMBRU } from "@/lib/acces/cerinte";
 import { magazinulDeTinutMinte, noteazaFolosirea } from "@/lib/acces/alegere";
 import { COOKIE_IMPERSONARE } from "@/lib/auth/marcaj-impersonare";
 
@@ -40,7 +41,7 @@ export async function alegeMagazinul(magazinCerut: string): Promise<Raspuns> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Nu ești autentificat." };
 
-  const { data: magazin, error } = await magazinulMeuSauNimic(supabase, user.id, magazinCerut);
+  const { data: magazin, error } = await magazinulMeuSauNimic(supabase, user.id, magazinCerut, ORICE_MEMBRU);
   if (error) return { error: "Nu am putut verifica magazinul. Încearcă din nou." };
   if (!magazin) return { error: "Magazinul nu a fost găsit." };
 
@@ -61,7 +62,7 @@ export async function magazinulAcestuiBrowser(): Promise<{ magazin: string | nul
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { magazin: null };
-  const { data } = await magazinulCurent(supabase, user.id);
+  const { data } = await magazinulCurent(supabase, user.id, ORICE_MEMBRU);
   return { magazin: data?.id ?? null };
 }
 

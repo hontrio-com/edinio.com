@@ -7,6 +7,7 @@ import { ChevronRight, LifeBuoy, Settings, ShieldCheck, Zap } from "lucide-react
 import { cn } from "@/lib/utils/cn";
 import { Logo } from "@/components/ui/Logo";
 import { intrareActiva, meniuPentru, type IntrarePanou } from "@/lib/navigatie-panou";
+import type { Calitate } from "@/lib/acces/cerinte";
 import { CardMagazin } from "@/components/dashboard/ComutatorMagazin";
 import type { MagazinDeAles } from "@/lib/magazine-multiple/lista";
 
@@ -141,19 +142,21 @@ function GrupNav({
   );
 }
 
-export function Sidebar({ currentBusiness, magazine, poateAdaugaMagazin, plan, smsoEnabled = false, unreadSupportCount = 0, unreadReturnsCount = 0, isAdmin = false }: {
+export function Sidebar({ currentBusiness, magazine, poateAdaugaMagazin, plan, smsoEnabled = false, unreadSupportCount = 0, unreadReturnsCount = 0, isAdmin = false, calitate }: {
   currentBusiness: { id: string } | null;
   /** Magazinele omului, pentru cardul care e si comutator de magazin. */
   magazine: MagazinDeAles[];
   poateAdaugaMagazin: boolean;
   plan: string;
   smsoEnabled?: boolean;
+  /** In ce calitate lucreaza omul in magazin: din ea se face meniul (etapa E7 a lucrarii „magazine si roluri”). */
+  calitate: Calitate | null;
   unreadSupportCount?: number;
   unreadReturnsCount?: number;
   isAdmin?: boolean;
 }) {
   const pathname = usePathname();
-  const meniu = meniuPentru({ smsoEnabled });
+  const meniu = meniuPentru({ smsoEnabled, calitate });
 
   return (
     <aside

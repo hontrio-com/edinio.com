@@ -32,7 +32,7 @@ export default async function PagesPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: business } = await magazinulCurent(supabase, user.id, "id, slug, custom_domain, store_name, business_name");
+  const { data: business } = await magazinulCurent(supabase, user.id, "pagini.editeaza", "id, slug, custom_domain, store_name, business_name");
   if (!business) redirect("/dashboard");
 
   return (

@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CAMPURI_SECRETE } from "@/lib/integrari/secrete";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Valoarea reala a unui camp secret, pentru actiunile pornite din formular.
@@ -42,6 +43,12 @@ import { magazinulMeu } from "@/lib/acces/magazin";
  * nimeni nu poate citi secretul altui magazin trimitand alt `businessId`.
  * Intoarce sirul gol la orice esec — apelantul trateaza asta ca „lipseste".
  *
+ * CINE ARE VOIE (etapa E7, echipa si roluri). Secretul unei integrari il cere, din formularul ei, cine
+ * administreaza integrarile: asta e `cerinta` implicita. O fapta de zi cu zi care are nevoie de secret ca sa
+ * vorbeasca cu furnizorul (rambursarea unei plati, cautarea unei localitati la emiterea unui AWB) isi da
+ * cerinta EI: altfel un om cu voie la comenzi, dar nu la integrari, ar fi fost refuzat aici, cu un mesaj
+ * despre o cheie lipsa. Secretul nu ajunge niciodata in browser: ramane pe server, la cel care a chemat.
+ *
  * CITIREA PROPRIU-ZISA SE FACE CU SERVICE ROLE, si abia dupa ce proprietatea a
  * fost dovedita mai sus. Din 2026-08-05, vederea `store_settings` nu mai
  * decripteaza pentru `anon`/`authenticated`, deci pe clientul utilizatorului
@@ -54,6 +61,7 @@ export async function secretDinConfig(
   cheieConfig: keyof typeof CAMPURI_SECRETE & string,
   camp: string,
   primitDeLaClient?: string,
+  cerinta: Cerinta = "integrari.administreaza",
 ): Promise<string> {
   if (!businessId) return "";
 
@@ -61,7 +69,7 @@ export async function secretDinConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return "";
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return "";
 
   // Abia AICI, cu proprietarul dovedit: credentiala din formular are intaietate.

@@ -8,7 +8,7 @@ export default async function DpdPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { business, settings } = await getCachedBusinessWithSettings(user.id);
+  const { business, settings } = await getCachedBusinessWithSettings(user.id, "integrari.vede");
   if (!business) redirect("/dashboard");
 
   const config = (mascheazaConfig("dpd_config", settings?.dpd_config) as DpdConfig | null) ?? null;

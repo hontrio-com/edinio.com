@@ -1,25 +1,32 @@
 import type { PostgrestMaybeSingleResponse, PostgrestSingleResponse, SupabaseClient } from "@supabase/supabase-js";
 import type { UnstableGetResult } from "@supabase/postgrest-js";
 import type { Database } from "@/types/database.types";
+import {
+  DOAR_PROPRIETARUL, eFapta, permisiuneaFolosita, trece, type Calitate, type Cerinta, type RolMembru,
+} from "./cerinte";
 
 /*
- * POARTA: „am voie in magazinul acesta?”
+ * POARTA: „am voie, in magazinul acesta, sa fac lucrul acesta?”
  *
  * Pana la lucrarea „un cont, mai multe magazine + echipa si roluri” (docs/magazine-si-roluri/PLAN.md), fiecare
  * actiune, ruta si pagina isi scria singura intrebarea, de 183 de ori, in aceeasi forma:
  *
  *     supabase.from("businesses").select("id").eq("id", magazinId).eq("user_id", user.id).single()
  *
- * Intrebarea era de fapt „magazinul primit de la pagina e al contului logat?”. Cat timp raspunsul sta scris in 183 de
- * locuri, nu se poate schimba: la roluri, „e al contului” devine „e al contului SAU contul e membru cu permisiunea
- * ceruta”, iar o singura copie uitata lasa un om fara drept sa treaca, ori il tine afara pe unul care are.
+ * Intrebarea era de fapt „magazinul primit de la pagina e al contului logat?”. Cat timp raspunsul statea scris in 183
+ * de locuri, nu se putea schimba. De la etapa E1 sta aici, o singura data, iar o proba statica
+ * (`poarta-unica.test.ts`) pica daca apare iar scrisa de mana in alt fisier.
  *
- * De aceea intrebarea sta aici, o singura data. O proba statica (`poarta-unica.test.ts`) pica daca apare iar scrisa de
- * mana in alt fisier.
+ * ETAPA E7: intrebarea are si a doua jumatate. Fiecare chemare spune CE cere (`cerinta`, vezi `./cerinte`): o
+ * permisiune (`comenzi.editeaza`), una dintr-o lista, „orice om care lucreaza in magazin” sau „doar proprietarul”.
+ * Trece:
+ *   - PROPRIETARUL magazinului, mereu, cu aceeasi singura interogare ca pana acum;
+ *   - un MEMBRU activ al magazinului, daca rolul lui are permisiunea ceruta.
+ * Cerinta e obligatorie: o chemare care n-o da nu se compileaza. Asa fiecare actiune, ruta si pagina isi DECLARA
+ * permisiunea, iar lista lor se poate citi din cod (`permisiuni-pe-functii.test.ts`).
  *
- * ETAPA E1 (acum): regula e EXACT cea de dinainte, proprietarul. Functiile intorc acelasi raspuns PostgREST ca lantul
- * pe care il inlocuiesc (`data` + `error`), deci codul din jurul lor nu s-a schimbat cu nimic.
- * ETAPA E7: primesc si permisiunea ceruta (`comenzi.editeaza`, `produse.vede` ...) si lasa sa treaca si membrii.
+ * Functiile intorc acelasi raspuns PostgREST ca lantul pe care l-au inlocuit (`data` + `error`), deci codul din jurul
+ * lor nu s-a schimbat. Un membru fara permisiune primeste exact raspunsul unui strain: zero randuri.
  *
  * `coloane` e sirul dat lui `.select()`. Tipul randului se deduce din el, ca la un `.select()` scris direct: cu
  * `"id, slug"`, `data.slug` e `string`, iar o coloana neceruta nu exista pe tip.
@@ -47,43 +54,182 @@ export type RandMagazin<C extends string> = UnstableGetResult<
   Database["__InternalSupabase"]
 >;
 
-/**
- * Magazinul `magazinId`, daca e al contului `contId`. Cu zero randuri intoarce eroare (ca `.single()`).
- * Fara `coloane` cere doar `id`: destul cand intrebarea e numai „am voie?”.
- */
-export function magazinulMeu<const C extends string = "id">(
-  db: ClientBaza,
-  contId: string,
-  magazinId: string,
-  coloane?: C,
-): PromiseLike<PostgrestSingleResponse<RandMagazin<C>>> {
-  return db
-    .from("businesses")
-    .select((coloane ?? "id") as C)
-    .eq("id", magazinId)
-    .eq("user_id", contId)
-    .single();
+// ───────────────────────────── jurnalul ─────────────────────────────
+
+export interface FaptaDeJurnal {
+  magazinId: string;
+  contId: string;
+  /** Permisiunea cu care a trecut omul: spune ce fel de fapta a fost. */
+  permisiune: string;
+  /** Rolul membrului; `null` = proprietarul magazinului. */
+  rol: RolMembru | null;
 }
 
-/** La fel, dar cu zero randuri intoarce `data: null` FARA eroare (ca `.maybeSingle()`). */
-export function magazinulMeuSauNimic<const C extends string = "id">(
+type ScriitorJurnal = (fapta: FaptaDeJurnal) => void;
+/** `undefined` = inca neincarcat; `null` = fara jurnal (probe, sau incarcarea a cazut). */
+let scriitorJurnal: ScriitorJurnal | null | undefined;
+
+/** Pentru probe: pune un scriitor de jurnal care doar tine minte, sau `null` ca sa nu se scrie nimic. */
+export function puneScriitorulDeJurnal(scriitor: ScriitorJurnal | null | undefined): void {
+  scriitorJurnal = scriitor;
+}
+
+/*
+ * O fapta trecuta de poarta se da scriitorului de jurnal, fara ca actiunea sa astepte dupa el si fara ca o scriere
+ * cazuta s-o opreasca. Scriitorul adevarat (`./jurnal`) foloseste cheia de serviciu si antetele cererii, deci se
+ * incarca abia la prima fapta: fisierul acesta ramane fara importuri de server si se poate proba.
+ *
+ * Ce ajunge de fapt in jurnal hotaraste scriitorul (faptele membrilor, ale suportului Edinio si, intr-un magazin cu
+ * echipa, ale proprietarului). Vederile nu ajung aici deloc.
+ */
+function noteazaFapta(calitate: Calitate, magazinId: string, contId: string, cerinta: Cerinta): void {
+  if (scriitorJurnal === null || !eFapta(cerinta)) return;
+  const permisiune = permisiuneaFolosita(calitate, cerinta);
+  if (!permisiune) return;
+  const fapta: FaptaDeJurnal = { magazinId, contId, permisiune, rol: calitate.fel === "membru" ? calitate.rol : null };
+  if (scriitorJurnal) {
+    try { scriitorJurnal(fapta); } catch { /* jurnalul nu opreste nimic */ }
+    return;
+  }
+  void import("./jurnal")
+    .then((m) => { scriitorJurnal = m.scrieFaptaInJurnal; m.scrieFaptaInJurnal(fapta); })
+    .catch(() => { scriitorJurnal = null; });
+}
+
+const PROPRIETAR: Calitate = { fel: "proprietar" };
+
+// ───────────────────────────── calitatea unui om intr-un magazin ─────────────────────────────
+
+interface RandMembru {
+  stare: string;
+  rol: { id: string; cheie: string | null; nume: string; permisiuni: string[]; business_id: string | null } | null;
+}
+
+type CalitateDeMembru = Extract<Calitate, { fel: "membru" }> | { fel: "fara" } | { fel: "eroare" };
+
+/**
+ * Calitatea de MEMBRU a contului `contId` in magazinul `magazinId`: randul lui, daca e activ, cu rolul si
+ * permisiunile. Merge si cu clientul omului logat (isi citeste randul lui), si cu cheia de serviciu.
+ *
+ * ⚠ Un rand suspendat nu da nimic. La fel un rol care nu e de sistem si nu e al ACESTUI magazin (aceeasi conditie
+ * ca in `privat.magazinele_membrului`, din baza).
+ */
+export async function calitateaDeMembru(db: ClientBaza, contId: string, magazinId: string): Promise<CalitateDeMembru> {
+  const { data, error } = await db
+    .from("membri_magazin")
+    .select("stare, rol:roluri_magazin(id, cheie, nume, permisiuni, business_id)")
+    .eq("business_id", magazinId)
+    .eq("user_id", contId)
+    .maybeSingle();
+  if (error) return { fel: "eroare" };
+  const rand = data as RandMembru | null;
+  if (!rand || rand.stare !== "activ" || !rand.rol) return { fel: "fara" };
+  if (rand.rol.business_id !== null && rand.rol.business_id !== magazinId) return { fel: "fara" };
+  return {
+    fel: "membru",
+    rol: { id: rand.rol.id, cheie: rand.rol.cheie, nume: rand.rol.nume },
+    permisiuni: rand.rol.permisiuni ?? [],
+  };
+}
+
+/**
+ * Ce a aflat poarta despre om, pe langa raspuns: proprietar, membru (cu rolul lui), `null` = nu lucreaza in magazin,
+ * `"eroare"` = baza n-a raspuns („nu stiu”).
+ */
+export type CalitateAflata = Calitate | null | "eroare";
+
+/** PostgREST raspunde asa la `.single()` cu zero randuri: „nu e al tau”, nu „baza a cazut”. */
+function eZeroRanduri(eroare: { code?: string } | null): boolean {
+  return eroare?.code === "PGRST116";
+}
+
+/**
+ * Magazinul, cerut de un MEMBRU: randul lui de membru si magazinul se citesc deodata. `magazin` e `null` cand omul nu
+ * e membru activ, cand rolul lui nu are ce se cere, sau cand baza n-a raspuns („nu stiu” nu deschide nimic).
+ */
+async function drumulMembrului<C extends string>(
   db: ClientBaza,
   contId: string,
   magazinId: string,
+  cerinta: Cerinta,
+  coloane: C,
+): Promise<{ magazin: PostgrestSingleResponse<RandMagazin<C>> | null; calitate: CalitateAflata }> {
+  const [membru, magazin] = await Promise.all([
+    calitateaDeMembru(db, contId, magazinId),
+    db.from("businesses").select(coloane).eq("id", magazinId).maybeSingle(),
+  ]);
+  if (membru.fel === "eroare") return { magazin: null, calitate: "eroare" };
+  if (membru.fel !== "membru") return { magazin: null, calitate: null };
+  if (!trece(membru, cerinta) || magazin.error || !magazin.data) return { magazin: null, calitate: membru };
+  noteazaFapta(membru, magazinId, contId, cerinta);
+  return { magazin: magazin as unknown as PostgrestSingleResponse<RandMagazin<C>>, calitate: membru };
+}
+
+// ───────────────────────────── poarta ─────────────────────────────
+
+/**
+ * Magazinul `magazinId`, daca omul `contId` are voie in el la ce cere `cerinta`. Cu zero randuri intoarce eroare
+ * (ca `.single()`). Fara `coloane` cere doar `id`: destul cand intrebarea e numai „am voie?”.
+ */
+export async function magazinulMeu<const C extends string = "id">(
+  db: ClientBaza,
+  contId: string,
+  magazinId: string,
+  cerinta: Cerinta,
   coloane?: C,
-): PromiseLike<PostgrestMaybeSingleResponse<RandMagazin<C>>> {
-  return db
-    .from("businesses")
-    .select((coloane ?? "id") as C)
-    .eq("id", magazinId)
-    .eq("user_id", contId)
-    .maybeSingle();
+): Promise<PostgrestSingleResponse<RandMagazin<C>>> {
+  const cerute = (coloane ?? "id") as C;
+  const alLui = await db.from("businesses").select(cerute).eq("id", magazinId).eq("user_id", contId).single();
+  if (alLui.data) {
+    noteazaFapta(PROPRIETAR, magazinId, contId, cerinta);
+    return alLui;
+  }
+  /* O eroare adevarata a bazei, ori o cerinta pe care o are doar proprietarul: raspunsul e acesta. */
+  if (!eZeroRanduri(alLui.error) || cerinta === DOAR_PROPRIETARUL) return alLui;
+  return (await drumulMembrului(db, contId, magazinId, cerinta, cerute)).magazin ?? alLui;
+}
+
+/**
+ * Ca `magazinulMeuSauNimic`, dar spune si in ce calitate a gasit omul. Pentru cine trebuie sa deosebeasca „nu lucreaza
+ * in magazinul acesta” (`calitate: null`) de „lucreaza, dar rolul lui n-are ce se cere” (`calitate` de membru, fara
+ * `data`): „magazinul curent” ramane pe magazinul ales in al doilea caz si cade pe altul doar in primul.
+ *
+ * Cu cerinta „doar proprietarul”, calitatea de membru nu se mai citeste: iese `null` si pentru un membru.
+ */
+export async function magazinulCuCalitate<const C extends string = "id">(
+  db: ClientBaza,
+  contId: string,
+  magazinId: string,
+  cerinta: Cerinta,
+  coloane?: C,
+): Promise<{ raspuns: PostgrestMaybeSingleResponse<RandMagazin<C>>; calitate: CalitateAflata }> {
+  const cerute = (coloane ?? "id") as C;
+  const alLui = await db.from("businesses").select(cerute).eq("id", magazinId).eq("user_id", contId).maybeSingle();
+  if (alLui.data) {
+    noteazaFapta(PROPRIETAR, magazinId, contId, cerinta);
+    return { raspuns: alLui, calitate: PROPRIETAR };
+  }
+  if (alLui.error) return { raspuns: alLui, calitate: "eroare" };
+  if (cerinta === DOAR_PROPRIETARUL) return { raspuns: alLui, calitate: null };
+  const membru = await drumulMembrului(db, contId, magazinId, cerinta, cerute);
+  return { raspuns: membru.magazin ?? alLui, calitate: membru.calitate };
+}
+
+/** La fel ca `magazinulMeu`, dar cu zero randuri intoarce `data: null` FARA eroare (ca `.maybeSingle()`). */
+export async function magazinulMeuSauNimic<const C extends string = "id">(
+  db: ClientBaza,
+  contId: string,
+  magazinId: string,
+  cerinta: Cerinta,
+  coloane?: C,
+): Promise<PostgrestMaybeSingleResponse<RandMagazin<C>>> {
+  return (await magazinulCuCalitate(db, contId, magazinId, cerinta, coloane)).raspuns;
 }
 
 /** Raspunsul la „pentru ce magazin e cererea asta?” (vezi `magazinulNumit`). */
 export type MagazinNumit<C extends string> =
   | { fel: "gasit"; magazin: RandMagazin<C> }
-  /** Magazinul numit nu e al contului, sau nu exista. */
+  /** Magazinul numit nu e al contului (nici ca membru cu ce se cere), sau nu exista. */
   | { fel: "strain" }
   /** Cererea n-a numit magazinul, iar contul are mai multe: nu se ghiceste. */
   | { fel: "nenumit" }
@@ -103,19 +249,23 @@ const ARATA_A_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
  * lucrat pe celalalt magazin, fara nicio eroare. Pagina stie ce magazin arata si il trimite.
  *
  * `numit` vine din corpul cererii sau din adresa, deci poate fi orice. Fara nume, raspunsul nu se ghiceste: un cont cu
- * UN singur magazin lucreaza in el (asa merg mai departe si filele deschise inainte de o urcare, care inca nu trimit
- * magazinul), iar unul cu mai multe primeste `nenumit`.
+ * UN singur magazin AL LUI lucreaza in el (asa merg mai departe si filele deschise inainte de o urcare, care inca nu
+ * trimit magazinul), iar unul cu mai multe primeste `nenumit`.
+ *
+ * ⚠ Fara nume se cauta doar printre magazinele PROPRII: un membru isi numeste mereu magazinul. Paginile panoului il
+ * trimit toate, din etapa E5; ghicitul e pastrat doar pentru filele vechi ale proprietarilor.
  */
 export async function magazinulNumit<const C extends string = "id">(
   db: ClientBaza,
   contId: string,
   numit: unknown,
+  cerinta: Cerinta,
   coloane?: C,
 ): Promise<MagazinNumit<C>> {
   if (typeof numit === "string" && numit !== "") {
     /* Un text care nu arata a identificator nu ajunge la baza: ar fi raspuns cu o eroare de tip, nu cu „nu e al tau”. */
     if (!ARATA_A_ID.test(numit)) return { fel: "strain" };
-    const { data, error } = await magazinulMeuSauNimic(db, contId, numit, coloane);
+    const { data, error } = await magazinulMeuSauNimic(db, contId, numit, cerinta, coloane);
     if (error) return { fel: "eroare" };
     return data ? { fel: "gasit", magazin: data } : { fel: "strain" };
   }

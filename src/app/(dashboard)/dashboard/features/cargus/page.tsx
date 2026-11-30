@@ -8,7 +8,7 @@ export default async function CargusPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { business, settings } = await getCachedBusinessWithSettings(user.id);
+  const { business, settings } = await getCachedBusinessWithSettings(user.id, "integrari.vede");
   if (!business) redirect("/dashboard");
 
   const config = (mascheazaConfig("cargus_config", settings?.cargus_config) as CargusConfig | null) ?? null;

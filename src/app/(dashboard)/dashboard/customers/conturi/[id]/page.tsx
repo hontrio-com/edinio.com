@@ -28,7 +28,7 @@ export default async function PaginaContului({
   if (!esteUuid(id)) notFound();
 
   const supabase = await createClient();
-  const { data: biz } = await magazinulCurent(supabase, user.id);
+  const { data: biz } = await magazinulCurent(supabase, user.id, "clienti.vede");
   if (!biz) redirect("/dashboard");
 
   const [fisa, pornite] = await Promise.all([fisaContului(biz.id, id), conturilePornite(biz.id)]);

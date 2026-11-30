@@ -8,7 +8,7 @@ export default async function RevolutPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { business, settings } = await getCachedBusinessWithSettings(user.id);
+  const { business, settings } = await getCachedBusinessWithSettings(user.id, "integrari.vede");
   if (!business) redirect("/dashboard");
 
   const full = (mascheazaConfig("revolut_config", settings?.revolut_config) as RevolutConfig | null) ?? null;

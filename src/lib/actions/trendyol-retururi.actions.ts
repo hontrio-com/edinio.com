@@ -13,6 +13,7 @@ import {
   type MotivFaraRepunere,
 } from "@/lib/trendyol/retur-forma";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { VEDE_COMENZI_DIN_AFARA, type Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Retururile Trendyol, din panoul nostru.
@@ -36,12 +37,12 @@ const TIPURI_DOVADA = ["application/pdf", "image/jpeg", "image/png"];
  */
 type Garda = { error: string } | { userId: string };
 
-async function guard(businessId: string): Promise<Garda> {
+async function guard(cerinta: Cerinta, businessId: string): Promise<Garda> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz, error } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data: biz, error } = await magazinulMeuSauNimic(supabase, user.id, businessId, cerinta);
   /* ⚠ O citire picata NU se citeste ca „nu e magazinul lui": s-ar fi refuzat o actiune
      legitima, iar comerciantul n-ar fi avut de unde sti de ce. */
   if (error) return { error: "Nu am putut verifica magazinul. Încearcă din nou." };
@@ -134,7 +135,7 @@ export interface PaginaRetururi {
 export async function retururiTrendyol(
   businessId: string, doarDeHotarat = false, paginaCeruta = 1,
 ): Promise<PaginaRetururi | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_COMENZI_DIN_AFARA, businessId);
   if ("error" in g) return g;
 
   const admin = createAdminClient();
@@ -301,7 +302,7 @@ export async function retururiTrendyol(
 export async function motiveRespingereTrendyol(
   businessId: string,
 ): Promise<{ motive: { id: number; nume: string }[] } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_COMENZI_DIN_AFARA, businessId);
   if ("error" in g) return g;
 
   const admin = createAdminClient();
@@ -331,7 +332,7 @@ export async function hotarasteReturTrendyol(
   businessId: string,
   input: { claimId: string; claimItemIds: string[]; accepta: boolean; motivId?: number; explicatie?: string },
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("retururi.gestioneaza", businessId);
   if ("error" in g) return g;
 
   const admin = createAdminClient();
@@ -370,7 +371,7 @@ export async function hotarasteReturTrendyol(
 export async function respingeReturTrendyolCuDovezi(
   businessId: string, formData: FormData,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("retururi.gestioneaza", businessId);
   if ("error" in g) return g;
 
   const claimId = String(formData.get("claimId") ?? "");
@@ -405,7 +406,7 @@ export async function respingeReturTrendyolCuDovezi(
 export async function repuneInStocTrendyol(
   businessId: string, claimItemId: string,
 ): Promise<{ success: true; pus: number } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("retururi.gestioneaza", businessId);
   if ("error" in g) return g;
 
   const admin = createAdminClient();

@@ -366,7 +366,7 @@ export async function createDiscount(businessId: string, data: DiscountData) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "discounturi.editeaza");
   if (!biz) return { error: "Magazin negasit" };
 
   /*
@@ -424,7 +424,7 @@ export async function updateDiscount(discountId: string, businessId: string, dat
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "discounturi.editeaza");
   if (!biz) return { error: "Magazin negasit" };
 
   // ⚠ Aceeasi prefacere ca la creare — vezi `createDiscount`.
@@ -481,7 +481,7 @@ export async function toggleDiscount(discountId: string, businessId: string, isA
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "discounturi.editeaza");
   if (!biz) return { error: "Magazin negasit" };
 
   const { error } = await supabase
@@ -500,7 +500,7 @@ export async function deleteDiscount(discountId: string, businessId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "discounturi.editeaza");
   if (!biz) return { error: "Magazin negasit" };
 
   const { error } = await supabase
@@ -551,6 +551,9 @@ export async function getDiscountOrders(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Trebuie să fii autentificat." };
+
+  const { data: magazin } = await magazinulMeu(supabase, user.id, businessId, "discounturi.vede");
+  if (!magazin) return { error: "Nu ai acces la discounturile acestui magazin." };
 
   const { data, error } = await supabase
     .from("orders")

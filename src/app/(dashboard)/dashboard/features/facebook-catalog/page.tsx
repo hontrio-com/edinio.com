@@ -13,7 +13,7 @@ export default async function FacebookCatalogPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await magazinulCurent(supabase, user.id, "id, slug, custom_domain, store_settings(marketing_config, facebook_feeds)");
+  const { data: biz } = await magazinulCurent(supabase, user.id, "integrari.vede", "id, slug, custom_domain, store_settings(marketing_config, facebook_feeds)");
   if (!biz) redirect("/dashboard");
 
   const settings = Array.isArray(biz.store_settings) ? biz.store_settings[0] : biz.store_settings;

@@ -522,7 +522,7 @@ describe("Rambursarea prin Netopia: cum e legata in panou", () => {
      * browser, cu ce argumente vrea apelantul.
      */
     const f = /export async function rambourseazaPrinNetopia[\s\S]*$/.exec(a)?.[0] ?? "";
-    assert.match(f, /magazinulMeu(?:SauNimic)?\(supabase, user\.id, order\.business_id\)/,
+    assert.match(f, /magazinulMeu(?:SauNimic)?\(supabase, user\.id, order\.business_id, "comenzi\.anuleaza"\)/,
       "apartenenta magazinului nu mai e verificata cu clientul omului");
     assert.ok(pozitiaDovezii(f) < f.indexOf("cuRegistru("), "verificarea a ajuns dupa apel");
   });

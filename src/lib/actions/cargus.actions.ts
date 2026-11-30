@@ -22,6 +22,7 @@ import {
 } from "@/lib/cargus";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 // ─── Config actions ───────────────────────────────────────────────────────────
 
@@ -33,7 +34,7 @@ export async function saveCargusConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
   if (!biz) return { error: "Business negasit" };
 
   // Campurile secrete venite GOALE isi pastreaza valoarea salvata: formularul le
@@ -65,7 +66,7 @@ export async function disconnectCargus(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
   if (!biz) return { error: "Business negasit" };
 
   const { error } = await supabase.from("store_settings").update({
@@ -99,12 +100,12 @@ export async function loadCargusAccountAction(
 
 // ─── AWB actions ──────────────────────────────────────────────────────────────
 
-async function getConfigAndOrder(businessId: string, orderId: string) {
+async function getConfigAndOrder(cerinta: Cerinta, businessId: string, orderId: string) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" as const };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { error: "Acces interzis" as const };
 
   // Configul se citeste cu service role: vederea public.store_settings nu mai
@@ -134,7 +135,7 @@ export async function createCargusAwbAction(
   orderId: string,
   input: CargusAwbInput,
 ): Promise<{ barCode: string; serviceName: string } | { error: string }> {
-  const ctx = await getConfigAndOrder(businessId, orderId);
+  const ctx = await getConfigAndOrder("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
 
   /* ⚠ POARTA E PRIMA, INAINTE de orice apel la curier: un refuz de dupa emitere ar fi un
@@ -253,7 +254,7 @@ export async function requestCargusPickupAction(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "comenzi.awb");
   if (!biz) return { error: "Acces interzis" };
 
   // Service role, ca in getConfigAndOrder: parola si Subscription Key merg la
@@ -295,7 +296,7 @@ export async function deleteCargusAwbAction(
   businessId: string,
   orderId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await getConfigAndOrder(businessId, orderId);
+  const ctx = await getConfigAndOrder("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { supabase, config, order } = ctx;
 

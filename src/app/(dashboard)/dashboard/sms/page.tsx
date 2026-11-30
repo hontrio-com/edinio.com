@@ -22,7 +22,7 @@ export default async function SmsMarketingPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: bizRow } = await magazinulCurent(supabase, user.id, "id, business_name, store_name, store_settings(smso_config)");
+  const { data: bizRow } = await magazinulCurent(supabase, user.id, "sms.vede", "id, business_name, store_name, store_settings(smso_config)");
 
   if (!bizRow) redirect("/dashboard");
 

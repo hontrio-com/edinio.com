@@ -113,7 +113,12 @@ test("⚠⚠ fiecare actiune de brand verifica utilizatorul si ca magazinul e al
   assert.match(a, /^"use server";/);
   assert.match(a, /auth\.getUser\(\)/);
   assert.match(a, /import \{ magazinulMeu as magazinulVerificat \} from "@\/lib\/acces\/magazin";/);
-  assert.match(a, /magazinulVerificat\(supabase, user\.id, businessId\)/);
+  assert.match(a, /magazinulVerificat\(supabase, user\.id, businessId, cerinta\)/);
+  /* Fiecare actiune isi spune permisiunea: stergerea cere `produse.sterge`, restul `produse.editeaza`. */
+  assert.equal((a.match(/await magazinulMeu\("produse\.editeaza", businessId\)/g) ?? []).length, 3, "redenumirea, adaugarea si detaliile");
+  assert.equal((a.match(/return schimba\("produse\.editeaza", businessId, /g) ?? []).length, 2, "redenumirea si unirea trec prin `schimba`");
+  assert.equal((a.match(/return schimba\("produse\.sterge", businessId, /g) ?? []).length, 1, "stergerea brandului");
+  assert.match(a, /async function schimba\(cerinta: Cerinta, businessId: string, [\s\S]{0,200}await magazinulMeu\(cerinta, businessId\)/);
   const exporturi = [...a.matchAll(/export async function (\w+)/g)].map((x) => x[1]);
   assert.deepEqual(exporturi.sort(), ["adaugaBrandul", "redenumesteBrandul", "salveazaDetaliileBrandului", "stergeBrandul", "unesteBrandul"]);
   /* Adaugarea scrie direct in `brands`: tot intai proprietarul, apoi scrierea. */

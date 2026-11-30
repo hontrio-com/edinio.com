@@ -205,14 +205,16 @@ test("⚠⚠ fiecare actiune a panoului isi verifica omul si magazinul INAINTE d
   assert.ok(bucati.length >= 7, `am gasit ${bucati.length} actiuni`);
   for (const b of bucati) {
     const nume = b.slice(0, b.indexOf("("));
-    const garda = b.indexOf("await garda(businessId, contId)");
+    /* Stergerea contului cere `clienti.sterge`; restul, `clienti.editeaza`. */
+    const cerinta = nume === "stergeContulClientului" ? "clienti.sterge" : "clienti.editeaza";
+    const garda = b.indexOf(`await garda("${cerinta}", businessId, contId)`);
     const baza = b.indexOf("createAdminClient()");
     assert.ok(garda > 0, `${nume}: fara garda`);
     assert.ok(baza > garda, `${nume}: baza inaintea garzii`);
   }
   const g = s.slice(s.indexOf("async function garda("), s.indexOf("function reimprospateaza("));
   assert.match(g, /if \(!esteUuid\(businessId\) \|\| !esteUuid\(contId\)\)/);
-  assert.match(g, /magazinulMeuSauNimic\(supabase, user\.id, businessId\)/);
+  assert.match(g, /magazinulMeuSauNimic\(supabase, user\.id, businessId, cerinta\)/);
 });
 
 test("⚠ modulul care citeste pentru panou e numai de server si NU e „use server”", () => {
@@ -224,7 +226,7 @@ test("⚠ modulul care citeste pentru panou e numai de server si NU e „use ser
 test("pagina contului: id stricat sau al altui magazin = 404, magazinul din omul logat", () => {
   const s = citeste("src/app/(dashboard)/dashboard/customers/conturi/[id]/page.tsx");
   assert.match(s, /if \(!esteUuid\(id\)\) notFound\(\);/);
-  assert.match(s, /magazinulCurent\(supabase, user\.id\)/);
+  assert.match(s, /magazinulCurent\(supabase, user\.id, "clienti\.vede"\)/);
   assert.match(s, /if \(!fisa\) notFound\(\);/);
 });
 

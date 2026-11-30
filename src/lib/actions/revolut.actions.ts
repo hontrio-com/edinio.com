@@ -30,7 +30,7 @@ export async function saveRevolutConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { success: false, error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza", "id, slug");
   if (!biz) return { success: false, error: "Acces interzis" };
 
   // Cheia veche se citeste cu SERVICE ROLE: cu ea se sterge webhook-ul invechit
@@ -140,7 +140,7 @@ export async function disconnectRevolut(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { success: false, error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza", "id, slug");
   if (!biz) return { success: false, error: "Acces interzis" };
 
   // SERVICE ROLE: cheia pleaca spre Revolut ca sa stearga webhook-ul, iar clientul
@@ -201,7 +201,7 @@ export async function rambourseazaPrinRevolut(
     .single();
   if (!order) return { success: false, error: "Comanda nu exista" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id);
+  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id, "comenzi.anuleaza");
   if (!biz) return { success: false, error: "Acces interzis" };
 
   if (order.payment_method !== "revolut") {
@@ -228,7 +228,7 @@ export async function rambourseazaPrinRevolut(
   const cfg = st?.revolut_config as RevolutConfig | null;
   if (!revolutReady(cfg)) return { success: false, error: "Revolut nu e configurat pentru acest magazin." };
 
-  const cheie = await secretDinConfig(order.business_id, "revolut_config", "secret_key");
+  const cheie = await secretDinConfig(order.business_id, "revolut_config", "secret_key", undefined, "comenzi.anuleaza");
   const cheamaCu: RevolutConfig = { ...cfg!, ...(cheie ? { secret_key: cheie } : {}) };
 
   const r = await cuRegistru(

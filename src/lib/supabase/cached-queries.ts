@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { createClient } from "./server";
 import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Cached user lookup — deduplicated per request via React.cache.
@@ -48,9 +49,9 @@ export const getCachedUser = cache(async () => {
  * adauga aici: citeste-l punctual cu `createAdminClient()` pe calea aceea, dupa
  * ce ai dovedit proprietatea. Vezi tiparul din dashboard/settings/page.tsx.
  */
-export const getCachedBusinessWithSettings = cache(async (userId: string) => {
+export const getCachedBusinessWithSettings = cache(async (userId: string, cerinta: Cerinta) => {
   const supabase = await createClient();
-  const { data } = await magazinulCurent(supabase, userId, "id, store_settings(*)");
+  const { data } = await magazinulCurent(supabase, userId, cerinta, "id, store_settings(*)");
   if (!data) return { business: null, settings: null };
   const settings = Array.isArray(data.store_settings)
     ? (data.store_settings[0] ?? null)

@@ -8,6 +8,7 @@ import {
   criteriiGoale, criteriiValide, felValid, numeValid,
   type CriteriiSegment, type FelSegment,
 } from "@/lib/customers/segmente";
+import { magazinulMeu } from "@/lib/acces/magazin";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -46,6 +47,9 @@ export async function salveazaSegment(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Trebuie să fii autentificat." };
+
+  const { data: magazin } = await magazinulMeu(supabase, user.id, businessId, "clienti.editeaza");
+  if (!magazin) return { error: "Nu ai voie să schimbi segmentele acestui magazin." };
 
   const n = numeValid(numeBrut);
   if ("eroare" in n) return { error: n.eroare };
@@ -121,6 +125,9 @@ export async function stergeSegment(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Trebuie să fii autentificat." };
 
+  const { data: magazin } = await magazinulMeu(supabase, user.id, businessId, "clienti.editeaza");
+  if (!magazin) return { error: "Nu ai voie să schimbi segmentele acestui magazin." };
+
   const { error } = await supabase
     .from("customer_segments")
     .delete()
@@ -167,6 +174,9 @@ export async function salveazaListaDeClienti(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Trebuie să fii autentificat." };
+
+  const { data: magazin } = await magazinulMeu(supabase, user.id, businessId, "clienti.editeaza");
+  if (!magazin) return { error: "Nu ai voie să schimbi segmentele acestui magazin." };
 
   const n = numeValid(numeBrut);
   if ("eroare" in n) return { error: n.eroare };

@@ -34,15 +34,16 @@ import {
 } from "@/lib/smartbill";
 import { secretDinConfig } from "@/lib/integrari/secret-server";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import { ORICE_FAPTA_PE_COMENZI, type Cerinta } from "@/lib/acces/cerinte";
 
 // ─── Shared helpers ────────────────────────────────────────────────────────
 
-async function getConfigForBiz(businessId: string): Promise<SmartbillConfig | { error: string }> {
+async function getConfigForBiz(cerinta: Cerinta, businessId: string): Promise<SmartbillConfig | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { error: "Acces interzis" };
 
   // Tokenul se citeste cu SERVICE ROLE: pentru `authenticated`, vederea
@@ -795,7 +796,7 @@ export async function testSmartbillConnection(
 ): Promise<{ series: { name: string; type: string; nextNumber?: string }[]; taxes: string[] } | { error: string }> {
   const config = dinFormular
     ? await configDinFormular(businessId, dinFormular)
-    : await getConfigForBiz(businessId);
+    : await getConfigForBiz("integrari.administreaza", businessId);
   if ("error" in config) return config;
 
   const [seriesResult, taxResult] = await Promise.all([
@@ -821,7 +822,7 @@ export async function getSmartbillTaxes(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.vede");
   if (!biz) return { error: "Acces interzis" };
 
   // Tokenul se citeste cu service role (vezi `getConfigForBiz`): clientul
@@ -848,7 +849,7 @@ export async function generateOrderInvoice(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const config = await getConfigForBiz(businessId);
+  const config = await getConfigForBiz("comenzi.facturi", businessId);
   if ("error" in config) return config;
 
   const { data: order } = await supabase
@@ -919,7 +920,7 @@ export async function generateOrderEstimate(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const config = await getConfigForBiz(businessId);
+  const config = await getConfigForBiz("comenzi.facturi", businessId);
   if ("error" in config) return config;
   if (!config.estimate_series_name?.trim()) {
     return { error: "Seria pentru proforma nu este configurata. Adaug-o in setarile SmartBill." };
@@ -998,7 +999,7 @@ export async function convertEstimateToInvoice(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const config = await getConfigForBiz(businessId);
+  const config = await getConfigForBiz("comenzi.facturi", businessId);
   if ("error" in config) return config;
 
   const { data: order } = await supabase
@@ -1121,7 +1122,7 @@ export async function stornoOrderInvoice(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const config = await getConfigForBiz(businessId);
+  const config = await getConfigForBiz("comenzi.facturi", businessId);
   if ("error" in config) return config;
 
   const { data: order } = await supabase
@@ -1242,7 +1243,7 @@ export async function resendSmartbillEmail(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const config = await getConfigForBiz(businessId);
+  const config = await getConfigForBiz("comenzi.facturi", businessId);
   if ("error" in config) return config;
 
   const { data: order } = await supabase
@@ -1303,7 +1304,7 @@ export async function maybeAutoGenerateInvoice(
     if (!eSistem(sistem)) {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return false;
-      const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+      const { data: biz } = await magazinulMeu(supabase, user.id, businessId, ORICE_FAPTA_PE_COMENZI);
       if (!biz) return false;
     }
     // Configuratia se citeste cu SERVICE ROLE pe AMANDOUA caile: pe cea manuala

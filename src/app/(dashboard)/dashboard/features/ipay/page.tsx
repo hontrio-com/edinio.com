@@ -8,7 +8,7 @@ export default async function IPayPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { business, settings } = await getCachedBusinessWithSettings(user.id);
+  const { business, settings } = await getCachedBusinessWithSettings(user.id, "integrari.vede");
   if (!business) redirect("/dashboard");
 
   const ipayConfig = (mascheazaConfig("ipay_config", settings?.ipay_config) as IPayConfig | null) ?? null;

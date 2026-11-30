@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   const businessId = req.nextUrl.searchParams.get("businessId");
   if (!businessId) return NextResponse.json({ error: "businessId lipsa" }, { status: 400 });
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "sms.vede");
   if (!biz) return NextResponse.json({ error: "Acces interzis" }, { status: 403 });
 
   // Cheia pleaca spre SMSO, deci trebuie sa fie in CLAR: vederea `store_settings`

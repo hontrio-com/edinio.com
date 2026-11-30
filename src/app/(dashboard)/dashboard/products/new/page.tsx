@@ -14,7 +14,7 @@ export default async function NewProductPage() {
   if (!user) redirect("/login");
 
   const [{ data: business }, ] = await Promise.all([
-    magazinulCurent(supabase, user.id, "id, slug, custom_domain, store_settings(google_merchant_config, shipping_classes, permalinks:page_content->permalinks)"),
+    magazinulCurent(supabase, user.id, "produse.editeaza", "id, slug, custom_domain, store_settings(google_merchant_config, shipping_classes, permalinks:page_content->permalinks)"),
   ]);
   if (!business) redirect("/dashboard");
 

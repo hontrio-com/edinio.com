@@ -32,6 +32,7 @@ import {
   type FgoLineItem,
 } from "@/lib/fgo";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import { ORICE_FAPTA_PE_COMENZI, type Cerinta } from "@/lib/acces/cerinte";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -44,13 +45,13 @@ type ShippingAddress = {
 };
 
 /** Vezi `getConfigAndOrder` din oblio.actions.ts pentru rolul lui `sistem`. */
-async function getConfigAndOrder(businessId: string, orderId: string, sistem?: SistemClient) {
+async function getConfigAndOrder(cerinta: Cerinta, businessId: string, orderId: string, sistem?: SistemClient) {
   const supabase = await clientFacturare(sistem);
   if (!eSistem(sistem)) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: "Neautorizat" as const };
 
-    const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+    const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
     if (!biz) return { error: "Acces interzis" as const };
   }
 
@@ -338,7 +339,7 @@ export async function saveFgoConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
   if (!biz) return { error: "Business negasit" };
 
   // Campurile secrete venite GOALE isi pastreaza valoarea salvata: formularul le
@@ -367,7 +368,7 @@ export async function disconnectFgo(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
   if (!biz) return { error: "Business negasit" };
 
   const { error } = await supabase.from("store_settings").update({
@@ -456,7 +457,7 @@ export async function maybeAutoGenerateInvoice(
       }).catch(() => {});
     }
 
-    const result = await generateFgoInvoice(businessId, orderId, sistem);
+    const result = await emiteFacturaFgo(ORICE_FAPTA_PE_COMENZI, businessId, orderId, sistem);
     /*
      * Pe calea automata esecul e MUT (dispecerul inghite `false`), deci o comanda
      * pe care garda de reconciliere o refuza ar ramane tacit nefacturata.
@@ -506,7 +507,22 @@ export async function generateFgoInvoice(
   orderId: string,
   sistem?: SistemClient,
 ): Promise<{ number: string; series: string; link: string } | { error: string }> {
-  const ctx = await getConfigAndOrder(businessId, orderId, sistem);
+  return emiteFacturaFgo("comenzi.facturi", businessId, orderId, sistem);
+}
+
+/*
+ * Emiterea propriu-zisa. `cerinta` vine de la cel care cheama: butonul din panou cere `comenzi.facturi`, iar
+ * facturarea automata trece cu orice fapta pe comanda (`ORICE_FAPTA_PE_COMENZI`): e automatizarea magazinului,
+ * nu hotararea omului care a schimbat starea comenzii. Nu e exportata, deci nu se poate chema din browser cu o
+ * cerinta mai slaba.
+ */
+async function emiteFacturaFgo(
+  cerinta: Cerinta,
+  businessId: string,
+  orderId: string,
+  sistem?: SistemClient,
+): Promise<{ number: string; series: string; link: string } | { error: string }> {
+  const ctx = await getConfigAndOrder(cerinta, businessId, orderId, sistem);
   if ("error" in ctx) return { error: ctx.error as string };
   const { supabase, config, order, vatEnabled, vatRate, pricesIncludeVat } = ctx;
   /* ⚠ easySales: comanda stampilata „procesata in easySales" isi primeste factura ACOLO; a doua,
@@ -646,7 +662,7 @@ export async function stornoFgoInvoiceAction(
   businessId: string,
   orderId: string,
 ): Promise<{ number: string; series: string } | { error: string }> {
-  const ctx = await getConfigAndOrder(businessId, orderId);
+  const ctx = await getConfigAndOrder("comenzi.facturi", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { supabase, config, order } = ctx;
 
@@ -726,7 +742,7 @@ export async function cancelFgoInvoiceAction(
   businessId: string,
   orderId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await getConfigAndOrder(businessId, orderId);
+  const ctx = await getConfigAndOrder("comenzi.facturi", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { supabase, config, order } = ctx;
 
@@ -822,7 +838,7 @@ export async function refreshFgoInvoiceLink(
   businessId: string,
   orderId: string,
 ): Promise<{ link: string } | { error: string }> {
-  const ctx = await getConfigAndOrder(businessId, orderId);
+  const ctx = await getConfigAndOrder("comenzi.facturi", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { supabase, config, order } = ctx;
 

@@ -8,6 +8,7 @@ import { collectMediaUrls, parseMediaUrl, inferMediaType, inferFolder } from "@/
 import { fetchAllRowsStrict } from "@/lib/supabase/fetch-all";
 import type { Database } from "@/types/database.types";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { INCARCA_FISIERE, type Cerinta } from "@/lib/acces/cerinte";
 
 export type MediaRow = Database["public"]["Tables"]["media_library"]["Row"];
 
@@ -24,11 +25,11 @@ type BizCtx =
   | { ok: true; supabase: SupabaseServerClient; userId: string; businessId: string };
 
 /** Resolve the caller's most recent business id (same pattern as the editor page). */
-async function resolveBusiness(magazinCerut: string): Promise<BizCtx> {
+async function resolveBusiness(cerinta: Cerinta, magazinCerut: string): Promise<BizCtx> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Nu esti autentificat." };
-  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, magazinCerut);
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, magazinCerut, cerinta);
   if (!biz) return { ok: false, error: "Magazin negasit." };
   return { ok: true, supabase, userId: user.id, businessId: biz.id };
 }
@@ -75,7 +76,7 @@ export interface RegisterMediaInput {
  */
 export async function registerMedia(magazinCerut: string, input: RegisterMediaInput): Promise<{ ok: boolean }> {
   try {
-    const ctx = await resolveBusiness(magazinCerut);
+    const ctx = await resolveBusiness(INCARCA_FISIERE, magazinCerut);
     if (!ctx.ok) return { ok: false };
     const parsed = parseMediaUrl(input.url);
     if (!parsed) return { ok: false };
@@ -117,7 +118,7 @@ export async function registerMedia(magazinCerut: string, input: RegisterMediaIn
 // "Re-scaneaza" button — not on every picker open. New uploads register themselves
 // via registerMedia, so the picker still shows them immediately.
 export async function listMedia(magazinCerut: string): Promise<{ rows: MediaRow[] } | { error: string }> {
-  const ctx = await resolveBusiness(magazinCerut);
+  const ctx = await resolveBusiness("media.vede", magazinCerut);
   if (!ctx.ok) return { error: ctx.error };
 
   // .limit(5000) singur NU functioneaza: PostgREST taie orice raspuns la 1000
@@ -148,7 +149,7 @@ export async function updateMediaMeta(
   magazinCerut: string, id: string,
   meta: { alt_text?: string; title?: string; caption?: string; description?: string; tags?: string[] },
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await resolveBusiness(magazinCerut);
+  const ctx = await resolveBusiness("media.incarca", magazinCerut);
   if (!ctx.ok) return { error: ctx.error };
 
   const { error } = await ctx.supabase
@@ -174,7 +175,7 @@ export async function updateMediaMeta(
 /* ─── Delete (the single R2 deletion authority) ──────────────────────────────── */
 
 export async function deleteMedia(magazinCerut: string, ids: string[]): Promise<{ success: true; deleted: number } | { error: string }> {
-  const ctx = await resolveBusiness(magazinCerut);
+  const ctx = await resolveBusiness("media.sterge", magazinCerut);
   if (!ctx.ok) return { error: ctx.error };
   if (ids.length === 0) return { success: true, deleted: 0 };
 
@@ -319,7 +320,7 @@ function buildBackfillRows(all: Set<string>, knownKeys: Set<string>, businessId:
 /* ─── Usage (on-demand; powers the delete warning + "used in" badge) ──────────── */
 
 export async function getMediaUsage(magazinCerut: string): Promise<{ usage: UsageMap } | { error: string }> {
-  const ctx = await resolveBusiness(magazinCerut);
+  const ctx = await resolveBusiness("media.vede", magazinCerut);
   if (!ctx.ok) return { error: ctx.error };
   const catalog = await fetchCatalog(ctx.supabase, ctx.businessId);
   return { usage: computeUsage(catalog) };
@@ -334,7 +335,7 @@ export async function getMediaUsage(magazinCerut: string): Promise<{ usage: Usag
  * (which doubled the auth lookup and scanned the whole catalog twice).
  */
 export async function getMediaPageData(magazinCerut: string): Promise<{ rows: MediaRow[]; usage: UsageMap } | { error: string }> {
-  const ctx = await resolveBusiness(magazinCerut);
+  const ctx = await resolveBusiness("media.vede", magazinCerut);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase, businessId, userId } = ctx;
 
@@ -380,7 +381,7 @@ export async function getMediaPageData(magazinCerut: string): Promise<{ rows: Me
 /* ─── Backfill (idempotent scan + upsert of existing media; manual "Re-scaneaza") ─ */
 
 export async function backfillMediaLibrary(magazinCerut: string): Promise<{ success: true; added: number } | { error: string }> {
-  const ctx = await resolveBusiness(magazinCerut);
+  const ctx = await resolveBusiness("media.incarca", magazinCerut);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase, businessId, userId } = ctx;
 

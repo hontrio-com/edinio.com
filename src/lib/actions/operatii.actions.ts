@@ -8,6 +8,7 @@ import {
   type OperatieAtarnata, type RezultatRefuzuri,
 } from "@/lib/operatii/registru";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /*
  * ⚠ Fisier "use server": FIECARE export de aici e un endpoint HTTP apelabil cu
@@ -16,11 +17,11 @@ import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
  * bazeaza pe faptul ca apelantul a facut-o.
  */
 
-async function detineMagazinul(businessId: string): Promise<boolean> {
+async function detineMagazinul(cerinta: Cerinta, businessId: string): Promise<boolean> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return false;
-  const { data } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data } = await magazinulMeuSauNimic(supabase, user.id, businessId, cerinta);
   return !!data;
 }
 
@@ -29,7 +30,7 @@ export async function operatiiAtarnateAction(
   businessId: string,
   orderId: string,
 ): Promise<OperatieAtarnata[]> {
-  if (!(await detineMagazinul(businessId))) return [];
+  if (!(await detineMagazinul("comenzi.vede", businessId))) return [];
   return operatiiAtarnate(createAdminClient(), businessId, orderId);
 }
 
@@ -50,7 +51,7 @@ export async function refuzuriPeComandaAction(
 ): Promise<RezultatRefuzuri> {
   /* ⚠ Si lipsa dreptului iese `{ ok: false }`, nu lista goala: altfel „nu e magazinul tau"
      si „comanda e curata" arata identic in panou. Vezi `RezultatRefuzuri`. */
-  if (!(await detineMagazinul(businessId))) return { ok: false };
+  if (!(await detineMagazinul("comenzi.vede", businessId))) return { ok: false };
   return refuzuriPeComanda(createAdminClient(), businessId, orderId);
 }
 
@@ -75,7 +76,7 @@ export async function deblocheazaOperatieAction(
   operatieId: string,
   motiv: string,
 ): Promise<{ ok: true; stabilizata: boolean } | { ok: false; mesaj: string }> {
-  if (!(await detineMagazinul(businessId))) {
+  if (!(await detineMagazinul(["comenzi.awb", "comenzi.facturi"], businessId))) {
     return { ok: false, mesaj: "Neautorizat" };
   }
 

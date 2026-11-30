@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
+import { ORICE_MEMBRU } from "./cerinte";
 import { magazinulMeuSauNimic } from "./magazin";
 
 /*
@@ -43,12 +44,12 @@ export async function magazinulDeTinutMinte(db: ClientBaza, contId: string, afis
 
   /* De la cel mai recent: primul care mai e al contului (unul sters sau dat altcuiva cade singur din lista). */
   for (const rand of folosite ?? []) {
-    const { data } = await magazinulMeuSauNimic(db, contId, rand.business_id);
+    const { data } = await magazinulMeuSauNimic(db, contId, rand.business_id, ORICE_MEMBRU);
     if (data) return data.id;
   }
 
   if (afisat) {
-    const { data } = await magazinulMeuSauNimic(db, contId, afisat);
+    const { data } = await magazinulMeuSauNimic(db, contId, afisat, ORICE_MEMBRU);
     if (data) return data.id;
   }
   return null;

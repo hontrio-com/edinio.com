@@ -14,6 +14,7 @@ import { computeBundlePricing, type BundleConfig, type BundleComponent, type Bun
 import { enqueueGmcSync } from "@/lib/google-merchant/queue";
 import { enqueueOlxSync } from "@/lib/olx/queue";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 import { numaraProduseleMagazinului, planulMagazinului } from "@/lib/abonament/magazin";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
@@ -34,8 +35,8 @@ export interface BundleFormData {
   discount_amount?: number;
 }
 
-async function ownsBusiness(supabase: ServerClient, businessId: string, userId: string): Promise<boolean> {
-  const { data } = await magazinulMeu(supabase, userId, businessId);
+async function ownsBusiness(cerinta: Cerinta, supabase: ServerClient, businessId: string, userId: string): Promise<boolean> {
+  const { data } = await magazinulMeu(supabase, userId, businessId, cerinta);
   return !!data;
 }
 
@@ -107,7 +108,7 @@ export async function getBundleEligibleProducts(businessId: string, includeIds: 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return [];
-  if (!(await ownsBusiness(supabase, businessId, user.id))) return [];
+  if (!(await ownsBusiness("produse.vede", supabase, businessId, user.id))) return [];
 
   // PostgREST taie SILENTIOS la 1000 de randuri: pe un magazin cu mai multe
   // produse, cele de dupa nu apareau in selector si comerciantul nu putea pune
@@ -198,7 +199,7 @@ export async function createBundle(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownsBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownsBusiness("produse.editeaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   if (!data.name.trim()) return { error: "Pachetul are nevoie de un nume." };
   const components = await resolveComponents(supabase, businessId, data.items);
@@ -252,7 +253,7 @@ export async function updateBundle(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownsBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownsBusiness("produse.editeaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   if (!data.name.trim()) return { error: "Pachetul are nevoie de un nume." };
   const components = await resolveComponents(supabase, businessId, data.items);

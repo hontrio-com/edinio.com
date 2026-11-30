@@ -112,7 +112,7 @@ export async function citesteProduseSubPrag(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "produse.vede");
   if (!biz) return { error: "Magazin negasit" };
 
   const [{ data, error }, { data: numarate }] = await Promise.all([
@@ -196,7 +196,7 @@ export async function actualizeazaStocuri(
     return { error: "Cantitatea trebuie sa fie un numar intre 0 si 1.000.000." };
   }
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "produse.stoc");
   if (!biz) return { error: "Magazin negasit" };
 
   const esuate: { productId: string; mesaj: string }[] = [];

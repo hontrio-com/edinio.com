@@ -131,8 +131,13 @@ test("⚠ fila care afla ca s-a schimbat magazinul cere o alegere; „Rămâi”
 
 test("pagina de reactivare lasa omul sa intre in celelalte magazine ale lui", () => {
   const pagina = citeste("src/app/reactivare/page.tsx");
-  assert.match(pagina, /const \{ data: magazine \} = await magazineleContului\(supabase, user\.id, "id, store_name, business_name, suspended_until"\);/);
-  assert.match(pagina, /const magazin = curentulDinLista\(magazine \?\? \[\], await magazinAlesInBrowser\(\)\);/, "aceeasi regula a magazinului curent ca in panou");
+  /* Din etapa E7: magazinele in care omul LUCREAZA (ale lui si cele in care e membru), ca in cadrul panoului. */
+  assert.match(pagina, /const \{ magazine: lucru \} = await magazineleInCareLucrez\(supabase, user\.id, "id, store_name, business_name, suspended_until"\);\s*const magazine = lucru\.map\(\(m\) => m\.magazin\);/);
+  assert.match(pagina, /const magazin = curentulDinLista\(magazine, await magazinAlesInBrowser\(\)\);/, "aceeasi regula a magazinului curent ca in panou");
+  /* Un membru fara voie la abonament nu primeste planurile de plata: i se spune cine poate reactiva magazinul. */
+  const iFaraVoie = pagina.indexOf('if (!areVoie(calitate, "abonament.administreaza")) {');
+  assert.ok(iFaraVoie > 0 && iFaraVoie < pagina.indexOf("<ReactivateClient"), "intai „are voie sa plateasca?”, apoi pagina de plata");
+  assert.match(pagina, /<MagazinInactivPentruEchipa\s+numeMagazin=\{numeleMagazinului\(magazin\)\}\s+alteMagazine=\{alteMagazine\}/);
   assert.match(pagina, /\.filter\(\(m\) => m\.id !== magazin\.id\)/);
   const client = citeste("src/app/reactivare/ReactivateClient.tsx");
   assert.match(client, /<AlteMagazine numeMagazin=\{numeMagazin\} alteMagazine=\{alteMagazine\} \/>/);

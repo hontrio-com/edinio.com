@@ -29,7 +29,7 @@ export default async function ProductsPage({
   if (!user) redirect("/login");
 
   const [{ data: bizRow }, sp] = await Promise.all([
-    magazinulCurent(supabase, user.id, "id, store_settings(olx_config, trendyol_config, emag_config)"),
+    magazinulCurent(supabase, user.id, "produse.vede", "id, store_settings(olx_config, trendyol_config, emag_config)"),
     searchParams,
   ]);
 

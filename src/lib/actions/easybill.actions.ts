@@ -29,6 +29,7 @@ import {
 import { acreditari, configurareaMagazinului } from "@/lib/easybill/server";
 import { sagaPermiteReemiterea } from "@/lib/saga/server";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { ORICE_FAPTA_PE_COMENZI, type Cerinta } from "@/lib/acces/cerinte";
 
 /*
  * easybill.ro: emiterea facturii, incasarea si configurarea. Fisa integrarii:
@@ -50,12 +51,12 @@ import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
    AJUTOARE (neexportate)
    ═══════════════════════════════════════════════════════════════════════════ */
 
-async function proprietar(businessId: string): Promise<{ ok: true } | { error: string }> {
+async function proprietar(cerinta: Cerinta, businessId: string): Promise<{ ok: true } | { error: string }> {
   if (!businessId) return { error: "Magazin negăsit." };
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat." };
-  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId, cerinta);
   if (!biz) return { error: "Magazin negăsit." };
   return { ok: true };
 }
@@ -97,10 +98,10 @@ type Context = {
  * proprietate. Pe clientul comerciantului parola ar fi sosit `enc.v1.…`. Comanda si TVA-ul NU sunt
  * secrete si raman pe clientul apelantului: pe calea manuala, RLS-ul comerciantului e inca o paza.
  */
-async function context(businessId: string, orderId: string, sistem?: SistemClient): Promise<Context | { error: string }> {
+async function context(cerinta: Cerinta, businessId: string, orderId: string, sistem?: SistemClient): Promise<Context | { error: string }> {
   const supabase = await clientFacturare(sistem);
   if (!eSistem(sistem)) {
-    const p = await proprietar(businessId);
+    const p = await proprietar(cerinta, businessId);
     if ("error" in p) return p;
   }
   const [config, { data: setari, error: eSetari }, { data: comanda, error: eComanda }] = await Promise.all([
@@ -196,7 +197,7 @@ export async function saveEasybillConfig(
   businessId: string,
   input: EasybillConfig,
 ): Promise<{ success: true; avertisment?: string; anafUrl?: string } | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("integrari.administreaza", businessId);
   if ("error" in p) return p;
 
   const trigger = AUTO_INVOICE_TRIGGERS.some((t) => t.value === input.auto_invoice_trigger)
@@ -277,7 +278,7 @@ export async function testEasybillConfig(
   businessId: string,
   input: Pick<EasybillConfig, "username" | "password">,
 ): Promise<{ ok: true; firma: string; cui: string; anafUrl?: string } | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("integrari.administreaza", businessId);
   if ("error" in p) return p;
   const username = text(input.username);
   if (!username) return { error: "Completează utilizatorul API easybill." };
@@ -304,7 +305,7 @@ export async function testEasybillConfig(
 }
 
 export async function disconnectEasybill(businessId: string): Promise<{ success: true } | { error: string }> {
-  const p = await proprietar(businessId);
+  const p = await proprietar("integrari.administreaza", businessId);
   if ("error" in p) return p;
   const supabase = await createClient();
   const { error } = await supabase.from("store_settings").update({
@@ -343,7 +344,7 @@ export async function generateEasybillInvoice(
   orderId: string,
   sistem?: SistemClient,
 ): Promise<RezultatEasybill | { error: string }> {
-  return emiteFacturaComenzii(businessId, orderId, sistem, TERMEN_MANUAL_MS);
+  return emiteFacturaComenzii("comenzi.facturi", businessId, orderId, sistem, TERMEN_MANUAL_MS);
 }
 
 /**
@@ -357,13 +358,13 @@ const TERMEN_MANUAL_MS = 240_000;
 const TERMEN_AUTOMAT_MS = 40_000;
 
 async function emiteFacturaComenzii(
-  businessId: string,
+  cerinta: Cerinta, businessId: string,
   orderId: string,
   sistem: SistemClient,
   durataMs: number,
 ): Promise<RezultatEasybill | { error: string }> {
   const termen = Date.now() + durataMs;
-  const ctx = await context(businessId, orderId, sistem);
+  const ctx = await context(cerinta, businessId, orderId, sistem);
   if ("error" in ctx) return ctx;
   const { supabase, config, a, comanda, magazin } = ctx;
 
@@ -645,7 +646,7 @@ export async function refreshEasybillDocuments(
   businessId: string,
   orderId: string,
 ): Promise<{ number: string; series: string; avertisment?: string } | { error: string }> {
-  const ctx = await context(businessId, orderId);
+  const ctx = await context("comenzi.facturi", businessId, orderId);
   if ("error" in ctx) return ctx;
   const { supabase, a, comanda } = ctx;
   if (!comanda.easybill_invoice_key) return { error: "Comanda nu are factură easybill." };
@@ -724,7 +725,7 @@ export async function inregistreazaStornareaEasybill(
   orderId: string,
   input: { serie?: string; numar: string },
 ): Promise<{ number: string; series: string; avertisment?: string } | { error: string }> {
-  const ctx = await context(businessId, orderId);
+  const ctx = await context("comenzi.facturi", businessId, orderId);
   if ("error" in ctx) return ctx;
   const { supabase, a, comanda } = ctx;
 
@@ -876,7 +877,7 @@ export async function maybeAutoGenerateInvoice(
     if (!easybillGata(config) || !config.auto_invoice) return false;
     if (!autoInvoiceTriggerMatches(config.auto_invoice_trigger, newStatus, newPaymentStatus)) return false;
 
-    const result = await emiteFacturaComenzii(businessId, orderId, sistem, TERMEN_AUTOMAT_MS);
+    const result = await emiteFacturaComenzii(ORICE_FAPTA_PE_COMENZI, businessId, orderId, sistem, TERMEN_AUTOMAT_MS);
     if ("error" in result) {
       await logError({
         action: "easybill.autoInvoiceEsuat",

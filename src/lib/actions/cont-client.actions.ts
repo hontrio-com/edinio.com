@@ -12,6 +12,7 @@ import {
   type ContClientConfig,
 } from "@/lib/cont/config";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /*
  * ⚠ FIECARE EXPORT DINTR-UN MODUL "use server" E UN ENDPOINT PUBLIC, chemabil cu
@@ -34,11 +35,11 @@ export type StareaConturilor = {
   intrariRecente: number;
 };
 
-async function guard(businessId: string): Promise<{ ok: true } | { error: string }> {
+async function guard(cerinta: Cerinta, businessId: string): Promise<{ ok: true } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Nu ești autentificat." };
-  const { data, error } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data, error } = await magazinulMeuSauNimic(supabase, user.id, businessId, cerinta);
   if (error) return { error: "Nu am putut verifica magazinul. Încearcă din nou." };
   if (!data) return { error: "Magazin negăsit." };
   return { ok: true };
@@ -64,7 +65,7 @@ async function intrariRecente(businessId: string): Promise<number> {
 }
 
 export async function incarcaStareaConturilor(businessId: string): Promise<StareaConturilor | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("setari.clienti.vede", businessId);
   if ("error" in g) return g;
 
   const admin = createAdminClient();
@@ -97,7 +98,7 @@ export async function salveazaContClientConfig(
   businessId: string,
   input: Partial<ContClientConfig>,
 ): Promise<{ success: true; config: ContClientConfig } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("setari.clienti.editeaza", businessId);
   if ("error" in g) return g;
 
   const admin = createAdminClient();

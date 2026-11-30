@@ -11,7 +11,7 @@ export default async function GoogleAnalyticsPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await magazinulCurent(supabase, user.id);
+  const { data: biz } = await magazinulCurent(supabase, user.id, "integrari.vede");
   if (!biz) redirect("/dashboard");
 
   // OAuth (account connect + in-app reports) is live for everyone (Google

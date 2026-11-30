@@ -37,7 +37,7 @@ function mascata(brut: SuportConfig | null): SuportMascat | null {
 export async function PaginaSuport({ furnizor }: { furnizor: FurnizorSuport }) {
   const user = await getCachedUser();
   if (!user) redirect("/login");
-  const { business, settings } = await getCachedBusinessWithSettings(user.id);
+  const { business, settings } = await getCachedBusinessWithSettings(user.id, "integrari.vede");
   if (!business) redirect("/dashboard");
 
   let brut: SuportConfig | null = null;

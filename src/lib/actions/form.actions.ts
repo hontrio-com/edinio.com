@@ -12,15 +12,16 @@ import {
 } from "@/lib/pages/forms.types";
 import type { Database } from "@/types/database.types";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 type DB = SupabaseClient<Database>;
 
 /* Limitele stau in `forms.types.ts` (MAX_CAMPURI, MAX_OPTIUNI), ca editorul sa le arate pe aceleasi. */
 
-async function requireOwner(supabase: DB, businessId: string): Promise<{ userId: string } | null> {
+async function requireOwner(cerinta: Cerinta, supabase: DB, businessId: string): Promise<{ userId: string } | null> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   return biz ? { userId: user.id } : null;
 }
 
@@ -71,7 +72,7 @@ export async function createForm(
   sablon?: string,
 ): Promise<{ error: string } | { success: true; formId: string }> {
   const supabase = await createClient();
-  if (!(await requireOwner(supabase, businessId))) return { error: "Neautorizat" };
+  if (!(await requireOwner("formulare.editeaza", supabase, businessId))) return { error: "Neautorizat" };
   if ((await catePeMagazin(supabase, businessId)) >= MAX_FORMULARE) {
     return { error: `Poți avea cel mult ${MAX_FORMULARE} de formulare. Șterge unul pe care nu-l mai folosești.` };
   }
@@ -122,7 +123,7 @@ export async function updateForm(
   // Resolve owning business (RLS also guards, but we want a clean error).
   const { data: form } = await supabase.from("forms").select("id, business_id").eq("id", formId).single();
   if (!form) return { error: "Formular negasit" };
-  if (!(await requireOwner(supabase, form.business_id))) return { error: "Neautorizat" };
+  if (!(await requireOwner("formulare.editeaza", supabase, form.business_id))) return { error: "Neautorizat" };
 
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (patch.name !== undefined) update.name = patch.name.trim().slice(0, 120) || "Formular";
@@ -188,7 +189,7 @@ export async function deleteForm(formId: string): Promise<{ error: string } | { 
   if (!user) return { error: "Neautorizat" };
   const { data: form } = await supabase.from("forms").select("id, business_id").eq("id", formId).single();
   if (!form) return { error: "Formular negasit" };
-  if (!(await requireOwner(supabase, form.business_id))) return { error: "Neautorizat" };
+  if (!(await requireOwner("formulare.editeaza", supabase, form.business_id))) return { error: "Neautorizat" };
 
   const { error } = await supabase.from("forms").delete().eq("id", formId);
   if (error) return { error: "Eroare la stergerea formularului." };
@@ -202,7 +203,7 @@ export async function duplicateForm(formId: string): Promise<{ error: string } |
   if (!user) return { error: "Neautorizat" };
   const { data: src } = await supabase.from("forms").select("*").eq("id", formId).single();
   if (!src) return { error: "Formular negasit" };
-  if (!(await requireOwner(supabase, src.business_id))) return { error: "Neautorizat" };
+  if (!(await requireOwner("formulare.editeaza", supabase, src.business_id))) return { error: "Neautorizat" };
   if ((await catePeMagazin(supabase, src.business_id)) >= MAX_FORMULARE) {
     return { error: `Poți avea cel mult ${MAX_FORMULARE} de formulare. Șterge unul pe care nu-l mai folosești.` };
   }
@@ -235,6 +236,12 @@ export async function updateSubmission(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
+  const { data: mesaj } = await supabase
+    .from("page_form_submissions").select("business_id").eq("id", submissionId).maybeSingle();
+  if (!mesaj) return { error: "Neautorizat" };
+  const { data: magazin } = await magazinulMeu(supabase, user.id, mesaj.business_id, "mesaje.raspunde");
+  if (!magazin) return { error: "Neautorizat" };
+
   const clean = (fields ?? [])
     .filter((f) => f && typeof f.label === "string")
     .slice(0, 40)
@@ -259,6 +266,12 @@ export async function toggleSubmissionRead(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
+
+  const { data: mesaj } = await supabase
+    .from("page_form_submissions").select("business_id").eq("id", submissionId).maybeSingle();
+  if (!mesaj) return { error: "Neautorizat" };
+  const { data: magazin } = await magazinulMeu(supabase, user.id, mesaj.business_id, "mesaje.raspunde");
+  if (!magazin) return { error: "Neautorizat" };
   const { data, error } = await supabase
     .from("page_form_submissions")
     .update({ is_read: isRead })
@@ -279,7 +292,7 @@ export async function deleteSubmission(submissionId: string): Promise<{ error: s
   const admin = createAdminClient();
   const { data: sub } = await admin.from("page_form_submissions").select("id, business_id").eq("id", submissionId).single();
   if (!sub) return { error: "Mesaj negasit" };
-  const { data: biz } = await magazinulMeu(supabase, user.id, sub.business_id);
+  const { data: biz } = await magazinulMeu(supabase, user.id, sub.business_id, "mesaje.raspunde");
   if (!biz) return { error: "Neautorizat" };
 
   const { error } = await admin.from("page_form_submissions").delete().eq("id", submissionId);

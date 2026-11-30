@@ -97,7 +97,7 @@ export async function GET(request: Request) {
    * Magazinul il numeste pagina (`?magazin=`), nu cookie-ul (etapa E5 a lucrarii „magazine si roluri”): cu doua file
    * pe doua magazine, exportul ar fi scos catalogul celuilalt magazin, sub numele de fisier al acestuia.
    */
-  const numit = await magazinulNumit(supabase, user.id, new URL(request.url).searchParams.get("magazin"), "id, slug");
+  const numit = await magazinulNumit(supabase, user.id, new URL(request.url).searchParams.get("magazin"), "produse.vede", "id, slug");
   if (numit.fel === "eroare") return NextResponse.json({ error: "Magazinul nu a putut fi verificat. Incearca din nou." }, { status: 500 });
   if (numit.fel === "nenumit") return NextResponse.json({ error: "Reincarca pagina si incearca din nou." }, { status: 400 });
   if (numit.fel !== "gasit") return NextResponse.json({ error: "Magazin negasit" }, { status: 404 });

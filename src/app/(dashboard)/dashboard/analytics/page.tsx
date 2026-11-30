@@ -11,7 +11,7 @@ export default async function AnalyticsPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: business } = await magazinulCurent(supabase, user.id, "id, primary_color");
+  const { data: business } = await magazinulCurent(supabase, user.id, "statistici.vede", "id, primary_color");
 
   if (!business) redirect("/dashboard");
 

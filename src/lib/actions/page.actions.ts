@@ -33,6 +33,7 @@ import { blocDinMagazin } from "@/lib/storefront/design/continut-publicat";
 import { caleDinText, type CaleContinut } from "@/lib/storefront/design/edit";
 import { parseStoreDesign } from "@/lib/storefront/design/parse";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 type DB = SupabaseClient<Database>;
 
@@ -42,12 +43,12 @@ const MAX_CSS_PAGINA = 50_000;
 /* ─── Helpers ──────────────────────────────────────────────────────────────── */
 
 async function getUserAndBusiness(
-  supabase: DB,
+  cerinta: Cerinta, supabase: DB,
   businessId: string,
 ): Promise<{ userId: string; slug: string | null; isAdmin: boolean } | null> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta, "id, slug");
   if (!biz) return null;
   const { data: profile } = await supabase
     .from("users_profile").select("role").eq("id", user.id).single();
@@ -144,7 +145,7 @@ export async function createPage(input: {
   descriere?: string;
 }): Promise<{ error: string } | { success: true; pageId: string; slug: string }> {
   const supabase = await createClient();
-  const ctx = await getUserAndBusiness(supabase, input.businessId);
+  const ctx = await getUserAndBusiness("pagini.editeaza", supabase, input.businessId);
   if (!ctx) return { error: "Neautorizat" };
 
   const title = input.title.trim();
@@ -239,7 +240,7 @@ export async function updatePage(
     .from("custom_pages").select("id, business_id, slug, title, updated_at").eq("id", pageId).single();
   if (!page) return { error: "Pagina negasita" };
 
-  const ctx = await getUserAndBusiness(supabase, page.business_id);
+  const ctx = await getUserAndBusiness("pagini.editeaza", supabase, page.business_id);
   if (!ctx) return { error: "Neautorizat" };
 
   const acum = new Date().toISOString();
@@ -355,7 +356,7 @@ export async function deletePage(pageId: string): Promise<{ error: string } | { 
    * de admin (cum s-a intamplat in deleteSubmission), linia asta e tot ce mai
    * sta intre chiriasi.
    */
-  const ctx = await getUserAndBusiness(supabase, page.business_id);
+  const ctx = await getUserAndBusiness("pagini.editeaza", supabase, page.business_id);
   if (!ctx) return { error: "Neautorizat" };
 
   // `.select("id")` nu e decorativ: un DELETE care nu potriveste niciun rand nu
@@ -390,7 +391,7 @@ export async function seteazaPaginaAcasa(
   pageId: string | null,
 ): Promise<{ error: string } | { success: true }> {
   const supabase = await createClient();
-  const ctx = await getUserAndBusiness(supabase, businessId);
+  const ctx = await getUserAndBusiness("pagini.editeaza", supabase, businessId);
   if (!ctx) return { error: "Neautorizat" };
 
   if (pageId) {
@@ -442,7 +443,7 @@ export async function duplicatePage(pageId: string): Promise<{ error: string } |
     .from("custom_pages").select("*").eq("id", pageId).single();
   if (!src) return { error: "Pagina negasita" };
 
-  const ctx = await getUserAndBusiness(supabase, src.business_id);
+  const ctx = await getUserAndBusiness("pagini.editeaza", supabase, src.business_id);
   if (!ctx) return { error: "Neautorizat" };
 
   const slug = await resolveUniquePageSlug(supabase, src.business_id, `${src.slug}-copie`);
@@ -490,7 +491,7 @@ export async function updateStoreMenu(
   faraAcasa?: boolean,
 ): Promise<{ error: string } | { success: true }> {
   const supabase = await createClient();
-  const ctx = await getUserAndBusiness(supabase, businessId);
+  const ctx = await getUserAndBusiness("pagini.editeaza", supabase, businessId);
   if (!ctx) return { error: "Neautorizat" };
 
   // Merge into existing page_content so we don't clobber other store config.

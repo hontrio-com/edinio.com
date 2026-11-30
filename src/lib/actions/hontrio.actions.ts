@@ -21,6 +21,7 @@ import { adreseleDeIntoarcere, hontrioConfigurat } from "@/lib/hontrio/config";
 import { COOKIE_CERERE, adresaCuCod, adresaCuEroare, cerereaDinCookie } from "@/lib/hontrio/cerere";
 import { creeazaCod, revocaConexiunileMagazinului } from "@/lib/hontrio/conexiuni";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 const CALE = "/dashboard/features/hontrio";
 
@@ -33,11 +34,11 @@ const CALE = "/dashboard/features/hontrio";
  * ⚠ SE VERIFICA LA FIECARE ACTIUNE, nu o data la incarcarea paginii: actiunile de server se cheama
  * direct, dintr-un manifest global, deci o poarta pusa numai in pagina n-ar fi pe drumul lor.
  */
-async function magazinulMeu(magazinCerut: string): Promise<{ userId: string; businessId: string } | { error: string }> {
+async function magazinulMeu(cerinta: Cerinta, magazinCerut: string): Promise<{ userId: string; businessId: string } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data, error } = await magazinulMeuSauNimic(supabase, user.id, magazinCerut);
+  const { data, error } = await magazinulMeuSauNimic(supabase, user.id, magazinCerut, cerinta);
   /* ⚠ O citire cazuta nu e „n-ai magazin": mesajele trebuie sa fie diferite. */
   if (error) return { error: "Nu am putut verifica magazinul. Încearcă din nou." };
   if (!data) return { error: "Nu ai un magazin Edinio pe care să-l conectezi." };
@@ -45,7 +46,7 @@ async function magazinulMeu(magazinCerut: string): Promise<{ userId: string; bus
 }
 
 export async function aprobaHontrio(magazinCerut: string): Promise<{ catre: string } | { error: string }> {
-  const m = await magazinulMeu(magazinCerut);
+  const m = await magazinulMeu("integrari.administreaza", magazinCerut);
   if ("error" in m) return m;
 
   const jar = await cookies();
@@ -85,7 +86,7 @@ export async function refuzaHontrio(): Promise<{ catre: string }> {
  * ⚠ Magazinul vine de la browser, deci se verifica: trebuie sa fie chiar al omului logat.
  */
 export async function deconecteazaHontrio(magazinCerut: string): Promise<{ ok: true } | { error: string }> {
-  const m = await magazinulMeu(magazinCerut);
+  const m = await magazinulMeu("integrari.administreaza", magazinCerut);
   if ("error" in m) return m;
   const businessId = m.businessId;
   try {

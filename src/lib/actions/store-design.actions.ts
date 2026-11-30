@@ -40,6 +40,7 @@ import {
 import type { DesignContext, StoreDesign } from "@/lib/storefront/design/types";
 import type { Json } from "@/types/database.types";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Salvarea si publicarea designului de magazin.
@@ -91,14 +92,14 @@ interface OwnedStore {
  * din baza, nu de la client: designul „classic" se deriva din el, deci un client
  * care l-ar putea trimite ar putea si sa modifice ce se salveaza.
  */
-async function loadOwnedStore(businessId: string): Promise<OwnedStore | { error: string }> {
+async function loadOwnedStore(cerinta: Cerinta, businessId: string): Promise<OwnedStore | { error: string }> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug, logo_url, primary_color, features, cover_url, gallery, tagline, store_settings(page_content)");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta, "id, slug, logo_url, primary_color, features, cover_url, gallery, tagline, store_settings(page_content)");
   if (!biz) return { error: "Magazin negasit" };
 
   const settings = Array.isArray(biz.store_settings) ? biz.store_settings[0] : biz.store_settings;
@@ -258,7 +259,7 @@ async function taieVersiunileVechi(admin: ReturnType<typeof createAdminClient>, 
  * la nesfarsit. Vezi `draft-guard.ts`.
  */
 export async function saveDesignDraft(businessId: string, raw: unknown, baza?: unknown): Promise<ActionResult> {
-  const owned = await loadOwnedStore(businessId);
+  const owned = await loadOwnedStore("design.editeaza", businessId);
   if ("error" in owned) return owned;
 
   // Continutul nepublicat (etapa 6), pe lista alba; designul se parseaza CU el, altfel un rand de
@@ -314,7 +315,7 @@ export async function saveDesignDraft(businessId: string, raw: unknown, baza?: u
  * cu chiar data publicarii.
  */
 export async function publishDesign(businessId: string, deEcran?: unknown): Promise<ActionResult> {
-  const owned = await loadOwnedStore(businessId);
+  const owned = await loadOwnedStore("design.editeaza", businessId);
   if ("error" in owned) return owned;
 
   const supabase = await createClient();
@@ -341,11 +342,14 @@ export async function publishDesign(businessId: string, deEcran?: unknown): Prom
     if ("error" in scris) return scris;
   }
   if (Object.keys(continut.magazin).length > 0) {
-    const { error } = await supabase
+    /*
+     * Cu cheia de serviciu, dupa poarta (`loadOwnedStore`): baza lasa doar PROPRIETARUL sa scrie in `businesses`, deci
+     * cu drepturile unui membru scrierea n-ar fi schimbat niciun rand si n-ar fi spus nimic.
+     */
+    const { error } = await createAdminClient()
       .from("businesses")
       .update(continut.magazin as never)
-      .eq("id", owned.businessId)
-      .eq("user_id", owned.userId);
+      .eq("id", owned.businessId);
     if (error) {
       logError({ action: "publishDesign.magazin", businessId: owned.businessId, message: error.message });
       return { error: "Eroare la salvare." };
@@ -397,7 +401,7 @@ export async function publishDesign(businessId: string, deEcran?: unknown): Prom
 
 /** Renunta la modificarile nepublicate. Designul public ramane neatins. */
 export async function discardDesignDraft(businessId: string): Promise<ActionResult> {
-  const owned = await loadOwnedStore(businessId);
+  const owned = await loadOwnedStore("design.editeaza", businessId);
   if ("error" in owned) return owned;
 
   const result = await writeSettings(
@@ -418,7 +422,7 @@ export async function discardDesignDraft(businessId: string): Promise<ActionResu
 export async function listDesignVersions(
   businessId: string,
 ): Promise<{ versiuni: VersiuneInLista[]; publicatLa: string | null } | { error: string }> {
-  const owned = await loadOwnedStore(businessId);
+  const owned = await loadOwnedStore("design.editeaza", businessId);
   if ("error" in owned) return owned;
 
   const supabase = await createClient();
@@ -462,7 +466,7 @@ export async function getDesignVersion(
   businessId: string,
   idVersiune: string,
 ): Promise<{ design: unknown; continut: unknown; la: string } | { error: string }> {
-  const owned = await loadOwnedStore(businessId);
+  const owned = await loadOwnedStore("design.editeaza", businessId);
   if ("error" in owned) return owned;
   if (!esteUuid(idVersiune)) return { error: "Versiunea nu mai există." };
 
@@ -542,6 +546,21 @@ async function scrieSemnulTemei(businessId: string, semn: TemaAplicata | null): 
  * ramase goale, bannerele, randurile si urma din `page_content`. Ce e al lui ramane. Urma se scrie ultima, deci o
  * cadere la mijloc se poate relua.
  */
+/**
+ * Datele demo ale unei teme sunt produse si categorii adevarate din catalog. Cine le aduce sau le scoate are nevoie,
+ * pe langa `design.editeaza`, si de voia de a edita si de a sterge produse. Se intreaba INAINTE de orice schimbare:
+ * altfel stergerea lor ar fi fost refuzata la mijlocul lucrului, cu tema pe jumatate aplicata.
+ */
+async function areVoieLaCatalog(owned: OwnedStore): Promise<boolean> {
+  const supabase = await createClient();
+  const editeaza = await magazinulMeu(supabase, owned.userId, owned.businessId, "produse.editeaza");
+  if (!editeaza.data) return false;
+  const sterge = await magazinulMeu(supabase, owned.userId, owned.businessId, "produse.sterge");
+  return !!sterge.data;
+}
+const FARA_VOIE_LA_CATALOG =
+  "Datele demo sunt produse și categorii din catalog. Ca să le aduci sau să le scoți ai nevoie și de permisiunea de a edita și de a șterge produse.";
+
 async function scoateDateleDemo(owned: OwnedStore, pastreaza: string | null): Promise<{ error: string } | null> {
   const supabase = await createClient();
   const { data: produse, error: eProduse } = await supabase
@@ -589,13 +608,14 @@ async function scoateDateleDemo(owned: OwnedStore, pastreaza: string | null): Pr
  * Fara datele demo, produsele, textele, setarile si domeniul nu se ating.
  */
 export async function aplicaTema(businessId: string, cheie: string, cuDateDemo?: boolean): Promise<ActionResult> {
-  const owned = await loadOwnedStore(businessId);
+  const owned = await loadOwnedStore("design.editeaza", businessId);
   if ("error" in owned) return owned;
   if (prea_des(owned.userId)) return { error: PREA_DES_TEME };
   const tema = temaDupaCheie(cheie);
   if (!tema) return { error: "Tema nu există." };
   // Doar un `true` adevarat: argumentul vine din browser.
   const cuDate = cuDateDemo === true;
+  if (cuDate && !(await areVoieLaCatalog(owned))) return { error: FARA_VOIE_LA_CATALOG };
 
   const supabase = await createClient();
   const { data: row, error: eCitit } = await supabase
@@ -662,7 +682,7 @@ export async function aplicaTema(businessId: string, cheie: string, cuDateDemo?:
       return { error: "Datele demo nu s-au putut adăuga, deci tema nu s-a aplicat. Încearcă din nou." };
     }
     // Magazinul de dupa import: randurile si bannerele noi intra in designul temei.
-    const dupaImport = await loadOwnedStore(owned.businessId);
+    const dupaImport = await loadOwnedStore("design.editeaza", owned.businessId);
     if ("error" in dupaImport) return dupaImport;
     ctxMagazin = dupaImport.ctx;
   }
@@ -735,7 +755,7 @@ async function designulDeDinainteDeTema(
  * `nota` = datele demo de atunci n-au mai incaput in plan (designul revine fara ele).
  */
 export async function puneLaLocDesignulDeDinainte(businessId: string): Promise<ActionResult | { success: true; nota: string }> {
-  const owned = await loadOwnedStore(businessId);
+  const owned = await loadOwnedStore("design.editeaza", businessId);
   if ("error" in owned) return owned;
   if (prea_des(owned.userId)) return { error: PREA_DES_TEME };
 
@@ -775,6 +795,7 @@ export async function puneLaLocDesignulDeDinainte(businessId: string): Promise<A
     const straine = produseDemoDeScos(produseDemo ?? [], demoInainte).length > 0;
     const deReadus = demoInainte !== null && urmaAcum?.tema !== demoInainte;
     if (straine || deReadus || (urmaAcum !== null && urmaAcum.tema !== demoInainte)) {
+      if (!(await areVoieLaCatalog(owned))) return { error: FARA_VOIE_LA_CATALOG };
       const scos = await scoateDateleDemo(owned, demoInainte);
       if (scos) {
         logError({ action: "puneLaLocDesignulDeDinainte.scoateDemo", businessId: owned.businessId, message: scos.error });
@@ -795,7 +816,7 @@ export async function puneLaLocDesignulDeDinainte(businessId: string): Promise<A
         }
       }
       // Magazinul de acum: randurile demo reimportate au produse noi, deci versiunea le ia pe acestea.
-      const dupa = await loadOwnedStore(owned.businessId);
+      const dupa = await loadOwnedStore("design.editeaza", owned.businessId);
       if ("error" in dupa) return dupa;
       ctx = dupa.ctx;
       continut = continutCuRandurileDemoDeAcum(v.continut, dupa.ctx.pageContent);
@@ -823,7 +844,7 @@ export async function puneLaLocDesignulDeDinainte(businessId: string): Promise<A
 export async function areDesignDeDinainteDeTema(
   businessId: string,
 ): Promise<{ exista: boolean; demoInainte?: string | null; temaDupa?: string | null } | { error: string }> {
-  const owned = await loadOwnedStore(businessId);
+  const owned = await loadOwnedStore("design.editeaza", businessId);
   if ("error" in owned) return owned;
   const v = await designulDeDinainteDeTema(owned);
   if (v && "error" in v) {
@@ -883,8 +904,9 @@ async function stergeCategoriileDemo(businessId: string, urma: UrmaDateDemo): Pr
  * Ce a adaugat sau a schimbat omul ramane. O cadere la mijloc lasa urma pe loc, deci stergerea se poate relua.
  */
 export async function stergeDateleDemo(businessId: string): Promise<ActionResult> {
-  const owned = await loadOwnedStore(businessId);
+  const owned = await loadOwnedStore("design.editeaza", businessId);
   if ("error" in owned) return owned;
+  if (!(await areVoieLaCatalog(owned))) return { error: FARA_VOIE_LA_CATALOG };
   if (prea_des(owned.userId)) return { error: PREA_DES_TEME };
 
   const supabase = await createClient();

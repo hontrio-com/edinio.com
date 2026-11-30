@@ -26,6 +26,7 @@ import { codProdus, numeProdus, produsePropuse } from "@/lib/dhl/servicii";
 import type { Json } from "@/types/database.types";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Actiunile DHL Express (MyDHL API), al saisprezecelea transportator.
@@ -81,12 +82,12 @@ type Proprietar =
  * manifestul global. Exportat, ajutorul asta ar lasa pe oricine sa-si aleaga
  * `businessId`. Nici `tsc`, nici eslint nu prind asta.
  */
-async function proprietar(businessId: string): Promise<Proprietar> {
+async function proprietar(cerinta: Cerinta, businessId: string): Promise<Proprietar> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { ok: false, error: "Acces interzis" };
 
   return { ok: true, supabase };
@@ -116,7 +117,7 @@ export async function saveDhlConfig(
   businessId: string,
   config: DhlConfig,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase } = ctx;
 
@@ -141,7 +142,7 @@ export async function saveDhlConfig(
 export async function disconnectDhl(
   businessId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
 
   const { error } = await ctx.supabase.from("store_settings").update({
@@ -174,7 +175,7 @@ export async function testDhlConnectionAction(
   businessId: string,
   config: Partial<DhlConfig>,
 ): Promise<{ ok: true; proba: ProbaDhl } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   /* Secretul din formular bate pe cel salvat: omul tocmai l-a lipit si vrea sa-l probeze. */
@@ -263,7 +264,7 @@ export async function getDhlProduseAction(
   | { ok: true; produse: { cod: string; nume: string; intern: boolean; extern: boolean; document: boolean }[] }
   | { ok: false; error: string }
 > {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.vede", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
   const config = await configDinBaza(businessId);
   return { ok: true, produse: produsePropuse(config?.expeditor?.tara ?? "RO") };
@@ -271,8 +272,8 @@ export async function getDhlProduseAction(
 
 // ─── Context pentru AWB ───────────────────────────────────────────────────────
 
-async function configSiComanda(businessId: string, orderId: string) {
-  const ctx = await proprietar(businessId);
+async function configSiComanda(cerinta: Cerinta, businessId: string, orderId: string) {
+  const ctx = await proprietar(cerinta, businessId);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase } = ctx;
 
@@ -381,7 +382,7 @@ export async function coteazaDhlAction(
   orderId: string,
   date: DateAwbDhl,
 ): Promise<({ ok: true } & RezultatCotare) | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config, order } = ctx;
 
@@ -556,7 +557,7 @@ export async function createDhlAwbAction(
   orderId: string,
   date: DateAwbDhl,
 ): Promise<{ awb: string; avertismente: string[] } | { error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
 
   /* ⚠ POARTA E PRIMA, INAINTE de orice apel la curier: un refuz de dupa emitere ar fi un
@@ -835,7 +836,7 @@ export async function dezleagaDhlAwbAction(
    * se citeste direct, iar configurarea se cere si se foloseste doar cand chiar avem ce
    * anula la ei.
    */
-  const p = await proprietar(businessId);
+  const p = await proprietar("comenzi.awb", businessId);
   if (!p.ok) return { error: p.error };
   const { supabase } = p;
   const admin = createAdminClient();
@@ -1030,7 +1031,7 @@ export async function getDhlEtichetaAction(
   | { ok: true; base64: string; nume: string; format: string; factura: string | null; documentTransport: string | null }
   | { ok: false; error: string }
 > {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("comenzi.vede", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const admin = createAdminClient();
@@ -1058,7 +1059,7 @@ export async function getDhlEtichetaAction(
    * Copia noastra lipseste. Se incearca la ei, stiind din capul locului ca eticheta nu se
    * mai poate obtine — cel mult documentul de transport.
    */
-  const cuComanda = await configSiComanda(businessId, orderId);
+  const cuComanda = await configSiComanda("comenzi.vede", businessId, orderId);
   if ("error" in cuComanda) return { ok: false, error: cuComanda.error as string };
   const comanda = cuComanda.order as { dhl_awb_number?: string | null; dhl_awb_at?: string | null };
   const awb = (comanda.dhl_awb_number ?? "").trim();
@@ -1110,7 +1111,7 @@ export async function getDhlDovadaAction(
   businessId: string,
   orderId: string,
 ): Promise<{ ok: true; base64: string; nume: string } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.vede", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config, order } = ctx;
 
@@ -1158,7 +1159,7 @@ export async function verificaDhlAwbAction(
   businessId: string,
   orderId: string,
 ): Promise<{ ok: true; gasit: boolean; awb?: string; mesaj: string } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { supabase, admin, config, order } = ctx;
 

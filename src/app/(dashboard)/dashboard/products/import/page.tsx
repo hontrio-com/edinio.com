@@ -23,7 +23,7 @@ export default async function ImportProductsPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: business } = await magazinulCurent(supabase, user.id);
+  const { data: business } = await magazinulCurent(supabase, user.id, ["produse.import", "produse.stoc"]);
   if (!business) redirect("/dashboard");
 
   return (

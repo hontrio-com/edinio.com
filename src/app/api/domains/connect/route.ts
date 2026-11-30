@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
   const supabase = await createClient();
 
   // Verify ownership
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, custom_domain");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "setari.magazin.editeaza", "id, custom_domain");
 
   if (!biz) {
     return NextResponse.json({ error: "Afacere negasita" }, { status: 404 });
@@ -131,8 +131,10 @@ export async function POST(req: NextRequest) {
 
   // 2. Salveaza. `custom_domain` e coloana privilegiata (fara grant de
   // UPDATE pentru `authenticated`), tocmai ca sa nu poata fi scrisa direct din
-  // browser, ocolind validarea de mai sus si sincronizarea cu Vercel. Scrierea
-  // ramane legata de `user_id` ca sa nu depinda doar de grant.
+  // browser, ocolind validarea de mai sus si sincronizarea cu Vercel. Magazinul a
+  // trecut prin poarta mai sus (`setari.magazin.editeaza`): scrierea e legata de EL,
+  // nu de `user_id`, fiindca un membru cu voie la setari nu e proprietarul, iar cu
+  // filtrul vechi scrierea lui n-ar fi schimbat niciun rand si n-ar fi spus nimic.
   const { error } = await createAdminClient()
     .from("businesses")
     .update({
@@ -147,8 +149,7 @@ export async function POST(req: NextRequest) {
       custom_domain_healthy: null,
       custom_domain_checked_at: null,
     })
-    .eq("id", businessId)
-    .eq("user_id", user.id);
+    .eq("id", biz.id);
 
   if (error) {
     return NextResponse.json({ error: "Nu am putut salva domeniul" }, { status: 500 });
@@ -185,7 +186,7 @@ export async function DELETE(req: NextRequest) {
 
   const supabase = await createClient();
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, custom_domain");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "setari.magazin.editeaza", "id, custom_domain");
 
   if (!biz || !biz.custom_domain) {
     return NextResponse.json({ error: "Niciun domeniu de deconectat" }, { status: 404 });
@@ -224,8 +225,7 @@ export async function DELETE(req: NextRequest) {
       custom_domain_healthy: null,
       custom_domain_checked_at: null,
     })
-    .eq("id", businessId)
-    .eq("user_id", user.id);
+    .eq("id", biz.id);
 
   if (error) {
     return NextResponse.json(

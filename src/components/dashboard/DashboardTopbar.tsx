@@ -17,6 +17,7 @@ import { ButonAdauga } from "@/components/dashboard/ButonAdauga";
 import { ButonScapaDeStoc } from "@/components/dashboard/ScapaDeStoc";
 import { ButonHontrio, RandHontrio } from "@/components/dashboard/ButonHontrio";
 import { intrareActiva, meniuPentru } from "@/lib/navigatie-panou";
+import type { Calitate } from "@/lib/acces/cerinte";
 import { formatPrice } from "@/lib/utils/format";
 import { PLAN_LABELS as PLAN_NAMES } from "@/lib/plans";
 import type { Database } from "@/types/database.types";
@@ -70,11 +71,13 @@ interface Props {
   magazine: MagazinDeAles[];
   poateAdaugaMagazin: boolean;
   smsoEnabled?: boolean;
+  /** In ce calitate lucreaza omul in magazin: din ea se face meniul de pe telefon. */
+  calitate: Calitate | null;
   unreadSupportCount?: number;
   isAdmin?: boolean;
 }
 
-export function DashboardTopbar({ userFullName, avatarSvg, plan, recentOrders, notifications, ordersSeenAt = null, currentBusiness, magazine, poateAdaugaMagazin, smsoEnabled = false, unreadSupportCount = 0, isAdmin = false }: Props) {
+export function DashboardTopbar({ userFullName, avatarSvg, plan, recentOrders, notifications, ordersSeenAt = null, currentBusiness, magazine, poateAdaugaMagazin, smsoEnabled = false, unreadSupportCount = 0, isAdmin = false, calitate }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -138,7 +141,7 @@ export function DashboardTopbar({ userFullName, avatarSvg, plan, recentOrders, n
   // trigger cascading renders. "__none__" = user collapsed everything.
   /* Un grup e cel curent si cand pagina sta sub unul din COPII: Retururile si Decontarile
      traiesc in afara lui `/dashboard/orders`, deci pe ele meniul nu s-ar fi deschis. */
-  const meniu = meniuPentru({ smsoEnabled });
+  const meniu = meniuPentru({ smsoEnabled, calitate });
   const activeParentHref = meniu.find((it) => it.children && intrareActiva(it, pathname))?.href ?? null;
   const expandedHref = navOverride ?? activeParentHref;
 
@@ -206,7 +209,7 @@ export function DashboardTopbar({ userFullName, avatarSvg, plan, recentOrders, n
       if (unreadPlatformIds.length > 0) {
         let rezultat: Awaited<ReturnType<typeof markNotificationsRead>>;
         try {
-          rezultat = await markNotificationsRead(unreadPlatformIds);
+          rezultat = await markNotificationsRead(unreadPlatformIds, currentBusiness?.id ?? null);
         } catch {
           /* ⚠ A DOUA ASTEPTARE din acelasi maner, si de aceea are blocul ei. Invelita doar prima, a
              doua ar fi ramas descoperita, iar clichetul n-ar fi prins diferenta: el cere doar un
@@ -353,7 +356,7 @@ export function DashboardTopbar({ userFullName, avatarSvg, plan, recentOrders, n
                               marcheazaCititeOptimist([notif.id]); // bulina dispare la clic
                               let rezultat: Awaited<ReturnType<typeof markNotificationsRead>>;
                               try {
-                                rezultat = await markNotificationsRead([notif.id]);
+                                rezultat = await markNotificationsRead([notif.id], currentBusiness?.id ?? null);
                               } catch {
                                 /* ⚠ Tace, ca si ramura de eroare de sub el: bulina stinsa optimist revine singura. */
                                 return;

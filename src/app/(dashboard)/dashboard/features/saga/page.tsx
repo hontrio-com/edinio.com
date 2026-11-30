@@ -15,7 +15,7 @@ export default async function SagaPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { business, settings } = await getCachedBusinessWithSettings(user.id);
+  const { business, settings } = await getCachedBusinessWithSettings(user.id, "integrari.vede");
   if (!business) redirect("/dashboard");
 
   const config = mascheazaConfigSaga((settings as { saga_config?: unknown } | null)?.saga_config ?? null);

@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
 
   if (!order) return NextResponse.json({ error: "Comanda negasita." }, { status: 404 });
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id);
+  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id, "comenzi.vede");
   if (!biz) return NextResponse.json({ error: "Acces interzis." }, { status: 403 });
 
   // Tokenul se citeste cu SERVICE ROLE: vederea store_settings nu mai

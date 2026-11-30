@@ -36,7 +36,7 @@ function mascata(brut: TheMarketerConfig | null): TheMarketerConfig | null {
 export default async function TheMarketerPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
-  const { business } = await getCachedBusinessWithSettings(user.id);
+  const { business } = await getCachedBusinessWithSettings(user.id, "integrari.vede");
   if (!business) redirect("/dashboard");
 
   let brut: TheMarketerConfig | null = null;

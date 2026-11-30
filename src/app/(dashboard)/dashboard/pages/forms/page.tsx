@@ -14,7 +14,7 @@ export default async function FormsPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: business } = await magazinulCurent(supabase, user.id);
+  const { data: business } = await magazinulCurent(supabase, user.id, "formulare.editeaza");
   if (!business) redirect("/dashboard");
 
   const { data: forms } = await supabase

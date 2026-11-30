@@ -10,6 +10,7 @@ import { addAdvertLogo, addBusinessLogo, addBusinessBanner, deleteAdvertLogo,
 } from "@/lib/olx/client";
 import type { OlxBillingEntry, OlxBusinessProfile, OlxConfig, OlxImagineCont, OlxPaidFeature } from "@/lib/olx/types";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { SCHIMBA_LISTARI, VEDE_LISTARI, type Cerinta } from "@/lib/acces/cerinte";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -25,7 +26,7 @@ const FEATURE_PATH = "/dashboard/features/olx";
  * ⚠ PROPRIETATEA SE DOVEDESTE INAINTE DE SERVICE ROLE. Citirile de mai jos ocolesc RLS, deci
  * singura oprire dintre un `businessId` strain si configul altcuiva e verificarea asta.
  */
-async function guard(businessId: string): Promise<{ supabase: ServerClient; userId: string } | { error: string }> {
+async function guard(cerinta: Cerinta, businessId: string): Promise<{ supabase: ServerClient; userId: string } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
@@ -37,7 +38,7 @@ async function guard(businessId: string): Promise<{ supabase: ServerClient; user
    * ⚠ Si `maybeSingle`, nu `single`: `single` transforma „zero randuri" in EROARE, deci pana si
    * varianta corecta de mai sus ar fi raportat o pana acolo unde raspunsul e legitim.
    */
-  const { data, error } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data, error } = await magazinulMeuSauNimic(supabase, user.id, businessId, cerinta);
   if (error) return { error: "Nu am putut verifica magazinul. Încearcă din nou peste câteva momente." };
   if (!data) return { error: "Magazin negăsit" };
   return { supabase, userId: user.id };
@@ -62,8 +63,8 @@ async function loadConfig(businessId: string): Promise<OlxConfig> {
  * confunda cu una goala. Dar nimeni nu prindea aruncarea aici: ea urca prin actiunea de server si
  * ajungea in ecran ca eroare nedigerata, fara niciun cuvant despre ce s-a intamplat.
  */
-async function withToken<T>(businessId: string, fn: (token: string, config: OlxConfig) => Promise<T>): Promise<T | { error: string }> {
-  const g = await guard(businessId);
+async function withToken<T>(cerinta: Cerinta, businessId: string, fn: (token: string, config: OlxConfig) => Promise<T>): Promise<T | { error: string }> {
+  const g = await guard(cerinta, businessId);
   if ("error" in g) return { error: g.error };
   const admin = createAdminClient();
   let config: OlxConfig;
@@ -180,7 +181,7 @@ function citesteProfil(d: OlxBusinessProfile): OlxProfilFirma {
 }
 
 export async function getOlxProfilFirma(businessId: string): Promise<OlxProfilFirmaRezultat | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.vede", businessId);
   if ("error" in g) return g;
   let config: OlxConfig;
   try {
@@ -200,7 +201,7 @@ export async function getOlxProfilFirma(businessId: string): Promise<OlxProfilFi
    * caderea de sesiune, si eroarea venita de la OLX, cu acelasi ram — deci orice ramura scrisa
    * dupa ea (mesaj lamurit, `404` inteles ca gol) e cod mort care nu se executa niciodata.
    */
-  const res = await withToken(businessId, async (token): Promise<{ profil: OlxProfilFirma } | { error: string }> => {
+  const res = await withToken("integrari.vede", businessId, async (token): Promise<{ profil: OlxProfilFirma } | { error: string }> => {
     const r = await getBusinessProfile(token);
     if (isOlxError(r)) return { error: `Nu am putut citi profilul de firmă de la OLX: ${r.error}` };
     /* Raspuns fara corp: profilul exista, dar e gol. Formularul se arata, doar ca necompletat. */
@@ -226,7 +227,7 @@ export interface OlxProfilFirmaInput {
 export async function salveazaOlxProfilFirma(
   businessId: string, input: OlxProfilFirmaInput,
 ): Promise<{ success: true; profil: OlxProfilFirma } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
   let config: OlxConfig;
   try {
@@ -259,7 +260,7 @@ export async function salveazaOlxProfilFirma(
   if (input.telefon !== undefined || input.telefonAlDoilea !== undefined
       || input.strada !== undefined || input.numar !== undefined
       || input.codPostal !== undefined || input.oras !== undefined) {
-    const acum = await withToken(businessId, async (token): Promise<{ profil: OlxProfilFirma } | { error: string }> => {
+    const acum = await withToken("integrari.administreaza", businessId, async (token): Promise<{ profil: OlxProfilFirma } | { error: string }> => {
       const r = await getBusinessProfile(token);
       if (isOlxError(r)) return { error: r.error };
       return { profil: citesteProfil(r.data ?? {}) };
@@ -297,7 +298,7 @@ export async function salveazaOlxProfilFirma(
   if (input.subdomeniu !== undefined) corp.subdomain = input.subdomeniu.trim();
   if (Object.keys(corp).length === 0) return { error: "Nu ai modificat nimic." };
 
-  const res = await withToken(businessId, async (token): Promise<{ profil: OlxProfilFirma } | { error: string }> => {
+  const res = await withToken("integrari.administreaza", businessId, async (token): Promise<{ profil: OlxProfilFirma } | { error: string }> => {
     const r = await updateBusinessProfile(token, corp);
     if (isOlxError(r)) {
       /* Validarile lor spun exact ce camp le-a displacut (subdomeniu deja luat, telefon nevalid). */
@@ -333,7 +334,7 @@ export async function getOlxFacturare(
 ): Promise<{ linii: OlxLinieFacturare[] } | { error: string }> {
   /* ⚠ Marginit: e o lista de citit langa sold, nu un export contabil. */
   const cate = Math.min(Math.max(Math.trunc(limit) || 30, 1), 100);
-  const res = await withToken(businessId, async (token): Promise<{ brute: OlxBillingEntry[] } | { error: string }> => {
+  const res = await withToken("integrari.vede", businessId, async (token): Promise<{ brute: OlxBillingEntry[] } | { error: string }> => {
     /* ⚠ `page`, si ea incepe de la UNU. `offset` nu e un parametru al lor aici. */
     const r = await getBilling(token, { page: 1, limit: cate });
     if (isOlxError(r)) return { error: `Nu am putut citi facturarea de la OLX: ${r.error}` };
@@ -393,7 +394,7 @@ export async function getOlxPromovariAnunt(
   businessId: string, advertId: number,
 ): Promise<{ promovari: OlxPromovareActiva[] } | { error: string }> {
   if (!Number.isFinite(advertId) || advertId <= 0) return { error: "Anunț nevalid." };
-  const res = await withToken(businessId, async (token): Promise<{ brute: OlxPaidFeature[] } | { error: string }> => {
+  const res = await withToken("integrari.vede", businessId, async (token): Promise<{ brute: OlxPaidFeature[] } | { error: string }> => {
     const r = await getAdvertPaidFeatures(token, advertId);
     /* Un anunt fara nicio promovare raspunde `404` la ei — asta e „nimic activ", nu o defectiune. */
     if (isOlxError(r)) {
@@ -442,19 +443,19 @@ export async function getOlxPromovariAnunt(
 export async function puneOlxLogoFirma(
   businessId: string, url: string,
 ): Promise<{ success: true } | { error: string }> {
-  return puneImagineCont(businessId, url, "logo");
+  return puneImagineCont("integrari.administreaza", businessId, url, "logo");
 }
 
 export async function puneOlxBannerFirma(
   businessId: string, url: string,
 ): Promise<{ success: true } | { error: string }> {
-  return puneImagineCont(businessId, url, "banner");
+  return puneImagineCont("integrari.administreaza", businessId, url, "banner");
 }
 
 async function puneImagineCont(
-  businessId: string, url: string, fel: "logo" | "banner",
+  cerinta: Cerinta, businessId: string, url: string, fel: "logo" | "banner",
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(cerinta, businessId);
   if ("error" in g) return g;
   /* ⚠ Numai adrese publice `https`: OLX vine sa ia imaginea, deci una locala n-ar avea de unde. */
   if (!ADRESA_PUBLICA.test(url)) {
@@ -463,7 +464,7 @@ async function puneImagineCont(
   const cont = await tipDeCont(businessId);
   if ("error" in cont) return cont;
   if (!cont.firma) return { error: "Contul OLX nu este de firmă." };
-  const res = await withToken(businessId, async (token): Promise<{ ok: true } | { error: string }> => {
+  const res = await withToken(cerinta, businessId, async (token): Promise<{ ok: true } | { error: string }> => {
     const r = fel === "logo" ? await addBusinessLogo(token, url) : await addBusinessBanner(token, url);
     if (isOlxError(r)) return { error: r.error };
     return { ok: true };
@@ -516,12 +517,12 @@ export interface OlxImaginiCont {
 export async function getOlxImaginiFirma(
   businessId: string,
 ): Promise<OlxImaginiCont | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.vede", businessId);
   if ("error" in g) return g;
   const cont = await tipDeCont(businessId);
   if ("error" in cont) return cont;
   if (!cont.firma) return { logos: [], banners: [] };
-  return withTokenSauEroare<OlxImaginiCont>(businessId, async (token) => {
+  return withTokenSauEroare<OlxImaginiCont>("integrari.vede", businessId, async (token) => {
     const [l, b] = await Promise.all([getBusinessLogos(token), getBusinessBanners(token)]);
     /*
      * ⚠ O CITIRE PICATA NU E O LISTA GOALA. Aratata ca goala, ecranul ar spune „n-ai niciun logo"
@@ -539,9 +540,9 @@ export async function getOlxImaginiFirma(
 export async function stergeOlxImagineFirma(
   businessId: string, fel: "logo" | "banner", imagineId: number,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
-  const r = await withTokenSauEroare<{ ok: true }>(businessId, async (token) => {
+  const r = await withTokenSauEroare<{ ok: true }>("integrari.administreaza", businessId, async (token) => {
     const res = fel === "logo"
       ? await deleteBusinessLogo(token, imagineId)
       : await deleteBusinessBanner(token, imagineId);
@@ -563,7 +564,7 @@ export async function stergeOlxImagineFirma(
 export async function inlocuiesteOlxImagineFirma(
   businessId: string, fel: "logo" | "banner", url: string, vechiId: number,
 ): Promise<{ success: true } | { error: string }> {
-  const pus = await puneImagineCont(businessId, url, fel);
+  const pus = await puneImagineCont("integrari.administreaza", businessId, url, fel);
   if ("error" in pus) return pus;
   const sters = await stergeOlxImagineFirma(businessId, fel, vechiId);
   if ("error" in sters) {
@@ -583,9 +584,9 @@ export async function inlocuiesteOlxImagineFirma(
 export async function getOlxLogosAnunt(
   businessId: string, advertId: number,
 ): Promise<{ logos: OlxImagineCont[] } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
-  return withTokenSauEroare<{ logos: OlxImagineCont[] }>(businessId, async (token) => {
+  return withTokenSauEroare<{ logos: OlxImagineCont[] }>(VEDE_LISTARI, businessId, async (token) => {
     const r = await getAdvertLogos(token, advertId);
     if (isOlxError(r)) return { error: r.error };
     return { logos: Array.isArray(r.data) ? r.data : [] };
@@ -595,12 +596,12 @@ export async function getOlxLogosAnunt(
 export async function puneOlxLogoAnunt(
   businessId: string, advertId: number, url: string,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
   if (!ADRESA_PUBLICA.test(url.trim())) {
     return { error: "Adresa imaginii trebuie să fie publică și să înceapă cu https." };
   }
-  const r = await withTokenSauEroare<{ ok: true }>(businessId, async (token) => {
+  const r = await withTokenSauEroare<{ ok: true }>(SCHIMBA_LISTARI, businessId, async (token) => {
     const res = await addAdvertLogo(token, advertId, url.trim());
     if (isOlxError(res)) return { error: res.error };
     return { ok: true as const };
@@ -613,9 +614,9 @@ export async function puneOlxLogoAnunt(
 export async function stergeOlxLogoAnunt(
   businessId: string, advertId: number, logoId: number,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
-  const r = await withTokenSauEroare<{ ok: true }>(businessId, async (token) => {
+  const r = await withTokenSauEroare<{ ok: true }>(SCHIMBA_LISTARI, businessId, async (token) => {
     const res = await deleteAdvertLogo(token, advertId, logoId);
     if (isOlxError(res)) return { error: res.error };
     return { ok: true as const };
@@ -633,8 +634,8 @@ export async function stergeOlxLogoAnunt(
  * apelant sa nu repete verificarea si sa n-o uite tocmai unul.
  */
 async function withTokenSauEroare<T extends object>(
-  businessId: string, fn: (token: string) => Promise<T | { error: string }>,
+  cerinta: Cerinta, businessId: string, fn: (token: string) => Promise<T | { error: string }>,
 ): Promise<T | { error: string }> {
-  const r = await withToken(businessId, (token) => fn(token));
+  const r = await withToken(cerinta, businessId, (token) => fn(token));
   return r as T | { error: string };
 }

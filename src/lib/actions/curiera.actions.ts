@@ -39,6 +39,7 @@ import { awbLamuritDupaReferinta, hotarareaDezlegarii, type IncercareaAnularii }
 import { normalizeazaStatus } from "@/lib/curiera/statusuri";
 import type { Json } from "@/types/database.types";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Actiunile Curiera.
@@ -61,12 +62,12 @@ type Proprietar =
   | { ok: false; error: string }
   | { ok: true; supabase: Awaited<ReturnType<typeof createClient>> };
 
-async function proprietar(businessId: string): Promise<Proprietar> {
+async function proprietar(cerinta: Cerinta, businessId: string): Promise<Proprietar> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { ok: false, error: "Acces interzis" };
 
   return { ok: true, supabase };
@@ -87,7 +88,7 @@ export async function saveCurieraConfig(
   businessId: string,
   config: CurieraConfig,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase } = ctx;
 
@@ -118,7 +119,7 @@ export async function saveCurieraConfig(
 export async function disconnectCuriera(
   businessId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
 
   /*
@@ -164,7 +165,7 @@ export async function testCurieraConnectionAction(
   businessId: string,
   apiKey: string,
 ): Promise<{ ok: true; proba: RezultatProbaCuriera } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const cheie = await secretDinConfig(businessId, "curiera_config", "api_key", cheiaPrimita(apiKey));
@@ -179,8 +180,8 @@ export async function testCurieraConnectionAction(
 
 // ─── Emiterea AWB ─────────────────────────────────────────────────────────────
 
-async function configSiComanda(businessId: string, orderId: string) {
-  const ctx = await proprietar(businessId);
+async function configSiComanda(cerinta: Cerinta, businessId: string, orderId: string) {
+  const ctx = await proprietar(cerinta, businessId);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase } = ctx;
 
@@ -242,7 +243,7 @@ export async function createCurieraAwbAction(
   orderId: string,
   date: DateAwbCuriera,
 ): Promise<{ awb: string; avertismente: string[]; partener: PartenerCuriera | null } | { error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
 
   /* ⚠ POARTA E PRIMA, INAINTE de orice apel la curier: un refuz de dupa emitere ar fi un
@@ -437,7 +438,7 @@ export async function dezleagaCurieraAwbAction(
   businessId: string,
   orderId: string,
 ): Promise<{ success: true; mesaj: string; anulatLaCuriera: boolean } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("comenzi.awb", businessId);
   if (!ctx.ok) return { error: ctx.error };
 
   const admin = createAdminClient();
@@ -563,7 +564,7 @@ export async function getCurieraEtichetaAction(
   businessId: string,
   orderId: string,
 ): Promise<{ ok: true; base64: string; nume: string; avertisment?: string } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("comenzi.vede", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const oprit = await motivContInactiv(businessId);

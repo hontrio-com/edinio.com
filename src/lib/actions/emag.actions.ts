@@ -87,22 +87,23 @@ import { dimensiuniPropuse, numarDeColete, type LinieColet, type PropunereDimens
 import { enqueueEmagPretMany, enqueueEmagStocMany, enqueueEmagSyncMany, publicaPeEmagStrict } from "@/lib/emag/queue";
 import { refuzaContFolositDeAltMagazin } from "@/lib/integrari/cont-marketplace-unic";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import { SCHIMBA_LISTARI, VEDE_COMENZI_DIN_AFARA, VEDE_LISTARI, type Cerinta } from "@/lib/acces/cerinte";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 const FEATURE_PATH = "/dashboard/features/emag";
 
 interface OwnBiz { id: string; slug: string; store_name: string | null; business_name: string }
 
-async function ownedBusiness(supabase: ServerClient, businessId: string, userId: string): Promise<OwnBiz | null> {
-  const { data } = await magazinulMeu(supabase, userId, businessId, "id, slug, store_name, business_name");
+async function ownedBusiness(cerinta: Cerinta, supabase: ServerClient, businessId: string, userId: string): Promise<OwnBiz | null> {
+  const { data } = await magazinulMeu(supabase, userId, businessId, cerinta, "id, slug, store_name, business_name");
   return (data as OwnBiz) ?? null;
 }
 
-async function guard(businessId: string): Promise<{ supabase: ServerClient; userId: string; biz: OwnBiz } | { error: string }> {
+async function guard(cerinta: Cerinta, businessId: string): Promise<{ supabase: ServerClient; userId: string; biz: OwnBiz } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const biz = await ownedBusiness(supabase, businessId, user.id);
+  const biz = await ownedBusiness(cerinta, supabase, businessId, user.id);
   if (!biz) return { error: "Magazin negasit" };
   return { supabase, userId: user.id, biz };
 }
@@ -323,7 +324,7 @@ export interface StareEmag {
 }
 
 export async function getEmagStatus(businessId: string): Promise<StareEmag | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.vede", businessId);
   if ("error" in g) return g;
 
   const config = await loadConfig(businessId);
@@ -494,7 +495,7 @@ export async function connectEmag(
   businessId: string,
   date: { username: string; password: string; tara: EmagTara; vendorName?: string },
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
 
   if (!emagGloballyEnabled()) {
@@ -616,7 +617,7 @@ export async function connectEmag(
 }
 
 export async function disconnectEmag(businessId: string): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
 
   const ok = await saveConfig(g.supabase, businessId, {});
@@ -644,9 +645,9 @@ export async function disconnectEmag(businessId: string): Promise<{ success: tru
    ═══════════════════════════════════════════════════════════════════════════ */
 
 async function contextPentruCitire(
-  businessId: string,
+  cerinta: Cerinta, businessId: string,
 ): Promise<{ auth: EmagAuth; config: EmagConfig } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(cerinta, businessId);
   if ("error" in g) return g;
   const config = await loadConfig(businessId);
   if (!config.connected || !config.username || !config.password) {
@@ -658,7 +659,7 @@ async function contextPentruCitire(
 export async function getEmagCoteTva(
   businessId: string,
 ): Promise<{ cote: EmagCotaTva[]; sugerata: number | null } | { error: string }> {
-  const c = await contextPentruCitire(businessId);
+  const c = await contextPentruCitire("integrari.vede", businessId);
   if ("error" in c) return c;
 
   const cote = await aduCoteTva(c.auth);
@@ -685,7 +686,7 @@ export async function getEmagCoteTva(
 export async function getEmagTimpiPregatire(
   businessId: string,
 ): Promise<{ valori: EmagValoareTimpPregatire[] } | { error: string }> {
-  const c = await contextPentruCitire(businessId);
+  const c = await contextPentruCitire("integrari.vede", businessId);
   if ("error" in c) return c;
   const valori = await aduTimpiPregatire(c.auth);
   if ("error" in valori) return valori;
@@ -695,7 +696,7 @@ export async function getEmagTimpiPregatire(
 export async function getEmagConturiCurier(
   businessId: string,
 ): Promise<{ conturi: EmagContCurier[] } | { error: string }> {
-  const c = await contextPentruCitire(businessId);
+  const c = await contextPentruCitire("integrari.vede", businessId);
   if ("error" in c) return c;
   const r = await citesteConturiCurier(c.auth);
   if (isEmagError(r)) return { error: r.error };
@@ -705,7 +706,7 @@ export async function getEmagConturiCurier(
 export async function getEmagAdrese(
   businessId: string,
 ): Promise<{ adrese: EmagAdresa[] } | { error: string }> {
-  const c = await contextPentruCitire(businessId);
+  const c = await contextPentruCitire("integrari.vede", businessId);
   if ("error" in c) return c;
   const r = await citesteAdrese(c.auth);
   if (isEmagError(r)) return { error: r.error };
@@ -764,7 +765,7 @@ export async function sugereazaCategoriiEmag(
       trunchiat: boolean; dinMemorie: boolean; adusLa: number | null; cate: number }
   | { error: string }
 > {
-  const c = await contextPentruCitire(businessId);
+  const c = await contextPentruCitire(VEDE_LISTARI, businessId);
   if ("error" in c) return c;
 
   const admin = createAdminClient();
@@ -884,7 +885,7 @@ export async function salveazaSetariEmag(
     sincronizeaza_pretul?: boolean;
   },
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
 
   const veche = await loadConfig(businessId);
@@ -1161,7 +1162,7 @@ export async function potrivesteTimpPregatire(
   businessId: string,
   zileDorite: number,
 ): Promise<{ valoare: number | null } | { error: string }> {
-  const c = await contextPentruCitire(businessId);
+  const c = await contextPentruCitire("integrari.administreaza", businessId);
   if ("error" in c) return c;
   const valori = await aduTimpiPregatire(c.auth);
   if ("error" in valori) return valori;
@@ -1192,7 +1193,7 @@ export async function importaDinEmag(
   businessId: string,
   creeazaProduse = false,
 ): Promise<RezultatImportEmag | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return { error: g.error };
 
   if (!emagGloballyEnabled()) return { error: "Integrarea eMAG este oprită temporar." };
@@ -1243,7 +1244,7 @@ export async function importaDinEmag(
 export async function leagaOferteImportateEmag(
   businessId: string,
 ): Promise<{ legate: number } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return { error: g.error };
 
   try {
@@ -1277,7 +1278,7 @@ export async function continuaImportEmag(
   businessId: string,
   importId: string,
 ): Promise<{ facute: number; total: number; gata: boolean } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return { error: g.error };
 
   const admin = createAdminClient();
@@ -1324,7 +1325,7 @@ export async function trimiteAcumPeEmag(
   productId: string,
   op: "oferta" | "pret" | "stoc" | "masuratori" = "oferta",
 ): Promise<{ verdict: string; mesaj: string } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
 
   if (!emagGloballyEnabled()) return { error: "Integrarea eMAG este oprită temporar." };
@@ -1369,7 +1370,7 @@ export async function retrageDePeEmag(
   businessId: string,
   productId: string,
 ): Promise<{ verdict: string; mesaj: string } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
 
   const iesire = iesireEmag();
@@ -1402,7 +1403,7 @@ export async function comutaSincronizareaOfertei(
   productId: string,
   pornit: boolean,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
 
   const { error } = await createAdminClient().from("emag_offers")
@@ -1458,7 +1459,7 @@ export async function comutaSincronizareaOfertei(
 export async function pornesteSincronizareaTuturor(
   businessId: string,
 ): Promise<{ success: true; cate: number } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return { error: g.error };
 
   const admin = createAdminClient();
@@ -1511,7 +1512,7 @@ export async function emiteAwbEmag(
     observatii?: string;
   },
 ): Promise<{ numar: string | null; deja: boolean } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("comenzi.awb", businessId);
   if ("error" in g) return { error: g.error };
 
   /*
@@ -1685,7 +1686,7 @@ export async function schimbaReturEmag(
   emagRmaId: number,
   inStare: number,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("retururi.gestioneaza", businessId);
   if ("error" in g) return { error: g.error };
 
   const iesire = iesireEmag();
@@ -1714,7 +1715,7 @@ export async function pretSmartDealsEmag(
   emagId: number,
   pretDeAcumFaraTva: number,
 ): Promise<{ tinta: number | null; scadereProcente: number | null } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
 
   const admin = createAdminClient();
@@ -1784,7 +1785,7 @@ export async function cautaCategorieEmag(
   businessId: string,
   termen: string,
 ): Promise<{ gasite: { id: number; label: string }[] } | { error: string }> {
-  const c = await contextPentruCitire(businessId);
+  const c = await contextPentruCitire(VEDE_LISTARI, businessId);
   if ("error" in c) return c;
 
   const admin = createAdminClient();
@@ -1806,7 +1807,7 @@ export async function detaliiCategorieEmag(
   businessId: string,
   categoryId: number,
 ): Promise<DetaliiCategorieEmag | { error: string }> {
-  const c = await contextPentruCitire(businessId);
+  const c = await contextPentruCitire(VEDE_LISTARI, businessId);
   if ("error" in c) return c;
 
   const cat = await aduCategorie(c.auth, categoryId);
@@ -1846,13 +1847,13 @@ export async function salveazaMapareCategorieEmag(
   numeCategorie: string,
   mapare: { category_id: number; family_type_id?: number | null; characteristics?: { id: number; value: string }[] },
 ): Promise<{ success: true; dinFisa: string[] } | { error: string; lipsa?: string[] }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
 
   const nume = (numeCategorie ?? "").trim();
   if (!nume) return { error: "Categoria magazinului nu are nume." };
 
-  const c = await contextPentruCitire(businessId);
+  const c = await contextPentruCitire(SCHIMBA_LISTARI, businessId);
   if ("error" in c) return c;
 
   const cat = await aduCategorie(c.auth, mapare.category_id);
@@ -1938,7 +1939,7 @@ export async function stergeMapareCategorieEmag(
   businessId: string,
   numeCategorie: string,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
 
   const veche = await loadConfig(businessId);
@@ -1964,7 +1965,7 @@ export async function stergeMapareCategorieEmag(
 export async function categoriileMagazinuluiEmag(
   businessId: string,
 ): Promise<{ categorii: { nume: string; produse: number; mapare: EmagIntrareCategorie | null }[] } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
 
   const config = await loadConfig(businessId);
@@ -2120,7 +2121,7 @@ export async function listaOferteEmag(
    */
   ceTrimite: ReturnType<typeof ceSeTrimite>;
 } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
 
   const admin = createAdminClient();
@@ -2358,7 +2359,7 @@ export async function publicaCategoriaPeEmag(
   businessId: string,
   numeCategorie: string,
 ): Promise<{ puse: number } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
 
   const config = await loadConfig(businessId);
@@ -2443,7 +2444,7 @@ export async function publicaSelectiaPeEmag(
   businessId: string,
   productIds: string[],
 ): Promise<{ puse: number; sarite: number } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
 
   const config = await loadConfig(businessId);
@@ -2581,7 +2582,7 @@ export async function pregatireAwbEmag(
   businessId: string,
   orderId: string,
 ): Promise<PregatireAwbEmag | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("comenzi.awb", businessId);
   if ("error" in g) return { error: g.error };
 
   const admin = createAdminClient();
@@ -2666,7 +2667,7 @@ export async function pregatireAwbEmag(
     };
   }
 
-  const c = await contextPentruCitire(businessId);
+  const c = await contextPentruCitire("comenzi.awb", businessId);
   if ("error" in c) return c;
 
   const conturi = await citesteConturiCurier(c.auth);
@@ -2754,7 +2755,7 @@ export async function listaRetururiEmag(
     }
   | { error: string }
 > {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_COMENZI_DIN_AFARA, businessId);
   if ("error" in g) return { error: g.error };
 
   const admin = createAdminClient();
@@ -2915,7 +2916,7 @@ export async function descarcaEtichetaAwbEmag(
   orderId: string,
   format: FormatAwb = "A4",
 ): Promise<{ base64: string; tip: string; nume: string } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_COMENZI_DIN_AFARA, businessId);
   if ("error" in g) return { error: g.error };
 
   const iesire = iesireEmag();
@@ -2937,7 +2938,7 @@ export async function descarcaEtichetaAwbEmag(
     return { error: "Comanda nu are AWB emis prin eMAG. Eticheta se descarcă doar pentru cele emise de aici." };
   }
 
-  const c = await contextPentruCitire(businessId);
+  const c = await contextPentruCitire(VEDE_COMENZI_DIN_AFARA, businessId);
   if ("error" in c) return c;
 
   const r = await descarcaEtichetaAwb(c.auth, awb.emag_id, format);
@@ -2988,7 +2989,7 @@ export async function sincronizeazaFelieEmag(
   businessId: string,
   felie: FelieSincronizare,
 ): Promise<{ puse: number } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
 
   const config = await loadConfig(businessId);
@@ -3071,7 +3072,7 @@ export async function sincronizeazaFelieEmag(
 export async function aduComenzileAcumEmag(
   businessId: string,
 ): Promise<{ noi: number; actualizate: number } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(["integrari.administreaza", "comenzi.editeaza"], businessId);
   if ("error" in g) return { error: g.error };
 
   const iesire = iesireEmag();
@@ -3112,7 +3113,7 @@ export async function aduComenzileAcumEmag(
 export async function reiaAbandonateleEmag(
   businessId: string,
 ): Promise<{ reluate: number } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
 
   const { data, error } = await createAdminClient().from("emag_sync_queue")
@@ -3205,7 +3206,7 @@ export async function jurnalCereriEmag(
   businessId: string,
   filtru: { doarProbleme?: boolean; fir?: string; emagId?: number; pagina?: number } = {},
 ): Promise<{ randuri: RandJurnalEcran[]; total: number; pagina: number; pePagina: number } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.vede", businessId);
   if ("error" in g) return { error: g.error };
 
   const admin = createAdminClient();
@@ -3301,7 +3302,7 @@ export interface CentruProblemeEcran {
 export async function centrulProblemelorEmag(
   businessId: string,
 ): Promise<CentruProblemeEcran | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.vede", businessId);
   if ("error" in g) return { error: g.error };
 
   const admin = createAdminClient();
@@ -3508,7 +3509,7 @@ export async function emiteAwbReturEmag(
   businessId: string,
   emagRmaId: number,
 ): Promise<{ numar: string | null; deja: boolean } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("retururi.gestioneaza", businessId);
   if ("error" in g) return { error: g.error };
 
   const iesire = iesireEmag();
@@ -3654,7 +3655,7 @@ export async function importaIstoricEmag(
   businessId: string,
   zile: number,
 ): Promise<RezultatIstoric | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return { error: g.error };
 
   const iesire = iesireEmag();
@@ -3712,7 +3713,7 @@ export async function propuneInCampanieEmag(
   businessId: string,
   cerere: { campaignId: number; reducere: number; stocMaxim?: number | null; maxPeComanda?: number | null },
 ): Promise<RezultatPropunereEcran | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
 
   /* ⚠ Piedicile se ridică ÎNAINTE de orice cerere: mesajele lor vorbesc despre câmpuri,
@@ -3905,7 +3906,7 @@ export async function facturileEmag(
   businessId: string,
   luni = 3,
 ): Promise<FacturiLorEcran | { error: string }> {
-  const c = await contextPentruCitire(businessId);
+  const c = await contextPentruCitire("integrari.vede", businessId);
   if ("error" in c) return c;
 
   const acum = new Date();
@@ -4025,7 +4026,7 @@ export async function produseDePublicatEmag(
   businessId: string,
   filtru: { categorie?: string; cautare?: string; pagina?: number } = {},
 ): Promise<ListaDePublicat | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
 
   const config = await loadConfig(businessId);
@@ -4130,7 +4131,7 @@ export async function salveazaMarcaEmag(
   productId: string,
   marca: string,
 ): Promise<{ success: true; marca: string } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
 
   const curata = marca.trim().slice(0, 255);
@@ -4181,7 +4182,7 @@ export async function publicaProduseleEmag(
   businessId: string,
   productIds: string[],
 ): Promise<{ puse: number; faraCategorie: string[] } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
 
   const config = await loadConfig(businessId);
@@ -4274,7 +4275,7 @@ export async function trimiteSelectiaEmag(
   productIds: string[],
   op: "oferta" | "pret" | "stoc" = "oferta",
 ): Promise<{ puse: number } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
 
   const config = await loadConfig(businessId);

@@ -17,6 +17,7 @@ import {
 import { logError } from "@/lib/error-logger";
 import { FARA_PRODUSE_DEMO } from "@/lib/teme/produse-demo";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import { SCHIMBA_LISTARI, VEDE_LISTARI, type Cerinta } from "@/lib/acces/cerinte";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -24,8 +25,8 @@ interface OwnBiz {
   id: string; slug: string; custom_domain: string | null; store_name: string | null; business_name: string;
 }
 
-async function ownedBusiness(supabase: ServerClient, businessId: string, userId: string): Promise<OwnBiz | null> {
-  const { data } = await magazinulMeu(supabase, userId, businessId, "id, slug, custom_domain, store_name, business_name");
+async function ownedBusiness(cerinta: Cerinta, supabase: ServerClient, businessId: string, userId: string): Promise<OwnBiz | null> {
+  const { data } = await magazinulMeu(supabase, userId, businessId, cerinta, "id, slug, custom_domain, store_name, business_name");
   return (data as OwnBiz) ?? null;
 }
 
@@ -155,7 +156,7 @@ export async function getMerchantStatus(businessId: string): Promise<MerchantSta
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const biz = await ownedBusiness(supabase, businessId, user.id);
+  const biz = await ownedBusiness("integrari.vede", supabase, businessId, user.id);
   if (!biz) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
@@ -242,7 +243,8 @@ export async function setCategoryMap(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  /* Maparea sta in configurarea integrarii, in aceeasi coloana cu cheile ei: o schimba cine administreaza integrarile. */
+  if (!(await ownedBusiness("integrari.administreaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
   const clean: Record<string, string> = {};
@@ -258,7 +260,7 @@ export async function startGoogleMerchantOAuth(businessId: string): Promise<{ ur
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const biz = await ownedBusiness(supabase, businessId, user.id);
+  const biz = await ownedBusiness("integrari.administreaza", supabase, businessId, user.id);
   if (!biz) return { error: "Magazin negasit" };
   if (!googleMerchantConfigured()) return { error: "Integrarea Google nu este configurata pe server." };
   return { url: buildAuthUrl(signState(businessId)) };
@@ -269,7 +271,7 @@ export async function listMerchantAccounts(businessId: string): Promise<{ accoun
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownedBusiness("integrari.administreaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
   if (!config.refresh_token) return { error: "Conecteaza-te mai intai cu Google." };
@@ -306,7 +308,7 @@ export async function selectMerchantAccount(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownedBusiness("integrari.administreaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
   if (!config.refresh_token) return { error: "Conecteaza-te mai intai cu Google." };
@@ -412,7 +414,7 @@ export async function disconnectMerchant(businessId: string): Promise<{ success:
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownedBusiness("integrari.administreaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
   if (config.refresh_token && config.notification_subscription_name) {
@@ -434,7 +436,7 @@ export async function setMerchantSettings(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownedBusiness("integrari.administreaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
   const tara = settings.country?.trim() || config.country || DEFAULT_COUNTRY;
@@ -459,7 +461,7 @@ export async function queueSyncAll(businessId: string): Promise<{ queued: number
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownedBusiness(SCHIMBA_LISTARI, supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
   if (!config.connected || !config.account_id) return { error: "Conecteaza mai intai Google Merchant." };
@@ -555,7 +557,7 @@ export async function getMerchantProducts(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return PAGINA_GOALA;
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return PAGINA_GOALA;
+  if (!(await ownedBusiness(VEDE_LISTARI, supabase, businessId, user.id))) return PAGINA_GOALA;
 
   const filtru: FiltruMerchant = optiuni?.filtru === "de-reparat" ? "de-reparat" : "toate";
   const deReparatFiltru = `status.in.(${STARI_DE_REPARAT.join(",")}),error.not.is.null`;
@@ -632,7 +634,7 @@ export async function getMerchantAccountIssues(businessId: string): Promise<Merc
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return [];
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return [];
+  if (!(await ownedBusiness("integrari.vede", supabase, businessId, user.id))) return [];
 
   const config = await loadConfig(businessId);
   if (!config.connected || !config.account_id || !config.refresh_token) return [];
@@ -672,7 +674,7 @@ export async function getMerchantPrograms(businessId: string): Promise<{ program
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownedBusiness("integrari.vede", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
   if (!config.connected || !config.account_id || !config.refresh_token) return { error: "Conecteaza mai intai Google Merchant." };
@@ -715,7 +717,7 @@ export async function enableMerchantFreeListings(businessId: string): Promise<{ 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownedBusiness(supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownedBusiness("integrari.administreaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
   if (!config.connected || !config.account_id || !config.refresh_token) return { error: "Conecteaza mai intai Google Merchant." };

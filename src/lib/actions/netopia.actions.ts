@@ -20,7 +20,7 @@ export async function saveNetopiaConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { success: false, error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
   if (!biz) return { success: false, error: "Acces interzis" };
 
   // Trim credentials: pasted keys/signatures often carry stray whitespace or a
@@ -64,7 +64,7 @@ export async function disconnectNetopia(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { success: false, error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
   if (!biz) return { success: false, error: "Acces interzis" };
 
   const { error } = await supabase
@@ -136,7 +136,7 @@ export async function rambourseazaPrinNetopia(
 
   /* Proprietatea magazinului, cu clientul UTILIZATORULUI: randul de mai sus a venit cu rol de
      serviciu, deci pana aici nu s-a dovedit nimic despre cine cheama. */
-  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id);
+  const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id, "comenzi.anuleaza");
   if (!biz) return { success: false, error: "Acces interzis" };
 
   if (order.payment_method !== "netopia") {
@@ -169,7 +169,7 @@ export async function rambourseazaPrinNetopia(
   if (!cfg?.enabled || !cfg.api_key) {
     return { success: false, error: "Netopia nu e configurat pentru acest magazin." };
   }
-  const apiKey = await secretDinConfig(order.business_id, "netopia_config", "api_key");
+  const apiKey = await secretDinConfig(order.business_id, "netopia_config", "api_key", undefined, "comenzi.anuleaza");
   if (!apiKey) return { success: false, error: "Cheia API Netopia nu a putut fi citita." };
 
   const r = await cuRegistru(

@@ -85,7 +85,7 @@ export default async function ReturnsPage({
   if (!user) redirect("/login");
 
   const [{ data: business }, sp, antete] = await Promise.all([
-    magazinulCurent(supabase, user.id, "id, slug, custom_domain, is_published"),
+    magazinulCurent(supabase, user.id, "retururi.vede", "id, slug, custom_domain, is_published"),
     searchParams,
     headers(),
   ]);

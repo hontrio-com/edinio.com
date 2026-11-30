@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Verify ownership
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "abonament.administreaza");
 
   if (!biz) {
     return NextResponse.json({ error: "Acces interzis" }, { status: 403 });

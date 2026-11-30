@@ -16,6 +16,7 @@ import {
   serviciiPentruLot, type MotivSarire,
 } from "@/lib/woot/lot";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -97,11 +98,11 @@ type RandComanda = {
   woot_order_id: string | null;
 };
 
-async function guard(businessId: string): Promise<{ userId: string } | { error: string }> {
+async function guard(cerinta: Cerinta, businessId: string): Promise<{ userId: string } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { error: "Magazin negasit" };
   return { userId: user.id };
 }
@@ -175,7 +176,7 @@ function coletul(r: RandComanda, produse: ProdusCotat[]): WootParcel[] {
 export async function pregatesteLotWoot(
   businessId: string, orderIds: string[],
 ): Promise<PregatireLot | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("comenzi.awb", businessId);
   if ("error" in g) return g;
 
   const ids = [...new Set((orderIds ?? []).filter(Boolean))];
@@ -224,7 +225,7 @@ export async function emiteLotWoot(
   serviceId: number,
   senderLocationId?: number,
 ): Promise<RezultatLot | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("comenzi.awb", businessId);
   if ("error" in g) return g;
 
   const ids = [...new Set((orderIds ?? []).filter(Boolean))];

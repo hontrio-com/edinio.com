@@ -284,7 +284,12 @@ export default async function IntegrationsPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { business, settings: preloadedSettings } = await getCachedBusinessWithSettings(user.id);
+  const { business, settings: preloadedSettings } = await getCachedBusinessWithSettings(user.id, "integrari.vede");
+  /*
+   * Fara magazin (poarta l-a refuzat: un membru fara `integrari.vede`, sau un cont fara niciun magazin), pagina nu se
+   * arata: pana la etapa E7 lista se desena oricum, goala de date, iar un om fara voie la integrari ar fi vazut-o.
+   */
+  if (!business) redirect("/dashboard");
 
   /*
     Google Merchant e deschis tuturor (verificarea OAuth aprobata pe 21.07.2026).

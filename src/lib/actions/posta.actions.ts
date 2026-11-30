@@ -36,6 +36,7 @@ import { adaugaZileLucratoare, ziuaInRomania } from "@/lib/utils/zile-lucratoare
 import type { Json } from "@/types/database.types";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Actiunile Poșta Română.
@@ -62,12 +63,12 @@ type Proprietar =
   | { ok: false; error: string }
   | { ok: true; supabase: Awaited<ReturnType<typeof createClient>> };
 
-async function proprietar(businessId: string): Promise<Proprietar> {
+async function proprietar(cerinta: Cerinta, businessId: string): Promise<Proprietar> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { ok: false, error: "Acces interzis" };
 
   return { ok: true, supabase };
@@ -77,7 +78,7 @@ export async function savePostaConfig(
   businessId: string,
   config: PostaConfig,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase } = ctx;
 
@@ -105,7 +106,7 @@ export async function savePostaConfig(
 export async function disconnectPosta(
   businessId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
 
   const { error } = await ctx.supabase.from("store_settings").update({
@@ -132,7 +133,7 @@ export async function testPostaConnectionAction(
   businessId: string,
   config: PostaConfig,
 ): Promise<RezultatProba | { fel: "eroare"; mesaj: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { fel: "eroare", mesaj: ctx.error };
 
   /* Parola poate veni mascata din formular: se ia cea salvata. */
@@ -170,7 +171,7 @@ export async function diagnosticPostaAction(
     }
   | { ok: false; error: string }
 > {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const config = await configDinBaza(businessId);
@@ -220,7 +221,7 @@ async function configDinBaza(businessId: string): Promise<PostaConfig | null> {
 export async function getPostaPlajaAction(
   businessId: string,
 ): Promise<{ ok: true; plaja: (PlajaConfig & { urmator: number; ramase: number }) | null } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.vede", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const { data, error } = await createAdminClient()
@@ -257,7 +258,7 @@ export async function savePostaPlajaAction(
   businessId: string,
   plaja: PlajaConfig | null,
 ): Promise<{ success: true; avertismente: string[] } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
   const admin = createAdminClient();
 
@@ -316,8 +317,8 @@ export async function savePostaPlajaAction(
 
 // ─── Context pentru AWB ───────────────────────────────────────────────────────
 
-async function configSiComanda(businessId: string, orderId: string) {
-  const ctx = await proprietar(businessId);
+async function configSiComanda(cerinta: Cerinta, businessId: string, orderId: string) {
+  const ctx = await proprietar(cerinta, businessId);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase } = ctx;
 
@@ -369,7 +370,7 @@ export async function createPostaAwbAction(
   orderId: string,
   date: DateAwbPosta,
 ): Promise<{ awb: string; avertismente: string[] } | { error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
 
   /* ⚠ POARTA E PRIMA, INAINTE de orice apel la curier: un refuz de dupa emitere ar fi un
@@ -745,7 +746,7 @@ export async function dezleagaPostaAwbAction(
    * Deci: proprietatea se verifica (obligatoriu), configurarea se citeste daca
    * exista, iar verificarea la Posta se face doar cand avem cu ce.
    */
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("comenzi.awb", businessId);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase } = ctx;
   const admin = createAdminClient();
@@ -849,7 +850,7 @@ export async function getPostaTraceAction(
   businessId: string,
   orderId: string,
 ): Promise<{ ok: true; stari: StareAfisata[] } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.vede", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config, order } = ctx;
 

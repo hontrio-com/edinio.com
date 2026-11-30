@@ -1,4 +1,5 @@
 import type { Permisiune } from "./permisiuni";
+import { INCARCA_FISIERE, SCRIE_COMENZI, VEDE_COMENZI_DIN_AFARA, VEDE_LISTARI } from "./cerinte";
 
 /*
  * CE DESCHIDE BAZA DE DATE UNUI MEMBRU (docs/magazine-si-roluri/PLAN.md, capitolul 6.1).
@@ -32,11 +33,9 @@ export interface AccesTabel {
 }
 
 const INTEGRARI: readonly Permisiune[] = ["integrari.vede"];
-/** Listarile pe marketplace-uri apar si pe paginile de produse. */
-const LISTARI: readonly Permisiune[] = ["integrari.vede", "produse.vede"];
-/** Comenzile, retururile si AWB-urile venite din marketplace-uri apar si la comenzi. */
-const COMENZI_DIN_AFARA: readonly Permisiune[] = ["integrari.vede", "comenzi.vede"];
-const SCRIE_COMENZI: readonly Permisiune[] = ["comenzi.editeaza", "comenzi.anuleaza", "comenzi.awb", "comenzi.facturi"];
+/* Aceleasi liste ca la poarta de pe server (`./cerinte`): asa poarta si baza nu pot spune lucruri diferite. */
+const LISTARI: readonly Permisiune[] = VEDE_LISTARI;
+const COMENZI_DIN_AFARA: readonly Permisiune[] = VEDE_COMENZI_DIN_AFARA;
 
 /** Tabelele cu regula de proprietar din schema `public`, fiecare cu permisiunile lui. */
 export const TABELE_ALE_MAGAZINULUI: Readonly<Record<string, AccesTabel>> = {
@@ -51,7 +50,8 @@ export const TABELE_ALE_MAGAZINULUI: Readonly<Record<string, AccesTabel>> = {
   products: {
     citeste: ["produse.vede"],
     adauga: ["produse.editeaza", "produse.import"],
-    modifica: ["produse.editeaza", "produse.stoc", "produse.import"],
+    /* `produse.sterge` si aici: stergerea unui produs sau a unei categorii le schimba pe cele legate de el (pachete, categoria). */
+    modifica: ["produse.editeaza", "produse.stoc", "produse.import", "produse.sterge"],
     sterge: ["produse.sterge"],
   },
   categories: { citeste: ["produse.vede"], adauga: ["produse.editeaza"], modifica: ["produse.editeaza"], sterge: ["produse.sterge"] },
@@ -95,7 +95,8 @@ export const TABELE_ALE_MAGAZINULUI: Readonly<Record<string, AccesTabel>> = {
   business_daily_stats: { citeste: ["statistici.vede"] },
 
   // ── continut: media, pagini, formulare, mesaje
-  media_library: { citeste: ["media.vede"], adauga: ["media.incarca"], modifica: ["media.incarca"], sterge: ["media.sterge"] },
+  /* Un fisier urcat in timpul lucrului (poza unui produs) intra in biblioteca si fara `media.incarca`: altfel n-ar mai putea fi sters de nimeni. */
+  media_library: { citeste: ["media.vede"], adauga: INCARCA_FISIERE, modifica: ["media.incarca"], sterge: ["media.sterge"] },
   custom_pages: {
     citeste: ["pagini.editeaza", "design.editeaza"],
     adauga: ["pagini.editeaza"],
@@ -210,13 +211,13 @@ export const COLOANE_SETARI: Readonly<Record<string, readonly Permisiune[]>> = {
   // vanzare: moneda, livrare, plati, TVA, numerotare
   currency: VANZARE, shipping_enabled: VANZARE, free_shipping_threshold: VANZARE, default_shipping_cost: VANZARE,
   shipping_zones: VANZARE, shipping_classes: VANZARE, shipping_rules: VANZARE, payment_methods: VANZARE,
-  min_order_amount: VANZARE, order_number_format: VANZARE, vat_enabled: VANZARE, vat_rate: VANZARE,
+  min_order_amount: VANZARE, vat_enabled: VANZARE, vat_rate: VANZARE,
   prices_include_vat: VANZARE, show_vat_breakdown: VANZARE, show_vat_label: VANZARE, card_discount_config: VANZARE,
   cod_discount_config: VANZARE, cod_fee_config: VANZARE, returns_config: VANZARE,
   // legal
   store_policies: LEGAL, cookie_banner_config: LEGAL, gpsr_config: LEGAL,
-  // magazin
-  notifications_config: MAGAZIN,
+  // magazin (formatul numarului de comanda se alege in Setari > General, langa datele magazinului)
+  notifications_config: MAGAZIN, order_number_format: MAGAZIN,
   // conturile de client
   cont_client_config: ["setari.clienti.editeaza"],
   // design si continut

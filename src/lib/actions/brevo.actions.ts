@@ -15,14 +15,15 @@ import { logError } from "@/lib/error-logger";
 import { dupaRaspuns } from "@/lib/marketplace/dupa-raspuns";
 import { sincronizeazaProduseleBrevo } from "@/lib/brevo-sync";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
-async function requireOwned(businessId: string): Promise<{ supabase: Supa } | { error: string }> {
+async function requireOwned(cerinta: Cerinta, businessId: string): Promise<{ supabase: Supa } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { error: "Magazin negasit" };
   return { supabase };
 }
@@ -68,7 +69,7 @@ export async function connectBrevo(
   businessId: string,
   apiKey: string,
 ): Promise<{ config: BrevoPublicConfig; lists: BrevoList[] } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
 
   const key = apiKey.trim();
@@ -99,7 +100,7 @@ export async function connectBrevo(
 export async function getBrevoLists(
   businessId: string,
 ): Promise<{ lists: BrevoList[] } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.vede", businessId);
   if ("error" in owned) return owned;
   const config = await readConfig(businessId);
   if (!config?.api_key) return { error: "Conecteaza-ti contul Brevo intai." };
@@ -112,7 +113,7 @@ export async function getBrevoLists(
 export async function getBrevoTemplates(
   businessId: string,
 ): Promise<{ templates: BrevoTemplate[] } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.vede", businessId);
   if ("error" in owned) return owned;
   const config = await readConfig(businessId);
   if (!config?.api_key) return { error: "Conecteaza-ti contul Brevo intai." };
@@ -133,7 +134,7 @@ export async function saveBrevoSettings(
     doi_template_id?: number | null;
   },
 ): Promise<{ config: BrevoPublicConfig; aviz?: string } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
 
   const current = await readConfig(businessId);
@@ -224,7 +225,7 @@ export async function saveBrevoSettings(
 export async function syncBrevoCatalog(
   businessId: string,
 ): Promise<{ active: number; inactive: number } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
   const config = await readConfig(businessId);
   if (!config?.api_key) return { error: "Conecteaza-ti contul Brevo intai." };
@@ -246,7 +247,7 @@ export async function syncBrevoCatalog(
 export async function disconnectBrevo(
   businessId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
   const current = await readConfig(businessId);
   if (current?.api_key && current.webhook_id) await deleteWebhook(current, current.webhook_id);
@@ -263,7 +264,7 @@ export async function disconnectBrevo(
 export async function syncExistingCustomers(
   businessId: string,
 ): Promise<{ started: true; total: number } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
 
   const config = await readConfig(businessId);

@@ -8,7 +8,7 @@ export default async function OblioPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { business, settings } = await getCachedBusinessWithSettings(user.id);
+  const { business, settings } = await getCachedBusinessWithSettings(user.id, "integrari.vede");
   if (!business) redirect("/dashboard");
 
   const oblioConfig = (mascheazaConfig("oblio_config", settings?.oblio_config) as OblioConfig | null) ?? null;

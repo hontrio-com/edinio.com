@@ -7,17 +7,18 @@ import { randCitit } from "@/lib/supabase/rand-citit";
 import type { Json } from "@/types/database.types";
 import { gpsrLipsuri, type GpsrConfig, type GpsrDate } from "@/lib/gpsr";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /*
  * ⚠ FIECARE EXPORT DINTR-UN MODUL "use server" E UN ENDPOINT PUBLIC. De-aia aici sunt doar cele
  * doua actiuni, si amandoua isi verifica intai omul; ajutoarele pure stau in `src/lib/gpsr`.
  */
 
-async function guard(businessId: string): Promise<{ ok: true } | { error: string }> {
+async function guard(cerinta: Cerinta, businessId: string): Promise<{ ok: true } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Nu ești autentificat." };
-  const { data, error } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data, error } = await magazinulMeuSauNimic(supabase, user.id, businessId, cerinta);
   if (error) return { error: "Nu am putut verifica magazinul. Încearcă din nou." };
   if (!data) return { error: "Magazin negăsit." };
   return { ok: true };
@@ -31,7 +32,7 @@ async function guard(businessId: string): Promise<{ ok: true } | { error: string
  * migrata din trei locuri.
  */
 export async function loadGpsrConfig(businessId: string): Promise<GpsrConfig | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("setari.legal.vede", businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   /* ⚠ Strict: o pana citita ca „gol" l-ar pune pe om sa completeze din nou ce a scris deja. */
@@ -43,7 +44,7 @@ export async function loadGpsrConfig(businessId: string): Promise<GpsrConfig | {
 export async function saveGpsrConfig(
   businessId: string, input: GpsrConfig,
 ): Promise<{ success: true; lipsuri: string[] } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("setari.legal.editeaza", businessId);
   if ("error" in g) return g;
 
   /*

@@ -61,7 +61,7 @@ interface Props {
  * Celelalte magazine ale omului. Cel de pe ecran e inactiv, dar celelalte pot merge: fara lista asta, pagina de
  * reactivare ar fi fost un zid in fata intregului cont.
  */
-function AlteMagazine({ numeMagazin, alteMagazine }: { numeMagazin: string; alteMagazine: Props["alteMagazine"] }) {
+function AlteMagazine({ numeMagazin, alteMagazine, pentruEchipa = false }: { numeMagazin: string; alteMagazine: Props["alteMagazine"]; pentruEchipa?: boolean }) {
   const [inLucru, setInLucru] = useState<string | null>(null);
   if (alteMagazine.length === 0) return null;
 
@@ -82,7 +82,9 @@ function AlteMagazine({ numeMagazin, alteMagazine }: { numeMagazin: string; alte
   return (
     <div className="mb-8 rounded-2xl border border-border bg-surface p-4 text-left">
       <p className="text-sm text-foreground">
-        Reactivezi magazinul <strong className="font-semibold">{numeMagazin}</strong>. Celelalte magazine ale tale nu sunt afectate.
+        {pentruEchipa
+          ? "Celelalte magazine în care lucrezi nu sunt afectate."
+          : <>Reactivezi magazinul <strong className="font-semibold">{numeMagazin}</strong>. Celelalte magazine ale tale nu sunt afectate.</>}
       </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         {alteMagazine.map((m) => (
@@ -99,6 +101,40 @@ function AlteMagazine({ numeMagazin, alteMagazine }: { numeMagazin: string; alte
               : <span aria-hidden className="flex-shrink-0 text-muted-foreground">→</span>}
           </button>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Magazinul e inactiv, iar omul e un membru al echipei fara voie la abonament: nu are ce plati. I se spune cine poate
+ * reactiva magazinul si poate trece in alt magazin in care lucreaza (etapa E7 a lucrarii „magazine si roluri”).
+ */
+export function MagazinInactivPentruEchipa({ numeMagazin, alteMagazine, userEmail }: Pick<Props, "numeMagazin" | "alteMagazine" | "userEmail">) {
+  return (
+    <div className="min-h-screen bg-background flex flex-col">
+      <div className="flex-1 w-full max-w-xl mx-auto px-4 py-10 sm:py-14">
+        <div className="text-center mb-8">
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">Magazinul {numeMagazin} este inactiv</h1>
+          <p className="mt-2 text-sm sm:text-base text-muted-foreground">
+            Abonamentul lui trebuie reactivat de proprietar sau de un administrator al magazinului. Până atunci nu se poate lucra în el.
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">Produsele, comenzile și setările magazinului sunt păstrate integral.</p>
+        </div>
+
+        <AlteMagazine numeMagazin={numeMagazin} alteMagazine={alteMagazine} pentruEchipa />
+
+        <div className="flex flex-col items-center gap-3 border-t border-border pt-6 sm:flex-row sm:justify-between">
+          <div className="flex items-center gap-4">
+            <form action="/api/auth/iesire" method="post">
+              <button type="submit" className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-destructive transition-colors">
+                <LogOut className="h-4 w-4" />
+                Deconectează-te
+              </button>
+            </form>
+            {userEmail && <span className="text-xs text-muted-foreground hidden sm:inline">{userEmail}</span>}
+          </div>
+        </div>
       </div>
     </div>
   );

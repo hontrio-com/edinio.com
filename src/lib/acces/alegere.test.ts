@@ -134,7 +134,7 @@ test("„Adauga un magazin”: lipsa sau goala = nimeni; `toti` = toata lumea; a
 test("⚠⚠ cookie-ul magazinului ales se scrie doar dupa poarta, si JavaScript nu il poate citi", () => {
   const actiuni = readFileSync(path.join(RADACINA, "src/lib/actions/magazin-curent.actions.ts"), "utf8");
   const alegere = actiuni.slice(actiuni.indexOf("export async function alegeMagazinul("), actiuni.indexOf("export async function magazinulAcestuiBrowser("));
-  const poarta = alegere.indexOf("await magazinulMeuSauNimic(supabase, user.id, magazinCerut)");
+  const poarta = alegere.indexOf("await magazinulMeuSauNimic(supabase, user.id, magazinCerut, ORICE_MEMBRU)");
   const scriere = alegere.indexOf("await scrieAlegerea(magazin.id)");
   assert.ok(poarta > 0 && scriere > poarta, "magazinul cerut se verifica INAINTE de scrierea cookie-ului");
   assert.match(alegere, /if \(!magazin\) return \{ error: "Magazinul nu a fost găsit\." \};/, "un magazin strain nu se alege");

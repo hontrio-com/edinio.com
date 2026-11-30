@@ -25,6 +25,7 @@ import { serviciiPropuse } from "@/lib/ups/servicii";
 import type { Json } from "@/types/database.types";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Actiunile UPS.
@@ -67,12 +68,12 @@ type Proprietar =
  * manifestul global. Exportat, ajutorul asta ar lasa pe oricine sa-si aleaga
  * `businessId`. Nici `tsc`, nici eslint nu prind asta.
  */
-async function proprietar(businessId: string): Promise<Proprietar> {
+async function proprietar(cerinta: Cerinta, businessId: string): Promise<Proprietar> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { ok: false, error: "Acces interzis" };
 
   return { ok: true, supabase };
@@ -102,7 +103,7 @@ export async function saveUpsConfig(
   businessId: string,
   config: UpsConfig,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase } = ctx;
 
@@ -125,7 +126,7 @@ export async function saveUpsConfig(
 export async function disconnectUps(
   businessId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
 
   const { error } = await ctx.supabase.from("store_settings").update({
@@ -156,7 +157,7 @@ export async function testUpsConnectionAction(
   businessId: string,
   config: Partial<UpsConfig>,
 ): Promise<{ ok: true; proba: ProbaUps } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   /* Secretul din formular bate pe cel salvat: omul tocmai l-a lipit si vrea sa-l probeze. */
@@ -230,7 +231,7 @@ export async function testUpsConnectionAction(
 export async function getUpsServiciiAction(
   businessId: string,
 ): Promise<{ ok: true; servicii: { cod: string; nume: string; intern: boolean; extern: boolean }[] } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.vede", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
   const config = await configDinBaza(businessId);
   return { ok: true, servicii: serviciiPropuse(config?.expeditor?.tara ?? "RO") };
@@ -238,8 +239,8 @@ export async function getUpsServiciiAction(
 
 // ─── Context pentru AWB ───────────────────────────────────────────────────────
 
-async function configSiComanda(businessId: string, orderId: string) {
-  const ctx = await proprietar(businessId);
+async function configSiComanda(cerinta: Cerinta, businessId: string, orderId: string) {
+  const ctx = await proprietar(cerinta, businessId);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase } = ctx;
 
@@ -316,7 +317,7 @@ export async function coteazaUpsAction(
   orderId: string,
   date: DateAwbUps,
 ): Promise<{ ok: true } & RezultatCotare | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config } = ctx;
 
@@ -356,7 +357,7 @@ export async function getUpsPuncteAction(
   businessId: string,
   cautare: { oras: string; judet?: string; codPostal?: string },
 ): Promise<{ ok: true; puncte: PunctUps[] } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("comenzi.awb", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const config = await configDinBaza(businessId);
@@ -429,7 +430,7 @@ export async function createUpsAwbAction(
   orderId: string,
   date: DateAwbUps,
 ): Promise<{ awb: string } | { error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
 
   /* ⚠ POARTA E PRIMA, INAINTE de orice apel la curier: un refuz de dupa emitere ar fi un
@@ -552,7 +553,7 @@ export async function deleteUpsAwbAction(
   businessId: string,
   orderId: string,
 ): Promise<{ success: true; eraDejaAnulat: boolean } | { error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { supabase, admin, config, order } = ctx;
 
@@ -646,7 +647,7 @@ export async function getUpsEtichetaAction(
   | { ok: true; base64: string; nume: string; format: string; semnatura: string | null; documentRamburs: string | null }
   | { ok: false; error: string }
 > {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("comenzi.vede", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const admin = createAdminClient();
@@ -674,7 +675,7 @@ export async function getUpsEtichetaAction(
    * Copia noastra lipseste — se incearca la ei. E singura cale, si e si singurul loc
    * din tot API-ul in care exista PDF.
    */
-  const cuComanda = await configSiComanda(businessId, orderId);
+  const cuComanda = await configSiComanda("comenzi.vede", businessId, orderId);
   if ("error" in cuComanda) return { ok: false, error: cuComanda.error as string };
   const awb = (cuComanda.order as { ups_awb_number?: string | null }).ups_awb_number ?? "";
   if (!awb) return { ok: false, error: "Comanda n-are AWB UPS." };
@@ -730,7 +731,7 @@ export async function verificaUpsAwbAction(
   businessId: string,
   orderId: string,
 ): Promise<{ ok: true; gasit: boolean; awb?: string; mesaj: string } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { supabase, admin, config, order } = ctx;
 

@@ -8,7 +8,7 @@ export default async function FgoPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { business, settings } = await getCachedBusinessWithSettings(user.id);
+  const { business, settings } = await getCachedBusinessWithSettings(user.id, "integrari.vede");
   if (!business) redirect("/dashboard");
 
   const config = (mascheazaConfig("fgo_config", settings?.fgo_config) as FgoConfig | null) ?? null;

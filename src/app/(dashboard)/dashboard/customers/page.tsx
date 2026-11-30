@@ -88,7 +88,7 @@ export default async function CustomersPage({
   */
   const doarCuCont = firstParam(sp.cont) === "da";
 
-  const { data: bizRow } = await magazinulCurent(supabase, user.id);
+  const { data: bizRow } = await magazinulCurent(supabase, user.id, "clienti.vede");
 
   if (!bizRow) redirect("/dashboard");
 

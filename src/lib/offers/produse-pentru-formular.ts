@@ -76,7 +76,7 @@ export async function produsePentruOferte(businessId: string): Promise<ProdusPen
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return [];
-  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId, "oferte.vede");
   if (!biz) return [];
 
   /*

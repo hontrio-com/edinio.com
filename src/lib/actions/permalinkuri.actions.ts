@@ -33,7 +33,7 @@ export async function salveazaPermalinkurile(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, eroare: "Nu ești autentificat." };
 
-  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId, "id, slug");
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId, "setari.magazin.editeaza", "id, slug");
   if (!biz) return { ok: false, eroare: "Magazin negăsit." };
 
   const [{ data: ss, error: eCitire }, { data: pagini, error: ePagini }] = await Promise.all([

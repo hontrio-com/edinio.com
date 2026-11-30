@@ -3,7 +3,8 @@ import "server-only";
 import { cookies } from "next/headers";
 import type { PostgrestMaybeSingleResponse, PostgrestResponse, SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
-import type { RandMagazin } from "./magazin";
+import { DOAR_PROPRIETARUL, type Calitate, type Cerinta } from "./cerinte";
+import { magazinulCuCalitate, magazinulMeuSauNimic, type RandMagazin } from "./magazin";
 
 /*
  * MAGAZINUL CURENT: „in ce magazin lucreaza contul acum?”
@@ -14,8 +15,14 @@ import type { RandMagazin } from "./magazin";
  * panoul ar fi aratat comenzile unuia langa produsele celuilalt, fara nicio eroare.
  *
  * Acum raspunsul e unul singur:
- *   1. magazinul ALES in acest browser (cookie-ul `COOKIE_MAGAZIN`), daca e al contului;
- *   2. altfel cel mai nou magazin al contului, adica exact ce arata panoul inainte.
+ *   1. magazinul ALES in acest browser (cookie-ul `COOKIE_MAGAZIN`), daca omul lucreaza in el (e proprietar sau
+ *      membru activ);
+ *   2. altfel cel mai nou magazin AL LUI, adica exact ce arata panoul inainte;
+ *   3. altfel (un cont care e doar membru) primul magazin in care a fost primit.
+ *
+ * ETAPA E7: fiecare pagina spune si CE cere (`cerinta`, de pilda `comenzi.vede`). Intai se afla magazinul curent,
+ * dupa regulile de mai sus, apoi se intreaba daca omul are in EL ce cere pagina. Fara permisiune, raspunsul e
+ * `data: null` (pagina il duce in panou), NU alt magazin: altfel cadrul ar arata un magazin, iar pagina datele altuia.
  *
  * ⚠ COOKIE-UL NU DOVEDESTE NIMIC. E un identificator venit din browser: oricine il poate schimba de mana. De aceea
  * magazinul ales se cere MEREU impreuna cu `user_id = contul logat`; un identificator strain nu gaseste niciun rand si
@@ -72,38 +79,61 @@ export async function magazinAlesInBrowser(): Promise<string | null> {
 /**
  * Magazinul curent, cu alegerea data din afara. E miezul lui `magazinulCurent`, despartit de citirea cookie-ului ca sa
  * poata fi probat: `ales` e ce a cerut browserul (sau `null`).
+ *
+ * Pentru un PROPRIETAR e o singura interogare, ca pana la E7.
  */
 export async function magazinulCurentCu<const C extends string = "id">(
   db: ClientBaza,
   contId: string,
   ales: string | null,
+  cerinta: Cerinta,
   coloane?: C,
 ): Promise<PostgrestMaybeSingleResponse<RandMagazin<C>>> {
   const cerute = (coloane ?? "id") as C;
   if (ales) {
-    const alRaspuns = await db.from("businesses").select(cerute).eq("id", ales).eq("user_id", contId).maybeSingle();
+    const { raspuns, calitate } = await magazinulCuCalitate(db, contId, ales, cerinta, cerute);
     /* Gasit, sau o eroare adevarata a bazei: in ambele cazuri raspunsul e cel de dat mai departe. */
-    if (alRaspuns.data || alRaspuns.error) return alRaspuns;
+    if (raspuns.data || raspuns.error) return raspuns;
+    /*
+     * Negasit. Daca omul LUCREAZA in magazinul ales, dar rolul lui n-are ce cere pagina, magazinul curent ramane
+     * acesta, iar raspunsul e „nimic”. La fel cand baza n-a putut spune daca lucreaza („nu stiu” nu-l muta in alt
+     * magazin). Doar un magazin in care nu lucreaza deloc lasa locul regulilor urmatoare.
+     */
+    if (calitate !== null) return raspuns;
   }
-  return await db
+  const alLui = await db
     .from("businesses")
     .select(cerute)
     .eq("user_id", contId)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+  if (alLui.data || alLui.error || cerinta === DOAR_PROPRIETARUL) return alLui;
+
+  /* Niciun magazin al lui: un cont care e doar membru lucreaza in primul magazin in care a fost primit. */
+  const primul = await db
+    .from("membri_magazin")
+    .select("business_id")
+    .eq("user_id", contId)
+    .eq("stare", "activ")
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (primul.error || !primul.data) return alLui;
+  return magazinulMeuSauNimic(db, contId, primul.data.business_id, cerinta, cerute);
 }
 
 /**
- * Magazinul in care lucreaza acum contul LOGAT. `data: null`, fara eroare, cand contul n-are niciun magazin.
- * Fara `coloane` cere doar `id`.
+ * Magazinul in care lucreaza acum contul LOGAT, daca are in el ce cere pagina. `data: null`, fara eroare, cand contul
+ * nu lucreaza in niciun magazin sau cand rolul lui n-are permisiunea ceruta. Fara `coloane` cere doar `id`.
  */
 export async function magazinulCurent<const C extends string = "id">(
   db: ClientBaza,
   contId: string,
+  cerinta: Cerinta,
   coloane?: C,
 ): Promise<PostgrestMaybeSingleResponse<RandMagazin<C>>> {
-  return magazinulCurentCu(db, contId, await magazinAlesInBrowser(), coloane);
+  return magazinulCurentCu(db, contId, await magazinAlesInBrowser(), cerinta, coloane);
 }
 
 /**
@@ -136,6 +166,73 @@ export function magazineleContului<const C extends string = "id">(
     .select((coloane ?? "id") as C)
     .eq("user_id", contId)
     .order("created_at", { ascending: false });
+}
+
+export interface MagazinDeLucru<C extends string> {
+  magazin: RandMagazin<C>;
+  calitate: Calitate;
+}
+
+/** Magazinele in care lucreaza omul; `eroare` = una dintre citiri a cazut, deci lista poate fi incompleta. */
+export interface ListaDeLucru<C extends string> {
+  magazine: MagazinDeLucru<C>[];
+  eroare: boolean;
+}
+
+interface RandCalitate {
+  business_id: string;
+  created_at: string;
+  rol: { id: string; cheie: string | null; nume: string; permisiuni: string[]; business_id: string | null } | null;
+}
+
+/**
+ * Toate magazinele in care LUCREAZA contul: ale lui (cel mai nou primul), apoi cele in care e membru activ (in
+ * ordinea in care a fost primit), fiecare cu calitatea lui acolo. Din lista asta se fac cadrul panoului si
+ * comutatorul de magazin. `eroare` = baza n-a raspuns la una dintre citiri (lista poate fi incompleta).
+ * Coloanele cerute trebuie sa cuprinda `id`: dupa el se leaga fiecare magazin de calitatea omului.
+ *
+ * ⚠ `magazineleContului` ramane „magazinele al caror PROPRIETAR e contul”: pentru Admin, facturi si abonament.
+ */
+export async function magazineleInCareLucrez<const C extends string = "id">(
+  db: ClientBaza,
+  contId: string,
+  coloane?: C,
+): Promise<ListaDeLucru<C>> {
+  const cerute = (coloane ?? "id") as C;
+  const [aleLui, caMembru] = await Promise.all([
+    db.from("businesses").select(cerute).eq("user_id", contId).order("created_at", { ascending: false }),
+    db
+      .from("membri_magazin")
+      .select("business_id, created_at, rol:roluri_magazin(id, cheie, nume, permisiuni, business_id)")
+      .eq("user_id", contId)
+      .eq("stare", "activ")
+      .order("created_at", { ascending: true }),
+  ]);
+  const magazine: MagazinDeLucru<C>[] = ((aleLui.data ?? []) as RandMagazin<C>[]).map((magazin) => ({
+    magazin,
+    calitate: { fel: "proprietar" },
+  }));
+  let eroare = !!aleLui.error || !!caMembru.error;
+
+  /* Un rol care nu e de sistem si nu e al acelui magazin nu deschide nimic (aceeasi conditie ca in poarta). */
+  const calitati = ((caMembru.data ?? []) as unknown as RandCalitate[]).filter(
+    (r) => r.rol && (r.rol.business_id === null || r.rol.business_id === r.business_id),
+  );
+  if (calitati.length > 0) {
+    const iduri = calitati.map((r) => r.business_id);
+    const deMembru = await db.from("businesses").select(cerute).in("id", iduri);
+    if (deMembru.error) eroare = true;
+    const dupaId = new Map(((deMembru.data ?? []) as unknown as (RandMagazin<C> & { id: string })[]).map((m) => [m.id, m]));
+    for (const r of calitati) {
+      const magazin = dupaId.get(r.business_id);
+      if (!magazin || !r.rol) continue;
+      magazine.push({
+        magazin,
+        calitate: { fel: "membru", rol: { id: r.rol.id, cheie: r.rol.cheie, nume: r.rol.nume }, permisiuni: r.rol.permisiuni ?? [] },
+      });
+    }
+  }
+  return { magazine, eroare };
 }
 
 /**

@@ -269,14 +269,14 @@ describe("Cine cheama regula", () => {
     const cr = viu("src/app/api/stripe/connect/create/route.ts");
     assert.match(cr, /corp\?\.businessId/, "magazinul nu se mai citeste din cerere");
     /* ⚠ Poarta E autorizarea: cere magazinul CERUT impreuna cu contul logat, deci un id strain nu intoarce nimic. */
-    assert.match(cr, /const numit = await magazinulNumit\(supabase, user\.id, cerut\);\s*if \(numit\.fel !== "gasit"\) return NextResponse\.json\(/, "magazinul cerut nu se mai foloseste, sau un businessId strain ar fi acceptat");
+    assert.match(cr, /const numit = await magazinulNumit\(supabase, user\.id, cerut, "integrari\.administreaza"\);\s*if \(numit\.fel !== "gasit"\) return NextResponse\.json\(/, "magazinul cerut nu se mai foloseste, sau un businessId strain ar fi acceptat");
     /*
      * Fara magazin in cerere (apel vechi), ruta merge doar la contul cu UN magazin (`magazinulNumit`). Din etapa E5 nu
      * mai cade nici pe magazinul din cookie: cu doua file pe doua magazine, Stripe s-ar fi legat de celalalt.
      */
     assert.doesNotMatch(cr, /magazinulCurent/, "ruta a ajuns iar sa ghiceasca magazinul");
     const dc = viu("src/app/api/stripe/connect/disconnect/route.ts");
-    assert.match(dc, /const numit = await magazinulNumit\(supabase, user\.id, cerut\);\s*if \(numit\.fel !== "gasit"\) return NextResponse\.json\(/, "deconectarea nu mai verifica magazinul cerut");
+    assert.match(dc, /const numit = await magazinulNumit\(supabase, user\.id, cerut, "integrari\.administreaza"\);\s*if \(numit\.fel !== "gasit"\) return NextResponse\.json\(/, "deconectarea nu mai verifica magazinul cerut");
     assert.doesNotMatch(dc, /magazinulCurent/, "deconectarea ghiceste magazinul");
     /* ⚠ Si panoul chiar il trimite, altfel reparatia e pe jumatate. */
     assert.match(

@@ -23,7 +23,7 @@ import { NotificariToast } from "@/components/ui/NotificariToast";
 import { Suspense } from "react";
 import { TurActualizare } from "@/components/dashboard/TurActualizare";
 import { deschideLaIntrare } from "@/lib/actualizari/tur-actualizare";
-import { curentulDinLista, magazinAlesInBrowser, magazineleContului } from "@/lib/acces/magazin-curent";
+import { curentulDinLista, magazinAlesInBrowser, magazineleInCareLucrez } from "@/lib/acces/magazin-curent";
 import { notificarileMagazinului } from "@/lib/notificari/ale-magazinului";
 import { MagazinCurentProvider } from "@/components/dashboard/MagazinCurent";
 import { VegheMagazin } from "@/components/dashboard/VegheMagazin";
@@ -37,9 +37,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const esteImpersonare = (await cookies()).get("impersonare")?.value != null;
 
-  const [{ data: profile }, { data: businesses }] = await Promise.all([
+  /*
+   * Magazinele in care LUCREAZA omul (etapa E7 a lucrarii „magazine si roluri”): ale lui si cele in care e membru al
+   * echipei, fiecare cu calitatea lui acolo. Pana la E7 erau doar cele al caror proprietar e.
+   */
+  const [{ data: profile }, lucru] = await Promise.all([
     supabase.from("users_profile").select("full_name, role, onboarding_completed, orders_seen_at, mfa_email_enabled, announcements_seen_at").eq("id", user.id).single(),
-    magazineleContului(supabase, user.id, "*"),
+    magazineleInCareLucrez(supabase, user.id, "*"),
   ]);
 
   /*
@@ -65,7 +69,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
     if (await sesiuneCurentaNeconfirmata(user.id)) redirect("/login/mfa");
   }
 
-  if (!profile?.onboarding_completed) redirect("/onboarding/details");
+  /*
+   * Pasii de deschidere a unui magazin sunt pentru cine n-are inca unul AL LUI si nici nu lucreaza in al altcuiva. Un
+   * om primit intr-o echipa n-a deschis niciodata un magazin: trimis aici, n-ar mai ajunge in panoul in care a fost
+   * invitat.
+   */
+  const eMembruUndeva = lucru.magazine.some((m) => m.calitate.fel === "membru");
+  if (!profile || (!profile.onboarding_completed && !eMembruUndeva)) redirect("/onboarding/details");
 
   /*
    * Turul actualizarii („Ce e nou în Edinio”): se deschide singur o singura data, pentru conturile de dinainte de
@@ -77,10 +87,18 @@ export default async function DashboardLayout({ children }: { children: React.Re
     impersonare: esteImpersonare,
   });
 
-  const allBusinesses = businesses ?? [];
-  /* Magazinul ales in acest browser, daca e al contului; altfel cel mai nou, ca pana acum. Vezi `lib/acces/magazin-curent`. */
+  const allBusinesses = lucru.magazine.map((m) => m.magazin);
+  /*
+   * Magazinul ales in acest browser, daca omul lucreaza in el; altfel cel mai nou al lui (ca pana acum); altfel primul
+   * in care e membru. E aceeasi regula ca la pagini (`magazinulCurent`): lista vine cu ale lui intai, cel mai nou primul.
+   */
   const alesInBrowser = await magazinAlesInBrowser();
   const currentBusiness = curentulDinLista(allBusinesses, alesInBrowser);
+  /* In ce calitate lucreaza aici: proprietar, sau membru cu rolul si permisiunile lui (din ele se face meniul). */
+  const calitate = lucru.magazine.find((m) => m.magazin.id === currentBusiness?.id)?.calitate ?? null;
+  const eMembru = calitate?.fel === "membru";
+  /* Meniul: dupa calitate. Fara niciun magazin (cont nou), meniul intreg, ca pana acum: paginile duc la deschiderea magazinului. */
+  const calitateMeniu = calitate ?? ({ fel: "proprietar" } as const);
   /*
    * Clopotelul de comenzi noi si numarul de retururi sunt ale magazinului IN CARE ESTI, nu ale tuturor magazinelor
    * contului. Cu un singur magazin e acelasi lucru. Cu mai multe, o cifra adunata peste toate ar fi stat langa o lista
@@ -148,10 +166,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
      * dinainte de etapa E4). Pana la E4 clopotelul le arata pe toate ale contului, deci cu doua magazine o expediere
      * returnata a unuia aparea si in celalalt.
      */
-    notificarileMagazinului(
-      supabase.from("notifications").select("id, title, message, type, is_read, created_at").eq("user_id", user.id),
-      currentBusiness?.id ?? null,
-    )
+    /*
+     * ⚠ Un MEMBRU vede notificarile magazinului (randurile sunt ale proprietarului, deci nu se cauta dupa `user_id`),
+     * nu si pe cele ale contului proprietarului (fara magazin). Baza i le arata doar daca rolul lui are `panou.vede`.
+     */
+    (eMembru && currentBusiness
+      ? supabase.from("notifications").select("id, title, message, type, is_read, created_at").eq("business_id", currentBusiness.id)
+      : notificarileMagazinului(
+          supabase.from("notifications").select("id, title, message, type, is_read, created_at").eq("user_id", user.id),
+          currentBusiness?.id ?? null,
+        ))
       .order("created_at", { ascending: false })
       .limit(20),
     businessIds.length > 0
@@ -163,7 +187,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       : Promise.resolve({ count: 0 }),
     /* Cand a vazut omul ultima oara comenzile noi ale ACESTUI magazin (clopotelul). Pana la E4 era o data pe cont. */
     currentBusiness
-      ? supabase.from("stare_membru").select("comenzi_vazute_la").eq("user_id", user.id).eq("business_id", currentBusiness.id).maybeSingle()
+      ? supabase.from("stare_membru").select("comenzi_vazute_la, notificari_vazute_la").eq("user_id", user.id).eq("business_id", currentBusiness.id).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
 
@@ -171,13 +195,20 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const smsoEnabled = (smsoResult.data?.smso_config as { enabled?: boolean } | null)?.enabled === true;
   const unreadSupportCount = supportResult.count ?? 0;
   const unreadReturnsCount = returnsResult.count ?? 0;
-  const notifications = notificationsResult.data ?? [];
+  /*
+   * „Citita” e un singur semn pe rand, al proprietarului. Un membru isi tine semnul LUI pe (om, magazin): tot ce e mai
+   * vechi decat ultima deschidere a clopotelului e citit pentru el, fara sa-i stinga proprietarului nimic.
+   */
+  const notificariVazuteLa = stareResult.data?.notificari_vazute_la ?? null;
+  const notifications = (notificationsResult.data ?? []).map((n) => (
+    eMembru ? { ...n, is_read: notificariVazuteLa !== null && n.created_at <= notificariVazuteLa } : n
+  ));
   /*
    * ⚠ Fara rand in `stare_membru` se cade pe data veche, de pe cont: asa, intre migratie si completarea datelor
    * (si pentru cine n-a deschis inca niciodata clopotelul in magazinul asta), clopotelul nu se aprinde de la sine
    * pentru toate comenzile. Coloana de pe cont se scoate la strangere, cu tot cu randul asta.
    */
-  const comenziVazuteLa = stareResult.data?.comenzi_vazute_la ?? profile.orders_seen_at;
+  const comenziVazuteLa = stareResult.data?.comenzi_vazute_la ?? (eMembru ? null : profile.orders_seen_at);
 
   /* Banda de gratie e a magazinului curent (pana la E3: a oricarui magazin suspendat al contului). */
   const suspendedBusiness = currentBusiness?.suspended_until ? currentBusiness : undefined;
@@ -257,6 +288,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             poateAdaugaMagazin={poateAdaugaMagazin}
             plan={abonament.plan}
             smsoEnabled={smsoEnabled}
+            calitate={calitateMeniu}
             unreadSupportCount={unreadSupportCount}
             unreadReturnsCount={unreadReturnsCount}
             isAdmin={esteAdminConfirmat(user, profile.role)}
@@ -292,6 +324,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             magazine={magazineDeAles}
             poateAdaugaMagazin={poateAdaugaMagazin}
             smsoEnabled={smsoEnabled}
+            calitate={calitateMeniu}
             unreadSupportCount={unreadSupportCount}
             isAdmin={esteAdminConfirmat(user, profile.role)}
           />,

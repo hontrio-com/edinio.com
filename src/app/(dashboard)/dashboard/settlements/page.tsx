@@ -81,7 +81,7 @@ export default async function SettlementsPage({
   if (!user) redirect("/login");
 
   const [{ data: business }, sp] = await Promise.all([
-    magazinulCurent(supabase, user.id),
+    magazinulCurent(supabase, user.id, "decontari.vede"),
     searchParams,
   ]);
   if (!business) redirect("/dashboard");

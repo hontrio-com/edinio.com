@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
   let businessName: string | null = null;
   let businessIdValidat: string | null = null;
   if (business_id) {
-    const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, business_id, "id, business_name, store_name");
+    const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, business_id, "suport.scrie", "id, business_name, store_name");
     if (biz) {
       businessIdValidat = biz.id;
       businessName = biz.store_name ?? biz.business_name ?? null;

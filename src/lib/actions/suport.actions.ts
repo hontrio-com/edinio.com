@@ -12,6 +12,7 @@ import { numeleFurnizorului, scoateIdentificatorii } from "@/lib/suport/furnizor
 import { citesteSuportDinBaza } from "@/lib/suport/server";
 import { verificaIdentificatorul } from "@/lib/suport/verifica";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /*
   Actiunile paginilor de chat (Tidio, tawk.to, Intercom, Zendesk).
@@ -32,11 +33,11 @@ import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
-async function requireOwned(businessId: string): Promise<{ supabase: Supa } | { error: string }> {
+async function requireOwned(cerinta: Cerinta, businessId: string): Promise<{ supabase: Supa } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId, cerinta);
   if (!biz) return { error: "Magazin negăsit" };
   return { supabase };
 }
@@ -132,7 +133,7 @@ export async function verificaSuport(
   furnizor: string,
   intrare: Pick<IntrareSuport, "lipit" | "regiune">,
 ): Promise<RaspunsSuport> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
   if (!esteFurnizor(furnizor)) return { error: "Furnizor necunoscut." };
   const citit = await citesteSigur(businessId);
@@ -157,7 +158,7 @@ export async function verificaSuport(
  * configurat, dar iese din magazin. `activ: false` opreste chatul numai daca acesta era cel ales.
  */
 export async function salveazaSuport(businessId: string, furnizor: string, intrare: IntrareSuport): Promise<RaspunsSuport> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
   if (!esteFurnizor(furnizor)) return { error: "Furnizor necunoscut." };
   const citit = await citesteSigur(businessId);
@@ -228,7 +229,7 @@ export async function salveazaSuport(businessId: string, furnizor: string, intra
  * magazin. Ceilalti furnizori raman cum erau.
  */
 export async function deconecteazaSuport(businessId: string, furnizor: string): Promise<RaspunsSuport> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
   if (!esteFurnizor(furnizor)) return { error: "Furnizor necunoscut." };
   const citit = await citesteSigur(businessId);

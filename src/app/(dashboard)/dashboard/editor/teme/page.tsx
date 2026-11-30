@@ -24,7 +24,7 @@ export default async function TemePage() {
   if (!user) redirect("/login");
 
   const supabase = await createClient();
-  const { data: magazin } = await magazinulCurent(supabase, user.id, "id, is_published, store_settings(page_content, storefront_design_draft)");
+  const { data: magazin } = await magazinulCurent(supabase, user.id, "design.editeaza", "id, is_published, store_settings(page_content, storefront_design_draft)");
   if (!magazin) redirect("/dashboard");
 
   const setari = Array.isArray(magazin.store_settings) ? magazin.store_settings[0] : magazin.store_settings;

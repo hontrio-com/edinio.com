@@ -4,6 +4,7 @@ import { getCachedUser } from "@/lib/supabase/cached-queries";
 import { createClient } from "@/lib/supabase/server";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { ORICE_MEMBRU } from "@/lib/acces/cerinte";
 import { caleaDeIntoarcere, magazinulTrecerii } from "@/lib/acces/alt-magazin";
 import { numeleMagazinului } from "@/lib/magazine-multiple/lista";
 import { TreceInMagazin } from "@/components/dashboard/TreceInMagazin";
@@ -34,8 +35,8 @@ export default async function AltMagazinPage({
 
   const supabase = await createClient();
   const [{ data: magazin }, { data: curent }] = await Promise.all([
-    magazinulMeuSauNimic(supabase, user.id, id, "id, store_name, business_name"),
-    magazinulCurent(supabase, user.id),
+    magazinulMeuSauNimic(supabase, user.id, id, ORICE_MEMBRU, "id, store_name, business_name"),
+    magazinulCurent(supabase, user.id, ORICE_MEMBRU),
   ]);
   /* Un magazin care nu e al omului: nimic de facut aici. */
   if (!magazin) redirect("/dashboard");

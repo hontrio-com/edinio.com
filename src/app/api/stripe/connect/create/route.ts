@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
   } catch { /* fara corp: vezi nota de mai sus */ }
 
   /* ⚠ Poarta e si autorizarea: un `businessId` strain nu e al contului, deci nu se gaseste. */
-  const numit = await magazinulNumit(supabase, user.id, cerut);
+  const numit = await magazinulNumit(supabase, user.id, cerut, "integrari.administreaza");
   if (numit.fel !== "gasit") return NextResponse.json({ error: "No business found" }, { status: 400 });
   const business = numit.magazin;
 

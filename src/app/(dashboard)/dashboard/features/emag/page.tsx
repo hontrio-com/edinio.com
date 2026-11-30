@@ -71,7 +71,7 @@ export default async function EmagPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await magazinulCurent(supabase, user.id);
+  const { data: biz } = await magazinulCurent(supabase, user.id, "integrari.vede");
   if (!biz) redirect("/dashboard");
 
   return (

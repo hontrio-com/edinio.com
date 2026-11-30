@@ -13,17 +13,18 @@ import { produseleDeFinantare, verificaLegatura } from "@/lib/tbi/client";
 import { STARI_DESCHISE, type StareTbi } from "@/lib/tbi/stari";
 import { anuleazaCerereaTbi, ramburseazaCerereaTbi } from "@/lib/tbi/server";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { VEDE_COMENZI_DIN_AFARA, type Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Actiunile panoului pentru tbi bank. Fiecare isi verifica omul: un modul "use server" e un set de
  * capete HTTP publice, deci `businessId` venit din browser nu dovedeste nimic.
  */
 
-async function magazinulOmului(businessId: string): Promise<{ ok: true; slug: string | null; userId: string } | { ok: false; error: string }> {
+async function magazinulOmului(cerinta: Cerinta, businessId: string): Promise<{ ok: true; slug: string | null; userId: string } | { ok: false; error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
-  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId, "id, slug");
+  const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId, cerinta, "id, slug");
   if (!biz) return { ok: false, error: "Acces interzis" };
   return { ok: true, slug: biz.slug ?? null, userId: user.id };
 }
@@ -65,7 +66,7 @@ export type RezultatSalvareTbi =
  * Un refuz dovedit (401, 207) opreste salvarea; o retea cazuta nu: se salveaza si se spune.
  */
 export async function salveazaConfigTbi(businessId: string, input: TbiConfig): Promise<RezultatSalvareTbi> {
-  const om = await magazinulOmului(businessId);
+  const om = await magazinulOmului("integrari.administreaza", businessId);
   if (!om.ok) return { success: false, error: om.error };
 
   /* Secretele vechi se citesc DECRIPTATE (service role), dupa garda de proprietate de mai sus. */
@@ -168,7 +169,7 @@ export async function salveazaConfigTbi(businessId: string, input: TbiConfig): P
 export async function produseleTbiAleMagazinului(
   businessId: string,
 ): Promise<{ produse: ProdusFinantareTbi[] } | { produse: null; mesaj: string | null }> {
-  const om = await magazinulOmului(businessId);
+  const om = await magazinulOmului("integrari.vede", businessId);
   if (!om.ok) return { produse: null, mesaj: om.error };
   const salvata = await configSalvata(businessId);
   if (!salvata.ok) return { produse: null, mesaj: "Nu am putut citi configurarea salvată." };
@@ -186,7 +187,7 @@ export async function verificaLegaturaTbi(
   businessId: string,
   input: Pick<TbiConfig, "sandbox" | "reseller_code" | "reseller_key" | "cheie_criptare">,
 ): Promise<VerificareTbi> {
-  const om = await magazinulOmului(businessId);
+  const om = await magazinulOmului("integrari.administreaza", businessId);
   if (!om.ok) return { fel: "necunoscut", mesaj: om.error };
   const salvata = await configSalvata(businessId);
   if (!salvata.ok) return { fel: "necunoscut", mesaj: "Nu am putut citi configurarea salvată. Reîncearcă." };
@@ -210,7 +211,7 @@ export async function verificaLegaturaTbi(
  * baza, cu istoria lor; o veste care mai vine pentru ele nu se mai poate descifra si se spune in jurnal.
  */
 export async function deconecteazaTbi(businessId: string): Promise<{ success: boolean; error?: string }> {
-  const om = await magazinulOmului(businessId);
+  const om = await magazinulOmului("integrari.administreaza", businessId);
   if (!om.ok) return { success: false, error: om.error };
   const supabase = await createClient();
   const { error } = await supabase.from("store_settings").update({ tbi_config: null }).eq("business_id", businessId);
@@ -279,7 +280,7 @@ export async function cererileTbiAleComenzii(
   businessId: string,
   orderId: string,
 ): Promise<{ cereri: CerereTbiPanou[] } | { error: string }> {
-  const om = await magazinulOmului(businessId);
+  const om = await magazinulOmului(VEDE_COMENZI_DIN_AFARA, businessId);
   if (!om.ok) return { error: om.error };
   const { data, error } = await createAdminClient()
     .from("tbi_cereri")
@@ -332,7 +333,7 @@ export async function anuleazaCerereaTbiDinPanou(
   orderId: string,
   cerereId: number,
 ): Promise<{ success: true; mesaj: string } | { success: false; error: string }> {
-  const om = await magazinulOmului(businessId);
+  const om = await magazinulOmului("comenzi.anuleaza", businessId);
   if (!om.ok) return { success: false, error: om.error };
   const { admin, cerere, raw, eroare } = await cerereaSiConfigul(businessId, orderId, cerereId);
   if (eroare) return { success: false, error: "Nu am putut citi cererea. Reîncearcă." };
@@ -352,7 +353,7 @@ export async function ramburseazaTbiDinPanou(
   cerereId: number,
   p: { tip: "integral" | "partial"; suma: number },
 ): Promise<{ success: true; mesaj: string } | { success: false; error: string }> {
-  const om = await magazinulOmului(businessId);
+  const om = await magazinulOmului("comenzi.anuleaza", businessId);
   if (!om.ok) return { success: false, error: om.error };
   if (p?.tip !== "integral" && p?.tip !== "partial") return { success: false, error: "Alege rambursarea integrală sau parțială." };
   const { admin, cerere, raw, eroare } = await cerereaSiConfigul(businessId, orderId, cerereId);

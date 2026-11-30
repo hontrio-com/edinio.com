@@ -16,7 +16,9 @@
  * Nu e Postgres. Stie atat cat le trebuie probelor: `select` cu coloane numite sau `*`, filtrele `eq`, `neq`, `in`,
  * `is`, `not(..., "is", null)`, `gt/gte/lt/lte`, `order`, `limit`, `range`, numaratoarea (`count`/`head`), `insert`,
  * `update` si `delete` cu `select` dupa ele, `upsert` cu `onConflict`, `single` si `maybeSingle`, si `rpc` pentru
- * functiile declarate cu `functie`. Fara legaturi intre tabele in `select`, fara RLS, fara tranzactii. O regula a bazei descrisa aici e o COPIE a celei din migratie: cea adevarata se probeaza pe
+ * functiile declarate cu `functie`. In `select`, o singura forma de legatura intre tabele: `alias:tabel(coloane)` spre
+ * UN rand al altui tabel, printr-o coloana declarata in `legaturi` (cat ii trebuie portii ca sa citeasca rolul unui
+ * membru). Fara RLS, fara tranzactii. O regula a bazei descrisa aici e o COPIE a celei din migratie: cea adevarata se probeaza pe
  * baza (vezi `scripts/tests/proba-*.sql`), iar copia trebuie tinuta la pas cu ea.
  */
 
@@ -50,6 +52,11 @@ export interface DefinitieTabel {
   dupaInserare?: (nou: Rand, baza: BazaInMemorie) => void;
   /** Urmarea unei stergeri (cheile straine `on delete cascade`). */
   dupaStergere?: (sters: Rand, baza: BazaInMemorie) => void;
+  /**
+   * Legaturile spre alte tabele, pentru `select("..., alias:tabel(coloane)")`: numele tabelului tinta si coloana de
+   * aici care ii tine `id`-ul. Un singur rand tinta (cheie straina), nu o lista.
+   */
+  legaturi?: Readonly<Record<string, string>>;
 }
 
 type Operatie = "select" | "insert" | "update" | "delete" | "upsert";
@@ -66,6 +73,20 @@ function compara(a: unknown, b: unknown): number {
   if (a === null || a === undefined) return 1; // NULL la urma, ca in Postgres la ordonarea crescatoare
   if (b === null || b === undefined) return -1;
   return (a as string | number) < (b as string | number) ? -1 : 1;
+}
+
+/** Coloanele unui `select`, despartite la virgulele din afara parantezelor (o legatura isi are coloanele ei). */
+function bucatiDeSelect(coloane: string): string[] {
+  const bucati: string[] = [];
+  let adancime = 0;
+  let curenta = "";
+  for (const ch of coloane) {
+    if (ch === "(") adancime++;
+    if (ch === ")") adancime--;
+    if (ch === "," && adancime === 0) { bucati.push(curenta); curenta = ""; } else curenta += ch;
+  }
+  bucati.push(curenta);
+  return bucati.map((b) => b.trim()).filter(Boolean);
 }
 
 export class BazaInMemorie {
@@ -99,6 +120,22 @@ export class BazaInMemorie {
   from(tabel: string): Interogare {
     if (!this.tabele.has(tabel)) throw new Error(`baza de proba nu are tabelul „${tabel}”`);
     return new Interogare(this, tabel);
+  }
+
+  /** @internal Randul din `tinta` de care e legat `rand` (din `tabel`), cu coloanele cerute; `null` daca nu exista. */
+  legat(tabel: string, tinta: string, rand: Rand, coloane: string[]): Rand | null {
+    const coloana = this.definitii.get(tabel)?.legaturi?.[tinta];
+    if (!coloana) throw new Error(`baza de proba: „${tabel}” nu are o legatura declarata spre „${tinta}”`);
+    if (!this.tabele.has(tinta)) throw new Error(`baza de proba nu are tabelul „${tinta}”`);
+    const gasit = (this.tabele.get(tinta) ?? []).find((r) => r.id === rand[coloana]);
+    if (!gasit) return null;
+    if (coloane.includes("*")) return { ...gasit };
+    const ales: Rand = {};
+    for (const c of coloane) {
+      if (!(c in gasit)) throw new Error(`baza de proba: coloana „${c}” nu exista in „${tinta}”`);
+      ales[c] = gasit[c];
+    }
+    return ales;
   }
 
   /** Randurile unui tabel, copiate: proba le poate citi fara sa le strice. */
@@ -362,11 +399,17 @@ export class Interogare implements PromiseLike<Raspuns> {
 
   /** @internal Alege coloanele cerute si aplica `single` / `maybeSingle`. */
   incheie(randuri: Rand[], total?: number): Raspuns {
-    const cerute = (this.coloane ?? "*").split(",").map((c) => c.trim()).filter(Boolean);
+    const cerute = bucatiDeSelect(this.coloane ?? "*");
     const alese = randuri.map((r) => {
-      if (cerute.includes("*")) return { ...r };
-      const rand: Rand = {};
+      const rand: Rand = cerute.includes("*") ? { ...r } : {};
       for (const c of cerute) {
+        if (c === "*") continue;
+        const legatura = /^(?:(\w+):)?(\w+)\((.*)\)$/.exec(c);
+        if (legatura) {
+          const [, alias, tinta, coloane] = legatura;
+          rand[alias ?? tinta] = this.baza.legat(this.numeTabel, tinta, r, bucatiDeSelect(coloane));
+          continue;
+        }
         if (!(c in r)) throw new Error(`baza de proba: coloana „${c}” nu exista in „${this.numeTabel}”`);
         rand[c] = r[c];
       }

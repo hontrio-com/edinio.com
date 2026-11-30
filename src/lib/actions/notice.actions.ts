@@ -13,6 +13,7 @@ import {
   type NoticeConfig, type NoticeTemplate, type NoticeWaDevice,
 } from "@/lib/notice";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -24,11 +25,11 @@ async function requireUser() {
 
 // Verify the caller owns the business; returns the client or an error.
 async function requireOwned(
-  businessId: string,
+  cerinta: Cerinta, businessId: string,
 ): Promise<{ supabase: Supa } | { error: string }> {
   const { supabase, user } = await requireUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { error: "Magazin negasit" };
   return { supabase };
 }
@@ -67,7 +68,7 @@ export async function updateNoticeConfig(
   businessId: string,
   config: NoticeConfig,
 ): Promise<{ success: true; config: NoticeConfig } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
 
   // `_completate` e harta pentru interfata, pusa de `mascheazaConfig` peste config
@@ -124,7 +125,7 @@ export async function testNoticeConnection(
 ): Promise<{ ok: true; templateCount: number } | { ok: false; error: string }> {
   const { user } = await requireUser();
   if (!user) return { ok: false, error: "Neautorizat" };
-  const tokenReal = await tokenulNotice(businessId, token);
+  const tokenReal = await tokenulNotice("integrari.administreaza", businessId, token);
   if (!tokenReal) return { ok: false, error: "Introdu tokenul API." };
   return testNoticeToken(tokenReal);
 }
@@ -135,7 +136,7 @@ export async function listNoticeTemplates(
 ): Promise<{ templates: NoticeTemplate[] } | { error: string }> {
   const { user } = await requireUser();
   if (!user) return { error: "Neautorizat" };
-  const tokenReal = await tokenulNotice(businessId, token);
+  const tokenReal = await tokenulNotice("integrari.vede", businessId, token);
   if (!tokenReal) return { error: "Introdu tokenul API." };
   const res = await getNoticeTemplates(tokenReal);
   if ("error" in res) return res;
@@ -150,7 +151,7 @@ export async function sendNoticeTestSms(
   const { user } = await requireUser();
   if (!user) return { error: "Neautorizat" };
   if (!phone.trim()) return { error: "Introdu un numar de telefon." };
-  const tokenReal = await tokenulNotice(businessId, token);
+  const tokenReal = await tokenulNotice("integrari.administreaza", businessId, token);
   if (!tokenReal) return { error: "Introdu tokenul API." };
 
   // Trimite un SMS real catre un numar ales de apelant. Vezi si /api/sms/test:
@@ -176,7 +177,7 @@ export async function getNoticeStats(businessId: string): Promise<NoticeStats | 
   const { supabase, user } = await requireUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, ["sms.vede", "integrari.vede"]);
   if (!biz) return { error: "Magazin negasit" };
 
   const startOfToday = new Date();
@@ -214,7 +215,7 @@ export async function getNoticeStats(businessId: string): Promise<NoticeStats | 
 export async function connectNoticeWhatsapp(
   businessId: string, token: string,
 ): Promise<{ device: NoticeWaDevice } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
   if (!token.trim()) return { error: "Introdu tokenul API." };
 
@@ -235,7 +236,7 @@ export async function refreshNoticeWhatsappQr(
   const { user } = await requireUser();
   if (!user) return { error: "Neautorizat" };
   if (!deviceId) return { error: "Lipsesc datele." };
-  const tokenReal = await tokenulNotice(businessId, token);
+  const tokenReal = await tokenulNotice("integrari.administreaza", businessId, token);
   if (!tokenReal) return { error: "Introdu tokenul API." };
   return refreshNoticeWaQr(tokenReal, deviceId);
 }
@@ -247,7 +248,7 @@ export async function requestNoticeWhatsappPairing(
   if (!user) return { error: "Neautorizat" };
   if (!deviceId) return { error: "Lipsesc datele." };
   if (!phone.trim()) return { error: "Introdu numarul de WhatsApp." };
-  const tokenReal = await tokenulNotice(businessId, token);
+  const tokenReal = await tokenulNotice("integrari.administreaza", businessId, token);
   if (!tokenReal) return { error: "Introdu tokenul API." };
   return requestNoticeWaPairing(tokenReal, deviceId, phone.trim());
 }
@@ -256,7 +257,8 @@ export async function requestNoticeWhatsappPairing(
 export async function checkNoticeWhatsappStatus(
   businessId: string, token: string, deviceId: string,
 ): Promise<{ status: string } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  /* Verificarea scrie starea legaturii in configurare, deci e a celui care administreaza integrarile. */
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
   if (!token.trim() || !deviceId) return { error: "Lipsesc datele." };
 
@@ -275,9 +277,9 @@ export async function checkNoticeWhatsappStatus(
 export async function disconnectNoticeWhatsapp(
   businessId: string, token: string, deviceId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
-  const tokenReal = await tokenulNotice(businessId, token);
+  const tokenReal = await tokenulNotice("integrari.administreaza", businessId, token);
   if (deviceId && tokenReal) await deleteNoticeWaDevice(tokenReal, deviceId); // best-effort
 
   await mergeNoticeConfig(owned.supabase, businessId, (c) => {
@@ -311,9 +313,9 @@ export async function disconnectNoticeWhatsapp(
  * am primi „neautorizat" — adica exact simptomul pe care functia asta il repara.
  * Service role ocoleste RLS, de aceea `requireOwned` ramane INAINTE de citire.
  */
-async function tokenulNotice(businessId: string, primit: string): Promise<string> {
+async function tokenulNotice(cerinta: Cerinta, businessId: string, primit: string): Promise<string> {
   if (primit.trim()) return primit.trim();
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned(cerinta, businessId);
   if ("error" in owned) return "";
   const { data } = await createAdminClient()
     .from("store_settings").select("notice_config").eq("business_id", businessId).single();
@@ -325,7 +327,7 @@ export async function sendNoticeTestWhatsapp(businessId: string, token: string, 
   const { user } = await requireUser();
   if (!user) return { error: "Neautorizat" };
   if (!phone.trim()) return { error: "Introdu un numar de telefon." };
-  const tokenReal = await tokenulNotice(businessId, token);
+  const tokenReal = await tokenulNotice("integrari.administreaza", businessId, token);
   if (!tokenReal) return { error: "Introdu tokenul API." };
 
   // Trimite un SMS real catre un numar ales de apelant. Vezi si /api/sms/test:
@@ -341,7 +343,7 @@ export async function sendNoticeTestVoice(businessId: string, token: string, pho
   const { user } = await requireUser();
   if (!user) return { error: "Neautorizat" };
   if (!phone.trim()) return { error: "Introdu un numar de telefon." };
-  const tokenReal = await tokenulNotice(businessId, token);
+  const tokenReal = await tokenulNotice("integrari.administreaza", businessId, token);
   if (!tokenReal) return { error: "Introdu tokenul API." };
 
   // Trimite un SMS real catre un numar ales de apelant. Vezi si /api/sms/test:
@@ -364,7 +366,7 @@ export interface NoticeInboxItem {
 }
 
 export async function getNoticeInbox(businessId: string): Promise<{ items: NoticeInboxItem[] } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned(["sms.vede", "integrari.vede"], businessId);
   if ("error" in owned) return owned;
   const { data } = await owned.supabase
     .from("notice_inbox").select("id, channel, from_number, body, received_at")
@@ -386,7 +388,7 @@ export async function getNoticeInbox(businessId: string): Promise<{ items: Notic
 // exact ca la incarcarea paginii. Altfel citirea asta ar redeschide, mai larg,
 // chiar gaura pentru care s-a scris migratia.
 export async function getNoticeConfig(businessId: string): Promise<{ config: NoticeConfig } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.vede", businessId);
   if ("error" in owned) return owned;
   const { data } = await createAdminClient()
     .from("store_settings").select("notice_config").eq("business_id", businessId).single();

@@ -12,6 +12,7 @@ import type { Json } from "@/types/database.types";
 import { FARA_PRODUSE_DEMO } from "@/lib/teme/produse-demo";
 import { escapeLike } from "@/lib/orders/pagination";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Feedurile Meta segmentate, salvate din panou — si intrebarea pe care si-o pune panoul despre
@@ -27,11 +28,11 @@ const MAX_FEEDURI = 25;
 /** Cate produse alese manual incap intr-un feed. */
 const MAX_PRODUSE = 5000;
 
-async function magazinulMeu(magazinCerut: string): Promise<{ id: string } | null> {
+async function magazinulMeu(cerinta: Cerinta, magazinCerut: string): Promise<{ id: string } | null> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
-  const { data } = await magazinulMeuSauNimic(supabase, user.id, magazinCerut);
+  const { data } = await magazinulMeuSauNimic(supabase, user.id, magazinCerut, cerinta);
   return data ?? null;
 }
 
@@ -75,7 +76,7 @@ function curata(brut: unknown, cheiLuate: string[]): RegulaFeed | null {
 export async function salveazaFeeduriFacebook(
   magazinCerut: string, feeduri: unknown[],
 ): Promise<{ success: true; feeduri: RegulaFeed[] } | { error: string }> {
-  const biz = await magazinulMeu(magazinCerut);
+  const biz = await magazinulMeu("integrari.administreaza", magazinCerut);
   if (!biz) return { error: "Neautorizat" };
 
   if (!Array.isArray(feeduri)) return { error: "Date invalide" };
@@ -119,7 +120,7 @@ export async function salveazaFeeduriFacebook(
 export async function numaraProduseFeed(
   magazinCerut: string, regula: unknown,
 ): Promise<{ total: number } | { error: string }> {
-  const biz = await magazinulMeu(magazinCerut);
+  const biz = await magazinulMeu("integrari.vede", magazinCerut);
   if (!biz) return { error: "Neautorizat" };
 
   const r = curata(regula, []);
@@ -166,7 +167,7 @@ export async function cautaProduseFeed(
   magazinCerut: string, q: string,
   idAlese: string[] = [],
 ): Promise<{ produse: ProdusPentruAles[]; total: number } | { error: string }> {
-  const biz = await magazinulMeu(magazinCerut);
+  const biz = await magazinulMeu("integrari.vede", magazinCerut);
   if (!biz) return { error: "Neautorizat" };
 
   const admin = createAdminClient();
@@ -255,7 +256,7 @@ export async function produseleLasateAfaraDinCatalog(magazinCerut: string): Prom
    * citeste „pleaca toate".
    */
   try {
-    const biz = await magazinulMeu(magazinCerut);
+    const biz = await magazinulMeu("integrari.vede", magazinCerut);
     if (!biz) return { error: "Neautorizat" };
 
     const admin = createAdminClient();

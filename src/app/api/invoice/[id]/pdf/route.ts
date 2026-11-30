@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 import { refuzaDacaMfaNeconfirmat } from "@/lib/auth/cere-mfa";
 import { getInvoicePdfUrl, getSmartbillAuthHeader, isSmartbillConfigured } from "@/lib/smartbill";
 
@@ -20,12 +21,21 @@ export async function GET(
   // RLS ensures the invoice belongs to the authenticated user
   const { data: invoice } = await supabase
     .from("invoices")
-    .select("smartbill_series, smartbill_number, plan")
+    .select("smartbill_series, smartbill_number, plan, business_id")
     .eq("id", id)
     .single();
 
   if (!invoice) {
     return NextResponse.json({ error: "Factura negasita" }, { status: 404 });
+  }
+
+  /*
+   * Factura abonamentului unui magazin o vede proprietarul lui sau un membru cu `abonament.vede`. Una fara magazin
+   * (dinaintea abonamentului pe magazin) e a contului: pe ea o arata doar regula bazei, celui care a platit-o.
+   */
+  if (invoice.business_id) {
+    const { data: magazin } = await magazinulMeuSauNimic(supabase, user.id, invoice.business_id, "abonament.vede");
+    if (!magazin) return NextResponse.json({ error: "Factura negasita" }, { status: 404 });
   }
 
   if (!invoice.smartbill_series || !invoice.smartbill_number) {

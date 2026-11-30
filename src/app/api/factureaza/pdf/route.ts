@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
     .maybeSingle();
   if (!comanda) return NextResponse.json({ error: "Comanda negăsită." }, { status: 404 });
 
-  const { data: magazin } = await magazinulMeuSauNimic(supabase, user.id, comanda.business_id);
+  const { data: magazin } = await magazinulMeuSauNimic(supabase, user.id, comanda.business_id, "comenzi.vede");
   if (!magazin) return NextResponse.json({ error: "Acces interzis." }, { status: 403 });
 
   const cheie = tip === "invoice" ? comanda.factureaza_invoice_key : comanda.factureaza_storno_key;

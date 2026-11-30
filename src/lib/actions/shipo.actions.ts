@@ -26,6 +26,7 @@ import { MAX_PUNCTE, normalizeazaPuncte, RAZA_IMPLICITA_KM, type PunctAratat } f
 import type { Json } from "@/types/database.types";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Actiunile Shipo.
@@ -57,12 +58,12 @@ type Proprietar =
  * inregistrat in manifestul global. Exportat, ajutorul asta ar lasa pe oricine
  * sa-si aleaga `businessId`. Nici `tsc`, nici eslint nu prind asta.
  */
-async function proprietar(businessId: string): Promise<Proprietar> {
+async function proprietar(cerinta: Cerinta, businessId: string): Promise<Proprietar> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { ok: false, error: "Acces interzis" };
 
   return { ok: true, supabase };
@@ -92,7 +93,7 @@ export async function saveShipoConfig(
   businessId: string,
   config: ShipoConfig,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase } = ctx;
 
@@ -115,7 +116,7 @@ export async function saveShipoConfig(
 export async function disconnectShipo(
   businessId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { error: ctx.error };
 
   const { error } = await ctx.supabase.from("store_settings").update({
@@ -139,7 +140,7 @@ export async function testShipoConnectionAction(
   businessId: string,
   cheieDinFormular?: string,
 ): Promise<{ ok: true; cont: ContShipo; adrese: AdresaExpeditor[] } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.administreaza", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   /* Cheia din formular bate pe cea salvata: omul tocmai a lipit-o si vrea s-o probeze. */
@@ -155,7 +156,7 @@ export async function testShipoConnectionAction(
 export async function getShipoAdreseAction(
   businessId: string,
 ): Promise<{ ok: true; adrese: AdresaExpeditor[] } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.vede", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
   const config = await configDinBaza(businessId);
   if (!(config?.api_key ?? "").trim()) return { ok: false, error: "Pune cheia de API Shipo mai intai." };
@@ -175,7 +176,7 @@ export async function getShipoAdreseAction(
 export async function getShipoServiciiAction(
   businessId: string,
 ): Promise<{ ok: true; servicii: ServiciuShipo[]; curieri: CurierShipo[] } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("integrari.vede", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
   const config = await configDinBaza(businessId);
   if (!shipoGata(config)) return { ok: false, error: "Configureaza intai cheia si adresa de ridicare." };
@@ -196,8 +197,8 @@ export async function getShipoServiciiAction(
 
 // ─── Context pentru AWB ───────────────────────────────────────────────────────
 
-async function configSiComanda(businessId: string, orderId: string) {
-  const ctx = await proprietar(businessId);
+async function configSiComanda(cerinta: Cerinta, businessId: string, orderId: string) {
+  const ctx = await proprietar(cerinta, businessId);
   if (!ctx.ok) return { error: ctx.error };
   const { supabase } = ctx;
 
@@ -305,7 +306,7 @@ export async function coteazaShipoAction(
   orderId: string,
   date: DateAwbShipo,
 ): Promise<{ ok: true; oferte: OfertaShipo[] } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config } = ctx;
 
@@ -333,7 +334,7 @@ export async function getShipoPuncteAction(
   oras: string,
   judet?: string | null,
 ): Promise<{ ok: true; puncte: PunctAratat[] } | { ok: false; error: string }> {
-  const ctx = await proprietar(businessId);
+  const ctx = await proprietar("comenzi.awb", businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
   const config = await configDinBaza(businessId);
   if (!shipoGata(config)) return { ok: false, error: "Shipo nu e configurat complet." };
@@ -412,7 +413,7 @@ export async function createShipoAwbAction(
   orderId: string,
   date: DateAwbShipo,
 ): Promise<{ awb: string } | { error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
 
   /* ⚠ POARTA E PRIMA, INAINTE de orice apel la curier: un refuz de dupa emitere ar fi un
@@ -569,7 +570,7 @@ export async function deleteShipoAwbAction(
   businessId: string,
   orderId: string,
 ): Promise<{ success: true; eraDejaAnulat: boolean } | { error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { supabase, admin, config, order } = ctx;
 
@@ -642,7 +643,7 @@ export async function getShipoEtichetaAction(
   orderId: string,
   format?: FormatEticheta,
 ): Promise<{ ok: true; base64: string; nume: string } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.vede", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { admin, config, order } = ctx;
 
@@ -685,7 +686,7 @@ export async function validesteShipoAction(
   orderId: string,
   date: DateAwbShipo,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const ctx = await configSiComanda(businessId, orderId);
+  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config } = ctx;
 

@@ -15,6 +15,7 @@ import { parseShippingClasses, parseShippingRules, parseShippingZones, type Ship
 import { normalizeazaTimpDeLivrare } from "@/lib/shipping/delivery-time";
 import { imbinaButoanele, imbinaRetelele, pregatesteDateleGenerale, type DateleGenerale } from "@/lib/dashboard/datele-magazinului";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Permisiune } from "@/lib/acces/permisiuni";
 
 /**
  * Public, secret-free view of a store's checkout configuration.
@@ -109,7 +110,7 @@ export async function updateCardDiscount(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "setari.vanzare.editeaza", "id, slug");
   if (!biz) return { error: "Magazin negasit" };
 
   const sanitized = sanitizeCardDiscountConfig(config);
@@ -140,7 +141,7 @@ export async function updateCodDiscount(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "setari.vanzare.editeaza", "id, slug");
   if (!biz) return { error: "Magazin negasit" };
 
   const sanitized = sanitizeCardDiscountConfig(config);
@@ -171,7 +172,7 @@ export async function updateCodFee(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "setari.vanzare.editeaza", "id, slug");
   if (!biz) return { error: "Magazin negasit" };
 
   const sanitized = sanitizeCodFeeConfig(config);
@@ -202,7 +203,7 @@ export async function updateCookieBannerConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "setari.legal.editeaza", "id, slug");
   if (!biz) return { error: "Magazin negasit" };
 
   const sanitized = parseCookieBannerConfig(config);
@@ -233,7 +234,7 @@ export async function updatePaymentMethods(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "setari.vanzare.editeaza", "id, slug");
   if (!biz) return { error: "Magazin negasit" };
 
   const sanitized = sanitizePaymentMethods(methods);
@@ -252,12 +253,39 @@ export async function updatePaymentMethods(
   return { success: true };
 }
 
+/*
+ * Cheile din `page_content` care se scriu prin `updatePageContent`, fiecare cu permisiunea ei (etapa E7 din
+ * docs/magazine-si-roluri/PLAN.md). O cheie care nu e aici o scrie doar cine editeaza designul: asa porneste orice
+ * cheie noua, pana e trecuta in lista.
+ */
+const PERMISIUNEA_CHEII: Readonly<Record<string, Permisiune>> = {
+  checkout_config: "setari.vanzare.editeaza",
+  seo: "setari.magazin.editeaza",
+  store_mode: "setari.magazin.editeaza",
+  one_product_id: "setari.magazin.editeaza",
+  hide_products_without_images: "setari.magazin.editeaza",
+  hide_out_of_stock_products: "setari.magazin.editeaza",
+  show_empty_categories: "setari.magazin.editeaza",
+};
+const CHEIE_NECUNOSCUTA: Permisiune = "design.editeaza";
+
 export async function updatePageContent(businessId: string, pageContent: Record<string, unknown>): Promise<{ error: string } | { success: true }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
+  /*
+   * Fiecare cheie trimisa isi cere permisiunea ei (`PERMISIUNEA_CHEII`). Functia imbina orice cheie de prim nivel,
+   * deci fara asta un om cu voie doar la formularul de comanda ar fi putut rescrie si restul continutului.
+   */
+  const cerute = [...new Set(Object.keys(pageContent ?? {}).map((cheie) => PERMISIUNEA_CHEII[cheie] ?? CHEIE_NECUNOSCUTA))];
+  if (cerute.length === 0) cerute.push("setari.magazin.editeaza");
+  let biz: { id: string; slug: string } | null = null;
+  for (const cerinta of cerute) {
+    const { data } = await magazinulMeu(supabase, user.id, businessId, cerinta, "id, slug");
+    if (!data) return { error: "Magazin negasit" };
+    biz = data;
+  }
   if (!biz) return { error: "Magazin negasit" };
 
   const { data: existing } = await supabase
@@ -331,10 +359,14 @@ export async function updateGeneralSettings(
   // Ecranul are exact doua alegeri; orice alt text ar ajunge in numerotarea comenzilor.
   const formatComanda = orderNumberFormat === "random" ? "random" : "sequential";
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug, features, social");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "setari.magazin.editeaza", "id, slug, features, social");
   if (!biz) return { error: "Magazin negasit" };
 
-  const { error: bizError } = await supabase.from("businesses").update({
+  /*
+   * Cu cheia de serviciu, dupa poarta de mai sus: baza lasa doar PROPRIETARUL sa scrie in `businesses`, deci cu
+   * drepturile unui membru scrierea n-ar fi schimbat niciun rand si n-ar fi spus nimic.
+   */
+  const { error: bizError } = await createAdminClient().from("businesses").update({
     ...pregatite.coloane,
     social: imbinaRetelele(biz.social, pregatite.retele),
     features: imbinaButoanele(biz.features, pregatite.butoane) as Json,
@@ -376,7 +408,7 @@ export async function updateNotificationsSettings(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "setari.magazin.editeaza");
   if (!biz) return { error: "Magazin negasit" };
 
   const { data: existing } = await supabase
@@ -405,7 +437,7 @@ export async function updateVatSettings(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "setari.vanzare.editeaza", "id, slug");
   if (!biz) return { error: "Magazin negasit" };
 
   const { data: existing } = await supabase
@@ -488,7 +520,7 @@ export async function updateSmsoConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
   if (!biz) return { error: "Magazin negasit" };
 
   // Citit cu SERVICE ROLE: `pastreazaSecretele` are nevoie de valoarea REALA a
@@ -537,7 +569,7 @@ export async function updateSmartbillConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
   if (!biz) return { error: "Magazin negasit" };
 
   // Citit cu SERVICE ROLE, din acelasi motiv ca la `updateSmsoConfig`:
@@ -576,7 +608,7 @@ export async function updateStorePolicies(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "setari.legal.editeaza", "id, slug");
   if (!biz) return { error: "Magazin negasit" };
 
   const { data: existing } = await supabase
@@ -623,7 +655,7 @@ export async function updateShippingConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "setari.vanzare.editeaza", "id, slug");
   if (!biz) return { error: "Magazin negasit" };
 
   /*

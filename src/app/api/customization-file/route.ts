@@ -191,7 +191,7 @@ export async function GET(req: NextRequest) {
    * comanda LUI si scria la suport, in loc sa reincarce pagina. Acelasi rationament e scris mai
    * jos, la comanda; nu era aplicat si la magazin.
    */
-  const { data: biz, error: eroareMagazin } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data: biz, error: eroareMagazin } = await magazinulMeuSauNimic(supabase, user.id, businessId, "comenzi.vede");
   if (eroareMagazin) {
     return NextResponse.json(
       { error: "Nu am putut verifica fisierul. Incearca din nou." },

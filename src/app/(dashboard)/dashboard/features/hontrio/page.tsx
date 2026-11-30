@@ -18,7 +18,7 @@ export default async function HontrioPage() {
 
   const supabase = await createClient();
   /* ⚠ O citire cazuta nu e „n-ai magazin": vezi aceeasi nota in pagina Pepita. */
-  const { data: biz, error } = await magazinulCurent(supabase, user.id);
+  const { data: biz, error } = await magazinulCurent(supabase, user.id, "integrari.vede");
   if (error) throw new Error("Nu am putut citi magazinul. Încearcă din nou peste câteva momente.");
   if (!biz) redirect("/dashboard");
 

@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
-import { ReactivateClient } from "./ReactivateClient";
+import { MagazinInactivPentruEchipa, ReactivateClient } from "./ReactivateClient";
 import { esteAdminConfirmat } from "@/lib/admin-guard";
-import { curentulDinLista, magazinAlesInBrowser, magazineleContului } from "@/lib/acces/magazin-curent";
+import { curentulDinLista, magazinAlesInBrowser, magazineleInCareLucrez } from "@/lib/acces/magazin-curent";
+import { areVoie } from "@/lib/acces/cerinte";
 import { numeleMagazinului } from "@/lib/magazine-multiple/lista";
 import { abonamentulMagazinului, motivInactivMagazin } from "@/lib/abonament/magazin";
 
@@ -40,10 +41,17 @@ export default async function ReactivarePage({
    * browser, altfel cel mai nou): de aici omul trebuie sa poata trece in alt magazin al lui. Fara asta, cu magazinul
    * curent neplatit, pagina asta ar fi fost singurul lucru pe care il mai putea vedea, desi celelalte magazine merg.
    */
-  const { data: magazine } = await magazineleContului(supabase, user.id, "id, store_name, business_name, suspended_until");
-  const magazin = curentulDinLista(magazine ?? [], await magazinAlesInBrowser());
+  /*
+   * Din etapa E7 sunt magazinele in care omul LUCREAZA, nu doar ale lui: cadrul panoului trimite aici si un membru al
+   * echipei cand magazinul in care lucreaza e inactiv. Cu lista veche (doar magazinele proprii), magazinul lui curent
+   * n-ar fi fost in ea, pagina l-ar fi intors in panou, iar panoul inapoi aici, la nesfarsit.
+   */
+  const { magazine: lucru } = await magazineleInCareLucrez(supabase, user.id, "id, store_name, business_name, suspended_until");
+  const magazine = lucru.map((m) => m.magazin);
+  const magazin = curentulDinLista(magazine, await magazinAlesInBrowser());
   if (!magazin) redirect("/dashboard");
-  const alteMagazine = (magazine ?? [])
+  const calitate = lucru.find((m) => m.magazin.id === magazin.id)?.calitate ?? null;
+  const alteMagazine = magazine
     .filter((m) => m.id !== magazin.id)
     .map((m) => ({ id: m.id, nume: numeleMagazinului(m) }));
   const abonament = await abonamentulMagazinului(supabase, magazin.id);
@@ -55,6 +63,20 @@ export default async function ReactivarePage({
   // afiseaza starea de activare + polling; la urmatorul refresh reason devine null
   // si ajungem aici la redirect.
   if (!reason) redirect("/dashboard");
+
+  /*
+   * Abonamentul il plateste proprietarul sau un membru cu `abonament.administreaza`. Un alt membru n-are ce plati:
+   * i se spune cine poate reactiva magazinul si de aici poate trece in alt magazin in care lucreaza.
+   */
+  if (!areVoie(calitate, "abonament.administreaza")) {
+    return (
+      <MagazinInactivPentruEchipa
+        numeMagazin={numeleMagazinului(magazin)}
+        alteMagazine={alteMagazine}
+        userEmail={user.email ?? ""}
+      />
+    );
+  }
 
   const { success } = await searchParams;
 

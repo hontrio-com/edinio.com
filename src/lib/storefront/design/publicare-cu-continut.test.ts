@@ -41,8 +41,11 @@ test("⚠⚠ „Publică” scrie INTAI continutul, apoi designul si golirea cio
   const design = f.indexOf("storefront_design: design as unknown as Json");
   assert.ok(pc > 0 && magazin > 0 && design > 0, "lipseste o scriere");
   assert.ok(pc < design && magazin < design, "designul ar fi ajuns in magazin inaintea continutului lui");
-  // Coloanele din `businesses` doar ale proprietarului, si doar cele din lista alba (parserul).
-  assert.match(f, /\.update\(continut\.magazin as never\)\s*\.eq\("id", owned\.businessId\)\s*\.eq\("user_id", owned\.userId\);/);
+  // Coloanele din `businesses`: doar cele din lista alba (parserul), pe magazinul trecut prin poarta. Scrierea se
+  // face cu cheia de serviciu (baza lasa doar proprietarul sa scrie acolo, iar un membru cu voie la design n-ar fi
+  // schimbat niciun rand), deci filtrul e identificatorul VERIFICAT, nu `user_id`.
+  assert.match(f, /await createAdminClient\(\)\s*\.from\("businesses"\)\s*\.update\(continut\.magazin as never\)\s*\.eq\("id", owned\.businessId\);/);
+  assert.doesNotMatch(f, /\.eq\("user_id", owned\.userId\)/);
   // O scriere cazuta opreste publicarea inainte de design: ciorna ramane intreaga.
   assert.match(f, /if \("error" in scris\) return scris;/);
   assert.match(f, /if \(error\) \{[\s\S]*?return \{ error:[^}]*\};\s*\}/);
@@ -62,5 +65,5 @@ test("⚠⚠ `elibereazaComutatoare` nu mai exista: ar fi rescris ciorna fara co
     "aplicaTema", "areDesignDeDinainteDeTema", "discardDesignDraft", "getDesignVersion", "listDesignVersions", "publishDesign",
     "puneLaLocDesignulDeDinainte", "saveDesignDraft", "stergeDateleDemo",
   ]);
-  for (const nume of exportate) assert.match(functia(s, nume), /const owned = await loadOwnedStore\(businessId\);\s*if \("error" in owned\) return owned;/, nume);
+  for (const nume of exportate) assert.match(functia(s, nume), /const owned = await loadOwnedStore\("design\.editeaza", businessId\);\s*if \("error" in owned\) return owned;/, nume);
 });

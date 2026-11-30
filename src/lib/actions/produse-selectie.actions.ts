@@ -39,7 +39,7 @@ export async function idurileProduselorFiltrate(
    * argument: o actiune de server poate fi chemata cu orice corp, de oriunde.
    * Vezi [[actiuni-server-manifest-global]].
    */
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "produse.vede");
   if (!biz) return { error: "Acces interzis" };
 
   const categories = await fetchAllRowsStrict("dashboard.products.selectie.categorii", (from, to) =>

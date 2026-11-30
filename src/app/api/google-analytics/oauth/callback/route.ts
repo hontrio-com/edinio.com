@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return back(req, "ga=error");
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "id, slug, custom_domain");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza", "id, slug, custom_domain");
   if (!biz) return back(req, "ga=error");
 
   const tok = await exchangeCode(url.searchParams.get("code")!);

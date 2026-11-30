@@ -33,6 +33,7 @@ import { ORDINEA_PIETELOR, PIETE, type PepitaConfig, type PiataPepita } from "@/
 import { aceeasiMoneda, opreste } from "@/lib/pepita/piete";
 import { CITIRI_PANOU, TIPURI_GARANTIE, type TipGarantie } from "@/lib/pepita/types";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { SCHIMBA_LISTARI, VEDE_COMENZI_DIN_AFARA, VEDE_LISTARI, type Cerinta } from "@/lib/acces/cerinte";
 
 const CALE = "/dashboard/features/pepita";
 
@@ -46,11 +47,11 @@ interface Magazin { id: string; slug: string; store_name: string | null; busines
  * server se cheama direct, dintr-un manifest global; o poarta pusa numai in pagina
  * n-ar fi fost pe drumul lor.
  */
-async function poarta(businessId: string): Promise<{ supabase: ServerClient; biz: Magazin } | { error: string }> {
+async function poarta(cerinta: Cerinta, businessId: string): Promise<{ supabase: ServerClient; biz: Magazin } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data, error } = await magazinulMeuSauNimic(supabase, user.id, businessId, "id, slug, store_name, business_name");
+  const { data, error } = await magazinulMeuSauNimic(supabase, user.id, businessId, cerinta, "id, slug, store_name, business_name");
   /* ⚠ O citire cazuta nu e „nu e magazinul tau”: mesajele trebuie sa fie diferite. */
   if (error) return { error: "Nu am putut verifica magazinul. Încearcă din nou." };
   if (!data) return { error: "Magazin negăsit" };
@@ -131,7 +132,7 @@ export async function salveazaPiataPepita(
   piata: PiataPepita,
   setari: { activa: boolean; curs: number | null },
 ): Promise<{ ok: true } | { error: string }> {
-  const g = await poarta(businessId);
+  const g = await poarta("integrari.administreaza", businessId);
   if ("error" in g) return { error: g.error };
   if (!(piata in PIETE)) return { error: "Piață necunoscută." };
 
@@ -183,7 +184,7 @@ export interface SetariPepita {
 }
 
 export async function salveazaSetariPepita(businessId: string, s: SetariPepita) {
-  const g = await poarta(businessId);
+  const g = await poarta("integrari.administreaza", businessId);
   if ("error" in g) return { error: g.error };
 
   const tip = TIPURI_GARANTIE.includes(s.garantie_tip as TipGarantie) ? (s.garantie_tip as TipGarantie) : null;
@@ -257,7 +258,7 @@ export async function salveazaSetariPepita(businessId: string, s: SetariPepita) 
  * Alegerea lui, odata scrisa, nu se atinge.
  */
 export async function activeazaPepita(businessId: string) {
-  const g = await poarta(businessId);
+  const g = await poarta("integrari.administreaza", businessId);
   if ("error" in g) return { error: g.error };
   const admin = createAdminClient();
   /* Un canal, un drum: Pepita vanduta si prin easySales ar aduce aceleasi comenzi de doua ori. */
@@ -315,7 +316,7 @@ export async function activeazaPepita(businessId: string) {
  * fi reinviat exact adresele pe care omul le-a inchis.
  */
 export async function deconecteazaPepita(businessId: string) {
-  const g = await poarta(businessId);
+  const g = await poarta("integrari.administreaza", businessId);
   if ("error" in g) return { error: g.error };
   try {
     await revocaToate(createAdminClient(), businessId);
@@ -339,7 +340,7 @@ export async function deconecteazaPepita(businessId: string) {
  * trebuie pusa in locul celei vechi, altfel feedul lor se opreste.
  */
 export async function rotestePepita(businessId: string, fel: "feed" | "comenzi") {
-  const g = await poarta(businessId);
+  const g = await poarta("integrari.administreaza", businessId);
   if ("error" in g) return { error: g.error };
   try {
     /*
@@ -408,7 +409,7 @@ export interface AdresePiata {
 export async function dezvaluieAdresele(
   businessId: string,
 ): Promise<{ adrese: AdresePepita; piete: AdresePiata[]; monedaMagazinului: string } | { error: string }> {
-  const g = await poarta(businessId);
+  const g = await poarta("integrari.administreaza", businessId);
   if ("error" in g) return { error: g.error };
   try {
     const config = await citesteConfigul(businessId);
@@ -459,7 +460,7 @@ export async function dezvaluieAdresele(
 
 /** Comerciantul a marcat ca a trimis datele catre Pepita. */
 export async function marcheazaTrimis(businessId: string, trimis: boolean) {
-  const g = await poarta(businessId);
+  const g = await poarta("integrari.administreaza", businessId);
   if ("error" in g) return { error: g.error };
   try {
     await scrieConfigul(businessId, { trimis_la: trimis ? new Date().toISOString() : null });
@@ -525,7 +526,7 @@ export interface StarePepita {
 }
 
 export async function getStarePepita(businessId: string): Promise<StarePepita | { error: string }> {
-  const g = await poarta(businessId);
+  const g = await poarta("integrari.vede", businessId);
   if ("error" in g) return { error: g.error };
   const admin = createAdminClient();
 
@@ -698,7 +699,7 @@ const PAGINA = 500;
 export async function verificaProdusePepita(
   businessId: string, plafonListate = 100,
 ): Promise<RezumatProduse | { error: string }> {
-  const g = await poarta(businessId);
+  const g = await poarta(VEDE_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
   const admin = createAdminClient();
 
@@ -908,7 +909,7 @@ export async function listaProdusePepita(
   { produse: RandProdusPepita[]; pagina: number; pagini: number; total: number; pePagina: number }
   | { error: string }
 > {
-  const g = await poarta(businessId);
+  const g = await poarta(VEDE_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
   const admin = createAdminClient();
 
@@ -976,7 +977,7 @@ export async function listaProdusePepita(
  * diferite, deci doua comenzi diferite.
  */
 export async function includeToateProdusePepita(businessId: string, dupa?: string | null) {
-  const g = await poarta(businessId);
+  const g = await poarta(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
   const admin = createAdminClient();
 
@@ -1006,7 +1007,7 @@ export async function includeToateProdusePepita(businessId: string, dupa?: strin
 export async function setareProdusePepita(
   businessId: string, productIds: string[], inclus: boolean,
 ) {
-  const g = await poarta(businessId);
+  const g = await poarta(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return { error: g.error };
   const ids = [...new Set(productIds.filter(Boolean))];
   if (ids.length === 0) return { ok: true as const, atinse: 0 };
@@ -1058,7 +1059,7 @@ export async function setareProdusePepita(
  * ca sa nu existe doua adevaruri despre aceeasi comanda.
  */
 export async function reproceseazaComandaPepita(businessId: string, externalId: string) {
-  const g = await poarta(businessId);
+  const g = await poarta(["integrari.administreaza", "comenzi.editeaza"], businessId);
   if ("error" in g) return { error: g.error };
   const admin = createAdminClient();
   try {
@@ -1105,7 +1106,7 @@ export async function getComenziProblemaPepita(
   { randuri: ComandaProblema[]; pagina: number; pagini: number; total: number; pePagina: number }
   | { error: string }
 > {
-  const g = await poarta(businessId);
+  const g = await poarta(VEDE_COMENZI_DIN_AFARA, businessId);
   if ("error" in g) return { error: g.error };
   const admin = createAdminClient();
   try {

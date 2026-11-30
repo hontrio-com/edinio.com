@@ -139,7 +139,7 @@ export async function createProduct(businessId: string, data: ProductData) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "produse.editeaza");
   if (!biz) return { error: "Magazin negasit" };
 
   const problemaTrepte = problemaTrepteProdus(data);
@@ -207,7 +207,7 @@ export async function updateProduct(productId: string, businessId: string, data:
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "produse.editeaza");
   if (!biz) return { error: "Magazin negasit" };
 
   const problemaTrepte = problemaTrepteProdus(data);
@@ -328,7 +328,7 @@ export async function duplicateProduct(productId: string, businessId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "produse.editeaza");
   if (!biz) return { error: "Magazin negasit" };
 
   // Check plan product limit. Planul e al MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md), deci si
@@ -452,7 +452,7 @@ export async function deleteProduct(productId: string, businessId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "produse.sterge");
   if (!biz) return { error: "Magazin negasit" };
 
   // Fetch images before deleting
@@ -592,7 +592,9 @@ export async function bulkProductAction(
   if (ids.length > MAX_BULK) return { error: `Poti modifica cel mult ${MAX_BULK} produse odata.` };
 
   // Verify the business belongs to the user.
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  /* Stergerea in masa cere `produse.sterge`, ca stergerea unui singur produs. */
+  const cerinta = action?.kind === "delete" ? "produse.sterge" : "produse.editeaza";
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { error: "Magazin negasit" };
 
   const now = new Date().toISOString();

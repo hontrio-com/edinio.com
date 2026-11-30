@@ -23,6 +23,7 @@ import { esteContinut, schemaBlocurilor } from "@/lib/storefront/design/blocuri"
 import { blocuriDinSetari } from "@/lib/storefront/design/continut-liber";
 import { toateSectiunile } from "@/lib/storefront/design/edit";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { EDITEAZA_VITRINA } from "@/lib/acces/cerinte";
 
 const COLOANE_PRODUS = "id, name, slug, price, compare_at_price, images, category, is_featured, page_sections, is_bundle, track_inventory, stock_quantity";
 
@@ -86,7 +87,7 @@ export async function dateEditorPagina(
   const { data: page } = await supabase.from("custom_pages").select("*").eq("id", pageId).maybeSingle();
   if (!page) return null;
 
-  const { data: business } = await magazinulMeuSauNimic(supabase, userId, page.business_id, COLOANE_MAGAZIN);
+  const { data: business } = await magazinulMeuSauNimic(supabase, userId, page.business_id, EDITEAZA_VITRINA, COLOANE_MAGAZIN);
   if (!business) return null; // nu e proprietarul
 
   const { data: ss } = await supabase.from("store_settings").select("page_content, storefront_design").eq("business_id", business.id).maybeSingle();
@@ -118,7 +119,7 @@ export async function dateBlocuriMagazin(
   businessId: string,
   userId: string,
 ): Promise<DateBlocuri | null> {
-  const { data: business } = await magazinulMeuSauNimic(supabase, userId, businessId, COLOANE_MAGAZIN);
+  const { data: business } = await magazinulMeuSauNimic(supabase, userId, businessId, EDITEAZA_VITRINA, COLOANE_MAGAZIN);
   if (!business) return null;
   const { data: ss } = await supabase
     .from("store_settings").select("page_content, storefront_design, storefront_design_draft").eq("business_id", business.id).maybeSingle();

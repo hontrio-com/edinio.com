@@ -23,7 +23,7 @@ export const MODULE = {
       vede: "Vede comenzile",
       creeaza: "Adaugă comenzi",
       editeaza: "Editează comenzi",
-      anuleaza: "Anulează comenzi",
+      anuleaza: "Anulează și șterge comenzi, rambursează plăți",
       awb: "Emite și anulează AWB-uri",
       facturi: "Emite și anulează facturi",
       exporta: "Exportă comenzile",
@@ -45,7 +45,7 @@ export const MODULE = {
     fapte: {
       vede: "Vede produsele, categoriile și brandurile",
       editeaza: "Adaugă și editează produse",
-      sterge: "Șterge produse",
+      sterge: "Șterge produse, categorii și branduri",
       import: "Importă produse",
       stoc: "Schimbă stocul",
     },

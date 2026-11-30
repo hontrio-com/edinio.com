@@ -19,7 +19,7 @@ export default async function BranduriPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: business } = await magazinulCurent(supabase, user.id, "id, slug, custom_domain, store_settings(permalinks:page_content->permalinks)");
+  const { data: business } = await magazinulCurent(supabase, user.id, "produse.vede", "id, slug, custom_domain, store_settings(permalinks:page_content->permalinks)");
   if (!business) redirect("/dashboard");
 
   const [{ data: branduri }, { count: totalProduse }, { data: lista }] = await Promise.all([

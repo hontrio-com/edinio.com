@@ -16,14 +16,15 @@ import { logError } from "@/lib/error-logger";
 import { dupaRaspuns } from "@/lib/marketplace/dupa-raspuns";
 import { sincronizeazaProduseleMailchimp } from "@/lib/mailchimp-sync";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
-async function requireOwned(businessId: string): Promise<{ supabase: Supa } | { error: string }> {
+async function requireOwned(cerinta: Cerinta, businessId: string): Promise<{ supabase: Supa } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { error: "Magazin negasit" };
   return { supabase };
 }
@@ -69,7 +70,7 @@ export async function connectMailchimp(
   businessId: string,
   apiKey: string,
 ): Promise<{ config: MailchimpPublicConfig; audiences: MailchimpAudience[] } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
 
   const key = apiKey.trim();
@@ -99,7 +100,7 @@ export async function connectMailchimp(
 export async function getMailchimpAudiences(
   businessId: string,
 ): Promise<{ audiences: MailchimpAudience[] } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.vede", businessId);
   if ("error" in owned) return owned;
   const config = await readConfig(businessId);
   if (!config?.api_key || !config?.server_prefix) return { error: "Conecteaza-ti contul Mailchimp intai." };
@@ -120,7 +121,7 @@ export async function saveMailchimpSettings(
     ecommerce_sync?: boolean;
   },
 ): Promise<{ config: MailchimpPublicConfig } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
 
   const current = await readConfig(businessId);
@@ -204,7 +205,7 @@ export async function saveMailchimpSettings(
 export async function syncMailchimpCatalog(
   businessId: string,
 ): Promise<{ active: number; inactive: number; loturi: number } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
   try {
     const r = await sincronizeazaProduseleMailchimp(businessId);
@@ -219,7 +220,7 @@ export async function syncMailchimpCatalog(
 export async function disconnectMailchimp(
   businessId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
   /* Webhookul ramas ar fi chemat la nesfarsit o adresa care nu mai stie de magazin. */
   const current = await readConfig(businessId);
@@ -237,7 +238,7 @@ export async function disconnectMailchimp(
 export async function syncExistingCustomers(
   businessId: string,
 ): Promise<{ created: number; updated: number; errors: number; total: number } | { error: string }> {
-  const owned = await requireOwned(businessId);
+  const owned = await requireOwned("integrari.administreaza", businessId);
   if ("error" in owned) return owned;
 
   const config = await readConfig(businessId);

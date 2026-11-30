@@ -27,6 +27,7 @@ import {
 } from "@/lib/fancourier";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 // ─── Config actions ───────────────────────────────────────────────────────────
 
@@ -38,7 +39,7 @@ export async function saveFanCourierConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
   if (!biz) return { error: "Business negasit" };
 
   // Campurile secrete venite GOALE isi pastreaza valoarea salvata: formularul le
@@ -117,7 +118,7 @@ export async function disconnectFanCourier(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
   if (!biz) return { error: "Business negasit" };
 
   /*
@@ -212,12 +213,12 @@ export async function loadFanCourierAccountAction(
 
 // ─── AWB actions ──────────────────────────────────────────────────────────────
 
-async function getConfigAndOrder(businessId: string, orderId: string) {
+async function getConfigAndOrder(cerinta: Cerinta, businessId: string, orderId: string) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" as const };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { error: "Acces interzis" as const };
 
   // Configul se citeste cu service role: vederea public.store_settings nu mai
@@ -247,7 +248,7 @@ export async function createFanCourierAwbAction(
   orderId: string,
   input: FanCourierAwbInput,
 ): Promise<{ awbNumber: string } | { error: string }> {
-  const ctx = await getConfigAndOrder(businessId, orderId);
+  const ctx = await getConfigAndOrder("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
 
   /* ⚠ POARTA E PRIMA, INAINTE de orice apel la curier: un refuz de dupa emitere ar fi un
@@ -448,12 +449,12 @@ export async function createFanCourierAwbAction(
 
 // ─── Pickup (courier order) actions ──────────────────────────────────────────
 
-async function getOwnedFanConfig(businessId: string) {
+async function getOwnedFanConfig(cerinta: Cerinta, businessId: string) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" as const };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
   if (!biz) return { error: "Acces interzis" as const };
 
   // Service role, ca in getConfigAndOrder: parola selfAWB pleaca la FAN, iar
@@ -476,7 +477,7 @@ export async function createFanCourierPickupAction(
   businessId: string,
   input: FanCourierPickupInput,
 ): Promise<{ orderId: string } | { error: string }> {
-  const ctx = await getOwnedFanConfig(businessId);
+  const ctx = await getOwnedFanConfig("comenzi.awb", businessId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { config } = ctx;
 
@@ -598,7 +599,7 @@ export async function createFanCourierPickupAction(
 export async function cancelFanCourierPickupAction(
   businessId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await getOwnedFanConfig(businessId);
+  const ctx = await getOwnedFanConfig("comenzi.awb", businessId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { config } = ctx;
 
@@ -719,7 +720,7 @@ export async function dezleagaFanAwbAction(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId);
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "comenzi.awb");
   if (!biz) return { error: "Business negasit" };
 
   const admin = createAdminClient();
@@ -806,7 +807,7 @@ export async function deleteFanCourierAwbAction(
   businessId: string,
   orderId: string,
 ): Promise<{ success: true } | { error: string }> {
-  const ctx = await getConfigAndOrder(businessId, orderId);
+  const ctx = await getConfigAndOrder("comenzi.awb", businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { supabase, config, order } = ctx;
 

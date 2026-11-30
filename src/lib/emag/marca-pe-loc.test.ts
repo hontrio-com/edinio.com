@@ -64,7 +64,7 @@ test("⚠ si magazinul se verifica, ca la orice actiune de server", () => {
      cineva ar fi putut scrie marca pe produsele altui magazin. */
   const i = act.indexOf("export async function salveazaMarcaEmag(");
   const f = act.slice(i, i + 900);
-  assert.match(f, /const g = await guard\(businessId\);/);
+  assert.match(f, /const g = await guard\(SCHIMBA_LISTARI, businessId\);/);
   assert.match(f, /\.eq\("business_id", businessId\)/);
 });
 

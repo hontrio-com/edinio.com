@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getCachedUser } from "@/lib/supabase/cached-queries";
 import { getDomainStatus, repairDomainOnVercel, sanatateDomeniu, type DomainStatus } from "@/lib/vercel";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Adevarul despre un domeniu, cerut de la Vercel si de la DNS-ul public — nu
@@ -247,9 +248,9 @@ async function noteazaSanatate(businessId: string, s: DomainStatus): Promise<voi
     .eq("id", businessId);
 }
 
-async function resolveDomain(businessId: string, userId: string): Promise<string | null> {
+async function resolveDomain(cerinta: Cerinta, businessId: string, userId: string): Promise<string | null> {
   const supabase = await createClient();
-  const { data } = await magazinulMeu(supabase, userId, businessId, "custom_domain");
+  const { data } = await magazinulMeu(supabase, userId, businessId, cerinta, "custom_domain");
   return data?.custom_domain ?? null;
 }
 
@@ -262,7 +263,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Date incomplete" }, { status: 400 });
   }
 
-  const domain = await resolveDomain(businessId, user.id);
+  const domain = await resolveDomain("setari.magazin.vede", businessId, user.id);
   if (!domain) {
     return NextResponse.json({ error: "Niciun domeniu conectat" }, { status: 404 });
   }
@@ -282,7 +283,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Date incomplete" }, { status: 400 });
   }
 
-  const domain = await resolveDomain(businessId, user.id);
+  const domain = await resolveDomain("setari.magazin.editeaza", businessId, user.id);
   if (!domain) {
     return NextResponse.json({ error: "Niciun domeniu conectat" }, { status: 404 });
   }

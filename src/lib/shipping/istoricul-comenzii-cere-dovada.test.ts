@@ -40,7 +40,7 @@ test("⚠ dovada se cere cu clientul de SESIUNE, nu cu cel de serviciu", () => {
   assert.match(corp, /await createClient\(\)/, "dovada nu mai vine din sesiune");
   assert.match(corp, /auth\.getUser\(\)/, "nu se mai cere omul");
   /* Aici clientul de sesiune se numeste `sesiune`, nu `supabase`: se cere sa fie CHIAR cel facut cu `createClient()`. */
-  assert.match(corp, /const sesiune = await createClient\(\);[\s\S]*magazinulMeuSauNimic\(sesiune, user\.id, businessId\)/,
+  assert.match(corp, /const sesiune = await createClient\(\);[\s\S]*magazinulMeuSauNimic\(sesiune, user\.id, businessId, cerinta\)/,
     "nu se mai cere ca magazinul sa fie AL LUI");
   assert.doesNotMatch(corp, /createAdminClient/,
     "dovada se ia cu rol de serviciu, deci raspunde «da» pentru oricine");
@@ -52,7 +52,7 @@ test("⚠⚠ ramura `comanda` chiar e pazita de dovada", () => {
    * mai sus ar fi verde si citirea ar ramane deschisa.
    */
   const s = sursa(COTARE);
-  assert.match(s, /const potCitiComanda = destination\.comanda \? await esteProprietarulMagazinului\(businessId\) : false;/,
+  assert.match(s, /const potCitiComanda = destination\.comanda \? await esteProprietarulMagazinului\("comenzi\.editeaza", businessId\) : false;/,
     "dovada nu se mai cere inaintea ramurii");
   assert.match(s, /if \(destination\.comanda && potCitiComanda\) \{/,
     "citirea comenzii nu mai depinde de dovada");

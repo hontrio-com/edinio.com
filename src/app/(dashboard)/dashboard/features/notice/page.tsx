@@ -9,7 +9,7 @@ export default async function NoticePage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { business } = await getCachedBusinessWithSettings(user.id);
+  const { business } = await getCachedBusinessWithSettings(user.id, "integrari.vede");
   if (!business) redirect("/dashboard");
 
   /*

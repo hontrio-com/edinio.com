@@ -40,6 +40,7 @@ import type {
   OlxPaymentMethod,
 } from "@/lib/olx/types";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { SCHIMBA_LISTARI, VEDE_LISTARI, type Cerinta } from "@/lib/acces/cerinte";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -61,8 +62,8 @@ interface OwnBiz {
  */
 type Proprietate = { biz: OwnBiz } | { nuEAlTau: true } | { cazut: true };
 
-async function ownedBusiness(supabase: ServerClient, businessId: string, userId: string): Promise<Proprietate> {
-  const { data, error } = await magazinulMeuSauNimic(supabase, userId, businessId, "id, slug, custom_domain, store_name, business_name");
+async function ownedBusiness(cerinta: Cerinta, supabase: ServerClient, businessId: string, userId: string): Promise<Proprietate> {
+  const { data, error } = await magazinulMeuSauNimic(supabase, userId, businessId, cerinta, "id, slug, custom_domain, store_name, business_name");
   if (error) return { cazut: true };
   return data ? { biz: data as OwnBiz } : { nuEAlTau: true };
 }
@@ -150,11 +151,11 @@ async function saveConfig(supabase: ServerClient, businessId: string, config: Ol
 }
 
 // Auth guard shared by every action: returns the owned business or an error.
-async function guard(businessId: string): Promise<{ supabase: ServerClient; userId: string; biz: OwnBiz } | { error: string }> {
+async function guard(cerinta: Cerinta, businessId: string): Promise<{ supabase: ServerClient; userId: string; biz: OwnBiz } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const p = await ownedBusiness(supabase, businessId, user.id);
+  const p = await ownedBusiness(cerinta, supabase, businessId, user.id);
   if ("cazut" in p) return { error: "Nu am putut verifica magazinul. Încearcă din nou peste câteva momente." };
   if ("nuEAlTau" in p) return { error: "Magazin negăsit" };
   return { supabase, userId: user.id, biz: p.biz };
@@ -195,7 +196,7 @@ export interface OlxStatus {
 }
 
 export async function getOlxStatus(businessId: string): Promise<OlxStatus | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.vede", businessId);
   if ("error" in g) return g;
   const { supabase } = g;
   const cfg = await configSauEroare(businessId);
@@ -254,14 +255,14 @@ export async function getOlxStatus(businessId: string): Promise<OlxStatus | { er
 
 // ── OAuth ───────────────────────────────────────────────────────────────────────
 export async function startOlxOAuth(businessId: string): Promise<{ url: string } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
   if (!olxConfigured()) return { error: "Integrarea OLX nu este configurata pe server." };
   return { url: buildAuthUrl(signState(businessId)) };
 }
 
 export async function disconnectOlx(businessId: string): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
   const { supabase } = g;
 
@@ -333,7 +334,7 @@ export interface OlxSettingsInput {
 }
 
 export async function saveOlxSettings(businessId: string, input: OlxSettingsInput): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
   const cfg = await configSauEroare(businessId);
   if ("error" in cfg) return cfg;
@@ -415,7 +416,7 @@ export async function saveOlxSettings(businessId: string, input: OlxSettingsInpu
 export async function suggestOlxCityFromShop(
   businessId: string,
 ): Promise<{ oras: string; potriviri: OlxCity[] } | { error: string } | { oras: null }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.vede", businessId);
   if ("error" in g) return g;
   const { data, error } = await g.supabase
     .from("businesses").select("store_city, city").eq("id", businessId).single();
@@ -445,13 +446,13 @@ export async function suggestOlxCityFromShop(
 export async function suggestOlxLocationByCoords(
   businessId: string, lat: number, lon: number,
 ): Promise<{ oras: OlxCity; cartier: OlxDistrict | null } | { error: string } | { gasit: false }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.vede", businessId);
   if ("error" in g) return g;
   if (!Number.isFinite(lat) || !Number.isFinite(lon)
       || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
     return { error: "Coordonatele primite nu sunt valide." };
   }
-  const r = await withToken(businessId, (token) => suggestLocationByCoords(token, lat, lon));
+  const r = await withToken("integrari.vede", businessId, (token) => suggestLocationByCoords(token, lat, lon));
   if ("error" in r && !("status" in r)) return { error: r.error };
   const rr = r as OlxResult<OlxLocationSuggestion[]>;
   if (isOlxError(rr)) return { error: "Nu am putut căuta localitatea la OLX. Încearcă din nou." };
@@ -467,7 +468,7 @@ export async function suggestOlxLocationByCoords(
 
 // ── Location pickers ──────────────────────────────────────────────────────────────
 export async function searchCities(businessId: string, q: string): Promise<{ cities: OlxCity[] } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.vede", businessId);
   if ("error" in g) return g;
   const cities = await searchOlxCities(q);
   if (cities === null) return { error: "Nu am putut incarca localitatile OLX. Reincearca." };
@@ -475,7 +476,7 @@ export async function searchCities(businessId: string, q: string): Promise<{ cit
 }
 
 export async function getCityDistricts(businessId: string, cityId: number): Promise<{ districts: OlxDistrict[] } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.vede", businessId);
   if ("error" in g) return g;
   const districts = await getOlxCityDistrictsCached(cityId);
   if (districts === null) return { error: "Nu am putut incarca cartierele." };
@@ -484,7 +485,7 @@ export async function getCityDistricts(businessId: string, cityId: number): Prom
 
 // ── Category mapping ──────────────────────────────────────────────────────────────
 export async function getOlxCategoryChildren(businessId: string, parentId?: number): Promise<{ categories: OlxCategory[] } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
   const categories = await getOlxCategoriesCached(parentId);
   if (categories === null) return { error: "Nu am putut incarca categoriile OLX." };
@@ -492,7 +493,7 @@ export async function getOlxCategoryChildren(businessId: string, parentId?: numb
 }
 
 export async function suggestOlxCategory(businessId: string, q: string): Promise<{ suggestions: OlxCategorySuggestion[] } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
   const suggestions = await suggestOlxCategoriesCached(q);
   if (suggestions === null) return { error: "Nu am putut obtine sugestii." };
@@ -500,7 +501,7 @@ export async function suggestOlxCategory(businessId: string, q: string): Promise
 }
 
 export async function getOlxCategoryAttributes(businessId: string, categoryId: number): Promise<{ attributes: OlxAttributeDef[] } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
   const attributes = await getOlxCategoryAttributesCached(categoryId);
   if (attributes === null) return { error: "Nu am putut incarca atributele categoriei." };
@@ -521,7 +522,7 @@ export async function saveOlxCategoryMapEntry(
   businessId: string, edinioCategory: string, entry: OlxCategoryMapEntry | null,
   politica?: PoliticaScoatereMapare,
 ): Promise<{ success: true } | { error: string } | { intreaba: { cate: number } }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
   /*
    * ⚠ SE VERIFICA AICI, NU NUMAI IN ECRAN. Actiunea de server e o adresa: cine n-o cheama din
@@ -612,7 +613,7 @@ export async function saveOlxCategoryMapEntry(
 export async function reincearcaOlxOprite(
   businessId: string,
 ): Promise<{ success: true; reluate: number } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
   const r = await invieScrisorileMoarteOlx(createAdminClient(), businessId);
   if (!r.ok) return { error: "Nu am putut relua lucrările oprite. Încearcă din nou." };
@@ -676,7 +677,7 @@ export interface OlxSanatate {
 }
 
 export async function getOlxSanatate(businessId: string): Promise<OlxSanatate | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.vede", businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
 
@@ -751,7 +752,7 @@ export async function getOlxSanatate(businessId: string): Promise<OlxSanatate | 
 export async function getOlxPlatiNelamurite(
   businessId: string,
 ): Promise<{ plati: OlxPlataNelamurita[] } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.vede", businessId);
   if ("error" in g) return g;
   const { plati, error } = await platiNelamurite(createAdminClient(), businessId);
   if (error) return { error };
@@ -761,7 +762,7 @@ export async function getOlxPlatiNelamurite(
 export async function lamuresteOlxPlata(
   businessId: string, operatieId: string,
 ): Promise<LamurireOlx | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
   const r = await lamurestePlata(createAdminClient(), businessId, operatieId);
   if (!("error" in r) && r.stare === "intrat") revalidatePath(FEATURE_PATH);
@@ -779,7 +780,7 @@ export async function lamuresteOlxPlata(
 export async function renuntaLaOlxPlata(
   businessId: string, operatieId: string,
 ): Promise<{ success: true; mesaj: string } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
 
@@ -848,7 +849,7 @@ export interface OlxConflict {
  * numar. Un conflict tacut inseamna un produs care nu se mai publica si nimeni nu stie de ce.
  */
 export async function getOlxConflicts(businessId: string): Promise<{ conflicte: OlxConflict[] } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.vede", businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   const { data, error } = await admin
@@ -880,7 +881,7 @@ export async function getOlxConflicts(businessId: string): Promise<{ conflicte: 
 export async function rezolvaConflictOlx(
   businessId: string, offerId: string, pastreazaId: number,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   const rCtx = await loadOlxContext(admin, businessId);
@@ -893,7 +894,7 @@ export async function rezolvaConflictOlx(
 
 // ── Publishing ────────────────────────────────────────────────────────────────────
 export async function publishOlxProduct(businessId: string, productId: string): Promise<{ success: true; status?: string; url?: string | null } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
   const cfg = await configSauEroare(businessId);
   if ("error" in cfg) return cfg;
@@ -957,7 +958,7 @@ export async function publishOlxProduct(businessId: string, productId: string): 
 export async function publishProductsToOlx(
   businessId: string, productIds: string[],
 ): Promise<{ queued: number; skipped: number } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
   const cfg = await configSauEroare(businessId);
   if ("error" in cfg) return cfg;
@@ -1034,7 +1035,7 @@ export async function publishProductsToOlx(
 }
 
 export async function deactivateOlxProduct(businessId: string, productId: string): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   const r = await loadOlxContext(admin, businessId);
@@ -1059,7 +1060,7 @@ export async function deactivateOlxProduct(businessId: string, productId: string
 }
 
 export async function activateOlxProduct(businessId: string, productId: string): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   const r = await loadOlxContext(admin, businessId);
@@ -1084,7 +1085,7 @@ export async function activateOlxProduct(businessId: string, productId: string):
 }
 
 export async function deleteOlxAdvert(businessId: string, offerId: string): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   const r = await loadOlxContext(admin, businessId);
@@ -1110,7 +1111,7 @@ export async function deleteOlxAdvert(businessId: string, offerId: string): Prom
 
 // Bulk: enqueue every sellable product that has a mapped category.
 export async function publishAllOlx(businessId: string): Promise<{ queued: number; sarite: number } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
   const { supabase } = g;
   const cfg = await configSauEroare(businessId);
@@ -1226,7 +1227,7 @@ export async function getOlxAdverts(
   businessId: string,
   pagina = 1,
 ): Promise<OlxPaginaAnunturi | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
   const { supabase } = g;
 
@@ -1298,7 +1299,7 @@ export interface OlxAnuntViu {
 export async function getOlxAnunturiVii(
   businessId: string,
 ): Promise<{ anunturi: OlxAnuntViu[] } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
   const { supabase } = g;
 
@@ -1345,8 +1346,8 @@ export async function getOlxAnunturiVii(
  *
  * Aruncarea e buna, locul de cadere lipsea.
  */
-async function withToken<T>(businessId: string, fn: (token: string, config: OlxConfig) => Promise<T>): Promise<T | { error: string }> {
-  const g = await guard(businessId);
+async function withToken<T>(cerinta: Cerinta, businessId: string, fn: (token: string, config: OlxConfig) => Promise<T>): Promise<T | { error: string }> {
+  const g = await guard(cerinta, businessId);
   if ("error" in g) return { error: g.error };
   const admin = createAdminClient();
   let config: OlxConfig;
@@ -1367,7 +1368,7 @@ export interface OlxAccountInfo {
 }
 
 export async function getOlxAccountInfo(businessId: string): Promise<OlxAccountInfo | { error: string }> {
-  return withToken(businessId, async (token) => {
+  return withToken("integrari.vede", businessId, async (token) => {
     const [balRes, pmRes] = await Promise.all([getAccountBalance(token), getPaymentMethods(token)]);
     return {
       balance: isOlxError(balRes) ? null : {
@@ -1394,7 +1395,7 @@ export interface OlxPacketsResult {
 }
 
 export async function getOlxPackets(businessId: string): Promise<OlxPacketsResult | { error: string }> {
-  return withToken(businessId, async (token, config) => {
+  return withToken("integrari.vede", businessId, async (token, config) => {
     /*
      * Pachetele se pretuiesc dupa metoda de plata, deci trebuie una aleasa ca sa se poata intreba.
      *
@@ -1605,9 +1606,9 @@ export type RezultatCumparare = { success: true; nou: boolean } | { error: strin
  * registrului are voie sa stea exact un singur apel ireversibil, si nimic altceva.
  */
 async function metodaDePlata(
-  businessId: string, ceruta?: OlxPaymentMethod,
+  cerinta: Cerinta, businessId: string, ceruta?: OlxPaymentMethod,
 ): Promise<{ metoda: OlxPaymentMethod } | { error: string }> {
-  const r = await withToken(businessId, (token) => getPaymentMethods(token));
+  const r = await withToken(cerinta, businessId, (token) => getPaymentMethods(token));
   const stim = citesteLista<OlxPaymentMethod>(r as OlxResult<OlxPaymentMethod[]> | { error: string });
   if (!stim.stiu) {
     /*
@@ -1683,12 +1684,12 @@ export async function buyOlxCategoryPacket(
   businessId: string, categoryId: number, size: number, paymentMethod: OlxPaymentMethod,
   intentId: string, type: "base" | "mega" = "base", isPremium = false,
 ): Promise<RezultatCumparare> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
   if (!intentieValida(intentId)) return { error: INTENTIE_STRICATA };
 
   /* ⚠ Inainte de registru: aici inca nu s-a rezervat nimic, deci un refuz nu blocheaza nicio cheie. */
-  const m = await metodaDePlata(businessId, paymentMethod);
+  const m = await metodaDePlata("integrari.administreaza", businessId, paymentMethod);
   if ("error" in m) return m;
   const jeton = await jetonulPentruPlata(businessId);
   if ("error" in jeton) return jeton;
@@ -1728,7 +1729,7 @@ export async function buyOlxCategoryPacket(
 export async function buyOlxAdvertPacket(
   businessId: string, advertId: number, intentId: string, isPremium = false,
 ): Promise<RezultatCumparare> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
   if (!intentieValida(intentId)) return { error: INTENTIE_STRICATA };
 
@@ -1740,7 +1741,7 @@ export async function buyOlxAdvertPacket(
    * contul tau" cand adevarul era ca n-am putut citi lista. El se apuca sa repare ceva ce n-avea
    * nimic.
    */
-  const m = await metodaDePlata(businessId);
+  const m = await metodaDePlata("integrari.administreaza", businessId);
   if ("error" in m) return m;
   const jeton = await jetonulPentruPlata(businessId);
   if ("error" in jeton) return jeton;
@@ -1766,12 +1767,12 @@ export async function buyOlxAdvertPacket(
   if (r.fel === "blocat") return { error: r.mesaj };
 
   /* Pachetul e cumparat (acum sau mai devreme). Activarea se reia fara sa mai coste nimic. */
-  const act = await withToken(businessId, (token) => advertCommand(token, advertId, "activate"));
+  const act = await withToken("integrari.administreaza", businessId, (token) => advertCommand(token, advertId, "activate"));
   if ("error" in act) return { error: act.error };
   if (isOlxError(act)) {
     /* ⚠ Aceeasi regula: `400` se confirma din starea LOR, nu se ia drept „deja activ". */
     if (act.status !== 400) return { error: mapPaymentError(act.error) };
-    const lor = await withToken(businessId, (token) => getAdvert(token, advertId));
+    const lor = await withToken("integrari.administreaza", businessId, (token) => getAdvert(token, advertId));
     if ("error" in lor || isOlxError(lor)) {
       return { error: "Pachetul e cumpărat, dar nu am putut confirma activarea. Reîncarcă pagina peste câteva momente." };
     }
@@ -1828,9 +1829,9 @@ export async function buyOlxAdvertPacket(
 export async function finishOlxAdvert(
   businessId: string, advertId: number,
 ): Promise<{ success: true } | { error: string }> {
-  const g = await guard(businessId);
+  const g = await guard(SCHIMBA_LISTARI, businessId);
   if ("error" in g) return g;
-  const res = await withToken(businessId, (token) => advertCommand(token, advertId, "finish"));
+  const res = await withToken(SCHIMBA_LISTARI, businessId, (token) => advertCommand(token, advertId, "finish"));
   if ("error" in res) return res;
   if (isOlxError(res)) {
     /*
@@ -1841,7 +1842,7 @@ export async function finishOlxAdvert(
      * cand el e in continuare acolo. Aceeasi regula ca la `stingeLaEi`: se intreaba.
      */
     if (res.status !== 400) return { error: res.error };
-    const lor = await withToken(businessId, (token) => getAdvert(token, advertId));
+    const lor = await withToken(SCHIMBA_LISTARI, businessId, (token) => getAdvert(token, advertId));
     if ("error" in lor) return { error: "OLX a refuzat închiderea și nu am putut citi starea anunțului. Încearcă din nou." };
     if (isOlxError(lor)) {
       /* `404` = nu mai e acolo. Starea dorita e atinsa, cu varf. */
@@ -1872,7 +1873,7 @@ export async function finishOlxAdvert(
 }
 
 export async function getOlxPaidFeatures(businessId: string): Promise<{ features: OlxPaidFeature[] } | { error: string }> {
-  const res = await withToken(businessId, (token) => getPaidFeatures(token));
+  const res = await withToken("integrari.vede", businessId, (token) => getPaidFeatures(token));
   if ("error" in res) return res;
   if (isOlxError(res)) return { error: res.error };
   return { features: Array.isArray(res.data) ? res.data : [] };
@@ -1882,7 +1883,7 @@ export async function buyOlxPaidFeature(
   businessId: string, advertId: number, code: string, paymentMethod: OlxPaymentMethod,
   intentId: string,
 ): Promise<RezultatCumparare> {
-  const g = await guard(businessId);
+  const g = await guard("integrari.administreaza", businessId);
   if ("error" in g) return g;
   if (!intentieValida(intentId)) return { error: INTENTIE_STRICATA };
 
@@ -1905,7 +1906,7 @@ export async function buyOlxPaidFeature(
    * toata lumea. `citesteLista` face tocmai deosebirea asta.
    */
   const stim = citesteLista<OlxPaidFeature>(
-    await withToken(businessId, (token) => getAdvertPaidFeatures(token, advertId)),
+    await withToken("integrari.administreaza", businessId, (token) => getAdvertPaidFeatures(token, advertId)),
   );
   if (!stim.stiu) {
     await logError({
@@ -1925,7 +1926,7 @@ export async function buyOlxPaidFeature(
     };
   }
 
-  const m = await metodaDePlata(businessId, paymentMethod);
+  const m = await metodaDePlata("integrari.administreaza", businessId, paymentMethod);
   if ("error" in m) return m;
   const jeton = await jetonulPentruPlata(businessId);
   if ("error" in jeton) return jeton;
@@ -2020,7 +2021,7 @@ export async function replyOlxThread(
     }
   }
 
-  const res = await withToken(businessId, (token) =>
+  const res = await withToken(["integrari.administreaza", "mesaje.raspunde"], businessId, (token) =>
     postThreadMessage(token, threadId, clean, fisiere.length > 0 ? fisiere : undefined));
   if ("error" in res) return res;
   if (isOlxError(res)) return { error: res.error };

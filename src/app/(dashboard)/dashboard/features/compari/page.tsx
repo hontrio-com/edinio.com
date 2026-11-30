@@ -21,7 +21,7 @@ export default async function CompariPage() {
   const user = await getCachedUser();
   if (!user) redirect("/login");
 
-  const { data: biz } = await magazinulCurent(supabase, user.id, "id, slug, custom_domain, is_published");
+  const { data: biz } = await magazinulCurent(supabase, user.id, "integrari.vede", "id, slug, custom_domain, is_published");
   if (!biz) redirect("/dashboard");
 
   let citit: MagazinCitit | null = null;

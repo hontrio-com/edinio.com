@@ -29,6 +29,7 @@ import {
   bucla, confirmaStocul, consumaComenzileDinUmbra, opresteBucla, pornesteBucla, stareaBuclei, type StareBuclaPanou,
 } from "@/lib/easysales/bucla";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { SCHIMBA_LISTARI, VEDE_COMENZI_DIN_AFARA, VEDE_LISTARI, type Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Actiunile panoului easySales si ale paginii comenzii.
@@ -41,11 +42,11 @@ import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
 const CALEA = "/dashboard/features/easysales";
 
-async function garda(businessId: string): Promise<{ userId: string } | { error: string }> {
+async function garda(cerinta: Cerinta, businessId: string): Promise<{ userId: string } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  const { data } = await magazinulMeuSauNimic(supabase, user.id, businessId, cerinta);
   if (!data) return { error: "Magazin negăsit" };
   return { userId: user.id };
 }
@@ -56,7 +57,7 @@ async function deschisa(businessId: string): Promise<boolean> {
 }
 
 export async function getEasySalesStatus(businessId: string): Promise<StareEasySales | { error: string }> {
-  const g = await garda(businessId);
+  const g = await garda("integrari.vede", businessId);
   if ("error" in g) return g;
   try {
     const s = await stareaPanoului(createAdminClient(), businessId);
@@ -72,7 +73,7 @@ export async function getEasySalesStatus(businessId: string): Promise<StareEasyS
 }
 
 export async function verificaDateleEasySales(businessId: string, date: DateConectare) {
-  const g = await garda(businessId);
+  const g = await garda("integrari.administreaza", businessId);
   if ("error" in g) return g;
   if (!(await deschisa(businessId))) return { error: "Integrarea easySales nu este disponibilă momentan." };
   if (!(await consumaLimita(`easysales-conectare:${businessId}`, 10, 3600)).permis) {
@@ -86,7 +87,7 @@ export async function verificaDateleEasySales(businessId: string, date: DateCone
 }
 
 export async function conecteazaEasySales(businessId: string, alegere: AlegereWebsite) {
-  const g = await garda(businessId);
+  const g = await garda("integrari.administreaza", businessId);
   if ("error" in g) return g;
   if (!(await deschisa(businessId))) return { error: "Integrarea easySales nu este disponibilă momentan." };
   const r = await conecteazaWebsiteul(createAdminClient(), businessId, {
@@ -105,7 +106,7 @@ export async function conecteazaEasySales(businessId: string, alegere: AlegereWe
 
 /** „Testeaza conexiunea": fara emitere de token si fara nicio scriere (`depozitFaraScriere`). */
 export async function testeazaConexiuneaEasySales(businessId: string): Promise<RaportSanatate | { error: string }> {
-  const g = await garda(businessId);
+  const g = await garda("integrari.administreaza", businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   const dep = depozitDinSupabase(admin);
@@ -118,7 +119,7 @@ export async function testeazaConexiuneaEasySales(businessId: string): Promise<R
 
 /** „Trimite un eveniment de proba": declanseaza abonarea `order-updated`; dovada e randul din inbox. */
 export async function trimiteEvenimentDeProbaEasySales(businessId: string): Promise<{ ok: true; trimisLa: string } | { error: string }> {
-  const g = await garda(businessId);
+  const g = await garda("integrari.administreaza", businessId);
   if ("error" in g) return g;
   const c = await incarcaContextul(createAdminClient(), businessId, "proba-webhook");
   if (c.fel !== "gata") return { error: "Integrarea nu e conectată." };
@@ -131,7 +132,7 @@ export async function trimiteEvenimentDeProbaEasySales(businessId: string): Prom
 
 /** A sosit vreo livrare dupa clipa data? Panoul intreaba dupa „Trimite un eveniment de proba". */
 export async function aSositLivrareaEasySales(businessId: string, dupa: string): Promise<{ sosita: boolean; semnaturaOk: boolean | null } | { error: string }> {
-  const g = await garda(businessId);
+  const g = await garda("integrari.vede", businessId);
   if ("error" in g) return g;
   const { data } = await createAdminClient().from("easysales_webhook_inbox").select("semnatura_ok")
     .eq("business_id", businessId).gte("primit_la", dupa).order("primit_la", { ascending: false }).limit(1);
@@ -144,7 +145,7 @@ export async function aSositLivrareaEasySales(businessId: string, dupa: string):
  * stampilate si netrimise trec la Edinio, cu notificare (planul, §4.8). Cele trimise raman la ei.
  */
 export async function seteazaComenzileEasySales(businessId: string, active: boolean): Promise<{ ok: true; intoarse: number } | { error: string }> {
-  const g = await garda(businessId);
+  const g = await garda("integrari.administreaza", businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   const c = await incarcaContextul(admin, businessId, "comutator");
@@ -168,7 +169,7 @@ export async function seteazaComenzileEasySales(businessId: string, active: bool
 export async function salveazaSetarileEasySales(
   businessId: string, s: { serie_facturi?: string; varianta_total?: "incasat" | "definitie"; canale?: CanalDeclarat[] },
 ): Promise<{ ok: true } | { error: string }> {
-  const g = await garda(businessId);
+  const g = await garda("integrari.administreaza", businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   const petic: Record<string, unknown> = {};
@@ -206,7 +207,7 @@ async function stoculPeZeroInainte(businessId: string, ce: string): Promise<{ er
 
 /** Pauza pusa de om: nimic nu mai pleaca spre easySales; citirile si inboxul continua. */
 export async function pauzaEasySales(businessId: string, pauza: boolean): Promise<{ ok: true } | { error: string }> {
-  const g = await garda(businessId);
+  const g = await garda("integrari.administreaza", businessId);
   if ("error" in g) return g;
   if (pauza) {
     const z = await stoculPeZeroInainte(businessId, "Pauza");
@@ -220,7 +221,7 @@ export async function pauzaEasySales(businessId: string, pauza: boolean): Promis
 }
 
 export async function deconecteazaEasySales(businessId: string): Promise<{ ok: true; intoarse: number; abonariRamase: number } | { error: string }> {
-  const g = await garda(businessId);
+  const g = await garda("integrari.administreaza", businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   const c = await incarcaContextul(admin, businessId, "deconectare");
@@ -253,14 +254,14 @@ async function comenzileDeschise(businessId: string, zile: number): Promise<stri
 
 /** Cate comenzi deschise ar pleca (fara factura si fara AWB Edinio). Panoul o arata INAINTE. */
 export async function numaraComenzileDeschiseEasySales(businessId: string, zile: number): Promise<{ cate: number } | { error: string }> {
-  const g = await garda(businessId);
+  const g = await garda("integrari.vede", businessId);
   if ("error" in g) return g;
   const r = await comenzileDeschise(businessId, zile);
   return Array.isArray(r) ? { cate: r.length } : r;
 }
 
 export async function trimiteComenzileDeschiseEasySales(businessId: string, zile: number): Promise<{ trimise: number; sarite: number } | { error: string }> {
-  const g = await garda(businessId);
+  const g = await garda("integrari.administreaza", businessId);
   if ("error" in g) return g;
   const ids = await comenzileDeschise(businessId, zile);
   if (!Array.isArray(ids)) return ids;
@@ -279,7 +280,7 @@ export async function trimiteComenzileDeschiseEasySales(businessId: string, zile
 /* ─── Pe comanda ──────────────────────────────────────────────────────────── */
 
 export async function stareaEasySalesAComenzii(businessId: string, orderId: string): Promise<StareComandaEasySales | null | { error: string }> {
-  const g = await garda(businessId);
+  const g = await garda(VEDE_COMENZI_DIN_AFARA, businessId);
   if ("error" in g) return g;
   return stareaComenzii(createAdminClient(), businessId, orderId);
 }
@@ -289,7 +290,7 @@ export async function stareaEasySalesAComenzii(businessId: string, orderId: stri
  * INTAI la ei (numai New/Received, fara AWB); abia apoi stampila devine `stapan: "edinio"`.
  */
 export async function preiaInEdinioEasySales(businessId: string, orderId: string, confirmat: boolean): Promise<{ ok: true } | { error: string }> {
-  const g = await garda(businessId);
+  const g = await garda("comenzi.editeaza", businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   const c = await incarcaContextul(admin, businessId, "preia");
@@ -324,7 +325,7 @@ export async function preiaInEdinioEasySales(businessId: string, orderId: string
 
 /** „Anuleaza in easySales": intai la ei, apoi local (stocul se elibereaza), apoi GA4. */
 export async function anuleazaInEasySales(businessId: string, orderId: string): Promise<{ ok: true } | { error: string }> {
-  const g = await garda(businessId);
+  const g = await garda("comenzi.anuleaza", businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   const c = await incarcaContextul(admin, businessId, "anulare");
@@ -345,7 +346,7 @@ export async function anuleazaInEasySales(businessId: string, orderId: string): 
 
 /** „Reia": dupa marirea planului lor, sau dupa ce omul a corectat comanda respinsa la noi. */
 export async function reiaTrimitereaEasySales(businessId: string, orderId: string): Promise<{ ok: true } | { error: string }> {
-  const g = await garda(businessId);
+  const g = await garda("comenzi.editeaza", businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   let leg: LegaturaComenzii | null;
@@ -366,7 +367,7 @@ export async function reiaTrimitereaEasySales(businessId: string, orderId: strin
 
 /** Raportul de pregatire, pe motive. Greu pe magazinele mari: cel mult 6 pe ora. */
 export async function raportulCataloguluiEasySales(businessId: string): Promise<RaportMagazin | { error: string }> {
-  const g = await garda(businessId);
+  const g = await garda("integrari.vede", businessId);
   if ("error" in g) return g;
   if (!(await consumaLimita(`easysales-raport:${businessId}`, 6, 3600)).permis) {
     return { error: "Raportul s-a calculat de prea multe ori în ultima oră. Încearcă din nou mai târziu." };
@@ -382,7 +383,7 @@ export async function raportulCataloguluiEasySales(businessId: string): Promise<
 }
 
 export async function stareaCataloguluiEasySales(businessId: string): Promise<StareCatalog | { error: string }> {
-  const g = await garda(businessId);
+  const g = await garda("integrari.vede", businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   try {
@@ -395,9 +396,9 @@ export async function stareaCataloguluiEasySales(businessId: string): Promise<St
 
 /** Una dintre operatiile omului pe catalog, cu contextul magazinului conectat. */
 async function peCatalog(
-  businessId: string, fa: (admin: ReturnType<typeof createAdminClient>, ctx: ContextEasySales) => Promise<RezultatOm>,
+  cerinta: Cerinta, businessId: string, fa: (admin: ReturnType<typeof createAdminClient>, ctx: ContextEasySales) => Promise<RezultatOm>,
 ): Promise<{ ok: true; mesaj?: string } | { error: string }> {
-  const g = await garda(businessId);
+  const g = await garda(cerinta, businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   const c = await incarcaContextul(admin, businessId, "panou");
@@ -414,35 +415,35 @@ async function peCatalog(
 }
 
 export async function pornesteCatalogulEasySales(businessId: string) {
-  return peCatalog(businessId, pornesteCatalogul);
+  return peCatalog("integrari.administreaza", businessId, pornesteCatalogul);
 }
 export async function opresteCatalogulEasySales(businessId: string) {
-  return peCatalog(businessId, opresteCatalogul);
+  return peCatalog("integrari.administreaza", businessId, opresteCatalogul);
 }
 export async function reiaCatalogulEasySales(businessId: string) {
-  return peCatalog(businessId, reiaCatalogul);
+  return peCatalog("integrari.administreaza", businessId, reiaCatalogul);
 }
 export async function retrimiteCatalogulEasySales(businessId: string) {
-  return peCatalog(businessId, retrimiteTot);
+  return peCatalog("integrari.administreaza", businessId, retrimiteTot);
 }
 export async function confirmaPreturileEasySales(businessId: string) {
-  return peCatalog(businessId, confirmaPreturile);
+  return peCatalog("integrari.administreaza", businessId, confirmaPreturile);
 }
 export async function retrimiteArticolulEasySales(businessId: string, id: number) {
   if (!Number.isSafeInteger(id) || id <= 0) return { error: "Articol invalid." };
-  return peCatalog(businessId, (admin, ctx) => retrimiteArticolul(admin, ctx, id));
+  return peCatalog(SCHIMBA_LISTARI, businessId, (admin, ctx) => retrimiteArticolul(admin, ctx, id));
 }
 export async function excludeArticolulEasySales(businessId: string, id: number) {
   if (!Number.isSafeInteger(id) || id <= 0) return { error: "Articol invalid." };
-  return peCatalog(businessId, (admin, ctx) => excludeArticolul(admin, ctx, id));
+  return peCatalog(SCHIMBA_LISTARI, businessId, (admin, ctx) => excludeArticolul(admin, ctx, id));
 }
 export async function salveazaSetarileCataloguluiEasySales(businessId: string, s: SetariCatalogTrimise) {
-  return peCatalog(businessId, async (_admin, ctx) => salveazaSetarileCatalogului(ctx, s));
+  return peCatalog("integrari.administreaza", businessId, async (_admin, ctx) => salveazaSetarileCatalogului(ctx, s));
 }
 
 /** Starea easySales a unui produs, pentru pagina lui. `null` = integrarea nu e conectata. */
 export async function stareaEasySalesAProdusului(businessId: string, productId: string): Promise<StareProdusEasySales | null | { error: string }> {
-  const g = await garda(businessId);
+  const g = await garda(VEDE_LISTARI, businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   try {
@@ -460,7 +461,7 @@ export async function stareaEasySalesAProdusului(businessId: string, productId: 
 // ⚠ Oprita in cod pana dupa E0 si M-STOC-1 (`STOC_PORNIT`, `FORMULA_STOC`); actiunile o spun omului.
 
 export async function stareaBucleiEasySales(businessId: string): Promise<StareBuclaPanou | { error: string }> {
-  const g = await garda(businessId);
+  const g = await garda("integrari.vede", businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   try {
@@ -474,25 +475,25 @@ export async function stareaBucleiEasySales(businessId: string): Promise<StareBu
 export async function pornesteBuclaEasySales(businessId: string, mod: "umbra" | "canar" | "efect", canar: string[]) {
   if (mod !== "umbra" && mod !== "canar" && mod !== "efect") return { error: "Mod necunoscut." };
   const lista = Array.isArray(canar) ? canar.filter((s) => typeof s === "string").map((s) => s.slice(0, 120)).slice(0, 20) : [];
-  return peCatalog(businessId, async (admin, ctx) => {
+  return peCatalog("integrari.administreaza", businessId, async (admin, ctx) => {
     const r = await pornesteBucla(admin, ctx, mod, lista);
     return r.ok ? { ok: true, mesaj: r.mesaj } : { ok: false, eroare: r.eroare };
   });
 }
 export async function opresteBuclaEasySales(businessId: string) {
-  return peCatalog(businessId, async (admin, ctx) => {
+  return peCatalog("integrari.administreaza", businessId, async (admin, ctx) => {
     const r = await opresteBucla(admin, ctx);
     return r.ok ? { ok: true, mesaj: r.mesaj } : { ok: false, eroare: r.eroare };
   });
 }
 export async function confirmaStoculEasySales(businessId: string) {
-  return peCatalog(businessId, async (_admin, ctx) => {
+  return peCatalog("integrari.administreaza", businessId, async (_admin, ctx) => {
     const r = await confirmaStocul(ctx);
     return r.ok ? { ok: true, mesaj: r.mesaj } : { ok: false, eroare: r.eroare };
   });
 }
 export async function consumaComenzileDinUmbraEasySales(businessId: string) {
-  return peCatalog(businessId, async (admin, ctx) => {
+  return peCatalog("integrari.administreaza", businessId, async (admin, ctx) => {
     const r = await consumaComenzileDinUmbra(admin, ctx);
     return r.ok ? { ok: true, mesaj: r.mesaj } : { ok: false, eroare: r.eroare };
   });

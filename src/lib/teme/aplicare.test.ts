@@ -91,7 +91,7 @@ test("⚠⚠ aplicarea: proprietarul intai; ce era intra in Istoric INAINTE de p
   const f = functia(cod("src/lib/actions/store-design.actions.ts"), "aplicaTema");
   // Etapa 18.2: al treilea argument, „Importă și datele demo”; doar un `true` adevarat il porneste (vine din browser).
   // Etapa 25.28: dupa proprietar, limita de frecventa (actiunea sterge si importa produse).
-  assert.match(f, /^export async function aplicaTema\(businessId: string, cheie: string, cuDateDemo\?: boolean\): Promise<ActionResult> \{\s*const owned = await loadOwnedStore\(businessId\);\s*if \("error" in owned\) return owned;\s*if \(prea_des\(owned\.userId\)\) return \{ error: PREA_DES_TEME \};\s*const tema = temaDupaCheie\(cheie\);\s*if \(!tema\) return \{ error: "Tema nu există\." \};\s*const cuDate = cuDateDemo === true;/);
+  assert.match(f, /^export async function aplicaTema\(businessId: string, cheie: string, cuDateDemo\?: boolean\): Promise<ActionResult> \{\s*const owned = await loadOwnedStore\("design\.editeaza", businessId\);\s*if \("error" in owned\) return owned;\s*if \(prea_des\(owned\.userId\)\) return \{ error: PREA_DES_TEME \};\s*const tema = temaDupaCheie\(cheie\);\s*if \(!tema\) return \{ error: "Tema nu există\." \};\s*const cuDate = cuDateDemo === true;\s*if \(cuDate && !\(await areVoieLaCatalog\(owned\)\)\) return \{ error: FARA_VOIE_LA_CATALOG \};/);
   const istoric = f.indexOf("if (!(await pastreazaInainteDeTema(owned, randuri))) {");
   const publicare = f.indexOf("const publicat = await publishDesign(owned.businessId, ciornaCuContinut(design, continut));");
   const semn = f.indexOf("await scrieSemnulTemei(owned.businessId, { cheie: tema.cheie,");
@@ -114,7 +114,7 @@ test("⚠⚠ 18.2-18.3: cu datele demo, limita planului INAINTEA oricarei scrier
   // Etapa 25.3: datele demo ale celorlalte teme pleaca dupa Istoric (care le tine minte) si inaintea importului.
   const scoase = f.indexOf("const scos = await scoateDateleDemo(owned, tema.cheie);");
   const importul = f.indexOf("await importaDateleDemo(createAdminClient(), owned.businessId, tema.cheie, tema.date, radacinaCatalog);");
-  const reluat = f.indexOf("const dupaImport = await loadOwnedStore(owned.businessId);");
+  const reluat = f.indexOf("const dupaImport = await loadOwnedStore(\"design.editeaza\", owned.businessId);");
   const publicare = f.indexOf("const publicat = await publishDesign(");
   assert.ok(limita > 0 && istoric > limita && scoase > istoric && importul > scoase && reluat > importul && publicare > reluat,
     "ordinea: limita, Istoricul, datele demo de dinainte scoase, importul, magazinul recitit, publicarea");
@@ -148,7 +148,7 @@ test("⚠⚠ cheile temelor din `page_content` nu se scriu peste o citire cazuta
 
 test("⚠⚠ „Pune la loc”: nu peste o ciorna nepublicata; versiunea aleasa peste temele doar incercate, publicata; semnul de atunci", () => {
   const f = functia(cod("src/lib/actions/store-design.actions.ts"), "puneLaLocDesignulDeDinainte");
-  const owned = f.indexOf("const owned = await loadOwnedStore(businessId);\n  if (\"error\" in owned) return owned;");
+  const owned = f.indexOf("const owned = await loadOwnedStore(\"design.editeaza\", businessId);\n  if (\"error\" in owned) return owned;");
   const ciorna = f.indexOf("if (row?.storefront_design_draft) {");
   const istoric = f.indexOf("const v = await designulDeDinainteDeTema(owned);");
   assert.ok(owned > 0 && ciorna > owned && istoric > ciorna, "proprietarul, apoi ciorna, abia apoi Istoricul (clientul de serviciu)");
@@ -189,7 +189,7 @@ test("⚠⚠ 14.11.2026: versiunea de pus la loc se alege intr-un SINGUR loc, cu
   assert.deepEqual([...s.matchAll(/designulDeDinainteDeTema\((\w+)\)/g)].map((m) => m[1]), ["owned", "owned"]);
   for (const nume of ["puneLaLocDesignulDeDinainte", "areDesignDeDinainteDeTema"]) {
     const f = functia(s, nume);
-    const owned = f.indexOf("const owned = await loadOwnedStore(businessId);");
+    const owned = f.indexOf("const owned = await loadOwnedStore(\"design.editeaza\", businessId);");
     assert.ok(owned > 0 && f.indexOf("await designulDeDinainteDeTema(owned)") > owned, nume);
   }
   // Fereastra numeste tema dinaintea careia revine designul (`temaDupa`), din aceeasi alegere.
@@ -217,9 +217,9 @@ test("17.4: pagina „Teme”: magazinul LUI, Istoricul intrebat prin actiunea e
   assert.match(c, /const cuDateDemo = cuDate && t\.demo\.motivOprit === null;\s*const r = await aplicaTema\(businessId, t\.cheie, cuDateDemo\);/);
   assert.match(c, /const r = await puneLaLocDesignulDeDinainte\(businessId\);/);
   assert.match(c, /disabled=\{lucreaza \|\| areCiorna\} onClick=\{puneLaLoc\}/, "cu o ciorna nepublicata, „Pune la loc” asteapta");
-  assert.match(cod("src/lib/navigatie-panou.ts"), /\{ href: "\/dashboard\/editor\/teme", label: "Teme" \},/);
+  assert.match(cod("src/lib/navigatie-panou.ts"), /\{ href: "\/dashboard\/editor\/teme", label: "Teme", cerinta: "design\.editeaza" \},/);
   const a = functia(cod("src/lib/actions/store-design.actions.ts"), "areDesignDeDinainteDeTema");
-  assert.ok(a.indexOf("loadOwnedStore(businessId)") > 0 && a.indexOf("loadOwnedStore(businessId)") < a.indexOf("designulDeDinainteDeTema(owned)"));
+  assert.ok(a.indexOf("loadOwnedStore(\"design.editeaza\", businessId)") > 0 && a.indexOf("loadOwnedStore(\"design.editeaza\", businessId)") < a.indexOf("designulDeDinainteDeTema(owned)"));
   assert.match(a, /return \{ error: "Nu am putut citi Istoricul\." \};/);
   // 14.11.2026: caseta si fereastra spun de dinaintea carei teme revine designul (peste temele doar incercate).
   assert.match(p, /laLocTemaDupa=\{inainte && !\("error" in inainte\) \? inainte\.temaDupa \?\? null : null\}/);
@@ -283,7 +283,7 @@ test("⚠ 25.28: aplicarea, „Pune la loc” si „Șterge datele demo” au li
   assert.match(s, /const prea_des = \(userId: string\) => !rateLimit\(`teme:\$\{userId\}`, 10, 60_000\);/);
   for (const nume of ["aplicaTema", "puneLaLocDesignulDeDinainte", "stergeDateleDemo"]) {
     const f = functia(s, nume);
-    const owned = f.indexOf("const owned = await loadOwnedStore(businessId);");
+    const owned = f.indexOf("const owned = await loadOwnedStore(\"design.editeaza\", businessId);");
     const limita = f.indexOf("if (prea_des(owned.userId)) return { error: PREA_DES_TEME };");
     assert.ok(owned > 0 && limita > owned, `${nume}: limita dupa proprietar`);
     // Inaintea oricarei scrieri: nimic nu se atinge cand e refuzat.

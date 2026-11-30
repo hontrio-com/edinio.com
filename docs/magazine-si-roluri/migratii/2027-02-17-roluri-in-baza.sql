@@ -481,7 +481,7 @@ as $g$
     when 'notifications_config' then array['setari.magazin.editeaza']
     when 'oblio_config' then array['integrari.administreaza']
     when 'olx_config' then array['integrari.administreaza']
-    when 'order_number_format' then array['setari.vanzare.editeaza']
+    when 'order_number_format' then array['setari.magazin.editeaza']
     when 'packeta_config' then array['integrari.administreaza']
     when 'page_content' then array['design.editeaza', 'pagini.editeaza', 'setari.magazin.editeaza', 'setari.vanzare.editeaza', 'setari.legal.editeaza', 'setari.clienti.editeaza', 'comenzi.editeaza', 'comenzi.exporta', 'integrari.administreaza']
     when 'pallex_config' then array['integrari.administreaza']
@@ -553,7 +553,7 @@ select privat.pune_regula_membri('public.tbi_cereri', 'select', $r$business_id i
 select privat.pune_regula_membri('public.saga_exporturi', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'comenzi.vede']))$r$);
 select privat.pune_regula_membri('public.products', 'select', $r$business_id in (select privat.magazinele_membrului(array['produse.vede']))$r$);
 select privat.pune_regula_membri('public.products', 'insert', $r$business_id in (select privat.magazinele_membrului(array['produse.editeaza', 'produse.import']))$r$);
-select privat.pune_regula_membri('public.products', 'update', $r$business_id in (select privat.magazinele_membrului(array['produse.editeaza', 'produse.stoc', 'produse.import']))$r$);
+select privat.pune_regula_membri('public.products', 'update', $r$business_id in (select privat.magazinele_membrului(array['produse.editeaza', 'produse.stoc', 'produse.import', 'produse.sterge']))$r$);
 select privat.pune_regula_membri('public.products', 'delete', $r$business_id in (select privat.magazinele_membrului(array['produse.sterge']))$r$);
 select privat.pune_regula_membri('public.categories', 'select', $r$business_id in (select privat.magazinele_membrului(array['produse.vede']))$r$);
 select privat.pune_regula_membri('public.categories', 'insert', $r$business_id in (select privat.magazinele_membrului(array['produse.editeaza']))$r$);
@@ -598,7 +598,7 @@ select privat.pune_regula_membri('public.analitice_zilnic', 'select', $r$busines
 select privat.pune_regula_membri('public.analitice_zilnic_sursa', 'select', $r$business_id in (select privat.magazinele_membrului(array['statistici.vede']))$r$);
 select privat.pune_regula_membri('public.business_daily_stats', 'select', $r$business_id in (select privat.magazinele_membrului(array['statistici.vede']))$r$);
 select privat.pune_regula_membri('public.media_library', 'select', $r$business_id in (select privat.magazinele_membrului(array['media.vede']))$r$);
-select privat.pune_regula_membri('public.media_library', 'insert', $r$business_id in (select privat.magazinele_membrului(array['media.incarca']))$r$);
+select privat.pune_regula_membri('public.media_library', 'insert', $r$business_id in (select privat.magazinele_membrului(array['media.incarca', 'produse.editeaza', 'design.editeaza', 'pagini.editeaza', 'formulare.editeaza', 'setari.magazin.editeaza']))$r$);
 select privat.pune_regula_membri('public.media_library', 'update', $r$business_id in (select privat.magazinele_membrului(array['media.incarca']))$r$);
 select privat.pune_regula_membri('public.media_library', 'delete', $r$business_id in (select privat.magazinele_membrului(array['media.sterge']))$r$);
 select privat.pune_regula_membri('public.custom_pages', 'select', $r$business_id in (select privat.magazinele_membrului(array['pagini.editeaza', 'design.editeaza']))$r$);

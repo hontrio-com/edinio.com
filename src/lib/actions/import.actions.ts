@@ -27,14 +27,15 @@ import {
 } from "@/lib/import/types";
 import { planulMagazinului } from "@/lib/abonament/magazin";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import type { Cerinta } from "@/lib/acces/cerinte";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const SAMPLE_SIZE = 5;
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
-async function getOwnedBusinessId(magazinCerut: string, supabase: ServerClient, userId: string): Promise<string | null> {
-  const { data } = await magazinulMeuSauNimic(supabase, userId, magazinCerut);
+async function getOwnedBusinessId(cerinta: Cerinta, magazinCerut: string, supabase: ServerClient, userId: string): Promise<string | null> {
+  const { data } = await magazinulMeuSauNimic(supabase, userId, magazinCerut, cerinta);
   return data?.id ?? null;
 }
 
@@ -52,7 +53,7 @@ export async function createImportJob(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getOwnedBusinessId(magazinCerut, supabase, user.id);
+  const businessId = await getOwnedBusinessId("produse.import", magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   const file = formData.get("file");
@@ -149,7 +150,7 @@ export async function previewMapping(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getOwnedBusinessId(magazinCerut, supabase, user.id);
+  const businessId = await getOwnedBusinessId("produse.import", magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   const admin = createAdminClient();
@@ -202,7 +203,7 @@ export async function startImport(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getOwnedBusinessId(magazinCerut, supabase, user.id);
+  const businessId = await getOwnedBusinessId("produse.import", magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   const admin = createAdminClient();
@@ -259,7 +260,7 @@ export async function processImportChunk(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getOwnedBusinessId(magazinCerut, supabase, user.id);
+  const businessId = await getOwnedBusinessId("produse.import", magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   const admin = createAdminClient();
@@ -290,10 +291,12 @@ export async function getImportStatus(
 
   const { data: job } = await supabase
     .from("product_imports")
-    .select("status, totals")
+    .select("status, totals, business_id")
     .eq("id", importId)
     .single();
   if (!job) return { error: "Import negasit" };
+  const { data: magazin } = await magazinulMeuSauNimic(supabase, user.id, job.business_id, "produse.import");
+  if (!magazin) return { error: "Import negasit" };
 
   return {
     status: job.status as ImportStatus,
@@ -306,7 +309,7 @@ export async function cancelImport(magazinCerut: string, importId: string): Prom
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getOwnedBusinessId(magazinCerut, supabase, user.id);
+  const businessId = await getOwnedBusinessId("produse.import", magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   const admin = createAdminClient();

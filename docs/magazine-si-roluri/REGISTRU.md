@@ -14,8 +14,8 @@ Planul: `PLAN.md`, in acelasi folder. Ramura: `magazine-si-roluri` (LOCALA, din 
 | E4 | Datele de pe cont, pe magazin | GATA in cod, pe baza demo si in browser (30.11.2026) | `c0f926f9` |
 | E5 | „Adauga un magazin” + comutatorul | GATA in cod, pe baza demo si in browser (30.11.2026). ⚠ Plata celui de-al doilea magazin prin Stripe de TEST nu s-a putut rula (fara chei), iar stergerea unui magazin vine in E8: vezi jurnalul | `e4fbde72`, `93f5f6fc`, `5bd9c56e`, `4e9bca71`, `ffe6be37` |
 | E6 | Rolurile in baza | GATA pe baza demo, cu toate probele (30.11.2026). ⚠ Regulile proprietarului NU s-au rescris, cum cerea planul: membrii au primit reguli alaturate (vezi D si jurnalul) | `6a047651` |
-| E7 | Rolurile pe server | URMEAZA | - |
-| E8 | Echipa in interfata | neinceputa | - |
+| E7 | Rolurile pe server | GATA in cod, pe baza demo si in browser (30.11.2026). 846 de functii, rute si pagini isi declara permisiunea; lista lor: `PERMISIUNI-PE-FUNCTII.md`. ⚠ Plata abonamentului de catre un administrator membru nu s-a putut rula (fara chei Stripe de test): vezi jurnalul | `66bd00c9` |
+| E8 | Echipa in interfata | URMEAZA | - |
 | E9 | Verificarea finala si lansarea | neinceputa | - |
 
 **Cum se reia:** citesti randul „IN LUCRU” de mai sus, apoi sectiunea etapei din „Jurnalul etapelor” (jos). Acolo
@@ -127,6 +127,33 @@ de pe `privat.store_settings`, randul adaugat in cele patru functii (`catalog_ca
 `invitatii_magazin`, `membri_magazin`, `jurnal_magazin`, `roluri_magazin`, coloana `stare_membru.notificari_vazute_la`
 si functiile din `privat` adaugate de fisier.
 
+### Rolurile pe server (E7): pasii lui, in ordine
+
+E7 e cod. Nu aduce nicio migratie noua si nicio variabila de mediu. A schimbat insa TREI reguli din bucata generata
+a migratiei A3 (fisierul din depozit le are deja, deci productia le primeste odata cu A3):
+
+- `order_number_format` din setari il schimba cine are `setari.magazin.editeaza` (era la `setari.vanzare.editeaza`;
+  campul sta in Setari > General);
+- un membru cu `produse.sterge` poate modifica produse in baza (stergerea unui produs sau a unei categorii le atinge
+  pe cele legate de el);
+- in biblioteca media adauga si cine editeaza produse, pagini, formulare, design sau setarile magazinului (fisierul
+  urcat in timpul lucrului trebuie sa ajunga in biblioteca, altfel nu-l mai poate sterge nimeni).
+
+1. Dupa A3: amprentele din baza (pasul 2 de la E6) trebuie sa fie cele de ACUM: permisiuni
+   `f4ccf13b1b9f1a08a89013e89c239e02`, roluri `1c7f07d0db843afeb9d9ee9a469bc9eb`, reguli
+   `e752f90819894240807e97b093fd350a`, coloane `652abbf6b8f8edf63cd45215783b5324` (ultimele doua s-au schimbat fata de E6).
+2. `npm run permisiuni-functii` spune „la zi” (lista din depozit e cea din cod).
+3. Jurnalul magazinului incepe sa se scrie singur abia cand un magazin are un om in echipa. Cat timp nimeni n-a fost
+   invitat (pana la lansarea echipei, E8), in `jurnal_magazin` ajung doar faptele facute de suportul Edinio din contul
+   unui comerciant (impersonare), marcate `ca_suport`.
+4. Verificarile din tabelul C.
+
+**Cat timp nu exista niciun membru, E7 nu schimba nimic din ce face un proprietar**: poarta il lasa cu aceeasi
+singura citire ca inainte. Ce s-a schimbat si pentru el, ca drum de cod (acelasi rezultat): scrierile in `businesses`
+din „Publică”, Setari > General, comutatoarele din Integrari, publicarea magazinului, legarea domeniului si datele
+firmei de la plata se fac acum cu cheia de serviciu, dupa poarta, pe identificatorul magazinului (inainte: cu
+drepturile lui, pazite de filtrul `user_id`).
+
 ## A. Migratii
 
 | nr | fisier | ce face | demo | productie |
@@ -178,6 +205,11 @@ conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai
   pe proprietar sa scrie orice). Vitrina unui magazin publicat se deschide, iar cea a unuia nepublicat tot nu se vede
   din afara. Lista de comenzi a celui mai mare magazin se deschide la fel de repede (regula noua se socoteste o data
   pe interogare).
+- **Rolurile pe server (E7):** un comerciant face, in magazinul lui, cate una din fiecare: schimba starea unei comenzi,
+  emite un AWB si o factura, salveaza un produs, un discount, o setare din Setari > General si una dintr-o integrare,
+  apasa „Publică” in editor. Toate merg, iar niciuna nu raspunde „Magazin negasit” sau „Acces interzis” (asa arata un
+  refuz al portii). Paginile se deschid toate din meniu, iar meniul e intreg. In jurnalul de erori nu apar erori noi
+  de la `magazinulMeu`. `select count(*) from public.jurnal_magazin;` ramane zero (nimeni n-are echipa inca).
 
 ## D. Hotarari luate pe drum (de aratat proprietarului la final)
 
@@ -232,6 +264,22 @@ conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai
 | 30.11.2026 | **Echipa in baza:** fiecare om isi vede randul LUI de membru; lista echipei si invitatiile se vad cu `echipa.vede`, jurnalul cu `jurnal.vede`; rolurile proprii ale unui magazin le vad membrii lui activi. Proprietarul nu poate fi pus membru in magazinul lui, iar un rol trebuie sa fie de sistem sau al aceluiasi magazin (declansator, plus aceeasi conditie in functia de membru). | Un om suspendat trebuie sa poata afla ca e suspendat; un rol al altui magazin poate purta alte permisiuni decat crede cel care il da. | Da. |
 | 30.11.2026 | Cele patru functii cu drepturi depline care isi verifica singure proprietarul (`catalog_cauta`, `catalog_pagina`, `catalog_randuri`, `cont_rupe_legaturile`) primesc si membrii prin schimbarea UNUI rand din corpul lor de acum, nu prin rescrierea corpului din memorie. | O functie schimbata intre timp in productie nu e calcata; daca randul nu se gaseste, migratia se opreste. | - |
 | 30.11.2026 | In baza DEMO stau persoanele de proba ale rolurilor: in Casa Lumen, cate un membru pe fiecare rol de sistem (Andrei Munteanu administrator, Elena Dumitrescu manager, Radu Marinescu agent, Alina Georgescu responsabil produse, „Proba Nou” operator), Victor Stanciu cu rolul propriu „Statistici si SMS”, un cont „Proba Onboarding” ca administrator SUSPENDAT; Radu e si operator in magazinul lui Popa. | Fara ele, matricea rolurilor nu are pe cine masura. Raman pentru E7 si E8. Conturile folosite ca repere (`...0001`, `...0004`, `...0005`, `...0009`, `...0010`) nu sunt membri nicaieri, ca reperul sa ramana stabil. | Pleaca odata cu baza demo. |
+| 30.11.2026 | **Fiecare functie isi scrie permisiunea in cod, la chemarea portii** (`magazinulMeu(supabase, user.id, magazin, "comenzi.editeaza")`), nu intr-un tabel separat. Lista „functie -> permisiune” se scoate din cod (`npm run permisiuni-functii`), sta in depozit (`permisiuni-pe-functii.json`) si are un rezumat de citit (`PERMISIUNI-PE-FUNCTII.md`). Planul vorbea de o singura functie, `cereAcces(permisiune, magazin)`. | Cele 4 functii ale portii existau deja si intorc raspunsul bazei, pe care se sprijina tot codul din jurul lor. Cerinta e un argument OBLIGATORIU: o chemare fara ea nu se compileaza. O proba cade cand lista scrisa nu mai e cea din cod, deci o permisiune schimbata se vede intr-un rand. | Da. |
+| 30.11.2026 | **Pe marketplace-uri sunt trei feluri de fapte.** Conectarea, cheile, setarile si legaturile cu contul lor: `integrari.administreaza`. Listarile (publicare, retragere, maparea categoriilor, sincronizarea unui produs): cine administreaza integrarile SAU cine editeaza produse. Comenzile, AWB-urile si retururile venite de acolo: permisiunile de comenzi si de retururi. | Altfel managerul („conduce vanzarea de zi cu zi, nu schimba integrarile”) n-ar fi putut publica un produs pe eMAG, emite un AWB eMAG sau rezolva un retur Trendyol. | Da: liste in `cerinte.ts`. |
+| 30.11.2026 | **Banii inapoi la client (rambursarea prin Netopia, iPay, Klarna, Revolut, tbi) si stergerea unei comenzi cer `comenzi.anuleaza`.** Trecerea unei comenzi in „Anulata” sau „Rambursata” la fel; orice alta schimbare de stare cere `comenzi.editeaza`. Eticheta permisiunii a devenit „Anuleaza si sterge comenzi, ramburseaza plati”. | Nu exista o permisiune separata de rambursare. Agentul si operatorul nu o au; managerul si administratorul da. | Da (o permisiune noua, daca o vrea). |
+| 30.11.2026 | **„Testeaza conexiunea” si „incarca datele contului” cer `integrari.administreaza`**, si cand folosesc cheia deja salvata. Un om care doar vede integrarile nu le poate porni. | Trimit catre furnizor credentiale tastate sau cheia salvata a magazinului. | Da. |
+| 30.11.2026 | **Facturarea automata trece cu ORICE fapta pe comanda** (editare, anulare, AWB, factura), nu doar cu `comenzi.facturi`. La fGO, Oblio, Factureaza.ro si Facturis emiterea a iesit din actiunea butonului intr-o functie interna care primeste cerinta. | E automatizarea magazinului, nu hotararea omului care a schimbat starea. Cu regula veche, o stare schimbata de un om fara `comenzi.facturi` ar fi lasat comanda nefacturata, in tacere. | Da. |
+| 30.11.2026 | **In `businesses` un membru scrie doar prin server**: poarta, apoi cheia de serviciu, pe identificatorul magazinului verificat (`updateBusiness`, „Publică”, Setari > General, legarea si dezlegarea domeniului, datele firmei la plata). La `updateBusiness` fiecare coloana isi cere permisiunea ei (comutatoarele din Integrari: `integrari.administreaza`; infatisarea si publicarea: setari sau design; restul: `setari.magazin.editeaza`). La fel cheile din `page_content` scrise prin `updatePageContent`. | Baza lasa doar proprietarul sa scrie acolo. Cu drepturile unui membru, scrierea n-ar fi schimbat niciun rand si n-ar fi spus nimic. | - |
+| 30.11.2026 | **Datele demo ale unei teme (aplicarea cu date demo, „Pune la loc”, „Sterge datele demo”) cer, pe langa `design.editeaza`, si `produse.editeaza` si `produse.sterge`.** Se intreaba inainte de orice schimbare. | Datele demo sunt produse si categorii adevarate din catalog. | Da. |
+| 30.11.2026 | **Jurnalul magazinului scrie singur, din poarta**: faptele membrilor (mereu), faptele facute de suportul Edinio din contul omului (mereu, marcate) si faptele proprietarului doar intr-un magazin care are echipa. Aceeasi fapta a aceluiasi om se scrie o data la 30 de secunde. Randul spune omul, rolul si permisiunea folosita („Editeaza comenzi”), nu si asupra carui lucru: detaliul pentru faptele sensibile se scrie in E8, odata cu pagina jurnalului. | Planul (5.7) cerea „la fiecare fapta”. Pentru un comerciant fara echipa jurnalul n-ar spune nimic nou si ar creste cu fiecare apasare a fiecarui magazin. | Da: un rand in `jurnal.ts`. |
+| 30.11.2026 | **Pagina de Setari se deschide oricarui om din echipa** (are si setarile CONTULUI lui: nume, parola, securitate). Datele magazinului le primeste doar cine are una dintre vederile de setari; altfel sectiunile magazinului raman goale. | Setarile contului sunt ale fiecaruia. Ascunderea sectiunilor pe care omul nu le poate deschide vine in E8. | Da. |
+| 30.11.2026 | **Paginile „editeaza” (produs, pachet, oferta) se deschid cu vederea modulului**, iar salvarea cere editarea. Paginile „adauga” cer editarea. | Agentul si operatorul trebuie sa poata citi fisa unui produs. Butoanele pe care nu le pot folosi se ascund in E8. | Da. |
+| 30.11.2026 | **Meniul panoului se face dupa rol** (bara laterala si sertarul de pe telefon): fiecare intrare isi spune cerinta, aceeasi cu a paginii ei (o proba le compara). Bara de jos de pe telefon, butonul „Adauga”, legatura „Setari” si cardurile din panoul principal nu sunt inca filtrate: E8. | Fara el, un membru vedea legaturi care il intorceau in panou. | - |
+| 30.11.2026 | **Un membru intr-un magazin INACTIV** (abonament expirat) vede o pagina care ii spune ca magazinul trebuie reactivat de proprietar sau de un administrator, cu lista celorlalte magazine in care lucreaza. Administratorul membru vede pagina de plata. | Pagina veche citea doar magazinele proprii: pe un membru l-ar fi plimbat la nesfarsit intre panou si reactivare. | - |
+| 30.11.2026 | **Un om primit intr-o echipa nu e trimis la pasii de deschidere a unui magazin** (cadrul panoului il lasa daca e membru undeva). Stratul de intrare (`middleware.ts`) inca il trimite acolo daca n-are niciun magazin al lui: se rezolva in E8, la acceptarea invitatiei. | Altfel n-ar ajunge niciodata in panoul in care a fost invitat. | - |
+| 30.11.2026 | **Orice om logat poate urca un fisier (cu limita de rata); in biblioteca unui magazin fisierul intra prin poarta**, cu `media.incarca` sau cu permisiunea de a edita produse, pagini, formulare, design ori setarile magazinului. | Un om care editeaza produse trebuie sa le poata pune poze. | Da. |
+| 30.11.2026 | **`comenzi.creeaza` nu e ceruta de nicio functie.** Panoul nu are adaugare de comenzi de mana; permisiunea ramane in matrice pentru cand va avea. | Gasit la revederea listei. | - |
+| 30.11.2026 | In baza DEMO, contul de admin (`...0001`, persoana de reper) are un rand de membru SUSPENDAT in magazinul lui Popa (`...0004`), ca Operator comenzi. E singurul cont cu o sesiune adevarata in browser, deci cu el s-au probat rolurile; rolul si starea s-au schimbat din baza. Tot din proba au ramas 4 randuri in jurnalul acelui magazin. | Nu se intra in contul nimanui si nu se fabrica sesiuni. Randul se scoate prin aplicatie in E8 („scoti omul”); stergerea directa cere confirmarea lui in conector. | - |
 
 ## E. Masuratori (reperele de la pornire)
 
@@ -297,6 +345,13 @@ La 30.11.2026, dupa E6 (numarat in baza): 164 de tabele (148 `public`, 16 `priva
 de reguli de acces (130 + 120 pentru membri + 4 pe tabelele noi); 8 randuri de membru si 6 roluri (5 de sistem si unul
 propriu), cu persoanele din tabelul D.
 
+La 30.11.2026, dupa E7: aceleasi tabele si reguli (trei reguli de membri au alt cuprins, vezi pasii E7). Ramase din
+proba in browser, toate in magazinul lui Popa (`...0004`): un rand de membru suspendat al contului de admin (9 randuri
+de membru in total), un rand `stare_membru` al lui, 4 randuri in `jurnal_magazin`, un rand in `emag_sync_queue` (pus de
+salvarea unui produs) si 2 randuri in `error_logs` (e-mailurile de schimbare de stare catre client, oprite dinadins:
+serverul local trimite catre o adresa moarta). Comanda #1024 si produsul „Bujie iridium” au aceleasi valori ca
+inainte, mai putin `updated_at` (un declansator il pune la clipa scrierii, deci nu se poate pune la loc).
+
 ### E.3 Proba de acces si reperul „proprietarul de ieri”
 
 Unealta: `scripts/tests/proba-acces-rls.sql`, instalata DOAR in baza demo, in schema `proba`. Pentru o persoana si un
@@ -350,6 +405,26 @@ Amprentele lui:
 | strain-popa-la-outlet | `38384f7c8ee2fdc7a589459056519a72` |
 | fara-magazin-la-lumen | `7e7632d9a8d0cffadb7b93b96ea72d3b` |
 | anonim-la-lumen | `88f01edaf2ce5ba24cc4d22475563400` |
+
+**Reperul de dupa E7 e `reper-e7`** (aceleasi 10 persoane, 104 tabele). Fata de `reper-e6`: 23 de diferente, TOATE in
+cele cinci tabele in care proba din browser a lasat randuri (`membri_magazin`, `stare_membru`, `jurnal_magazin`,
+`emag_sync_queue`, `error_logs`) si numai la persoanele care le vad (contul de admin si proprietarul Popa). Pe
+celelalte 99 de tabele: ZERO diferente, pentru toate persoanele. Patru persoane au amprenta neschimbata.
+
+| Persoana | Amprenta |
+|---|---|
+| proprietar-lumen (si admin) | `29ea239253af0ce9a41c046662b8658e` |
+| proprietar-lumen-la-outlet | `7a6fd6fa8a97d12137c065fcfd699bb2` |
+| proprietar-cris | `b736989054ee20d50111a514234b7197` (neschimbata) |
+| proprietar-popa | `8b10bd6dfaf75db8c4921b5759e2db30` |
+| multi-teme-jupiter | `160b7a22d7a5080c4c77c2129e89f915` (neschimbata) |
+| strain-popa-la-lumen | `a9d1345cd2b6d7a028d5a89a6fd1e628` |
+| strain-popa-la-cris | `a04eea2c6a7a0135e9c7fa944712296e` |
+| strain-popa-la-outlet | `2a42b4e86702f99f55851cba10da2a9c` |
+| fara-magazin-la-lumen | `7e7632d9a8d0cffadb7b93b96ea72d3b` (neschimbata) |
+| anonim-la-lumen | `88f01edaf2ce5ba24cc4d22475563400` (neschimbata) |
+
+`proba.roluri()` (56 de verificari, numarate in raspunsul ei) a ramas curata dupa cele trei reguli schimbate.
 
 Uneltele rolurilor, tot in schema `proba` a bazei demo: `proba.matrice(...)` (persoana x tabel x comanda, in
 `scripts/tests/proba-acces-rls.sql`) si `proba.roluri()` (regulile fine, in `scripts/tests/proba-roluri.sql`). Rularile
@@ -808,7 +883,7 @@ pagina, fiindca fereastra nu se ingusteaza din unealta):
 | „Proprietarul de ieri”: 10 persoane, inainte si dupa migratie | `proba.acces`, `proba.diferente('inainte-a3', 'dupa-a3')` | zero diferente pe cele 100 de tabele existente; apar doar cele 4 noi, pe care nimeni nu le poate scrie din browser |
 | Matricea persoana x tabel x comanda, Casa Lumen: administrator, manager, agent, responsabil produse, operator, rol propriu, membru suspendat | `proba.matrice`, rularea `matrice-e6` | zero abateri pe tabelele magazinului: fiecare vede si poate exact cat proprietarul unde are voie si exact cat un strain unde nu are. Vad ca proprietarul: 70, 69, 35, 20, 29, 14 si 1 tabel |
 | Un om cu roluri diferite in doua magazine; managerul unui magazin, in altul | `matrice-e6-popa` | rolurile nu trec dintr-un magazin in altul; in magazinul strain e un strain |
-| Regulile fine, cu roluri adevarate: functiile de membru, randuri care nu au voie sa existe, tabelele echipei, paza coloanelor din setari (masurata in TABEL), magazin nepublicat si catalog, notificari si facturi, stergerea datelor unui client, suspendare si scoatere pe loc, alt magazin | `select proba.roluri();` (57 de verificari) | toate bune; nimic nu ramane scris |
+| Regulile fine, cu roluri adevarate: functiile de membru, randuri care nu au voie sa existe, tabelele echipei, paza coloanelor din setari (masurata in TABEL), magazin nepublicat si catalog, notificari si facturi, stergerea datelor unui client, suspendare si scoatere pe loc, alt magazin | `select proba.roluri();` (56 de verificari) | toate bune; nimic nu ramane scris |
 | 9 greseli puse dinadins in baza, pe rand, in tranzactii anulate (suspendatul nu mai e oprit, permisiunea nu mai conteaza, paza coloanelor oprita, rolul altui magazin deschide, tabelul membrilor primeste drept de scriere, catalogul doar pentru proprietar, membrii nu-si mai vad magazinul, stergerea datelor pentru orice membru, o regula de adaugare pe comenzi) | pe demo | toate prinse (intre 1 si 15 verificari cazute fiecare); baza neatinsa dupa |
 | Frana de urgenta | pe demo, intr-un bloc anulat | 120 de reguli inchise: managerul 394 -> 0 comenzi, proprietarul 394 |
 | Planul listei de comenzi a proprietarului (cele mai noi 50) | `explain analyze`, pe demo | acelasi index (`idx_orders_business_created`); regula membrilor e un subplan socotit o data; 2,3 ms |
@@ -873,3 +948,138 @@ pagina, fiindca fereastra nu se ingusteaza din unealta):
    acelasi fisier.
 9. Un script cu bare inverse nu se scrie printr-un bloc de text al terminalului: barele se pierd pe drum (a treia
    oara in lucrarea asta). Se scrie cu unealta de fisiere.
+
+### E7. Rolurile pe server
+
+**Ce s-a facut (30.11.2026):**
+
+1. **Poarta cere si CE vrei sa faci.** Cele patru functii (`magazinulMeu`, `magazinulMeuSauNimic`, `magazinulNumit`,
+   `magazinulCurent`) au un argument obligatoriu, `cerinta`: o permisiune, oricare dintr-o lista, „orice om din echipa”
+   sau „doar proprietarul” (`src/lib/acces/cerinte.ts`, modul fara importuri de server). Proprietarul trece cu aceeasi
+   singura citire ca inainte. Un membru costa trei citiri: e proprietar? apoi randul lui de membru (cu rolul) si
+   magazinul, deodata. Un rand suspendat, un rol al altui magazin si o baza care nu raspunde nu deschid nimic.
+2. **Fiecare functie si-a primit permisiunea.** Am scos din cod toate cele 802 functii exportate din fisierele „use
+   server” si cele 212 metode de ruta, am generat o propunere dupa fisier si dupa verb, am revazut-o functie cu functie
+   (cu locul din care e chemata fiecare si cu comentariul ei) si am corectat 261. Un codemod pe arborele de sintaxa a
+   pus cerinta la chemarile portii si a dus-o prin ajutatoarele din fisier (primul lor parametru) pana la locurile
+   care le cheama; a atins 211 fisiere. Numarat in arborele de acum, dupa corecturile de mana: 285 de chemari ale
+   portii in 181 de fisiere si 119 ajutatoare care primesc cerinta, chemate din 656 de locuri. Compilatorul a gasit
+   apoi zero chemari ramase fara cerinta.
+3. **Ce nu trecea deloc prin poarta.** 20 de functii si 2 rute de magazin se bazau doar pe regulile bazei (stergerea
+   unui cos, clientii, segmentele, comenzile unui discount, mesajele, starea unui import, retururile, campaniile de
+   SMS, campurile aditionale ale comenzii, cautarea din panou, raportul unui import, factura abonamentului). Trec acum
+   prin poarta, la fel ca `updateBusiness` (se sprijinea pe filtrul `user_id` al propriei scrieri) si, pentru membri,
+   `markNotificationsRead`. Lista lor iese din compararea arborelui cu cel de dinaintea etapei
+   (`e7-nou-prin-poarta.cjs`, in dosarul de lucru al sesiunii). Restul (85 de actiuni, 175 de rute, 6 pagini) sunt exceptii cu motivul scris in
+   `exceptii-poarta.ts`: vitrina, contul omului, panoul platformei, cronurile, webhookurile, contul cumparatorului.
+   Unde paza lor se poate citi din sursa (administratorul platformei, secretul cronului, omul logat), proba cere si
+   dovada ei.
+4. **Cadrul panoului stie de membri**: lista magazinelor in care LUCREAZA omul, calitatea lui in cel curent, meniul
+   dupa rol, notificarile magazinului cu semnul „vazut” al fiecarui membru, pagina de magazin inactiv pentru un membru.
+5. **Jurnalul** se scrie din poarta (`jurnal.ts`), dupa ce raspunsul a plecat.
+
+**Probele (toate trec):**
+
+- `poarta-roluri.test.ts` (19): poarta adevarata pe o baza in memorie. Matricea 5 roluri x 54 de permisiuni (270 de
+  raspunsuri, cu asteptarea luata direct din lista rolului), proprietarul, strainul, omul din alt magazin, membrul cu
+  identificatorul altui magazin, suspendatul, rolul altui magazin, rolul propriu, o permisiune scoasa din rol, „nu
+  stiu”, jurnalul.
+- `permisiuni-pe-functii.test.ts` (15): nicio functie fara poarta si fara exceptie; exceptiile au dovada si nu tin
+  randuri moarte; nicio actiune nu-si primeste cerinta de la browser; lista din depozit e cea din cod; ROL x FUNCTIE
+  (5 roluri x 846 de functii, cu poarta adevarata chemata pentru fiecare cerinta diferita); 33 de fluxuri spuse de
+  mana (comanda, AWB, factura, rambursare, retur, produs, import, listare, discount, oferta, client, design, setari,
+  abonament, SMS); meniul si paginile cer acelasi lucru; o pagina refuzata il intoarce pe om; poarta si baza spun
+  acelasi lucru la scrierile facute cu drepturile omului.
+- Probele portii de pana acum, aduse la semnatura noua (6 fisiere din `src/lib/acces`), si 27 de fisiere de probe
+  din restul codului care tintuiau textul chemarilor: spun acum si CE permisiune se cere.
+- 21 de mutatii (un membru suspendat trece, un rol al altui magazin deschide, o lista cere toate permisiunile,
+  randul de membru citit fara contul omului, o actiune fara poarta, o cerinta primita de la browser, un cron fara
+  secret, meniul nefiltrat, scrierea in `businesses` iar cu drepturile omului ...): toate prinse.
+- Portile: `tsc` 0 erori; suita 13.329 de probe, 13.327 trecute, 2 sarite; lintul nu a crescut; `build:ci` a trecut;
+  deriva tipurilor nu a crescut; `roluri-baza` si `permisiuni-functii` la zi.
+- Pe baza demo: amprentele din cod = cele din baza; `proba.roluri()` curata; reperul `reper-e7` (vezi E.3).
+
+**In browser, cu o sesiune adevarata** (contul de admin de pe demo, facut membru in magazinul lui Popa; rolul schimbat
+din baza intre pasi):
+
+- Operator comenzi: meniul are Panou, Comenzi (Toate comenzile, Retururi), Clienti, Produse. Comenzile si produsele se
+  deschid; discounturile, integrarile, pagina Stripe si editorul il intorc in panou. Schimba starea unei comenzi
+  (trece, apare in jurnal cu numele, rolul si fapta); incearca s-o anuleze (refuzat, comanda neschimbata in baza);
+  incearca sa salveze un produs (refuzat, produsul neschimbat).
+- Responsabil produse: aceeasi salvare, din aceeasi fila, trece dupa schimbarea rolului (permisiunile se citesc la
+  fiecare cerere). Comenzile il intorc in panou, iar panoul nu arata nicio comanda.
+- Manager: vede integrarile si pagina unui curier, cu secretele mascate (nicio valoare criptata in pagina); cererea
+  care are nevoie de secret e refuzata.
+- Suspendat: fila ramasa deschisa e refuzata la prima apasare; panoul revine in magazinul lui; magazinul dispare din
+  comutator.
+- Magazin inactiv: ca operator vede pagina „magazinul e inactiv” (verificata si la 320 si 390 px: fara depasire,
+  butoane de 44 px); ca administrator vede pagina de plata.
+- Proprietarul, in magazinul lui: panoul, meniul intreg, comenzile, integrarile (54 de carduri), o pagina de curier
+  si Setarile arata si merg ca inainte.
+
+**Gasite pe drum si reparate:**
+
+- ⚠⚠ **Doua pagini se deschideau si fara voie.** Lista de integrari si pagina Stripe nu intrebau deloc daca au primit
+  magazinul: se desenau goale de date pentru un om fara `integrari.vede`. S-au vazut doar in browser. Proba noua
+  („o pagina refuzata il intoarce pe om”) le-ar fi prins.
+- ⚠⚠ **Ajutatorul de secrete lasa doar administratorul de integrari, dar il chemau si faptele de zi cu zi.**
+  Rambursarile si cautarea de localitati la emiterea unui AWB isi luau secretul prin `secretDinConfig`. Un manager ar
+  fi fost refuzat cu „completeaza cheia”. Ajutatorul primeste acum cerinta celui care il cheama.
+- ⚠⚠ **Facturarea automata chema actiunea butonului**, deci cerea `comenzi.facturi` de la omul care schimbase starea
+  (patru case din sase).
+- ⚠⚠ **Scrierile cu cheia de serviciu legate de `user_id`** (legarea si dezlegarea domeniului): pentru un membru cu
+  voie la setari n-ar fi schimbat niciun rand si ar fi raspuns „salvat”.
+- Verificarea starii WhatsApp si maparea categoriilor Google scriu in coloana cu cheile integrarii: cer acum
+  `integrari.administreaza` (cu `integrari.vede`, respectiv cu voie la produse, baza ar fi refuzat scrierea).
+- Trei reguli din baza nu se potriveau cu poarta (vezi pasii E7).
+
+**Sweep „identificatori din alt magazin”** (scriptul `e7-alt-magazin.cjs`, in dosarul de lucru al sesiunii): 24 de
+scrieri si 17 citiri facute cu cheia de serviciu aleg randul doar dupa identificator, fara magazin in acelasi lant.
+Citite una cate una: fiecare vine dupa ce randul a fost citit si legat de magazinul trecut prin poarta
+(`job.business_id !== businessId`, sau poarta chemata chiar cu `business_id`-ul randului). Cele patru de la pornirea
+platilor din vitrina nu tin de panou. Nicio gaura gasita.
+
+**Ce NU s-a putut proba aici:**
+
+- Plata abonamentului de catre un administrator membru (pagina de plata i se arata; ruta cere
+  `abonament.administreaza`). Fara chei Stripe de test nu s-a rulat. De verificat cu el: pe ce client Stripe si pe ce
+  adresa de e-mail pleaca factura cand plateste alt om decat proprietarul.
+- Celelalte roluri in browser pas cu pas (agentul, rolul propriu): sunt acoperite de probele automate si de matricea
+  de pe baza; in browser s-au trecut patru stari.
+
+**De rezolvat in E8 (stiute, nu uitate):**
+
+- Panoul principal al unui membru fara voie la comenzi arata lista de pornire „Primeste prima comanda” (numara zero
+  comenzi) si cardurile de vanzari goale; bara de jos de pe telefon, butonul „Adauga”, legatura „Setari” si sectiunile
+  din Setari nu sunt filtrate; comutatorul scrie „Magazinele tale” si peste cele in care omul e doar membru.
+- Mesajele unui refuz sunt cele vechi („Magazin negasit”, „Acces interzis”, „Completeaza parola”): corecte ca refuz,
+  nepotrivite ca text pentru un membru. Se rezolva odata cu ascunderea butoanelor.
+- Stratul de intrare (`middleware.ts`) trimite la deschiderea unui magazin un cont fara magazin propriu: la
+  acceptarea invitatiei.
+- Jurnalul: detaliul faptelor sensibile (pret, stergere, export, chei, echipa, abonament), intrarea suportului Edinio
+  intr-un cont (un rand la pornirea impersonarii), pagina lui.
+- Editorul de roluri: o fapta bifata o trage dupa ea pe „vede” a aceluiasi modul (altfel nu atinge nimic in baza).
+- Scoaterea randului de membru al contului de admin din magazinul lui Popa, prin aplicatie.
+- De revazut de el: lista din `PERMISIUNI-PE-FUNCTII.md` (in special marketplace-urile si ce inseamna
+  `comenzi.anuleaza`).
+
+**Lectii:**
+
+1. ⚠⚠ **O pagina care nu intreaba daca a primit magazinul se deseneaza si cand nu l-a primit.** Poarta refuza corect
+   si nimeni nu se uita la raspuns. Nu s-a vazut in nicio proba pe text; s-a vazut cu un om adevarat in browser.
+2. ⚠⚠ **Un ajutator comun poarta permisiunea celui care l-a scris prima oara.** `secretDinConfig` a fost facut
+   pentru formularul integrarii, apoi l-au luat si rambursarile. Cand un ajutator ajunge chemat din doua feluri de
+   fapte, permisiunea trebuie sa vina de la cel care cheama.
+3. ⚠⚠ **O automatizare nu cere voie de la omul care a apasat altceva.** Facturarea automata e a magazinului. Daca
+   trece prin actiunea unui buton, mosteneste permisiunea butonului.
+4. ⚠⚠ **Un filtru `user_id` pe o scriere cu cheia de serviciu e o paza de proprietar ascunsa.** Trece de poarta,
+   scrie zero randuri si raspunde „salvat”. Dupa poarta, scrierea se leaga de magazinul verificat.
+5. ⚠ **Poarta si baza se compara mecanic.** O functie deschisa membrilor care scrie cu drepturile omului intr-un loc
+   inchis in baza nu da nicio eroare la modificare si la stergere. Proba care pune cele doua fata in fata a gasit
+   sase nepotriviri pe care citirea listei nu le aratase.
+6. ⚠ **O persoana de reper facuta membru schimba reperul** (lectia 5 de la E6, repetata cu buna stiinta: e singurul
+   cont cu sesiune). Diferentele s-au numarat, s-au explicat rand cu rand si reperul s-a refacut.
+7. **`updated_at` nu se poate pune la loc**: un declansator il rescrie la orice modificare. Datele de proba se
+   aleg stiind ca urma asta ramane.
+8. Un script cu ghilimele si accente nu se trimite printr-un bloc de text al terminalului (a patra oara): se scrie cu
+   unealta de fisiere si se ruleaza. Iar un script care tipareste diacritice pe Windows cere `PYTHONIOENCODING=utf-8`.

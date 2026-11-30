@@ -14,6 +14,8 @@ import { monedaDeIncredere } from "@/lib/edinio-marketing/moneda-incasata";
 import { magazinulContului } from "@/lib/acces/magazin-curent";
 import { clientulMaiTineAlteRanduri, contulClientuluiStripe } from "@/lib/abonament/client-stripe";
 import { notificarileMagazinului } from "@/lib/notificari/ale-magazinului";
+import { numeleMagazinului } from "@/lib/magazine-multiple/lista";
+import type { MagazinInEmail } from "@/lib/email";
 import {
   laAbonamentAnulat, laAbonamentNou, laFacturaPlatita, laPlataEsuata, type AbonamentStripeVazut,
 } from "@/lib/abonament/evenimente-stripe";
@@ -419,6 +421,21 @@ function magazinulNotificarii(magazine: readonly string[]): string | null {
   return magazine.length === 1 ? magazine[0] : null;
 }
 
+/**
+ * Magazinul despre care e un E-MAIL de abonament (etapa E5: un om poate avea mai multe magazine, fiecare cu abonamentul
+ * lui). Cu el, mesajul spune despre ce magazin e vorba, iar butonul deschide panoul in ACEL magazin: altfel
+ * „Actualizeaza metoda de plata” i-ar fi aratat omului abonamentul celuilalt magazin, cel platit.
+ *
+ * Aceeasi regula ca la notificari: un eveniment care priveste un singur magazin. Cu mai multe (un abonament vechi care
+ * le acopera pe toate), sau cand numele nu se poate citi, e-mailul pleaca fara magazin, ca inainte.
+ */
+async function magazinulPentruEmail(admin: SupabaseClient, magazine: readonly string[]): Promise<MagazinInEmail | null> {
+  const id = magazinulNotificarii(magazine);
+  if (!id) return null;
+  const { data } = await admin.from("businesses").select("store_name, business_name").eq("id", id).maybeSingle();
+  return data ? { id, nume: numeleMagazinului(data as { store_name: string | null; business_name: string }) } : null;
+}
+
 // Rezolva userul Edinio pentru un abonament: intai din metadata.user_id (setat la
 // checkout), altfel dupa stripe_customer_id. Fara acest fallback, o anulare a unui
 // abonament fara user_id in metadata (abonamente vechi / cazuri limita) ar fi
@@ -791,11 +808,13 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
     const { data: authData } = await admin.auth.admin.getUserById(userId);
     const { data: profileForEmail } = await admin.from("users_profile").select("full_name").eq("id", userId).maybeSingle();
     if (authData?.user?.email) {
+      const magazinActivat = await magazinulPentruEmail(admin, magazinePlatite);
       import("@/lib/email").then(({ sendSubscriptionActivatedEmail }) => {
         sendSubscriptionActivatedEmail(authData.user!.email!, {
           name: profileForEmail?.full_name ?? "",
           plan: capitalize(plan),
           expiresAt: expiresAt.toISOString(),
+          magazin: magazinActivat,
         }).catch((err) => console.error("[webhook] subscription email failed:", err));
       }).catch(() => {});
     }
@@ -856,6 +875,7 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
     const { data: proprietari } = await admin.from("businesses").select("user_id").in("id", magazineInGratie);
     const deAnuntat = [...new Set<string>(((proprietari ?? []) as { user_id: string }[]).map((p) => p.user_id))];
     if (deAnuntat.length === 0 && contDinEveniment) deAnuntat.push(contDinEveniment);
+    const magazinSuspendat = await magazinulPentruEmail(admin, magazineInGratie);
     for (const userId of deAnuntat) {
       const { data: suspAuthData } = await admin.auth.admin.getUserById(userId);
       const { data: suspProfile } = await admin.from("users_profile").select("full_name").eq("id", userId).maybeSingle();
@@ -864,6 +884,7 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
           sendStoreSuspendedEmail(suspAuthData.user!.email!, {
             name: suspProfile?.full_name ?? "",
             graceUntil: graceUntil.toISOString(),
+            magazin: magazinSuspendat,
           }).catch((err) => console.error("[webhook] suspended email failed:", err));
         }).catch(() => {});
       }
@@ -985,11 +1006,13 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
       const { data: recAuth } = await admin.auth.admin.getUserById(userId);
       const { data: recProfile } = await admin.from("users_profile").select("full_name").eq("id", userId).maybeSingle();
       if (recAuth?.user?.email) {
+        const magazinPlatit = await magazinulPentruEmail(admin, magazinePlatite);
         import("@/lib/email").then(({ sendPaymentRecoveredEmail }) => {
           sendPaymentRecoveredEmail(recAuth.user!.email!, {
             name: recProfile?.full_name ?? "",
             plan: capitalize(plan),
             expiresAt: expiresAt.toISOString(),
+            magazin: magazinPlatit,
           }).catch((err) => console.error("[webhook] payment recovered email failed:", err));
         }).catch(() => {});
       }
@@ -1062,10 +1085,12 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
       const { data: failedAuthData } = await admin.auth.admin.getUserById(userId);
       const { data: failedProfile } = await admin.from("users_profile").select("full_name").eq("id", userId).maybeSingle();
       if (failedAuthData?.user?.email) {
+        const magazinNeplatit = await magazinulPentruEmail(admin, urmare.magazine);
         import("@/lib/email").then(({ sendPaymentFailedEmail }) => {
           sendPaymentFailedEmail(failedAuthData.user!.email!, {
             name: failedProfile?.full_name ?? "",
             plan: capitalize(plan),
+            magazin: magazinNeplatit,
           }).catch((err) => console.error("[webhook] payment failed email failed:", err));
         }).catch(() => {});
       }

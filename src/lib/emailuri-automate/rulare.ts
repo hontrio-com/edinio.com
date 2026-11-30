@@ -290,7 +290,7 @@ export async function ruleazaEmailurileAutomate(unelte: UnelteRulare): Promise<R
       // schimba la fiecare noua suspendare, deci re-notifica daca lapseaza iar).
       if (biz.suspended_until && new Date(biz.suspended_until) < now) {
         const offlineKey = `store_offline:${biz.suspended_until}`;
-        await trimiteOData(profile.id, biz.id, email, emailStoreOffline(name, biz.business_name), offlineKey);
+        await trimiteOData(profile.id, biz.id, email, emailStoreOffline(name, biz.business_name, biz.id), offlineKey);
       }
 
       // ── B. TRIAL ACTIV ───────────────────────────────────────────────────
@@ -302,49 +302,49 @@ export async function ruleazaEmailurileAutomate(unelte: UnelteRulare): Promise<R
 
         // B5: +3 zile dupa creare magazin
         if (bizDaysOld >= 3 && daysUntilExpiry > 3) {
-          const e = emailTrialTips(name, biz.slug);
+          const e = emailTrialTips(name, biz.slug, biz.id);
           await trimiteOData(profile.id, biz.id, email, e);
         }
 
         // B6: 0 produse, +2 zile
         if (productCount === 0 && bizDaysOld >= 2) {
-          const e = emailNoProducts(name, biz.business_name);
+          const e = emailNoProducts(name, biz.business_name, biz.id);
           await trimiteOData(profile.id, biz.id, email, e);
         }
 
         // B7: Are produse, 0 comenzi, +5 zile
         if (productCount > 0 && orderCount === 0 && bizDaysOld >= 5) {
-          const e = emailNoOrders(name, biz.business_name);
+          const e = emailNoOrders(name, biz.business_name, biz.id);
           await trimiteOData(profile.id, biz.id, email, e);
         }
 
         // B8: Trial expira in 3 zile
         if (daysUntilExpiry <= 3 && daysUntilExpiry > 1) {
-          const e = emailTrialExpires3d(name, biz.business_name);
+          const e = emailTrialExpires3d(name, biz.business_name, biz.id);
           await trimiteOData(profile.id, biz.id, email, e);
         }
 
         // B9: Trial expira maine
         if (daysUntilExpiry <= 1 && daysUntilExpiry > 0) {
-          const e = emailTrialExpires1d(name, biz.business_name);
+          const e = emailTrialExpires1d(name, biz.business_name, biz.id);
           await trimiteOData(profile.id, biz.id, email, e);
         }
 
         // B10: Trial expirat (ziua 0)
         if (daysSinceExpiry >= 0 && daysSinceExpiry < 1) {
-          const e = emailTrialExpired(name, biz.business_name);
+          const e = emailTrialExpired(name, biz.business_name, biz.id);
           await trimiteOData(profile.id, biz.id, email, e);
         }
 
         // E17: +3 zile dupa expirare
         if (daysSinceExpiry >= 3) {
-          const e = emailReactivate3d(name, biz.business_name);
+          const e = emailReactivate3d(name, biz.business_name, biz.id);
           await trimiteOData(profile.id, biz.id, email, e);
         }
 
         // E18: +7 zile dupa expirare
         if (daysSinceExpiry >= 7) {
-          const e = emailReactivate7d(name, biz.business_name);
+          const e = emailReactivate7d(name, biz.business_name, biz.id);
           await trimiteOData(profile.id, biz.id, email, e);
         }
       }
@@ -372,17 +372,17 @@ export async function ruleazaEmailurileAutomate(unelte: UnelteRulare): Promise<R
       if (orderCount >= 1) {
         // D15: 10 comenzi
         if (orderCount >= 10) {
-          const e10 = emailMilestone10(name, biz.business_name);
+          const e10 = emailMilestone10(name, biz.business_name, biz.id);
           await trimiteOData(profile.id, biz.id, email, e10);
         }
         // D16: 50 comenzi
         if (orderCount >= 50) {
-          const e50 = emailMilestone(name, biz.business_name, 50);
+          const e50 = emailMilestone(name, biz.business_name, 50, biz.id);
           await trimiteOData(profile.id, biz.id, email, e50);
         }
         // D16: 100 comenzi
         if (orderCount >= 100) {
-          const e100 = emailMilestone(name, biz.business_name, 100);
+          const e100 = emailMilestone(name, biz.business_name, 100, biz.id);
           await trimiteOData(profile.id, biz.id, email, e100);
         }
       }
@@ -410,7 +410,7 @@ export async function ruleazaEmailurileAutomate(unelte: UnelteRulare): Promise<R
     // Check if this is their first order ever
     const totalOrders = orderCountMap[biz.id] ?? 0;
     if (totalOrders === 1) {
-      const e = emailFirstOrder(profile.full_name ?? "", biz.business_name, order.order_number, order.customer_name, order.total);
+      const e = emailFirstOrder(profile.full_name ?? "", biz.business_name, order.order_number, order.customer_name, order.total, biz.id);
       await trimiteOData(profile.id, biz.id, auth.email, e);
     }
   }

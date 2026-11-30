@@ -42,3 +42,18 @@ export function adresaTrecerii(magazin: string, inapoi: string): string {
 export function magazinulTrecerii(primit: unknown): string | null {
   return typeof primit === "string" && ARATA_A_ID.test(primit) ? primit : null;
 }
+
+/**
+ * Calea pusa intr-un E-MAIL catre o pagina a panoului.
+ *
+ * Cand mesajul e despre un magazin anume (abonamentul lui, o plata esuata, un retur), legatura trece prin
+ * `/dashboard/alt-magazin`: omul cu mai multe magazine ajunge in magazinul despre care e mesajul, nu in cel in care se
+ * afla browserul lui. Altfel „Reactiveaza magazinul” i-ar fi deschis abonamentul CELUILALT magazin, cel platit. La un
+ * cont cu un singur magazin trecerea duce direct la pagina, fara niciun ecran intre.
+ *
+ * Fara magazin (mesaje despre cont) sau cu unul care nu arata a identificator, ramane calea simpla.
+ */
+export function caleaDinEmail(cale: string, magazin?: string | null): string {
+  const id = magazinulTrecerii(magazin);
+  return id ? adresaTrecerii(id, cale) : cale;
+}

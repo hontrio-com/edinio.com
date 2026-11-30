@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { caleaDinEmail } from "@/lib/acces/alt-magazin";
 
 let _resend: Resend | null = null;
 function getResend(): Resend {
@@ -22,10 +23,17 @@ const CONTACT_BLOCK = `
   </div>
 `;
 
-function btn(text: string, href: string): string {
+/**
+ * Butonul unui e-mail. Cu `magazin`, legatura trece prin `/dashboard/alt-magazin` (etapa E5 din
+ * docs/magazine-si-roluri/PLAN.md): omul cu mai multe magazine ajunge in magazinul despre care e mesajul, nu in cel in
+ * care se afla browserul lui. Vezi `caleaDinEmail`.
+ */
+function btn(text: string, href: string, magazin?: string | null): string {
+  /* `&` din adresa trecerii se scrie `&amp;` intr-un atribut HTML. */
+  const adresa = `${SITE}${caleaDinEmail(href, magazin)}`.replace(/&/g, "&amp;");
   return `
     <div style="text-align:center;margin:24px 0 8px 0;">
-      <a href="${SITE}${href}" style="display:inline-block;background:#07c527;color:#ffffff;font-weight:700;font-size:15px;padding:13px 32px;border-radius:10px;text-decoration:none;">
+      <a href="${adresa}" style="display:inline-block;background:#07c527;color:#ffffff;font-weight:700;font-size:15px;padding:13px 32px;border-radius:10px;text-decoration:none;">
         ${text}
       </a>
     </div>
@@ -154,7 +162,7 @@ export function emailOnboardingLastChance(name: string): AutomationEmail {
 }
 
 // B5: Trial inceput (+3 zile) - sfaturi
-export function emailTrialTips(name: string, slug: string): AutomationEmail {
+export function emailTrialTips(name: string, slug: string, magazin?: string | null): AutomationEmail {
   return {
     key: "trial_tips_3d",
     subject: "3 lucruri care iti cresc vanzarile pe Edinio",
@@ -168,14 +176,14 @@ export function emailTrialTips(name: string, slug: string): AutomationEmail {
       <p style="margin:0 0 16px 0;font-size:14px;color:#3f3f46;">Spune ce este produsul, din ce e facut, ce dimensiuni are si de ce ar trebui clientul sa il cumpere. O descriere buna face diferenta.</p>
       <p style="margin:0 0 6px 0;font-size:14px;font-weight:700;color:#18181b;">3. Distribuie magazinul</p>
       <p style="margin:0 0 16px 0;font-size:14px;color:#3f3f46;">Copiaza link-ul magazinului tau (edinio.com/${slug}) si posteaza-l pe Facebook, Instagram sau trimite-l pe WhatsApp clientilor tai.</p>
-      ${btn("Mergi la dashboard", "/dashboard")}
+      ${btn("Mergi la dashboard", "/dashboard", magazin)}
       ${CONTACT_BLOCK}
     `),
   };
 }
 
 // B6: 0 produse (+2 zile dupa creare)
-export function emailNoProducts(name: string, businessName: string): AutomationEmail {
+export function emailNoProducts(name: string, businessName: string, magazin?: string | null): AutomationEmail {
   return {
     key: "no_products_2d",
     subject: "Adauga primul produs in magazin - dureaza 1 minut",
@@ -190,14 +198,14 @@ export function emailNoProducts(name: string, businessName: string): AutomationE
         <li>Apasa "Salveaza" - gata, produsul e in magazin!</li>
       </ol>
       <p style="margin:0 0 0 0;font-size:14px;color:#3f3f46;">Incepe cu cel mai popular produs al tau.</p>
-      ${btn("Adauga primul produs", "/dashboard/products/new")}
+      ${btn("Adauga primul produs", "/dashboard/products/new", magazin)}
       ${CONTACT_BLOCK}
     `),
   };
 }
 
 // B7: Are produse, 0 comenzi (+5 zile)
-export function emailNoOrders(name: string, businessName: string): AutomationEmail {
+export function emailNoOrders(name: string, businessName: string, magazin?: string | null): AutomationEmail {
   return {
     key: "no_orders_5d",
     subject: "Cum sa obtii prima comanda pe Edinio",
@@ -212,14 +220,14 @@ export function emailNoOrders(name: string, businessName: string): AutomationEma
       <p style="margin:0 0 4px 0;font-size:14px;font-weight:700;color:#18181b;">Ofera un discount</p>
       <p style="margin:0 0 12px 0;font-size:14px;color:#3f3f46;">Mergi in Dashboard > Discounturi si creeaza un cod promotional (ex: PRIMA10 pentru 10% reducere).</p>
       <p style="margin:0 0 0 0;font-size:14px;color:#3f3f46;">Prima comanda e cea mai grea. Dupa aceea, totul merge mai usor.</p>
-      ${btn("Mergi la dashboard", "/dashboard")}
+      ${btn("Mergi la dashboard", "/dashboard", magazin)}
       ${CONTACT_BLOCK}
     `),
   };
 }
 
 // B8: Trial expira in 3 zile
-export function emailTrialExpires3d(name: string, businessName: string): AutomationEmail {
+export function emailTrialExpires3d(name: string, businessName: string, magazin?: string | null): AutomationEmail {
   return {
     key: "trial_expires_3d",
     subject: "Mai ai 3 zile de testare gratuita pe Edinio",
@@ -234,14 +242,14 @@ export function emailTrialExpires3d(name: string, businessName: string): Automat
         <li><strong>Ultra</strong> - 499 lei/luna (produse nelimitate)</li>
       </ul>
       <p style="margin:0 0 0 0;font-size:14px;color:#71717a;">Toate planurile includ: integrari curierat, plati online, facturare automata, suport 7/7 si mentenanta gratuita pe viata.</p>
-      ${btn("Alege un plan", "/dashboard/settings#abonament")}
+      ${btn("Alege un plan", "/dashboard/settings#abonament", magazin)}
       ${CONTACT_BLOCK}
     `),
   };
 }
 
 // B9: Trial expira maine
-export function emailTrialExpires1d(name: string, businessName: string): AutomationEmail {
+export function emailTrialExpires1d(name: string, businessName: string, magazin?: string | null): AutomationEmail {
   return {
     key: "trial_expires_1d",
     subject: "Maine se dezactiveaza magazinul tau Edinio",
@@ -251,14 +259,14 @@ export function emailTrialExpires1d(name: string, businessName: string): Automat
       <p style="margin:0 0 16px 0;font-size:14px;color:#3f3f46;line-height:1.6;">Aceasta e ultima zi de testare gratuita. Maine, magazinul tau (${businessName}) va fi dezactivat si clientii nu il vor mai putea accesa.</p>
       <p style="margin:0 0 16px 0;font-size:14px;color:#3f3f46;line-height:1.6;">Produsele, comenzile si configurarile tale raman salvate. Daca alegi un plan, magazinul redevine activ instant.</p>
       <p style="margin:0 0 0 0;font-size:14px;color:#3f3f46;font-weight:600;">Cel mai popular plan e Basic la doar 99 lei/luna - mai putin decat o masa in oras.</p>
-      ${btn("Activeaza magazinul acum", "/dashboard/settings#abonament")}
+      ${btn("Activeaza magazinul acum", "/dashboard/settings#abonament", magazin)}
       ${CONTACT_BLOCK}
     `),
   };
 }
 
 // B10: Trial expirat
-export function emailTrialExpired(name: string, businessName: string): AutomationEmail {
+export function emailTrialExpired(name: string, businessName: string, magazin?: string | null): AutomationEmail {
   return {
     key: "trial_expired_0d",
     subject: "Magazinul tau Edinio a fost dezactivat",
@@ -268,7 +276,7 @@ export function emailTrialExpired(name: string, businessName: string): Automatio
       <p style="margin:0 0 16px 0;font-size:14px;color:#3f3f46;line-height:1.6;">Perioada de testare gratuita a expirat si magazinul tau (${businessName}) nu mai e vizibil clientilor.</p>
       <p style="margin:0 0 16px 0;font-size:14px;color:#3f3f46;line-height:1.6;">Vestea buna: totul e salvat. Produsele, comenzile, configurarile - toate sunt acolo. Tot ce trebuie sa faci e sa alegi un plan si magazinul revine online in cateva secunde.</p>
       <p style="margin:0 0 0 0;font-size:14px;color:#3f3f46;">Planurile pornesc de la 99 lei/luna cu tot inclus: curierat, plati, facturi, suport 7/7.</p>
-      ${btn("Reactiveaza magazinul", "/dashboard/settings#abonament")}
+      ${btn("Reactiveaza magazinul", "/dashboard/settings#abonament", magazin)}
       ${CONTACT_BLOCK}
     `),
   };
@@ -313,7 +321,7 @@ export function emailInactive14d(name: string, businessName: string): Automation
 }
 
 // D14: Prima comanda
-export function emailFirstOrder(name: string, businessName: string, orderNumber: string, customerName: string, total: number): AutomationEmail {
+export function emailFirstOrder(name: string, businessName: string, orderNumber: string, customerName: string, total: number, magazin?: string | null): AutomationEmail {
   return {
     key: "first_order",
     subject: "Felicitari! Ai primit prima comanda pe Edinio!",
@@ -332,13 +340,13 @@ export function emailFirstOrder(name: string, businessName: string, orderNumber:
         <li>Genereaza AWB-ul daca ai un curier conectat</li>
       </ol>
       <p style="margin:0 0 0 0;font-size:14px;color:#3f3f46;">Prima comanda e doar inceputul. Continua sa iti promovezi magazinul!</p>
-      ${btn("Vezi comanda", "/dashboard/orders")}
+      ${btn("Vezi comanda", "/dashboard/orders", magazin)}
     `),
   };
 }
 
 // D15: 10 comenzi
-export function emailMilestone10(name: string, businessName: string): AutomationEmail {
+export function emailMilestone10(name: string, businessName: string, magazin?: string | null): AutomationEmail {
   return {
     key: "milestone_10",
     subject: "10 comenzi! Magazinul tau creste",
@@ -353,13 +361,13 @@ export function emailMilestone10(name: string, businessName: string): Automation
         <li><strong>Verifica statisticile</strong> sa vezi de unde vin clientii tai</li>
       </ul>
       <p style="margin:0 0 0 0;font-size:14px;color:#3f3f46;">Mult succes in continuare!</p>
-      ${btn("Vezi statisticile", "/dashboard/analytics")}
+      ${btn("Vezi statisticile", "/dashboard/analytics", magazin)}
     `),
   };
 }
 
 // D16: 50/100 comenzi
-export function emailMilestone(name: string, businessName: string, count: number): AutomationEmail {
+export function emailMilestone(name: string, businessName: string, count: number, magazin?: string | null): AutomationEmail {
   return {
     key: `milestone_${count}`,
     subject: `${count} comenzi pe Edinio - esti pe drumul cel bun!`,
@@ -374,14 +382,14 @@ export function emailMilestone(name: string, businessName: string, count: number
         <li><strong>Ia in considerare un plan superior</strong> pentru mai multe produse si functii avansate</li>
       </ul>
       <p style="margin:0 0 0 0;font-size:14px;color:#3f3f46;">Echipa Edinio iti multumeste pentru incredere. Suntem aici sa te ajutam sa cresti.</p>
-      ${btn("Mergi la dashboard", "/dashboard")}
+      ${btn("Mergi la dashboard", "/dashboard", magazin)}
       ${CONTACT_BLOCK}
     `),
   };
 }
 
 // E17: Trial expirat +3 zile
-export function emailReactivate3d(name: string, businessName: string): AutomationEmail {
+export function emailReactivate3d(name: string, businessName: string, magazin?: string | null): AutomationEmail {
   return {
     key: "reactivate_3d",
     subject: "Magazinul tau e offline de 3 zile",
@@ -391,14 +399,14 @@ export function emailReactivate3d(name: string, businessName: string): Automatio
       <p style="margin:0 0 16px 0;font-size:14px;color:#3f3f46;line-height:1.6;">Au trecut 3 zile de cand magazinul tau (${businessName}) a fost dezactivat. In tot acest timp, potentialii clienti nu il pot accesa.</p>
       <p style="margin:0 0 16px 0;font-size:14px;color:#3f3f46;line-height:1.6;">Fiecare zi fara magazin online inseamna comenzi pierdute. Reactiveaza-l acum - planurile pornesc de la 99 lei/luna.</p>
       <p style="margin:0 0 0 0;font-size:14px;color:#3f3f46;">Toate datele tale sunt in siguranta si magazinul revine online instant dupa activarea unui plan.</p>
-      ${btn("Reactiveaza magazinul", "/dashboard/settings#abonament")}
+      ${btn("Reactiveaza magazinul", "/dashboard/settings#abonament", magazin)}
       ${CONTACT_BLOCK}
     `),
   };
 }
 
 // E18: Trial expirat +7 zile
-export function emailReactivate7d(name: string, businessName: string): AutomationEmail {
+export function emailReactivate7d(name: string, businessName: string, magazin?: string | null): AutomationEmail {
   return {
     key: "reactivate_7d",
     subject: "Ultima notificare: magazinul tau Edinio ramane offline",
@@ -407,7 +415,7 @@ export function emailReactivate7d(name: string, businessName: string): Automatio
       <p style="margin:0 0 20px 0;font-size:14px;color:#71717a;">Salut${name ? `, ${name}` : ""}!</p>
       <p style="margin:0 0 16px 0;font-size:14px;color:#3f3f46;line-height:1.6;">Magazinul tau (${businessName}) e dezactivat de 7 zile. Aceasta este ultima notificare pe care o trimitem automat.</p>
       <p style="margin:0 0 16px 0;font-size:14px;color:#3f3f46;line-height:1.6;">Daca vrei sa continui sa vinzi online, alege un plan si magazinul redevine activ in cateva secunde. Daca nu, nu trebuie sa faci nimic - datele tale raman salvate 30 de zile.</p>
-      ${btn("Alege un plan", "/dashboard/settings#abonament")}
+      ${btn("Alege un plan", "/dashboard/settings#abonament", magazin)}
       ${CONTACT_BLOCK}
     `),
   };
@@ -416,7 +424,7 @@ export function emailReactivate7d(name: string, businessName: string): Automatio
 // F: Magazin OPRIT — perioada de gratie a expirat dupa plata esuata (abonament
 // platit anulat de Stripe). Trimis o singura data per ciclu de suspendare (cron-ul
 // foloseste o cheie de dedup versionata pe suspended_until).
-export function emailStoreOffline(name: string, businessName: string): AutomationEmail {
+export function emailStoreOffline(name: string, businessName: string, magazin?: string | null): AutomationEmail {
   return {
     key: "store_offline",
     subject: "Magazinul tau nu mai este vizibil clientilor",
@@ -425,7 +433,7 @@ export function emailStoreOffline(name: string, businessName: string): Automatio
       <p style="margin:0 0 20px 0;font-size:14px;color:#71717a;">Salut${name ? `, ${name}` : ""},</p>
       <p style="margin:0 0 16px 0;font-size:14px;color:#3f3f46;line-height:1.6;">Perioada de gratie a expirat, iar abonamentul pentru magazinul <strong>${businessName}</strong> nu a fost reactivat. Din acest motiv, magazinul nu mai este vizibil pentru clienti.</p>
       <p style="margin:0 0 16px 0;font-size:14px;color:#3f3f46;line-height:1.6;">Vestea buna: toate datele tale (produse, comenzi, setari, domeniu) sunt pastrate integral. Reactivezi magazinul in cateva secunde reluand plata abonamentului.</p>
-      ${btn("Reactiveaza magazinul", "/dashboard/settings#abonament")}
+      ${btn("Reactiveaza magazinul", "/dashboard/settings#abonament", magazin)}
       ${CONTACT_BLOCK}
     `),
   };

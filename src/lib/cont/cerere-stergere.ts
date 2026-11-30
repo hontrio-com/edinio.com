@@ -24,6 +24,8 @@ import type { MagazinDeCont } from "./magazinul-cererii";
 export type CerereDeStergere = {
   catre: string;
   business_name: string;
+  /** Magazinul caruia i se cere stergerea: butonul din e-mail deschide clientii ACESTUI magazin. */
+  business_id: string;
   emailuri: string[];
   telefoane: string[];
   comenzi: number;
@@ -50,6 +52,7 @@ export async function pregatesteCerereaDeStergere(magazin: MagazinDeCont, contId
     return {
       catre,
       business_name: magazin.store_name ?? magazin.business_name ?? "magazin",
+      business_id: magazin.id,
       emailuri: contacte.filter((c) => c.fel === "email").map((c) => c.valoareBruta),
       telefoane: contacte.filter((c) => c.fel === "telefon").map((c) => c.valoareBruta),
       comenzi: comenzi.total,

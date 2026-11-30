@@ -301,6 +301,7 @@ export async function submitReturnRequest(input: {
         customer_email: order.customer_email,
         customer_phone: order.customer_phone,
         business_name: businessName,
+        business_id: input.businessId,
         items: emailItems,
         reason,
         refund_method: refundMethod,

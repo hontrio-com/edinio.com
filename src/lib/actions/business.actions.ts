@@ -388,6 +388,7 @@ export async function createBusiness(data: {
       name: ownerName,
       business_name: data.business_name,
       slug: business.slug,
+      business_id: business.id,
     }).catch(() => {});
     import("@/lib/email").then(({ sendAdminNewStoreNotification }) => {
       sendAdminNewStoreNotification({

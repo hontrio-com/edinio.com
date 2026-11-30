@@ -108,6 +108,14 @@ async function ruleaza(baza: BazaInMemorie, utilizatori: UtilizatorAuth[], laTri
   }
 }
 
+/** Magazinul in care deschide panoul butonul unui e-mail (prin `/dashboard/alt-magazin`), sau `null` la o adresa simpla. */
+function magazinulButonului(continut: string): string | null {
+  const m = /<a href="([^"]+)" style="display:inline-block;background:#07c527;/.exec(continut);
+  assert.ok(m, "e-mailul nu are buton");
+  const adresa = new URL(m[1].replace(/&amp;/g, "&"));
+  return adresa.pathname === "/dashboard/alt-magazin" ? adresa.searchParams.get("magazin") : null;
+}
+
 /** Urma din baza, ca perechi „cheie -> magazin”, sortate. */
 function urma(baza: BazaInMemorie, userId = OM): string[] {
   return baza.randuri("email_automations")
@@ -132,6 +140,11 @@ test("⚠⚠ doua magazine pe un cont: FIECARE isi primeste e-mailurile lui, o s
   assert.deepEqual(prima.rezultat, { ok: true, procesati: 1, trimise: 3 });
   assert.deepEqual(prima.chei, ["trial_tips_3d", "no_products_2d", "trial_tips_3d"], "primul: sfaturi + „nu ai produse”; al doilea: sfaturi");
   assert.match(prima.trimise[1].continut, /Primul/, "„nu ai produse” vorbeste despre magazinul fara produse");
+  /*
+   * Butonul fiecarui e-mail deschide panoul in magazinul LUI (etapa E5). Cu o adresa simpla, „Adauga primul produs”
+   * l-ar fi dus pe om in magazinul in care se afla browserul, adica, la fel de bine, in cel care are deja produse.
+   */
+  assert.deepEqual(prima.trimise.map((t) => magazinulButonului(t.continut)), [m1, m1, m2]);
   assert.deepEqual(urma(baza), [
     `no_products_2d#${m1} -> ${m1}`,
     `trial_tips_3d#${m1} -> ${m1}`,
@@ -220,6 +233,7 @@ test("⚠ „n-ai mai intrat” e despre OM: cu doua magazine platite pleaca O D
 
   const prima = await ruleaza(baza, [ana]);
   assert.deepEqual(prima.chei, ["inactive_7d"], "o data, nu cate o data pe magazin");
+  assert.equal(magazinulButonului(prima.trimise[0].continut), null, "e despre om, nu despre un magazin: adresa simpla");
   assert.deepEqual(urma(baza), ["inactive_7d -> cont"], "cheia simpla, fara magazin");
   assert.deepEqual((await ruleaza(baza, [ana])).chei, []);
 

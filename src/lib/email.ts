@@ -2,6 +2,7 @@ import { Resend } from "resend";
 import { ETICHETA_GARANTIE, NOTIFICARE_GARANTIE } from "@/lib/storefront/garantie-legala";
 import { formatPrice, pluralRo } from "@/lib/utils/format";
 import { escapeHtml as esc, escapeUrl } from "@/lib/utils/html-escape";
+import { caleaDinEmail } from "@/lib/acces/alt-magazin";
 import type { StoreEmailSender } from "@/lib/email/config";
 import { storeEmailShell } from "@/lib/email/store-shell";
 import { deliverStoreEmail } from "@/lib/email/deliver";
@@ -35,6 +36,23 @@ function getResend(): Resend {
 const FROM_EMAIL = process.env.RESEND_FROM_EMAIL ?? "onboarding@resend.dev";
 const FROM = `Edinio.com <${FROM_EMAIL}>`;
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://edinio.com";
+
+/**
+ * Adresa unei pagini din panou, gata de pus in `href`-ul unui e-mail.
+ *
+ * Cu `magazin`, legatura trece prin `/dashboard/alt-magazin` (etapa E5 din docs/magazine-si-roluri/PLAN.md): omul cu
+ * mai multe magazine ajunge in magazinul despre care e mesajul, nu in cel in care se afla browserul lui. Fara el
+ * (mesaje despre cont) ramane adresa simpla. Vezi `caleaDinEmail`.
+ */
+function legaturaPanou(cale: string, magazin?: string | null): string {
+  return escapeUrl(`${SITE_URL}${caleaDinEmail(cale, magazin)}`);
+}
+
+/** Magazinul despre care e un e-mail de abonament: numele lui apare in text, iar butonul deschide panoul in el. */
+export interface MagazinInEmail {
+  id: string;
+  nume: string;
+}
 
 export interface NotificationsConfig {
   notification_email: string;
@@ -440,11 +458,11 @@ export async function sendAccountWelcomeEmail(
 
 export async function sendWelcomeEmail(
   to: string,
-  data: { name: string; business_name: string; slug: string }
+  data: { name: string; business_name: string; slug: string; /** Magazinul creat: butonul deschide panoul in el. */ business_id?: string }
 ) {
   if (!process.env.RESEND_API_KEY) return;
   const storeUrl = `${SITE_URL}/${data.slug}`;
-  const dashboardUrl = `${SITE_URL}/dashboard`;
+  const dashboardUrl = legaturaPanou("/dashboard", data.business_id);
   const content = `
     <h2 style="margin:0 0 4px 0;font-size:20px;font-weight:700;color:#18181b;">Felicitari${data.name ? `, ${esc(data.name)}` : ""}!</h2>
     <p style="margin:0 0 24px 0;font-size:14px;color:#71717a;">Magazinul tau <strong>${esc(data.business_name)}</strong> a fost creat cu succes pe Edinio.</p>
@@ -827,6 +845,8 @@ export type DomeniuStricat = {
   pasi: string[];
   /** `true` cand domeniul e delegat catre noi, deci reparatia e a NOASTRA. */
   alNostru: boolean;
+  /** Magazinul domeniului: butonul din e-mailul catre proprietar deschide setarile ACESTUI magazin. */
+  businessId?: string | null;
   /** Adresa proprietarului magazinului, cand o stim. */
   ownerEmail?: string | null;
   /**
@@ -980,12 +1000,15 @@ export async function sendBrokenDomainToOwner(to: string, items: DomeniuStricat[
     .join("");
 
   const unul = items.length === 1;
+  /* Butonul deschide setarile magazinului cu domeniul stricat; cu domenii din mai multe magazine, ramane adresa simpla. */
+  const magazine = [...new Set(items.map((it) => it.businessId ?? null))];
+  const magazinulLor = magazine.length === 1 ? magazine[0] : null;
   const content = `
     <h2 style="margin:0 0 4px 0;font-size:20px;font-weight:700;color:#18181b;">${unul ? "Domeniul tau nu functioneaza" : "Domeniile tale nu functioneaza"}</h2>
     <p style="margin:0 0 24px 0;font-size:14px;color:#71717a;">Verificam din ora in ora domeniile conectate la Edinio. La ${unul ? "domeniul tau" : "domeniile tale"} am gasit o problema si vrem sa afli de la noi, nu de la un client care nu a putut intra in magazin.</p>
     ${blocuri}
     <div style="text-align:center;margin-top:24px;">
-      <a href="${SITE_URL}/dashboard/settings" style="display:inline-block;background:#07c527;color:#ffffff;font-weight:700;font-size:15px;padding:13px 32px;border-radius:10px;text-decoration:none;">
+      <a href="${legaturaPanou("/dashboard/settings", magazinulLor)}" style="display:inline-block;background:#07c527;color:#ffffff;font-weight:700;font-size:15px;padding:13px 32px;border-radius:10px;text-decoration:none;">
         Deschide setarile de domeniu
       </a>
     </div>
@@ -1673,7 +1696,7 @@ export async function sendParolaSchimbata(
 
 export async function sendSubscriptionActivatedEmail(
   to: string,
-  data: { name: string; plan: string; expiresAt: string }
+  data: { name: string; plan: string; expiresAt: string; magazin?: MagazinInEmail | null }
 ) {
   if (!process.env.RESEND_API_KEY) return;
 
@@ -1689,7 +1712,7 @@ export async function sendSubscriptionActivatedEmail(
       <table width="100%" cellpadding="0" cellspacing="0">
         <tr>
           <td>
-            <p style="margin:0;font-size:13px;color:#16a34a;font-weight:600;">Plan ${esc(data.plan)}</p>
+            <p style="margin:0;font-size:13px;color:#16a34a;font-weight:600;">Plan ${esc(data.plan)}${data.magazin ? ` &middot; ${esc(data.magazin.nume)}` : ""}</p>
             <p style="margin:4px 0 0 0;font-size:13px;color:#15803d;">Activ pana la: <strong>${formattedDate}</strong></p>
           </td>
         </tr>
@@ -1699,7 +1722,7 @@ export async function sendSubscriptionActivatedEmail(
     <p style="margin:0 0 28px 0;font-size:14px;color:#71717a;">Acum ai acces la toate functionalitatile incluse in planul tau. Succes cu vanzarile!</p>
 
     <div style="text-align:center;">
-      <a href="${SITE_URL}/dashboard" style="display:inline-block;background:#07c527;color:#ffffff;font-weight:700;font-size:15px;padding:13px 32px;border-radius:10px;text-decoration:none;">
+      <a href="${legaturaPanou("/dashboard", data.magazin?.id)}" style="display:inline-block;background:#07c527;color:#ffffff;font-weight:700;font-size:15px;padding:13px 32px;border-radius:10px;text-decoration:none;">
         Mergi la dashboard
       </a>
     </div>
@@ -1719,7 +1742,7 @@ export async function sendSubscriptionActivatedEmail(
 
 export async function sendPaymentRecoveredEmail(
   to: string,
-  data: { name: string; plan: string; expiresAt: string }
+  data: { name: string; plan: string; expiresAt: string; magazin?: MagazinInEmail | null }
 ) {
   if (!process.env.RESEND_API_KEY) return;
 
@@ -1732,14 +1755,14 @@ export async function sendPaymentRecoveredEmail(
     <p style="margin:0 0 24px 0;font-size:14px;color:#71717a;">Buna${data.name ? `, ${esc(data.name)}` : ""}. Am procesat cu succes plata pentru abonamentul tau <strong>${esc(data.plan)}</strong>. Iti multumim!</p>
 
     <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:14px 18px;margin-bottom:24px;">
-      <p style="margin:0;font-size:13px;color:#16a34a;font-weight:600;">Plan ${esc(data.plan)}</p>
+      <p style="margin:0;font-size:13px;color:#16a34a;font-weight:600;">Plan ${esc(data.plan)}${data.magazin ? ` &middot; ${esc(data.magazin.nume)}` : ""}</p>
       <p style="margin:4px 0 0 0;font-size:13px;color:#15803d;">Activ pana la: <strong>${formattedDate}</strong></p>
     </div>
 
     <p style="margin:0 0 28px 0;font-size:14px;color:#71717a;">Magazinul tau ramane activ si vizibil pentru clienti. Nu mai ai nimic de facut.</p>
 
     <div style="text-align:center;">
-      <a href="${SITE_URL}/dashboard" style="display:inline-block;background:#07c527;color:#ffffff;font-weight:700;font-size:15px;padding:13px 32px;border-radius:10px;text-decoration:none;">
+      <a href="${legaturaPanou("/dashboard", data.magazin?.id)}" style="display:inline-block;background:#07c527;color:#ffffff;font-weight:700;font-size:15px;padding:13px 32px;border-radius:10px;text-decoration:none;">
         Mergi la dashboard
       </a>
     </div>
@@ -1757,13 +1780,13 @@ export async function sendPaymentRecoveredEmail(
 
 export async function sendPaymentFailedEmail(
   to: string,
-  data: { name: string; plan: string }
+  data: { name: string; plan: string; magazin?: MagazinInEmail | null }
 ) {
   if (!process.env.RESEND_API_KEY) return;
 
   const content = `
     <h2 style="margin:0 0 4px 0;font-size:20px;font-weight:700;color:#18181b;">Plata nu a putut fi procesata</h2>
-    <p style="margin:0 0 24px 0;font-size:14px;color:#71717a;">Buna${data.name ? `, ${esc(data.name)}` : ""}. Am incercat sa procesam plata pentru abonamentul tau <strong>${esc(data.plan)}</strong>, dar aceasta nu a reusit.</p>
+    <p style="margin:0 0 24px 0;font-size:14px;color:#71717a;">Buna${data.name ? `, ${esc(data.name)}` : ""}. Am incercat sa procesam plata pentru abonamentul tau <strong>${esc(data.plan)}</strong>${data.magazin ? `, al magazinului <strong>${esc(data.magazin.nume)}</strong>` : ""}, dar aceasta nu a reusit.</p>
 
     <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:14px 18px;margin-bottom:24px;">
       <p style="margin:0;font-size:13px;color:#dc2626;font-weight:600;">Plata esuata</p>
@@ -1773,7 +1796,7 @@ export async function sendPaymentFailedEmail(
     <p style="margin:0 0 28px 0;font-size:14px;color:#71717a;">Stripe va reincerca automat plata in urmatoarele zile. Daca problema persista, actualizeaza datele cardului din setari.</p>
 
     <div style="text-align:center;">
-      <a href="${SITE_URL}/dashboard/settings" style="display:inline-block;background:#07c527;color:#ffffff;font-weight:700;font-size:15px;padding:13px 32px;border-radius:10px;text-decoration:none;">
+      <a href="${legaturaPanou("/dashboard/settings", data.magazin?.id)}" style="display:inline-block;background:#07c527;color:#ffffff;font-weight:700;font-size:15px;padding:13px 32px;border-radius:10px;text-decoration:none;">
         Actualizeaza metoda de plata
       </a>
     </div>
@@ -1791,7 +1814,7 @@ export async function sendPaymentFailedEmail(
 
 export async function sendStoreSuspendedEmail(
   to: string,
-  data: { name: string; graceUntil: string }
+  data: { name: string; graceUntil: string; magazin?: MagazinInEmail | null }
 ) {
   if (!process.env.RESEND_API_KEY) return;
 
@@ -1801,7 +1824,7 @@ export async function sendStoreSuspendedEmail(
 
   const content = `
     <h2 style="margin:0 0 4px 0;font-size:20px;font-weight:700;color:#18181b;">Magazinul tau va fi suspendat</h2>
-    <p style="margin:0 0 24px 0;font-size:14px;color:#71717a;">Buna${data.name ? `, ${esc(data.name)}` : ""}. Abonamentul tau Edinio a fost anulat din cauza unei plati esuate.</p>
+    <p style="margin:0 0 24px 0;font-size:14px;color:#71717a;">Buna${data.name ? `, ${esc(data.name)}` : ""}. ${data.magazin ? `Abonamentul Edinio al magazinului <strong>${esc(data.magazin.nume)}</strong>` : "Abonamentul tau Edinio"} a fost anulat din cauza unei plati esuate.</p>
 
     <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:14px 18px;margin-bottom:24px;">
       <p style="margin:0;font-size:13px;color:#dc2626;font-weight:600;">Perioada de gratie: pana la ${formattedDate}</p>
@@ -1811,7 +1834,7 @@ export async function sendStoreSuspendedEmail(
     <p style="margin:0 0 28px 0;font-size:14px;color:#71717a;">Pentru a reactiva magazinul, reaboneaza-te din panoul de control. Toate datele tale (produse, comenzi, setari) sunt pastrate.</p>
 
     <div style="text-align:center;">
-      <a href="${SITE_URL}/dashboard/settings" style="display:inline-block;background:#07c527;color:#ffffff;font-weight:700;font-size:15px;padding:13px 32px;border-radius:10px;text-decoration:none;">
+      <a href="${legaturaPanou("/dashboard/settings", data.magazin?.id)}" style="display:inline-block;background:#07c527;color:#ffffff;font-weight:700;font-size:15px;padding:13px 32px;border-radius:10px;text-decoration:none;">
         Reaboneaza-te acum
       </a>
     </div>
@@ -1899,6 +1922,8 @@ export async function sendReturnRequestToMerchant(
     customer_email?: string | null;
     customer_phone?: string | null;
     business_name: string;
+    /** Magazinul cererii: butonul deschide retururile ACESTUI magazin. */
+    business_id?: string;
     items: { name: string; quantity: number }[];
     reason?: string | null;
     refund_method?: string | null;
@@ -1939,7 +1964,7 @@ export async function sendReturnRequestToMerchant(
     ${data.reason && data.reason.trim() ? `<div style="background:#fafafa;border:1px solid #e4e4e7;border-radius:10px;padding:14px 18px;margin-top:16px;"><p style="margin:0;font-size:13px;color:#71717a;">Motiv: <span style="color:#18181b;">${esc(data.reason)}</span></p></div>` : ""}
 
     <div style="text-align:center;margin-top:28px;">
-      <a href="${SITE_URL}/dashboard/returns" style="display:inline-block;background:#07c527;color:#ffffff;font-weight:700;font-size:15px;padding:13px 32px;border-radius:10px;text-decoration:none;">
+      <a href="${legaturaPanou("/dashboard/returns", data.business_id)}" style="display:inline-block;background:#07c527;color:#ffffff;font-weight:700;font-size:15px;padding:13px 32px;border-radius:10px;text-decoration:none;">
         Vezi cererile de retur
       </a>
     </div>
@@ -1967,7 +1992,7 @@ export async function sendReturnRequestToMerchant(
  */
 export async function sendCerereDeStergere(
   to: string,
-  data: { business_name: string; emailuri: string[]; telefoane: string[]; comenzi: number; numere: { numar: string; id: string }[]; primitaLa: string },
+  data: { business_name: string; business_id?: string; emailuri: string[]; telefoane: string[]; comenzi: number; numere: { numar: string; id: string }[]; primitaLa: string },
 ): Promise<boolean> {
   if (!process.env.RESEND_API_KEY) return false;
   const cand = new Date(data.primitaLa).toLocaleString("ro-RO", {
@@ -1987,7 +2012,7 @@ export async function sendCerereDeStergere(
     </table>
     <p style="margin:16px 0 0 0;font-size:13px;color:#71717a;line-height:1.6;">In panou: <strong>Clienti</strong>, cauta dupa emailul sau telefonul de mai sus, deschide clientul, fila <strong>Date</strong>, apoi <strong>Sterge datele clientului</strong>. O comanda facuta cu alt email sau alt telefon o deschizi din legatura de mai sus si cauti in Clienti dupa telefonul de pe ea. Comenzile raman (pentru facturi si evidenta contabila), fara numele, contactele si adresa clientului; contul lui e deja sters.</p>
     <div style="text-align:center;margin-top:28px;">
-      <a href="${SITE_URL}/dashboard/customers" style="display:inline-block;background:#07c527;color:#ffffff;font-weight:700;font-size:15px;padding:13px 32px;border-radius:10px;text-decoration:none;">
+      <a href="${legaturaPanou("/dashboard/customers", data.business_id)}" style="display:inline-block;background:#07c527;color:#ffffff;font-weight:700;font-size:15px;padding:13px 32px;border-radius:10px;text-decoration:none;">
         Deschide clientii
       </a>
     </div>

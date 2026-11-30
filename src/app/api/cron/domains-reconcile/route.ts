@@ -485,6 +485,7 @@ export async function GET(req: NextRequest) {
       stricate.push({
         store: label,
         slug: store.slug,
+        businessId: store.id,
         domain,
         problem: verdict.motiv,
         pasi: pasiPentruClient(domain, status, verdict.alNostru),

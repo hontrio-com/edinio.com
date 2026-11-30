@@ -15,11 +15,11 @@ Planul: `PLAN.md`, in acelasi folder. Ramura: `magazine-si-roluri` (LOCALA, din 
 | E5 | „Adauga un magazin” + comutatorul | GATA in cod, pe baza demo si in browser (30.11.2026). ⚠ Plata celui de-al doilea magazin prin Stripe de TEST nu s-a putut rula (fara chei), iar stergerea unui magazin vine in E8: vezi jurnalul | `e4fbde72`, `93f5f6fc`, `5bd9c56e`, `4e9bca71`, `ffe6be37` |
 | E6 | Rolurile in baza | GATA pe baza demo, cu toate probele (30.11.2026). ⚠ Regulile proprietarului NU s-au rescris, cum cerea planul: membrii au primit reguli alaturate (vezi D si jurnalul) | `6a047651` |
 | E7 | Rolurile pe server | GATA in cod, pe baza demo si in browser (30.11.2026). 846 de functii, rute si pagini isi declara permisiunea; lista lor: `PERMISIUNI-PE-FUNCTII.md`. ⚠ Plata abonamentului de catre un administrator membru nu s-a putut rula (fara chei Stripe de test): vezi jurnalul | `66bd00c9` |
-| E8 | Echipa in interfata | IN LUCRU (30.11.2026). Pasul 1 GATA si probat in browser: echipa pe server, Setari > Echipa (membri, invitatii, roluri proprii, jurnal), pagina invitatiei, mutarea proprietatii si stergerea unui magazin, cadrul panoului dupa rol. Urmeaza: butoanele din pagini, detaliile din jurnal, Admin | `bbad9d7f` |
+| E8 | Echipa in interfata | GATA in cod, pe baza demo si in browser (30.11.2026), in trei pasi: (1) echipa pe server, Setari > Echipa (membri, invitatii, roluri proprii, jurnal), pagina invitatiei, mutarea proprietatii si stergerea unui magazin, cadrul panoului dupa rol; (2) butoanele si formularele din pagini, dupa rol; (3) detaliile din jurnal, exportul de clienti prin poarta, stergerea unui cont cu echipa, echipa in Admin. ⚠ Ramane sa treaca EL prin fiecare rol in browser (asa cere planul) si sa stearga magazinul de proba de pe demo: vezi jurnalul | `bbad9d7f`, `74d96642`, `622965f9` |
 | E9 | Verificarea finala si lansarea | neinceputa | - |
 
-**Cum se reia:** citesti randul „IN LUCRU” de mai sus, apoi sectiunea etapei din „Jurnalul etapelor” (jos). Acolo
-scrie ultimul pas facut si urmatorul.
+**Cum se reia:** urmeaza E9 (verificarea finala si lansarea). Citesti capatul sectiunii E8 din „Jurnalul etapelor”
+(jos): acolo scrie ce a ramas de facut cu el si ce nu s-a putut proba.
 
 ## Reguli date de proprietar pentru lucrarea asta (29.11.2026)
 
@@ -181,7 +181,15 @@ drepturile lui, pazite de filtrul `user_id`).
 6. Verificarile din tabelul C.
 
 **Cat timp nimeni n-a invitat pe nimeni, E8 nu schimba nimic pentru un comerciant**, in afara de: patru sectiuni noi
-in Setari (Membri, Roluri, Jurnal, Proprietate) si faptul ca la o invitare rolul trebuie ales.
+in Setari (Membri, Roluri, Jurnal, Proprietate) si faptul ca la o invitare rolul trebuie ales. Doua lucruri din
+pasul 3 ating si un comerciant fara echipa, fara sa-i schimbe ce vede:
+
+- „Descarcă”, in lista de clienti, intreaba intai serverul (o cerere scurta) si abia apoi face fisierul;
+- actiunile care isi scriu fapta cu detaliu (un pret schimbat, o stergere, un export, o rambursare, o plata de
+  abonament pornita) fac una sau doua citiri in plus ca sa afle daca magazinul are echipa. Fara echipa, nu scriu nimic.
+
+In panoul de Admin apar doua carduri noi: „Echipa”, pe pagina unui magazin, si „Lucrează în echipa altor magazine”, pe
+pagina unui utilizator (acesta doar la conturile care lucreaza undeva).
 
 ## A. Migratii
 
@@ -248,6 +256,14 @@ conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai
   cod si cu Google duce tot in panou (sau la pasii de deschidere, la un cont nou). Prima invitatie adevarata:
   e-mailul ajunge, legatura deschide pagina invitatiei, iar dupa acceptare omul e in panoul magazinului, cu meniul
   rolului lui; in Setari > Echipa > Jurnal apar invitatia trimisa si cea acceptata.
+- **Butoanele, jurnalul si Admin (E8, pasii 2 si 3):** un comerciant fara echipa vede toate butoanele de pana acum, in
+  fiecare pagina (comenzi, produse, clienti, discounturi, oferte, retururi, integrari, editor); niciun formular nu
+  apare blocat si nicio nota „Poți doar să vezi”. Clienti: bifezi doi clienti, „Descarcă” aduce fisierul. Un produs
+  isi schimba pretul si se salveaza; o integrare isi salveaza setarile (fisierele integrarilor isi iau acum poarta
+  printr-o functie noua: daca una n-ar porni, pagina integrarii ar raspunde cu eroare la orice apasare). In Admin,
+  pagina unui magazin are cardul „Echipa” („Doar proprietarul lucrează în magazin.”) si se deschide la fel de repede.
+  `select count(*) from public.jurnal_magazin;` ramane zero cat timp nimeni n-are echipa si suportul nu preia conturi;
+  dupa prima preluare a unui cont de catre suport apare cate un rand `suport.intrare` in fiecare magazin al contului.
 
 ## D. Hotarari luate pe drum (de aratat proprietarului la final)
 
@@ -333,6 +349,21 @@ conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai
 | 30.11.2026 | **Pe telefon, un om din echipa are in bara de jos filele pe care le poate deschide** (locurile libere se umplu cu ce mai poate deschide, apoi cu Suport si Setari). Fara nimic de adaugat (agentul, operatorul), bara e dreapta, fara butonul rotund. Bara proprietarului e neschimbata. | Un buton rotund care nu deschide nimic ar fi un buton mort in mijlocul ecranului. | Da. |
 | 30.11.2026 | **Panoul principal**: lista de pornire, oferta de ajutor si butonul de publicare sunt ale proprietarului (publicarea: si ale cui are setarile magazinului sau designul). Cifrele de vanzari le vede cine vede comenzile; cutia cu rata de conversie, cine vede statisticile. „Promovează-ți magazinul”, „Scapă de Stoc”: proprietarul si cine administreaza integrarile. | Un om fara voie ar fi vazut cutii cu zero, care nu sunt adevarate. | Da. |
 | 30.11.2026 | **Fiecare fapta a echipei scrie in jurnal un rand cu detaliu** (cine, catre cine, din ce rol in ce rol), iar randul general al portii pentru aceeasi apasare nu se mai scrie. | Doua randuri despre acelasi lucru ar fi ingreunat cititul. | - |
+| 30.11.2026 | **Ce nu poate face un om se arata in doua feluri**: butoanele din liste se ASCUND (sterge, exporta, emite), iar un formular pe care il poate doar vedea se arata BLOCAT, cu nota „Poți doar să vezi” (produsul, pentru agentul de vanzari; Livrare, pentru manager). | Un buton care raspunde „nu ai voie” e un buton mort; un formular ascuns l-ar lasa pe om fara informatia pe care are voie s-o vada. | Da. |
+| 30.11.2026 | **Pagina unei integrari e blocata TOATA pentru cine nu administreaza integrarile**, inclusiv faptele de listare de pe easySales si Google Merchant si conturile ori setarile eMAG, Trendyol si About You. E mai strict decat serverul, care lasa unele dintre ele si cu `produse.editeaza`. | Paginile acelea amesteca chei, setari si listari; despartirea lor buton cu buton ar fi cerut rescrierea a 11 componente. Niciun rol de sistem nu pierde nimic: cele care vad integrarile fara sa le administreze (managerul) nu aveau oricum voie la listari. | Da. |
+| 30.11.2026 | **14 fapte raman la vedere pentru un rol PROPRIU care le-ar vedea fara sa le poata face** (11 componente de listare pe marketplace-uri, cosurile abandonate si automatizarile lor, campaniile SMS): lista e in `lib/acces/butoane-dupa-rol.ts`, cu motivul fiecareia, iar o proba cade daca un rol de SISTEM ajunge la vreuna. | Un rol propriu cu „vede” fara „face” pe modulele acelea e o alegere a proprietarului; serverul refuza oricum fapta. | Da: se ascund si ele. |
+| 30.11.2026 | **Editorul, pentru un om care are doar paginile (managerul)**: isi poate edita paginile proprii; designul il vede blocat, cu nota; fila „Setări” a editorului cere designul, setarile magazinului si setarile de vanzare la un loc; ciorna de design e doar de citit (nu poate publica, renunta ori umbla la istoric). | Fila „Setări” scrie in toate trei; o ciorna schimbata de cine n-are designul ar fi publicata apoi de altcineva, fara sa stie. | Da. |
+| 30.11.2026 | **Deschiderea unei pagini nu se scrie in jurnal**, chiar daca pagina cere o permisiune de fapta (editorul, „Produs nou”). | Vazut in browser: jurnalul scria „Adaugă și editează pagini” cand managerul doar deschidea editorul, si chiar la preincarcarea paginii de catre o legatura din meniu. | - |
+| 30.11.2026 | **Un rol propriu care are doar `setari.magazin.editeaza` nu ajunge la datele magazinului** (nume, contact, retele): ele stau in editor, in fila „Setări”, care cere si designul, si setarile de vanzare. Cardul „Datele magazinului” din Setari > General se arata doar cui le are pe toate trei. | Datele magazinului s-au mutat in editor la lansarea editorului unic (11.11.2026). Niciun rol de sistem nu e in situatia asta. | Da: o pagina separata pentru ele. |
+| 30.11.2026 | **Jurnalul scrie un rand cu DETALIU** pentru: pretul unui produs (de la cat la cat) si preturile schimbate in masa; stergerea unui produs, a mai multora, a unei comenzi, a unei categorii, a unui brand, a unor fisiere si a datelor unor clienti; exportul de comenzi si de clienti; plata unui abonament pornita, pagina de plati deschisa, plata reincercata, plata unui domeniu. **In plus fata de lista din plan: rambursarile** (comanda, suma, procesatorul). Randul general al portii pentru aceeasi apasare nu se mai scrie. | Planul (5.7) numea „pret, stergere, export de clienti, chei de integrari, echipa, abonament”. O rambursare e bani care pleaca din magazin: fara suma si comanda, randul „Anulează și șterge comenzi, rambursează plăți” n-ar fi spus nimic. | Da. |
+| 30.11.2026 | **Fapta cu detaliu a PROPRIETARULUI se scrie numai intr-un magazin cu echipa** (ori cand o face suportul din contul lui), ca si randul portii. Faptele echipei (invitatii, roluri) se scriu mereu. | Altfel fiecare pret schimbat de fiecare comerciant ar fi lasat un rand pe care nu-l citeste nimeni. | Da: un rand in `jurnal.ts`. |
+| 30.11.2026 | **La datele clientilor, jurnalul tine CATI, niciodata cine** („A șters datele unor clienți, 3 clienți”). | Numele tocmai a fost sters din comenzi la cererea omului; n-are voie sa ramana scris in jurnal. | - |
+| 30.11.2026 | **Integrarile: randul din jurnal spune LA CE integrare s-a umblat, nu si ce anume s-a schimbat acolo** („Conectează integrări și le schimbă cheile, Netopia”). Numele vine din cod: fisierul de actiuni al fiecarei integrari isi ia poarta cu numele ei (`poartaIntegrarii`, 60 de fisiere, 53 de nume). Toate faptele trecute prin fisierul acela ii poarta numele, deci si un AWB („Emite și anulează AWB-uri, Sameday”). Doua integrari atinse in aceeasi jumatate de minut sunt doua randuri. | Planul cerea detaliu la „chei de integrari”. Un rand „s-au schimbat cheile”, scris dupa reusita, ar fi cerut cate o scriere de mana in ~115 functii cu forme diferite. Numele luat din adresa paginii ar fi fost mai ieftin, dar il scrie browserul: un om din echipa si-ar fi putut ascunde schimbarea cheilor de plata sub alt nume. | Da: randuri „a conectat” / „a deconectat”, functie cu functie. |
+| 30.11.2026 | **Ce face omul in pagina de plati (Stripe) nu ajunge in jurnalul magazinului**: schimbarea planului ori anularea se vad in Setari > Abonament si in facturi. Jurnalul spune cine a deschis pagina de plati si cand. Nici planul schimbat de suport din Admin nu se scrie in jurnalul magazinului (e in jurnalul de admin). | Schimbarea o aduce Stripe, fara om. Un rand „de sistem” s-ar scrie din `scrieAbonament`, care e cod de bani probat doar cu un serviciu fals (fara chei Stripe de test aici). De hotarat cu el, odata cu rularea scenariilor de plata. | Da. |
+| 30.11.2026 | **Exportul de clienti trece prin poarta**: fisierul se compune tot in browser, din clientii deja incarcati, dar butonul intreaba intai serverul, care verifica `clienti.exporta` si lasa urma (cine, cati). Pana acum permisiunea nu era ceruta nicaieri pe server. | ⚠ Nu e o paza de date: cine VEDE clientii ii poate copia si de pe ecran. E paza butonului si urma faptei. | Da. |
+| 30.11.2026 | **Un cont nu se sterge cat timp vreun magazin al lui are oameni in echipa** (activi ori suspendati). Mesajul spune in ce magazin si ce e de facut: muta proprietatea, scoate oamenii ori sterge magazinul. Invitatiile care asteapta nu opresc stergerea. Un cont care e doar membru se sterge fara nicio intrebare in plus (locurile lui din echipe pleaca odata cu el; randurile lui din jurnal raman, cu numele). Se verifica dupa parola si inaintea anularii abonamentelor; „nu stiu” opreste stergerea. | Riscul din plan („stergerea unui cont care are magazine si membri: date orfane”). Masurat pe legaturile tabelelor: nu raman date orfane, dar oamenii din echipa s-ar fi trezit fara magazin, fara niciun cuvant. | Da. |
+| 30.11.2026 | **Magazinul de proba de pe demo („Proba Magazin Nou”) NU a fost sters.** Din interfata, stergerea cere parola contului, pe care nu o introduc; un script cu cheia de serviciu ar fi ocolit confirmarea pe care conectorul bazei i-o cere LUI la orice stergere. | Il sterge el, din Setari > Proprietate, pe demo: e si proba stergerii unui magazin pana la capat, care altfel lipseste. | - |
+| 30.11.2026 | **Textele noi din panoul de Admin sunt cu diacritice**, desi vecinele lor din aceleasi pagini sunt fara. | Regula lui pentru panou. Paginile de Admin au ramas amestecate; nu le-am rescris. | Da. |
 
 ## E. Masuratori (reperele de la pornire)
 
@@ -411,6 +442,19 @@ La 30.11.2026, dupa pasul 1 al E8: migratia A4 aplicata (trei functii). Ramase d
 - in „Magazin Proba Onboarding” (`c7c73888-...`, al unui cont care NU e persoana de reper): doua invitatii folosite
   si 4 randuri de jurnal (contul de admin a intrat de doua ori in echipa lui, ca Operator comenzi, si a plecat).
 Niciun rand de membru in plus: 9, ca dupa E7. Contul de admin are rolul de platforma la loc.
+
+La 30.11.2026, dupa pasii 2 si 3 ai E8 (nicio migratie noua): tot 9 randuri de membru; 22 de randuri in
+`jurnal_magazin` (8 in „Proba Magazin Nou”, 4 in magazinul lui Popa, 4 in „Magazin Proba Onboarding”, 4 in Casa Lumen,
+2 in „Cris Jewels”). Cele din Casa Lumen sunt proba pasului 3: un export de clienti, pretul unui produs schimbat si
+pus la loc (89,99 lei, ca inainte) si o salvare in pagina Google Ads (eticheta de conversie schimbata si pusa la loc).
+Cele doua din „Cris Jewels” sunt din proba pasului 2 (unul e randul „pagini.editeaza” scris la deschiderea editorului,
+dinaintea indreptarii). Contul de admin are rolul de platforma la loc si niciun rand de membru in afara celui
+suspendat din magazinul lui Popa.
+
+⚠ **De sters cu el, la sfarsit** (stergerile cer confirmarea lui in conectorul bazei, ori parola lui in interfata):
+magazinul „Proba Magazin Nou” (`64d450dc-...`, din Setari > Proprietate: e si proba stergerii pana la capat), randul
+de membru suspendat al contului de admin din magazinul lui Popa, randurile de proba din `jurnal_magazin`,
+`stare_membru`, `emag_sync_queue` si `error_logs`, invitatiile folosite din „Magazin Proba Onboarding”.
 
 ### E.3 Proba de acces si reperul „proprietarul de ieri”
 
@@ -1144,7 +1188,7 @@ platilor din vitrina nu tin de panou. Nicio gaura gasita.
 8. Un script cu ghilimele si accente nu se trimite printr-un bloc de text al terminalului (a patra oara): se scrie cu
    unealta de fisiere si se ruleaza. Iar un script care tipareste diacritice pe Windows cere `PYTHONIOENCODING=utf-8`.
 
-### E8. Echipa in interfata (IN LUCRU)
+### E8. Echipa in interfata
 
 **Pasul 1, facut (30.11.2026):**
 
@@ -1196,7 +1240,110 @@ nicio cadere; lint, `build:ci`, tipuri, `roluri-baza`, `permisiuni-functii` (859
   introduc. Sunt probate pe baza (functia) si pe baza in memorie (fapta), iar ecranele pana la confirmare, in browser;
 - anularea unui abonament adevarat la stergere (fara chei de plata locale): probata cu un serviciu de plati fals.
 
-**Urmeaza in E8:** butoanele din pagini ascunse dupa rol (114 componente cheama fapte pe care un rol care vede pagina
-nu le poate face: inventarul e `e8-butoane.cjs`, in dosarul de lucru al sesiunii); detaliul din jurnal pentru faptele
-sensibile si intrarea suportului Edinio intr-un cont; echipa in panoul de Admin; stergerea magazinului de proba de pe
-demo; stergerea unui cont care are magazine si echipa.
+**Pasul 2, facut (30.11.2026, `74d96642`): butoanele si formularele din pagini, dupa rol.**
+
+1. **Inventarul.** 114 componente ale panoului cheama fapte pe care un rol care vede pagina nu le poate face. Pentru
+   fiecare fapta de server importata de o componenta la care se ajunge din panou, fiecare drum de import de la o
+   pagina pana la componenta trebuie sa treaca printr-o intrebare despre rol. Regula e o proba
+   (`butoane-dupa-rol.test.ts`), nu o lista facuta o data: o fapta noua pusa pe un buton fara intrebare o face sa cada.
+2. **Doua unelte.** `useAreVoie` / `areVoie` ascund butoanele din liste; `DoarCitireFara` arata un formular blocat, cu
+   nota „Poți doar să vezi”. Blocarea e un `<fieldset disabled>` plus un context (`ZonaBlocata`), fiindca
+   comutatoarele si editorul de text nu sunt campuri adevarate de formular si un fieldset singur nu le opreste.
+   Neblocata, zona nu pune niciun element in pagina: pentru proprietar, pagina e aceeasi ca inainte.
+3. **Unde.** Comenzi (lista veche si asezarile noi, pagina comenzii, panourile de marketplace, tbi, easySales),
+   clienti (bara de selectie, conturi, segmente, import), produse (lista, formularul, pachete, stoc, categorii,
+   branduri, import), discounturi, oferte, retururi, integrari (scheletul `PaginaIntegrare` si cele scrise de mana),
+   editorul magazinului, biblioteca media, temele, mesajele din formulare.
+4. **Jurnalul:** deschiderea unei pagini nu mai lasa urma (vezi D).
+
+Probele pasului 2: `butoane-dupa-rol` (4), `cadru-dupa-rol` (5), `poarta-roluri` (20), `permisiuni-pe-functii` (16),
+plus sase probe vechi care tineau textul componentelor, aduse la forma noua. Portile: `tsc` 0 erori; suita 13.412,
+fara nicio cadere; lint (51 de erori, ca inainte), `build:ci`, tipuri, `roluri-baza`, `permisiuni-functii`.
+
+In browser, pe demo, cu sesiunea adevarata (rolul schimbat din baza si pus la loc):
+
+- agent de vanzari: lista de comenzi, meniul unei comenzi, bara de selectie, pagina comenzii (fara anulare, fara
+  export), lista de produse si formularul produsului blocat, categorii, branduri, pachete, bara clientilor (fara
+  „Descarcă” si fara „Șterge datele”), discounturi, oferte, retururi;
+- operator de comenzi: clientii doar de vazut, retururile de gestionat, fara export;
+- manager: pagina fGO blocata, cu nota; Setari > Livrare doar de citit (23 de comutatoare, niciunul viu); editorul
+  blocat, cu nota; pagina eMAG cu nota; sertarul unui client fara „Șterge”;
+- proprietar, in Casa Lumen: nicio zona blocata, toate butoanele (pagina e neschimbata).
+
+**Pasul 3, facut (30.11.2026, `622965f9`): detaliile din jurnal, exportul de clienti, contul cu echipa, Admin.**
+
+1. **Jurnalul cu detaliu** (vezi D pentru lista faptelor). Trei piese:
+   - `lib/echipa/detalii-jurnal.ts` compune detaliul (pur, probat: un pret neschimbat nu lasa niciun rand);
+   - `noteazaFaptaCuDetaliu` (`lib/acces/jurnal.ts`) il scrie, din actiune, dupa ce fapta a reusit. Rolul omului se
+     citeste din baza, fiindca actiunile vechi trec de poarta fara sa afle in ce calitate lucreaza el;
+   - randul cu detaliu tine minte fapta (om, magazin, permisiune), iar randul general al portii pentru aceeasi
+     apasare, amanat pana dupa raspuns, o gaseste si tace.
+2. **Integrarile.** `poartaIntegrarii("Netopia")` da aceleasi functii ale portii, cu numele integrarii pus in randul
+   de jurnal. 60 de fisiere (53 de actiuni si 7 rute) isi iau poarta asa; doar randul de import s-a schimbat in ele,
+   chemarile au ramas cum erau. Analizatorul care scoate „functie -> permisiune” din cod o recunoaste (lista a ramas
+   la 860). `integrarile-in-jurnal.test.ts` tine tabelul „fisier -> nume” si cade daca un fisier NOU care cere
+   `integrari.administreaza` nu intra nici in tabel, nici in lista exceptiilor cu motiv.
+3. **Suportul Edinio.** Ruta de preluare a unui cont scrie un rand `suport.intrare` in fiecare magazin in care
+   lucreaza contul (al lui, ori ca membru activ). Ce face suportul dupa aceea se scria deja, rand cu rand, marcat.
+4. **Scriitorii jurnalului isi primesc baza din afara** (`scrieRandulPortii`, `scrieFaptaDinModul`,
+   `scrieIntrareaSuportului`): regulile lor sunt probate pe o baza in memorie (`jurnal-reguli.test.ts`, 8 probe),
+   nu doar pe textul codului.
+5. **Exportul de clienti** trece prin poarta (`noteazaExportulDeClienti`).
+6. **Stergerea unui cont cu echipa** (`lib/echipa/stergere-cont.ts`, chemata din `deleteAccount`).
+7. **Admin:** `lib/echipa/pentru-admin.ts` (doar citiri) si cele doua carduri. O citire cazuta se spune pe ecran
+   („nu a putut fi citită”), nu se deseneaza ca o echipa goala.
+
+Probele pasului 3: `detalii-jurnal` (10), `jurnal-reguli` (8), `integrarile-in-jurnal` (4), `stergere-cont` (5),
+`pentru-admin` (5), una noua in `poarta-roluri` (21). Portile: `tsc` 0 erori; suita 13.445 (13.443 trec, 2 sarite,
+nicio cadere); lint (ca inainte), `build:ci`, tipuri, `roluri-baza`, `permisiuni-functii` (860).
+
+In browser, pe demo, ca proprietar al magazinului Casa Lumen (care are 7 oameni in echipa):
+
+| Ce s-a facut | Ce a aparut |
+|---|---|
+| Clienti: un client bifat, „Descarcă” | Fisierul `clienti-2026-11-30.csv` s-a cerut abia dupa raspunsul serverului; in jurnal, „A exportat clienți, 1 client” |
+| Un produs: pretul din 89,99 in 91,99, apoi inapoi | Doua randuri „A schimbat prețul unui produs”, cu numele produsului si „de la 89,99 lei la 91,99 lei”; niciun rand general alaturi |
+| Google Ads: eticheta de conversie schimbata si pusa la loc (doua salvari in 30 de secunde) | UN rand „Conectează integrări și le schimbă cheile”, cu numele integrarii |
+| Setari > Echipa > Jurnal | Cele patru randuri, cu omul, rolul si ora; filtrul „Partea de magazin” le alege pe module (Integrări, Produse, Clienți; Abonament: „Nimic în jurnal pentru alegerea asta.”) |
+| Admin, pagina magazinului | „Echipa (7)”: nume, adresa, rol, „Suspendat” la cel suspendat (ultimul), legatura spre contul fiecaruia; un magazin fara echipa: „Doar proprietarul lucrează în magazin.” |
+| Admin, pagina unui om care lucreaza in doua echipe | „Lucrează în echipa altor magazine (2)”, cu rolul din fiecare; la un om fara echipe, cardul lipseste |
+| Aceleasi, la 371 px | Jurnalul si cele doua carduri: nicio depasire in lateral |
+
+**Gasite pe drum (pasii 2 si 3):**
+
+- ⚠⚠ **Un comutator nu e un camp de formular.** Intr-o sectiune pusa intr-un `<fieldset disabled>`, comutatoarele
+  ramaneau vii (sunt `<span>`-uri), iar editorul de text la fel (`contenteditable`). Vazut in browser, nu in probe.
+- ⚠⚠ **Proba de acoperire nu e proba de purtare.** Proba statica trecea, iar agentul de vanzari vedea „Export” in
+  lista de comenzi: lista e desenata de asezarile noi, care isi iau butoanele prin context. Ce vede fiecare rol s-a
+  verificat in browser, rol cu rol.
+- ⚠⚠ **Un script cu bare inverse nu se scrie printr-un heredoc.** Shellul pierde un rand de escapare: `\b` a ajuns in
+  fisier ca un caracter de control, intr-o expresie dintr-o proba. Scripturile se scriu cu unealta de scriere, iar
+  inaintea fiecarui comit se cauta caractere de control in fisierele schimbate.
+- ⚠ **Bara de file din pagina de Admin a unui magazin impingea toata pagina in lateral pe telefon** (`w-fit` fara
+  `max-w-full`). Veche; gasita masurand cardul nou la 371 px.
+- ⚠ Cardul nou de echipa, pus intre „Detalii business” si „Domenii”, lasa un gol langa primul si il impingea pe al
+  doilea singur pe un rand. Vazut in browser; mutat dupa „Domenii”.
+- ⚠ O proba veche tinea inceputul listei de coloane citite la stergerea unei comenzi, alta tinea capatul rutei de
+  preluare a unui cont. Randurile noi de jurnal s-au pus astfel incat ce pazeau ele sa ramana pazit.
+- `FeaturesClient.tsx` nu mai e folosit de nicio pagina (cod mort, lasat cum era).
+
+**Ce NU s-a putut proba aici (pasii 2 si 3):**
+
+- randurile de jurnal pentru rambursari, pentru platile de abonament si pentru stergerile de categorie, brand si
+  fisiere: in browser n-au fost facute (nu exista procesatori de plata ori chei Stripe pe masina de lucru). Sunt
+  probate pe baza in memorie (scriitorul) si pe textul actiunilor (locul si ordinea);
+- refuzul stergerii unui cont cu echipa, in browser: vine dupa parola, pe care nu o introduc. Probat pe baza in
+  memorie si pe ordinea pasilor din `deleteAccount`;
+- intrarea suportului intr-un cont, in browser: preluarea unui cont se face doar cu acordul lui. Probata pe baza in
+  memorie;
+- trecerea LUI prin fiecare rol, cum cere planul („treci tu, in browser, prin fiecare rol: inviti, accepti, lucrezi,
+  esti refuzat unde trebuie, scoti omul”).
+
+**De facut cu el, inaintea lansarii (pe langa E9):**
+
+1. Trece prin fiecare rol pe demo si sterge „Proba Magazin Nou” din Setari > Proprietate (vezi E.2).
+2. Hotararile din tabelul D de la E8, in special: cele 14 fapte lasate la vedere pentru roluri proprii, pagina unei
+   integrari blocata toata, randurile de jurnal ale abonamentului (ce vine de la Stripe nu se scrie), limita de
+   membri pe plan (cifrele lui).
+3. Cu chei Stripe de TEST: scenariile de plata din jurnalul E3, plus plata pornita si pagina de plati deschisa de un
+   administrator membru (acum lasa si urma in jurnal).

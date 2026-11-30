@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Package, Plus, Pencil, Trash2, Layers, Sparkles, Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { Package, Plus, Pencil, Eye, Trash2, Layers, Sparkles, Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { formatPrice } from "@/lib/utils/format";
 import { deleteProduct } from "@/lib/actions/product.actions";
 import { useAreVoie } from "@/components/dashboard/CalitateaMea";
@@ -179,8 +179,11 @@ export function BundlesClient({ businessId, bundles, initialPage = 1 }: { busine
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       <Link href={editHref(b.id)}
+                        aria-label={poateEdita ? `Editează pachetul ${b.name}` : `Vezi pachetul ${b.name}`}
+                        title={poateEdita ? "Editează pachetul" : "Vezi pachetul"}
                         className="w-9 h-9 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
-                        <Pencil className="h-3.5 w-3.5" />
+                        {/* Cine poate doar sa vada pachetul il deschide tot de aici (formularul e blocat, cu o nota). */}
+                        {poateEdita ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                       </Link>
                       {!poateSterge ? null : confirmId === b.id ? (
                         <button onClick={() => remove(b.id)} disabled={deleting}

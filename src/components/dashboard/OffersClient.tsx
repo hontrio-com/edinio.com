@@ -534,10 +534,12 @@ export function OffersClient({
                           <div className="flex items-center gap-1 justify-end">
                             <Link
                               href={`/dashboard/offers/${o.id}/edit`}
-                              aria-label={`Editează oferta ${o.name}`}
+                              aria-label={poateEdita ? `Editează oferta ${o.name}` : `Vezi oferta ${o.name}`}
+                              title={poateEdita ? "Editează oferta" : "Vezi oferta"}
                               className="p-1.5 rounded-lg hover:bg-accent transition-colors text-muted-foreground hover:text-foreground"
                             >
-                              <Pencil className="h-3.5 w-3.5" />
+                              {/* Cine poate doar sa vada oferta o deschide tot de aici (formularul e blocat, cu o nota). */}
+                              {poateEdita ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                             </Link>
                             {!poateEdita ? null : confirmId === o.id ? (
                               <button
@@ -641,10 +643,11 @@ export function OffersClient({
                     )}
                     <Link
                       href={`/dashboard/offers/${o.id}/edit`}
-                      aria-label={`Editează oferta ${o.name}`}
+                      aria-label={poateEdita ? `Editează oferta ${o.name}` : `Vezi oferta ${o.name}`}
+                      title={poateEdita ? "Editează oferta" : "Vezi oferta"}
                       className="ml-auto p-1.5 text-muted-foreground transition-colors hover:text-foreground"
                     >
-                      <Pencil className="h-4 w-4" />
+                      {poateEdita ? <Pencil className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </Link>
                     {!poateEdita ? null : confirmId === o.id ? (
                       <button

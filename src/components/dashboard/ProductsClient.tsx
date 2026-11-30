@@ -6,7 +6,7 @@ import { Fragment, useState, useMemo, useOptimistic, useTransition, useEffect, u
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, X, Package, Pencil, Search, Star, AlertTriangle, Copy, Loader2, Upload, Download, Tag, Trash2, Percent, Award } from "lucide-react";
+import { Plus, X, Package, Pencil, Eye, Search, Star, AlertTriangle, Copy, Loader2, Upload, Download, Tag, Trash2, Percent, Award } from "lucide-react";
 import { brandCanonic, curataBrand, type BrandCuProduse } from "@/lib/dashboard/branduri";
 import { duplicateProduct, deleteProduct, bulkProductAction, type BulkAction } from "@/lib/actions/product.actions";
 import { bulkPublishTrendyol } from "@/lib/actions/trendyol.actions";
@@ -327,10 +327,19 @@ export function ProductsClient({ products, businessId, filtre, totalFiltrate, ca
     const iconBtn = "w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground transition-colors disabled:opacity-50";
     return (
       <>
+        {poateEdita ? (
         <Link href={editHref(product.id)} title="Editeaza produsul" aria-label="Editeaza"
           className={cn(iconBtn, "hover:text-foreground hover:bg-muted")}>
           <Pencil className="h-3.5 w-3.5" />
         </Link>
+        ) : (
+        /* Cine poate doar sa vada produsul il deschide tot de aici (formularul lui e blocat, cu o nota): un creion ar fi
+           promis o editare care nu exista. */
+        <Link href={editHref(product.id)} title="Vezi produsul" aria-label="Vezi"
+          className={cn(iconBtn, "hover:text-foreground hover:bg-muted")}>
+          <Eye className="h-3.5 w-3.5" />
+        </Link>
+        )}
         {poateEdita && (
         <button type="button" disabled={ocupat} title="Duplica produsul (creeaza o copie)" aria-label="Duplica"
           aria-expanded={deschis === "duplica"}

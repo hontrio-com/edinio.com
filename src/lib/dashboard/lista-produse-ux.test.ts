@@ -254,6 +254,15 @@ test("⚠ „Editeaza” e primul buton al randului, si fiecare spune ce face", 
   for (const eticheta of ["Editeaza", "Duplica", "Sterge"]) {
     assert.match(elementul(butoane, eticheta), /title="[^"]+"/, `„${eticheta}” n-are explicatie la trecerea mouse-ului`);
   }
+  /*
+   * Cine poate doar sa VADA produsul (agentul de vanzari) il deschide tot din primul buton, dar acela e un ochi si
+   * spune „Vezi”: un creion ar promite o editare pe care formularul blocat n-o da (vazut in browser, pe telefon).
+   */
+  assert.match(butoane, /\{poateEdita \? \(\s*<Link href=\{editHref\(product\.id\)\} title="Editeaza produsul" aria-label="Editeaza"/);
+  assert.match(elementul(butoane, "Vezi"), /title="Vezi produsul"/);
+  const dupaVezi = butoane.slice(butoane.indexOf('aria-label="Vezi"'));
+  assert.ok(dupaVezi.indexOf("<Eye ") > 0 && dupaVezi.indexOf("<Eye ") < dupaVezi.indexOf("</Link>"), "ochiul e chiar in legatura „Vezi”");
+  assert.ok(butoane.indexOf('aria-label="Vezi"') > e && butoane.indexOf('aria-label="Vezi"') < d, "tot primul, inaintea celorlalte");
   /* ⚠ O SINGURA copie a butoanelor, pentru telefon si pentru tabel: inainte erau doua, scrise de mana. */
   assert.equal((cod.match(/aria-label="Duplica"/g) ?? []).length, 1, "butoanele sunt scrise de doua ori");
   assert.equal((cod.match(/\{butoaneRand\(product\)\}/g) ?? []).length, 2, "telefonul sau tabelul nu folosesc butoanele comune");

@@ -503,7 +503,8 @@ suspendat din magazinul lui Popa.
 La 30.11.2026, dupa E9 (nicio migratie noua): in schema `proba`, rularea `e9-final` (10 persoane, 104 tabele) si
 functia `proba.roluri()` adusa la zi (57 de verificari; identica cu `scripts/tests/proba-roluri.sql`).
 `privat.copiaza_abonamentele_de_pe_cont()` a fost rescrisa din fisierul migratiei A1 (acelasi corp, plus un rand de
-comentariu pe care demo nu-l avea). Nimic altceva scris.
+comentariu pe care demo nu-l avea). Din trecerea pe latime de telefon: un rand `echipa.a_plecat` in jurnalul
+magazinului „Cris Jewels” (3 randuri acolo, 23 in tot tabelul). Nimic altceva scris.
 
 ⚠ **De sters cu el, la sfarsit** (stergerile cer confirmarea lui in conectorul bazei, ori parola lui in interfata):
 magazinul „Proba Magazin Nou” (`64d450dc-...`, din Setari > Proprietate: e si proba stergerii pana la capat), randul
@@ -1492,8 +1493,26 @@ fisierul legat de migratii: un tabel, o functie, un declansator ori o coloana ad
 doar doua coloane Pepita, pe care demo nu le are si productia le are); pe productie, azi, exact cele 51 de coloane pe
 care le aduc migratiile. `schema-baseline.sh --check`: vezi punctul 7.
 
-Portile de cod, la sfarsitul etapei: `tsc` 0 erori; suita, fara nicio cadere; lint (ca inainte), `build:ci`, tipuri,
-`roluri-baza`, `permisiuni-functii` (860).
+**10. Interfata pe latime de telefon (8.4).** Pasul 2 al E8 fusese vazut doar pe ecran lat. Acum, pe demo, cu
+sesiunea adevarata facuta membru in „Cris Jewels” (rolul pus din baza, scos la sfarsit prin „Pleacă din echipă”),
+intr-un cadru de 375 px si, pentru pagina comenzii, de 320 px:
+
+| Rolul | Pagina | Ce s-a vazut |
+|---|---|---|
+| Manager | Setari > Livrare | nota „Poți doar să vezi aceste setări”, sectiunea blocata, comutatoarele stinse |
+| Manager | integrarea fGO, pagina eMAG | nota integrarii, campurile si „Testează conexiunea” stinse |
+| Manager | editorul magazinului | nota cu „alege una din lista de sus”, lista de sectiuni blocata, fara „Publică” |
+| Agent de vanzari | formularul unui produs | nota „Poți doar să vezi produsul”; niciun camp viu, niciun buton de salvare ori de stergere, editoarele de text needitabile, „Categorie nouă” oprita |
+| Agent de vanzari | lista de produse | bara de jos dreapta (fara butonul rotund); in loc de creion, un ochi („Vezi produsul”) |
+| Agent de vanzari | lista de comenzi, pagina unei comenzi (320 px) | fara export, fara stergere si fara rambursare; factura si AWB-ul la locul lor |
+| Agent de vanzari | clienti, cu un client bifat | doar „Fă un segment”: fara „Descarcă”, fara „Șterge datele” |
+
+Nicio pagina nu iese din ecran in lateral (latimea documentului nu depaseste niciodata cadrul). Dupa trecere, in baza:
+9 randuri de membru, ca inainte; rolul de platforma al contului de admin la loc; in jurnalul magazinului a aparut
+doar plecarea din echipa. Deschiderea editorului ca Manager NU a mai lasat urma (indreptarea din pasul 2, vazuta acum).
+
+Portile de cod, la sfarsitul etapei: `tsc` 0 erori; suita 13.455, fara nicio cadere; lint (ca inainte), `build:ci`,
+tipuri, `roluri-baza`, `permisiuni-functii` (860).
 
 **Gasite la E9:**
 
@@ -1512,6 +1531,9 @@ Portile de cod, la sfarsitul etapei: `tsc` 0 erori; suita, fara nicio cadere; li
   cadea la poarta de schema din CI pana se regenereaza fisierul; la lansare se regenereaza oricum.
 - ⚠ Repetitia ruleaza pe Postgres 19, productia e pe 17.6. Toate comenzile au rulat si pe demo (17.6), in afara de
   randurile `drop ... if exists` din A1 si A2, care sunt sintaxa veche.
+- ⚠ **Un creion care nu editeaza.** In listele de produse, oferte si pachete, legatura spre formular avea un creion si
+  spunea „Editează” si pentru cine poate doar sa vada (formularul lui e blocat). Vazut pe telefon, ca agent de
+  vanzari. Pentru cine n-are voie sa editeze, legatura e acum un ochi si spune „Vezi”.
 
 **Ce NU s-a putut face aici:**
 

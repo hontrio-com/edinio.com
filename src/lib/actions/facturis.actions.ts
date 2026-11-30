@@ -24,8 +24,11 @@ import {
 } from "@/lib/facturis/client";
 import { compuneFactura, compuneStornarea, dataIncasarii, type ComandaDeFacturat } from "@/lib/facturis/document";
 import { acreditari, configurareaMagazinului } from "@/lib/facturis/server";
-import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import { ORICE_FAPTA_PE_COMENZI, type Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeuSauNimic } = poartaIntegrarii("Facturis");
 
 /*
  * Facturis Online: emiterea facturii, stornarea, incasarea si configurarea.

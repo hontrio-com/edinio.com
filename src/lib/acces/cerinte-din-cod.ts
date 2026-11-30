@@ -21,6 +21,8 @@ const POARTA: Readonly<Record<string, number>> = {
   magazinulMeu: 3, magazinulMeuSauNimic: 3, magazinulCuCalitate: 3, magazinulNumit: 3, magazinulCurent: 2, magazinulCurentCu: 3,
 };
 const MODULE_POARTA: ReadonlySet<string> = new Set(["@/lib/acces/magazin", "@/lib/acces/magazin-curent"]);
+/** De aici isi ia poarta fisierul unei integrari: `const { magazinulMeu } = poartaIntegrarii("Netopia")`. */
+const FABRICA_PORTII = "poartaIntegrarii";
 
 /** De unde isi ia cerinta un ajutator: fixa (un text), sau de la cel care cheama (argumentul `index`; lipsa lui = `implicit`). */
 type CerintaAjutatorului = string | { index: number; implicit?: string };
@@ -122,6 +124,7 @@ export function cerinteleFisierului(rel: string, text: string): IntrareCod[] {
   // numele locale: functiile portii, ajutatoarele din afara, clientii bazei
   const poarta = new Map<string, number>();
   const dinAfara = new Map<string, CerintaAjutatorului>();
+  const fabrici = new Set<string>();
   for (const st of sf.statements) {
     if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier)) continue;
     const modul = st.moduleSpecifier.text;
@@ -129,8 +132,25 @@ export function cerinteleFisierului(rel: string, text: string): IntrareCod[] {
     for (const el of numite) {
       const original = (el.propertyName ?? el.name).text;
       if (MODULE_POARTA.has(modul) && original in POARTA) poarta.set(el.name.text, POARTA[original]);
+      if (MODULE_POARTA.has(modul) && original === FABRICA_PORTII) fabrici.add(el.name.text);
       const ajutator = AJUTATOARE_CU_POARTA[original];
       if (ajutator && ajutator.modul === modul) dinAfara.set(el.name.text, ajutator.cerinta);
+    }
+  }
+  /*
+   * Poarta ETICHETATA a unei integrari: `const { magazinulMeu } = poartaIntegrarii("Netopia")`. Aceleasi functii, cu
+   * cerinta in acelasi loc; numai numele integrarii ajunge in plus in jurnal.
+   */
+  for (const st of sf.statements) {
+    if (!ts.isVariableStatement(st)) continue;
+    for (const d of st.declarationList.declarations) {
+      if (!ts.isObjectBindingPattern(d.name) || !d.initializer || !ts.isCallExpression(d.initializer)) continue;
+      const chemata = d.initializer.expression;
+      if (!ts.isIdentifier(chemata) || !fabrici.has(chemata.text)) continue;
+      for (const el of d.name.elements) {
+        const original = (el.propertyName ?? el.name).getText(sf);
+        if (ts.isIdentifier(el.name) && original in POARTA) poarta.set(el.name.text, POARTA[original]);
+      }
     }
   }
 

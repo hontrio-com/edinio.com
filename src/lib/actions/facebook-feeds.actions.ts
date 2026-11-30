@@ -11,8 +11,11 @@ import type { StoreCategoryNode } from "@/lib/storefront/store-content.types";
 import type { Json } from "@/types/database.types";
 import { FARA_PRODUSE_DEMO } from "@/lib/teme/produse-demo";
 import { escapeLike } from "@/lib/orders/pagination";
-import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeuSauNimic } = poartaIntegrarii("Catalog Facebook");
 
 /**
  * Feedurile Meta segmentate, salvate din panou — si intrebarea pe care si-o pune panoul despre

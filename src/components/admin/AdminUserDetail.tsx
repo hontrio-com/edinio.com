@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils/cn";
 import { toast } from "sonner";
 import { PLANS, PLAN_LABELS, ROLES, ROLE_LABELS } from "@/lib/plans";
 import { schimbariDeCont } from "@/lib/abonament/schimbari-de-cont";
+import type { LocInEchipa } from "@/lib/echipa/pentru-admin";
 const STATUS_COLORS: Record<string, string> = {
   open: "bg-blue-100 text-blue-700",
   in_progress: "bg-amber-100 text-amber-700",
@@ -31,10 +32,12 @@ interface AuthUser {
   email: string; created_at: string; last_sign_in_at: string | null; email_confirmed_at: string | null;
 }
 
-export function AdminUserDetail({ profile, authUser, businesses, invoices, tickets, orders, totalRevenue }: {
+export function AdminUserDetail({ profile, authUser, businesses, locuriInEchipe, invoices, tickets, orders, totalRevenue }: {
   profile: Profile;
   authUser: AuthUser;
   businesses: { id: string; business_name: string; store_name: string | null; slug: string; type: string; is_published: boolean; created_at: string; primary_color: string; plan?: string | null; faraAbonament?: boolean }[];
+  /** Magazinele altora in care lucreaza omul, cu rolul lui; `null` = nu s-au putut citi. */
+  locuriInEchipe: LocInEchipa[] | null;
   invoices: { id: string; amount: number; plan: string; status: string; created_at: string }[];
   tickets: { id: string; subject: string; status: string; priority: string; created_at: string }[];
   orders: { id: string; order_number: string; total: number; status: string; created_at: string; business_id: string }[];
@@ -394,6 +397,35 @@ export function AdminUserDetail({ profile, authUser, businesses, invoices, ticke
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Lucreaza si in: magazinele altora in care omul are un rol (echipa si roluri). */}
+      {(locuriInEchipe === null || locuriInEchipe.length > 0) && (
+        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl">
+          <div className="px-5 py-4 border-b border-zinc-100 dark:border-zinc-800">
+            <h2 className="text-sm font-bold text-zinc-900 dark:text-white">Lucrează în echipa altor magazine{locuriInEchipe ? ` (${locuriInEchipe.length})` : ""}</h2>
+          </div>
+          {locuriInEchipe === null ? (
+            <p className="px-5 py-3 text-sm text-amber-700">Locurile lui din echipe nu au putut fi citite acum. Reîncarcă pagina.</p>
+          ) : (
+            <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+              {locuriInEchipe.map((l) => (
+                <div key={l.magazinId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3">
+                  {/* Pe telefon magazinul ia tot randul, iar rolul si legatura coboara sub el. */}
+                  <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+                    <p className="truncate text-sm font-semibold text-zinc-900 dark:text-white">{l.magazin}</p>
+                    <p className="text-xs text-zinc-400">în echipă din {new Date(l.din).toLocaleDateString("ro-RO")}</p>
+                  </div>
+                  <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">{l.rol}</span>
+                  {l.stare !== "activ" && (
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">Suspendat</span>
+                  )}
+                  <Link href={`/admin/magazine/${l.magazinId}`} className="flex-shrink-0 text-xs font-semibold text-primary hover:underline">Detalii</Link>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

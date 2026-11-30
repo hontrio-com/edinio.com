@@ -29,10 +29,47 @@ export const FAPTE_CU_DETALIU = {
   // magazinul insusi
   "magazin.proprietate_mutata": { modul: "echipa", text: "A mutat proprietatea magazinului" },
   // suportul Edinio
-  "suport.intrare": { modul: "suport", text: "Suportul Edinio a intrat în contul proprietarului" },
+  "suport.intrare": { modul: "suport", text: "Suportul Edinio a intrat în cont" },
+  // faptele sensibile din module (PLAN.md 5.7): pret, stergeri, exporturi
+  "produse.pret_schimbat": { modul: "produse", text: "A schimbat prețul unui produs" },
+  "produse.preturi_schimbate": { modul: "produse", text: "A schimbat prețul mai multor produse" },
+  "produse.produs_sters": { modul: "produse", text: "A șters un produs" },
+  "produse.produse_sterse": { modul: "produse", text: "A șters mai multe produse" },
+  "comenzi.comanda_stearsa": { modul: "comenzi", text: "A șters o comandă" },
+  "comenzi.exportate": { modul: "comenzi", text: "A exportat comenzi" },
+  "clienti.exportati": { modul: "clienti", text: "A exportat clienți" },
+  "clienti.date_sterse": { modul: "clienti", text: "A șters datele unor clienți" },
+  "produse.categorie_stearsa": { modul: "produse", text: "A șters o categorie" },
+  "produse.brand_sters": { modul: "produse", text: "A șters un brand" },
+  "media.fisiere_sterse": { modul: "media", text: "A șters fișiere din biblioteca media" },
+  "comenzi.plata_rambursata": { modul: "comenzi", text: "A rambursat o plată" },
+  // abonamentul magazinului
+  "abonament.plata_pornita": { modul: "abonament", text: "A pornit plata unui abonament" },
+  "abonament.pagina_de_plati": { modul: "abonament", text: "A deschis pagina de plăți a abonamentului" },
+  "abonament.plata_reincercata": { modul: "abonament", text: "A reîncercat plata abonamentului" },
+  "abonament.domeniu_plata_pornita": { modul: "abonament", text: "A pornit plata unui domeniu" },
 } as const satisfies Record<string, { modul: Modul; text: string }>;
 
 export type CheieFapta = keyof typeof FAPTE_CU_DETALIU;
+
+/**
+ * INTEGRARILE, cu numele sub care apar in jurnal (PLAN.md 5.7: „chei de integrari ... se scrie si detaliul”).
+ *
+ * Fisierul de actiuni al unei integrari isi ia poarta cu numele ei (`poartaIntegrarii`, in `lib/acces/magazin`), iar
+ * orice fapta trecuta de poarta aceea ajunge in jurnal cu numele alaturi: „Conectează integrări și le schimbă cheile,
+ * Netopia”. Lista e aici ca un nume scris gresit sa nu se compileze; ce fisier poarta ce nume pazeste proba
+ * `integrarile-in-jurnal.test.ts`.
+ */
+export const INTEGRARI_IN_JURNAL = [
+  "About You", "Brevo", "Cargus", "Catalog Facebook", "Chat în magazin", "Colete Online", "Curiera", "DHL Express", "DPD",
+  "E-mailurile magazinului", "easybill", "easySales", "eColet", "eMAG", "e-packet", "Factureaza.ro", "Facturis",
+  "FAN Courier", "FedEx", "fGO", "GLS", "Google Analytics", "Google Merchant", "Hontrio", "Innoship", "iPay", "Klarna",
+  "Klaviyo", "Mailchimp", "Meta (Conversions API)", "Netopia", "notice.ro", "Oblio", "OLX", "Packeta", "Pall-Ex",
+  "Pepita", "Pixeli și etichete de marketing", "Poșta Română", "Revolut", "SAGA", "Sameday", "Shipo", "SmartBill", "SmartShip",
+  "SMSO", "Stripe", "tbi bank", "theMarketer", "TikTok (Events API)", "Trendyol", "UPS", "Woot",
+] as const;
+
+export type IntegrareInJurnal = (typeof INTEGRARI_IN_JURNAL)[number];
 
 function eFaptaCuDetaliu(actiune: string): actiune is CheieFapta {
   return Object.prototype.hasOwnProperty.call(FAPTE_CU_DETALIU, actiune);

@@ -23,8 +23,11 @@ import { cheieOperatie, cuRegistru, marcheazaAnulata } from "@/lib/operatii/regi
 import { verdictFurnizor } from "@/lib/operatii/eroare-furnizor";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { destinatarulLaPunct } from "@/lib/shipping/punctul-de-pe-comanda";
-import { magazinulMeu } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeu } = poartaIntegrarii("DPD");
 
 // ─── Config actions ───────────────────────────────────────────────────────────
 

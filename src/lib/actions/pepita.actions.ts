@@ -32,8 +32,11 @@ import { COLOANE_PRODUS, pregateste } from "@/lib/pepita/feed";
 import { ORDINEA_PIETELOR, PIETE, type PepitaConfig, type PiataPepita } from "@/lib/pepita/types";
 import { aceeasiMoneda, opreste } from "@/lib/pepita/piete";
 import { CITIRI_PANOU, TIPURI_GARANTIE, type TipGarantie } from "@/lib/pepita/types";
-import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import { SCHIMBA_LISTARI, VEDE_COMENZI_DIN_AFARA, VEDE_LISTARI, type Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeuSauNimic } = poartaIntegrarii("Pepita");
 
 const CALE = "/dashboard/features/pepita";
 

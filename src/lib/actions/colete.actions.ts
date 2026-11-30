@@ -22,7 +22,10 @@ import {
   type COParcel,
 } from "@/lib/colete";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
-import { magazinulMeu, magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeu, magazinulMeuSauNimic } = poartaIntegrarii("Colete Online");
 
 /** Config-driven extras (repayment routing + insurance), shared by quote and AWB. */
 function configExtras(config: COConfig, subtotal?: number): COOrderExtras {

@@ -4,6 +4,7 @@ import type { Database } from "@/types/database.types";
 import {
   DOAR_PROPRIETARUL, eFapta, permisiuneaFolosita, trece, type Calitate, type Cerinta, type RolMembru,
 } from "./cerinte";
+import type { IntegrareInJurnal } from "@/lib/echipa/etichete-jurnal";
 
 /*
  * POARTA: „am voie, in magazinul acesta, sa fac lucrul acesta?”
@@ -63,6 +64,8 @@ export interface FaptaDeJurnal {
   permisiune: string;
   /** Rolul membrului; `null` = proprietarul magazinului. */
   rol: RolMembru | null;
+  /** La ce lucru anume s-a umblat (numele integrarii), cand poarta a fost chemata cu el. Lipseste altfel. */
+  despre?: string;
 }
 
 type ScriitorJurnal = (fapta: FaptaDeJurnal) => void;
@@ -82,11 +85,13 @@ export function puneScriitorulDeJurnal(scriitor: ScriitorJurnal | null | undefin
  * Ce ajunge de fapt in jurnal hotaraste scriitorul (faptele membrilor, ale suportului Edinio si, intr-un magazin cu
  * echipa, ale proprietarului). Vederile nu ajung aici deloc.
  */
-function noteazaFapta(calitate: Calitate, magazinId: string, contId: string, cerinta: Cerinta): void {
+function noteazaFapta(calitate: Calitate, magazinId: string, contId: string, cerinta: Cerinta, despre?: string): void {
   if (scriitorJurnal === null || !eFapta(cerinta)) return;
   const permisiune = permisiuneaFolosita(calitate, cerinta);
   if (!permisiune) return;
-  const fapta: FaptaDeJurnal = { magazinId, contId, permisiune, rol: calitate.fel === "membru" ? calitate.rol : null };
+  const fapta: FaptaDeJurnal = {
+    magazinId, contId, permisiune, rol: calitate.fel === "membru" ? calitate.rol : null, ...(despre ? { despre } : null),
+  };
   if (scriitorJurnal) {
     try { scriitorJurnal(fapta); } catch { /* jurnalul nu opreste nimic */ }
     return;
@@ -107,6 +112,12 @@ export interface OptiuniPoarta {
    * preincarcarea paginii de catre o legatura din meniu. Poarta verifica la fel; doar urma lipseste.
    */
   deschidere?: boolean;
+  /**
+   * LA CE LUCRU ANUME se umbla: numele integrarii. Ajunge in randul de jurnal, langa fapta („Conectează integrări și
+   * le schimbă cheile, Netopia”). Nu se scrie de mana la fiecare chemare: fisierul unei integrari isi ia poarta cu
+   * numele ei, o data (`poartaIntegrarii`, mai jos). Scris la chemare doar acolo unde un fisier tine mai multe integrari.
+   */
+  despre?: IntegrareInJurnal;
 }
 
 // ───────────────────────────── calitatea unui om intr-un magazin ─────────────────────────────
@@ -173,7 +184,7 @@ async function drumulMembrului<C extends string>(
   if (membru.fel === "eroare") return { magazin: null, calitate: "eroare" };
   if (membru.fel !== "membru") return { magazin: null, calitate: null };
   if (!trece(membru, cerinta) || magazin.error || !magazin.data) return { magazin: null, calitate: membru };
-  if (!optiuni?.deschidere) noteazaFapta(membru, magazinId, contId, cerinta);
+  if (!optiuni?.deschidere) noteazaFapta(membru, magazinId, contId, cerinta, optiuni?.despre);
   return { magazin: magazin as unknown as PostgrestSingleResponse<RandMagazin<C>>, calitate: membru };
 }
 
@@ -194,7 +205,7 @@ export async function magazinulMeu<const C extends string = "id">(
   const cerute = (coloane ?? "id") as C;
   const alLui = await db.from("businesses").select(cerute).eq("id", magazinId).eq("user_id", contId).single();
   if (alLui.data) {
-    if (!optiuni?.deschidere) noteazaFapta(PROPRIETAR, magazinId, contId, cerinta);
+    if (!optiuni?.deschidere) noteazaFapta(PROPRIETAR, magazinId, contId, cerinta, optiuni?.despre);
     return alLui;
   }
   /* O eroare adevarata a bazei, ori o cerinta pe care o are doar proprietarul: raspunsul e acesta. */
@@ -220,7 +231,7 @@ export async function magazinulCuCalitate<const C extends string = "id">(
   const cerute = (coloane ?? "id") as C;
   const alLui = await db.from("businesses").select(cerute).eq("id", magazinId).eq("user_id", contId).maybeSingle();
   if (alLui.data) {
-    if (!optiuni?.deschidere) noteazaFapta(PROPRIETAR, magazinId, contId, cerinta);
+    if (!optiuni?.deschidere) noteazaFapta(PROPRIETAR, magazinId, contId, cerinta, optiuni?.despre);
     return { raspuns: alLui, calitate: PROPRIETAR };
   }
   if (alLui.error) return { raspuns: alLui, calitate: "eroare" };
@@ -276,11 +287,12 @@ export async function magazinulNumit<const C extends string = "id">(
   numit: unknown,
   cerinta: Cerinta,
   coloane?: C,
+  optiuni?: OptiuniPoarta,
 ): Promise<MagazinNumit<C>> {
   if (typeof numit === "string" && numit !== "") {
     /* Un text care nu arata a identificator nu ajunge la baza: ar fi raspuns cu o eroare de tip, nu cu „nu e al tau”. */
     if (!ARATA_A_ID.test(numit)) return { fel: "strain" };
-    const { data, error } = await magazinulMeuSauNimic(db, contId, numit, cerinta, coloane);
+    const { data, error } = await magazinulMeuSauNimic(db, contId, numit, cerinta, coloane, optiuni);
     if (error) return { fel: "eroare" };
     return data ? { fel: "gasit", magazin: data } : { fel: "strain" };
   }
@@ -297,4 +309,47 @@ export async function magazinulNumit<const C extends string = "id">(
   if (data.length === 0) return { fel: "fara-magazin" };
   if (data.length > 1) return { fel: "nenumit" };
   return { fel: "gasit", magazin: data[0] as RandMagazin<C> };
+}
+
+// ───────────────────────────── poarta unei integrari ─────────────────────────────
+
+/** Functiile portii, cu numele unei integrari pus in randul de jurnal (vezi `poartaIntegrarii`). */
+export interface PoartaIntegrarii {
+  magazinulMeu<const C extends string = "id">(
+    db: ClientBaza, contId: string, magazinId: string, cerinta: Cerinta, coloane?: C, optiuni?: OptiuniPoarta,
+  ): Promise<PostgrestSingleResponse<RandMagazin<C>>>;
+  magazinulCuCalitate<const C extends string = "id">(
+    db: ClientBaza, contId: string, magazinId: string, cerinta: Cerinta, coloane?: C, optiuni?: OptiuniPoarta,
+  ): Promise<{ raspuns: PostgrestMaybeSingleResponse<RandMagazin<C>>; calitate: CalitateAflata }>;
+  magazinulMeuSauNimic<const C extends string = "id">(
+    db: ClientBaza, contId: string, magazinId: string, cerinta: Cerinta, coloane?: C, optiuni?: OptiuniPoarta,
+  ): Promise<PostgrestMaybeSingleResponse<RandMagazin<C>>>;
+  magazinulNumit<const C extends string = "id">(
+    db: ClientBaza, contId: string, numit: unknown, cerinta: Cerinta, coloane?: C, optiuni?: OptiuniPoarta,
+  ): Promise<MagazinNumit<C>>;
+}
+
+/**
+ * POARTA UNUI FISIER CARE LUCREAZA CU O INTEGRARE (etapa E8; docs/magazine-si-roluri/PLAN.md, capitolul 5.7: pentru
+ * cheile de integrari, jurnalul scrie si detaliul).
+ *
+ * Aceleasi functii, cu aceleasi verificari. In plus, fiecare fapta trecuta de ele ajunge in jurnal cu numele
+ * integrarii alaturi („Conectează integrări și le schimbă cheile, Netopia”). Fisierul de actiuni al unei integrari isi
+ * ia poarta de aici, o data, sus, iar chemarile din el raman cum erau:
+ *
+ *     const { magazinulMeu } = poartaIntegrarii("Netopia");
+ *
+ * ⚠ Numele vine din COD, nu din cerere: un om din echipa nu poate face ca schimbarea cheilor de plata sa apara in
+ * jurnal sub alt nume. De aceea nu s-a luat din adresa paginii din care a pornit cererea, pe care browserul o poate
+ * scrie cum vrea.
+ * ⚠ Randul ramane al portii: spune ca omul a trecut de ea catre integrarea aceea, nu si ce anume a schimbat acolo.
+ */
+export function poartaIntegrarii(despre: IntegrareInJurnal): PoartaIntegrarii {
+  const cu = (optiuni?: OptiuniPoarta): OptiuniPoarta => ({ ...optiuni, despre });
+  return {
+    magazinulMeu: (db, contId, magazinId, cerinta, coloane, optiuni) => magazinulMeu(db, contId, magazinId, cerinta, coloane, cu(optiuni)),
+    magazinulCuCalitate: (db, contId, magazinId, cerinta, coloane, optiuni) => magazinulCuCalitate(db, contId, magazinId, cerinta, coloane, cu(optiuni)),
+    magazinulMeuSauNimic: (db, contId, magazinId, cerinta, coloane, optiuni) => magazinulMeuSauNimic(db, contId, magazinId, cerinta, coloane, cu(optiuni)),
+    magazinulNumit: (db, contId, numit, cerinta, coloane, optiuni) => magazinulNumit(db, contId, numit, cerinta, coloane, cu(optiuni)),
+  };
 }

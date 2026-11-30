@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { magazineleContului } from "@/lib/acces/magazin-curent";
 import { abonamentulDeAratatAlContului, abonamenteleMagazinelor } from "@/lib/abonament/magazin";
 import { planulDeAratatInAdmin } from "@/lib/abonament/forma";
+import { locurileContuluiPentruAdmin } from "@/lib/echipa/pentru-admin";
 
 export const metadata = { title: "Detalii utilizator" };
 
@@ -101,6 +102,8 @@ async function DetaliiUtilizator({ id, profile }: { id: string; profile: ProfilU
    */
   const abonamente = bizIds.length > 0 ? await abonamenteleMagazinelor(admin, bizIds) : null;
   const magazineCuPlan = (businesses ?? []).map((b) => ({ ...b, ...planulDeAratatInAdmin(abonamente?.deLa(b.id) ?? null) }));
+  /* Magazinele ALTORA in care lucreaza omul, cu rolul lui (etapa E8, echipa si roluri). `null` = necitite. */
+  const locuriInEchipe = await locurileContuluiPentruAdmin(admin, id);
 
   return (
     <AdminUserDetail
@@ -112,6 +115,7 @@ async function DetaliiUtilizator({ id, profile }: { id: string; profile: ProfilU
         email_confirmed_at: authUser?.email_confirmed_at ?? null,
       }}
       businesses={magazineCuPlan}
+      locuriInEchipe={locuriInEchipe}
       invoices={invoices ?? []}
       tickets={tickets ?? []}
       orders={allOrders ?? []}

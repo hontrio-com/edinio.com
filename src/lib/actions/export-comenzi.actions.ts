@@ -8,6 +8,8 @@ import { tabelulExportului, type ComandaExport, type TabelExport } from "@/lib/o
 import { MARKETPLACE_ORIGINI } from "@/lib/orders/origin";
 import { ORDER_STATUS } from "@/lib/orders/status";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
+import { detaliulCate } from "@/lib/echipa/detalii-jurnal";
 
 /**
  * Exportul comenzilor in .xlsx: cele bifate, sau, fara bifa, TOATE comenzile filtrului de pe ecran
@@ -95,5 +97,10 @@ export async function exportaComenzileAction(
     .filter((c) => typeof c?.id === "string")
     .map((c) => ({ id: String(c.id), label: typeof c.label === "string" ? c.label : "" }));
 
+  /* Un export scoate din magazin datele clientilor de pe comenzi: in jurnal ramane cine si cate (PLAN.md 5.7). */
+  await noteazaFaptaCuDetaliu({
+    magazinId: businessId, contId: user.id, actiune: "comenzi.exportate", permisiune: "comenzi.exporta",
+    detalii: { ...detaliulCate(comenzi.length, "comandă", "comenzi") },
+  });
   return { ok: true, tabel: tabelulExportului(comenzi, conturi, campuri) };
 }

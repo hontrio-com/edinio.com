@@ -13,8 +13,11 @@ import {
   type TheMarketerConfig,
 } from "@/lib/themarketer/config";
 import { citesteConfig } from "@/lib/themarketer/server";
-import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeuSauNimic } = poartaIntegrarii("theMarketer");
 
 /*
   Actiunile paginii theMarketer.

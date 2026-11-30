@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { stripe } from "@/lib/stripe";
 import { magazinulNumit } from "@/lib/acces/magazin";
+import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
 import { clientulStripeAlMagazinului } from "@/lib/abonament/client-stripe";
 
 // Portalul Stripe al MAGAZINULUI numit de pagina (`business_id`): fiecare magazin are abonamentul si clientul lui
@@ -36,6 +37,16 @@ export async function POST(request: NextRequest) {
     customer: clientStripe,
     return_url: `${siteUrl}/dashboard/settings`,
   });
+
+  /*
+   * Din pagina de plati (Stripe) se schimba cardul, planul ori se anuleaza abonamentul. Ce face omul acolo nu trece
+   * prin Edinio; in jurnalul magazinului ramane cine a deschis-o si cand (docs/magazine-si-roluri/PLAN.md, 5.7).
+   */
+  if (magazin) {
+    await noteazaFaptaCuDetaliu({
+      magazinId: magazin.id, contId: user.id, actiune: "abonament.pagina_de_plati", permisiune: "abonament.administreaza",
+    });
+  }
 
   return NextResponse.json({ url: portalSession.url });
 }

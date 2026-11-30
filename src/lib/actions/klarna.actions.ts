@@ -8,7 +8,12 @@ import { refundOrder, klarnaReady, toMinor, type KlarnaConfig } from "@/lib/klar
 import { secretDinConfig } from "@/lib/integrari/secret-server";
 import { cheieOperatie, cuRegistru } from "@/lib/operatii/registru";
 import { eroareRefuz, verdictFurnizor } from "@/lib/operatii/eroare-furnizor";
-import { magazinulMeu } from "@/lib/acces/magazin";
+import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
+import { detaliulRambursarii } from "@/lib/echipa/detalii-jurnal";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeu } = poartaIntegrarii("Klarna");
 
 export async function saveKlarnaConfig(
   businessId: string,
@@ -162,6 +167,12 @@ export async function rambourseazaPrinKlarna(
   if (r.fel === "deja") {
     return { success: true, mesaj: "Rambursarea fusese deja trimisa la Klarna pentru aceasta comanda." };
   }
+
+  /* Banii au plecat inapoi: in jurnalul magazinului ramane cine, pentru ce comanda si cat (PLAN.md 5.7). */
+  await noteazaFaptaCuDetaliu({
+    magazinId: order.business_id, contId: user.id, actiune: "comenzi.plata_rambursata", permisiune: "comenzi.anuleaza",
+    tintaTip: "comanda", tintaId: orderId, detalii: { ...detaliulRambursarii(order.order_number, suma, "Klarna") },
+  });
 
   revalidatePath(`/dashboard/orders/${orderId}`);
   return {

@@ -5,8 +5,11 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseEmailConfig, smtpReady, type SmtpConfig, type EmailConfig, type EmailTemplateKind } from "@/lib/email/config";
 import { sendViaSmtp, verifySmtp } from "@/lib/email/smtp";
-import { magazinulMeu } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeu } = poartaIntegrarii("E-mailurile magazinului");
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 

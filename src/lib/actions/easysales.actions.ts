@@ -28,8 +28,11 @@ import {
 import {
   bucla, confirmaStocul, consumaComenzileDinUmbra, opresteBucla, pornesteBucla, stareaBuclei, type StareBuclaPanou,
 } from "@/lib/easysales/bucla";
-import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import { SCHIMBA_LISTARI, VEDE_COMENZI_DIN_AFARA, VEDE_LISTARI, type Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeuSauNimic } = poartaIntegrarii("easySales");
 
 /**
  * Actiunile panoului easySales si ale paginii comenzii.

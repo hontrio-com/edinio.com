@@ -27,8 +27,11 @@ import { ofertePosibile, type OfertaAratata } from "@/lib/smartship/preturi";
 import { descriereStatus } from "@/lib/smartship/statusuri";
 import type { Json } from "@/types/database.types";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
-import { magazinulMeu } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeu } = poartaIntegrarii("SmartShip");
 
 /**
  * Actiunile SmartShip.

@@ -6,8 +6,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { parseTikTokPixelId, type MarketingConfig } from "@/lib/marketing-config";
 import { intreabaDespreToken } from "@/lib/tiktok/capi";
 import type { ConfigCapiTikTok } from "@/lib/orders/tiktok-comanda";
-import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeuSauNimic } = poartaIntegrarii("TikTok (Events API)");
 
 /*
   ═══════════════════════════════════════════════════════════════════════════════

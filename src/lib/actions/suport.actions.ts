@@ -11,8 +11,11 @@ import {
 import { numeleFurnizorului, scoateIdentificatorii } from "@/lib/suport/furnizori";
 import { citesteSuportDinBaza } from "@/lib/suport/server";
 import { verificaIdentificatorul } from "@/lib/suport/verifica";
-import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeuSauNimic } = poartaIntegrarii("Chat în magazin");
 
 /*
   Actiunile paginilor de chat (Tidio, tawk.to, Intercom, Zendesk).

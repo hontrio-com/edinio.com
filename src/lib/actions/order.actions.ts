@@ -104,6 +104,8 @@ import { emailulContului, leagaComandaPlasata, poartaContuluiLaComanda } from "@
 import { adresaContului } from "@/lib/cont/origine";
 import { esteMagazinDemo, MESAJ_COMENZI_OPRITE } from "@/lib/teme/gazde-demo";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
+import { detaliulComenziiSterse } from "@/lib/echipa/detalii-jurnal";
 import { cerintaStariiComenzii } from "@/lib/acces/cerinte";
 
 // Base URL for building public store links used in notice.ro SMS templates ({store_url}/{url}).
@@ -4131,7 +4133,7 @@ export async function deleteOrder(orderId: string) {
    * din `coloanelePortii()`. Un curier nou adaugat in `COLOANA_AWB` si uitat aici pica
    * suita, nu productia.
    */
-  const { data: order } = await supabase.from("orders").select("business_id, discount_code, order_source, status, cargus_awb_number, colete_awb_number, curiera_awb_number, dhl_awb_number, dpd_awb_number, ecolet_awb_number, epacket_awb_number, fan_courier_awb_number, fedex_awb_number, gls_awb_number, innoship_awb_number, packeta_packet_id, pallex_awb_number, posta_awb_number, sameday_awb_number, shipo_awb_number, smartship_awb_number, ups_awb_number, woot_awb_number, ecolet_order_to_send_id").eq("id", orderId).single();
+  const { data: order } = await supabase.from("orders").select("business_id, discount_code, order_source, status, cargus_awb_number, colete_awb_number, curiera_awb_number, dhl_awb_number, dpd_awb_number, ecolet_awb_number, epacket_awb_number, fan_courier_awb_number, fedex_awb_number, gls_awb_number, innoship_awb_number, packeta_packet_id, pallex_awb_number, posta_awb_number, sameday_awb_number, shipo_awb_number, smartship_awb_number, ups_awb_number, woot_awb_number, ecolet_order_to_send_id, order_number").eq("id", orderId).single();
   if (!order) return { error: "Comanda negasita" };
 
   const { data: biz } = await magazinulMeu(supabase, user.id, order.business_id, "comenzi.anuleaza");
@@ -4317,6 +4319,11 @@ export async function deleteOrder(orderId: string) {
     }
   }
 
+  /* O comanda stearsa nu mai apare nicaieri: in jurnalul magazinului ramane macar numarul ei (PLAN.md 5.7). */
+  await noteazaFaptaCuDetaliu({
+    magazinId: order.business_id, contId: user.id, actiune: "comenzi.comanda_stearsa", permisiune: "comenzi.anuleaza",
+    tintaTip: "comanda", tintaId: orderId, detalii: { ...detaliulComenziiSterse(order.order_number) },
+  });
   revalidatePath("/dashboard/orders");
   return { success: true };
 }

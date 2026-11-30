@@ -8,7 +8,10 @@ import { verifyState, exchangeCode } from "@/lib/olx/oauth";
 import { getMe, isOlxError } from "@/lib/olx/client";
 import type { OlxConfig } from "@/lib/olx/types";
 import { refuzaContFolositDeAltMagazin } from "@/lib/integrari/cont-marketplace-unic";
-import { magazinulMeu } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeu } = poartaIntegrarii("OLX");
 
 const FEATURE = "/dashboard/features/olx";
 

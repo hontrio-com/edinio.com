@@ -15,8 +15,11 @@ import { clientDeMarketplace } from "@/lib/orders/client-de-marketplace";
 import { logError } from "@/lib/error-logger";
 import { dupaRaspuns } from "@/lib/marketplace/dupa-raspuns";
 import { sincronizeazaProduseleMailchimp } from "@/lib/mailchimp-sync";
-import { magazinulMeu } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeu } = poartaIntegrarii("Mailchimp");
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 

@@ -32,6 +32,7 @@ import { destinatiiActive } from "@/lib/edinio-marketing/server/destinatii-activ
 import { consimtamantulCererii, martoriiCererii } from "@/lib/edinio-marketing/server/consimtamant-server";
 import { clientiiStripeAiContului } from "@/lib/abonament/client-stripe";
 import { COOKIE_INVITATIE, caleaInvitatieiInAsteptare } from "@/lib/echipa/invitatie-in-asteptare";
+import { ceOpresteStergereaContului, echipeleMagazinelorContului } from "@/lib/echipa/stergere-cont";
 
 /**
  * IP-ul apelantului. ATENTIE la ce se poate si ce nu se poate face cu el:
@@ -677,6 +678,18 @@ export async function deleteAccount(parola?: string) {
   const admin0 = createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
+
+  /*
+   * ⚠ UN MAGAZIN CU ECHIPA NU DISPARE ODATA CU CONTUL PROPRIETARULUI (etapa E8 din docs/magazine-si-roluri/PLAN.md).
+   * Stergerea contului sterge si magazinele lui, iar oamenii care lucreaza in ele ar ramane dintr-odata fara magazin.
+   * Proprietarul hotaraste intai ce se intampla cu el: muta proprietatea, scoate oamenii, ori sterge magazinul.
+   * Se verifica INAINTEA anularii abonamentelor: un refuz aici nu lasa nimic schimbat. „Nu stiu” opreste stergerea.
+   * Regula si textele: `lib/echipa/stergere-cont.ts`.
+   */
+  const echipe = await echipeleMagazinelorContului(admin0, user.id);
+  if (echipe === null) return { error: "Nu am putut verifica echipele magazinelor tale, deci contul nu a fost șters. Încearcă din nou peste câteva minute." };
+  const opresteEchipa = ceOpresteStergereaContului(echipe);
+  if (opresteEchipa) return { error: opresteEchipa };
 
   // Anuleaza abonamentele INAINTE de stergere: dupa ce randurile dispar nu mai
   // exista de unde afla clientii Stripe, si omul ramane taxat.

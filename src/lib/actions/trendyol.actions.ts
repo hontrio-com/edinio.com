@@ -47,8 +47,11 @@ import {
   TRENDYOL_DEFAULT_STOREFRONT, TRENDYOL_STOREFRONTS, curieriVitrina, infoVitrina,
 } from "@/lib/trendyol/types";
 import { refuzaContFolositDeAltMagazin } from "@/lib/integrari/cont-marketplace-unic";
-import { magazinulMeu } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import { SCHIMBA_LISTARI, VEDE_COMENZI_DIN_AFARA, VEDE_LISTARI, type Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeu } = poartaIntegrarii("Trendyol");
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 const FEATURE_PATH = "/dashboard/features/trendyol";

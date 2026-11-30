@@ -7,7 +7,10 @@ import { asiguraAbonarea } from "@/lib/google-merchant/abonare";
 import { asiguraTarileSursei } from "@/lib/google-merchant/tari-sursa";
 import { logError } from "@/lib/error-logger";
 import { DEFAULT_FEED_LABEL, DEFAULT_CONTENT_LANGUAGE, DEFAULT_COUNTRY, type GoogleMerchantConfig } from "@/lib/google-merchant/types";
-import { magazinulMeu } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeu } = poartaIntegrarii("Google Merchant");
 
 const FEATURE = "/dashboard/features/google-merchant";
 

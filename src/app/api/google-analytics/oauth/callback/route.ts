@@ -7,7 +7,10 @@ import { logError } from "@/lib/error-logger";
 import type { GoogleAnalyticsConfig } from "@/lib/google-analytics/types";
 import { eStareDeAdmin } from "@/lib/admin-analytics/stare-oauth";
 import { aterizareAdminGa4 } from "@/lib/admin-analytics/aterizare-oauth";
-import { magazinulMeu } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeu } = poartaIntegrarii("Google Analytics");
 
 const FEATURE = "/dashboard/features/google-analytics";
 

@@ -12,8 +12,11 @@ import { clientDeMarketplace } from "@/lib/orders/client-de-marketplace";
 import { dupaRaspuns } from "@/lib/marketplace/dupa-raspuns";
 import { logError } from "@/lib/error-logger";
 import { sincronizeazaProduseleKlaviyo } from "@/lib/klaviyo-sync";
-import { magazinulMeu } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeu } = poartaIntegrarii("Klaviyo");
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 

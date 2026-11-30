@@ -39,8 +39,11 @@ import type {
   OlxCity, OlxConfig, OlxDistrict, OlxLocationSuggestion, OlxPacket, OlxPaidFeature,
   OlxPaymentMethod,
 } from "@/lib/olx/types";
-import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import { SCHIMBA_LISTARI, VEDE_LISTARI, type Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeuSauNimic } = poartaIntegrarii("OLX");
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 

@@ -259,8 +259,9 @@ test("un rand cu detaliu ia locul randului general al portii pentru aceeasi apas
   const jurnal = sursa("src/lib/acces/jurnal.ts");
   const noteaza = jurnal.slice(jurnal.indexOf("export async function noteazaInJurnal("), jurnal.indexOf("/** Da fapta jurnalului"));
   /* Aceeasi cheie pe care o foloseste randul portii: gasind-o tinuta minte, el nu se mai scrie. */
-  assert.match(noteaza, /if \(fapta\.permisiune\) scrisaDeCurand\(`\$\{fapta\.magazinId\}:\$\{fapta\.contId\}:\$\{fapta\.permisiune\}:\$\{cerere\.caSuport \? 1 : 0\}`, Date\.now\(\)\);/);
-  assert.match(jurnal, /if \(scrisaDeCurand\(`\$\{fapta\.magazinId\}:\$\{fapta\.contId\}:\$\{fapta\.permisiune\}:\$\{cerere\.caSuport \? 1 : 0\}`, acum\)\) return;/);
+  assert.match(noteaza, /if \(fapta\.permisiune\) acoperaCuDetaliu\(cheiaFaptei\(fapta\.magazinId, fapta\.contId, fapta\.permisiune, cerere\.caSuport\), Date\.now\(\)\);/);
+  assert.match(jurnal, /const cheie = cheiaFaptei\(fapta\.magazinId, fapta\.contId, fapta\.permisiune, cerere\.caSuport\);\s*\/\*[^*]*\*\/\s*if \(acoperitaDeDetaliu\(cheie, acum\)\) return;/);
+  assert.match(jurnal, /return `\$\{magazinId\}:\$\{contId\}:\$\{permisiune\}:\$\{caSuport \? 1 : 0\}`;/);
   /* Randul cu detaliu se scrie mereu, cu rolul celui care a facut fapta si cu semnul suportului. */
   assert.match(jurnal, /ca_suport: cerere\.caSuport,\s*adresa_ip: cerere\.adresaIp,\s*tinta_tip: fapta\.tintaTip \?\? null,/);
   assert.match(jurnal, /rol: fapta\.calitate\.fel === "membru" \? fapta\.calitate\.rol\.cheie \?\? fapta\.calitate\.rol\.nume : "proprietar",/);

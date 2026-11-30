@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { bazaAbonamente, client, contNou, magazinNou, membruNou, rolNou } from "@/lib/abonament/baza-de-proba";
 import type { BazaInMemorie } from "@/lib/probe/baza-in-memorie";
 import {
-  calitateaDeMembru, magazinulCuCalitate, magazinulMeu, magazinulMeuSauNimic, magazinulNumit, puneScriitorulDeJurnal,
-  type FaptaDeJurnal,
+  calitateaDeMembru, magazinulCuCalitate, magazinulMeu, magazinulMeuSauNimic, magazinulNumit, poartaIntegrarii,
+  puneScriitorulDeJurnal, type FaptaDeJurnal,
 } from "./magazin";
 import {
   DOAR_PROPRIETARUL, EDITEAZA_VITRINA, INCARCA_FISIERE, ORICE_FAPTA_PE_COMENZI, ORICE_MEMBRU, SCHIMBA_LISTARI,
@@ -351,6 +351,40 @@ test("⚠ DESCHIDEREA unei pagini nu e o fapta: „magazinul curent” nu scrie 
   await magazinulMeuSauNimic(db, PROPRIETAR, s.magazin, "produse.editeaza", "id", { deschidere: true });
   await magazinulCuCalitate(db, membrul("manager"), s.magazin, "pagini.editeaza", "id", { deschidere: true });
   assert.deepEqual(fapte.map((f) => [f.contId, f.permisiune]), [[membrul("manager"), "pagini.editeaza"]]);
+});
+
+test("⚠ poarta unei INTEGRARI: aceleasi raspunsuri, iar fapta ajunge la jurnal cu numele integrarii", async () => {
+  const s = await scena();
+  const db = client(s.b);
+  const netopia = poartaIntegrarii("Netopia");
+  fapte.length = 0;
+
+  /* Aceleasi verificari ca poarta simpla: administratorul trece, operatorul si strainul nu. */
+  assert.equal((await netopia.magazinulMeu(db, membrul("administrator"), s.magazin, "integrari.administreaza")).data?.id, s.magazin);
+  assert.equal((await netopia.magazinulMeu(db, membrul("operator-comenzi"), s.magazin, "integrari.administreaza")).data, null);
+  assert.equal((await netopia.magazinulMeuSauNimic(db, STRAIN, s.magazin, "integrari.administreaza")).data, null);
+  /* Coloanele cerute ajung la fel la raspuns. */
+  assert.equal((await netopia.magazinulMeuSauNimic(db, PROPRIETAR, s.magazin, "integrari.administreaza", "id, slug")).data?.slug, "al-proprietarului");
+  assert.equal((await netopia.magazinulCuCalitate(db, membrul("manager"), s.magazin, "comenzi.anuleaza")).calitate !== null, true);
+  const numit = await netopia.magazinulNumit(db, membrul("administrator"), s.magazin, "integrari.administreaza");
+  assert.equal(numit.fel, "gasit");
+  /* O vedere nu lasa urma nici pe poarta unei integrari; o deschidere de pagina, nici ea. */
+  await netopia.magazinulMeu(db, membrul("administrator"), s.magazin, "integrari.vede");
+  await netopia.magazinulMeu(db, membrul("administrator"), s.magazin, "integrari.administreaza", "id", { deschidere: true });
+
+  assert.deepEqual(fapte.map((f) => [f.contId, f.permisiune, f.despre]), [
+    [membrul("administrator"), "integrari.administreaza", "Netopia"],
+    [PROPRIETAR, "integrari.administreaza", "Netopia"],
+    /* Si celelalte fapte facute prin fisierul integrarii ii poarta numele: o rambursare prin Netopia. */
+    [membrul("manager"), "comenzi.anuleaza", "Netopia"],
+    [membrul("administrator"), "integrari.administreaza", "Netopia"],
+  ]);
+
+  /* Poarta simpla nu pune niciun nume, iar numele se poate da si la chemare (fisierele care tin mai multe integrari). */
+  fapte.length = 0;
+  await magazinulMeu(db, membrul("administrator"), s.magazin, "integrari.administreaza");
+  await magazinulMeu(db, membrul("administrator"), s.magazin, "integrari.administreaza", undefined, { despre: "SMSO" });
+  assert.deepEqual(fapte.map((f) => ("despre" in f ? f.despre : null)), [null, "SMSO"]);
 });
 
 test("un scriitor de jurnal care arunca nu opreste poarta; fara scriitor nu se scrie nimic", async () => {

@@ -5,6 +5,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { AdminBusinessDetailClient } from "@/components/admin/AdminBusinessDetailClient";
 import { Skeleton } from "@/components/ui/skeleton";
 import { abonamentulMagazinului } from "@/lib/abonament/magazin";
+import { echipaMagazinuluiPentruAdmin } from "@/lib/echipa/pentru-admin";
+import { adreseleDinAutentificare } from "@/lib/echipa/date";
 
 export const metadata = { title: "Detalii magazin" };
 
@@ -134,6 +136,8 @@ async function DetaliiMagazin({ id, business }: { id: string; business: Magazin 
     ? { ...profilProprietar, plan: (await abonamentulMagazinului(admin, business.id)).plan }
     : null;
   const { data: authUser } = await admin.auth.admin.getUserById(business.user_id);
+  /* Cine lucreaza in magazin, pe langa proprietar (etapa E8 din docs/magazine-si-roluri/PLAN.md). `null` = necitita. */
+  const echipa = await echipaMagazinuluiPentruAdmin(admin, business.id, adreseleDinAutentificare(admin));
 
   return (
     <AdminBusinessDetailClient
@@ -144,6 +148,7 @@ async function DetaliiMagazin({ id, business }: { id: string; business: Magazin 
       ownerEmail={authUser?.user?.email ?? ""}
       settings={settingsSigure}
       domains={domains ?? []}
+      echipa={echipa}
     />
   );
 }

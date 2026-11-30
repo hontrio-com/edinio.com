@@ -13,6 +13,9 @@ import { magazinulNumit } from "@/lib/acces/magazin";
 import { DOAR_PROPRIETARUL } from "@/lib/acces/cerinte";
 import { clientulStripeAlPlatii } from "@/lib/abonament/client-stripe";
 import { metadateleMagazinului } from "@/lib/abonament/eveniment";
+import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
+import { detaliulPlanului } from "@/lib/echipa/detalii-jurnal";
+import { PLAN_LABELS } from "@/lib/plans";
 import { poateAdaugaMagazine } from "@/lib/magazine-multiple/comutator-functie";
 
 export async function POST(req: NextRequest) {
@@ -218,6 +221,17 @@ export async function POST(req: NextRequest) {
   }
 
   const session = await stripe.checkout.sessions.create(sessionParams);
+
+  /*
+   * In jurnalul magazinului ramane cine a pornit plata si pentru ce plan (docs/magazine-si-roluri/PLAN.md, 5.7).
+   * Un magazin care inca nu exista (inscrierea, „Adaugă un magazin”) n-are jurnal.
+   */
+  if (magazin) {
+    await noteazaFaptaCuDetaliu({
+      magazinId: magazin.id, contId: user.id, actiune: "abonament.plata_pornita", permisiune: "abonament.administreaza",
+      detalii: { ...detaliulPlanului(PLAN_LABELS[plan] ?? plan, interval) },
+    });
+  }
 
   // `firma` merge inapoi pentru onboarding: acolo magazinul se creeaza abia dupa
   // plata, iar `createBusiness` il primeste de la client.

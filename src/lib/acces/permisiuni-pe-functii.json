@@ -240,6 +240,7 @@
     "src/lib/actions/customer-import.actions.ts::previewCustomerImport": "clienti.editeaza",
     "src/lib/actions/customer-manage.actions.ts::adaugaClient": "clienti.editeaza",
     "src/lib/actions/customer-manage.actions.ts::anonimizeazaClienti": "clienti.sterge",
+    "src/lib/actions/customer-manage.actions.ts::noteazaExportulDeClienti": "clienti.exporta",
     "src/lib/actions/customer-manage.actions.ts::stergeContact": "clienti.sterge",
     "src/lib/actions/customer-segments.actions.ts::salveazaListaDeClienti": "clienti.editeaza",
     "src/lib/actions/customer-segments.actions.ts::salveazaSegment": "clienti.editeaza",
@@ -862,28 +863,28 @@
   },
   "roluri": {
     "administrator": {
-      "are": 855,
+      "are": 856,
       "refuzat": 3,
       "depinde": 1
     },
     "manager": {
-      "are": 578,
+      "are": 579,
       "refuzat": 278,
       "depinde": 3
     },
     "agent-vanzari": {
       "are": 285,
-      "refuzat": 571,
+      "refuzat": 572,
       "depinde": 3
     },
     "responsabil-produse": {
       "are": 169,
-      "refuzat": 687,
+      "refuzat": 688,
       "depinde": 3
     },
     "operator-comenzi": {
       "are": 257,
-      "refuzat": 600,
+      "refuzat": 601,
       "depinde": 2
     }
   }

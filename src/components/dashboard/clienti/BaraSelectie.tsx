@@ -14,7 +14,7 @@ import {
 } from "@/lib/customers/selectie";
 import { CATI_DEODATA, aAtinsCeva, intrebareaAnonimizariiInMasa, rezumatulAnonimizarii } from "@/lib/customers/anonimizare";
 import { NUME_MAXIM } from "@/lib/customers/segmente";
-import { anonimizeazaClienti } from "@/lib/actions/customer-manage.actions";
+import { anonimizeazaClienti, noteazaExportulDeClienti } from "@/lib/actions/customer-manage.actions";
 import { salveazaListaDeClienti } from "@/lib/actions/customer-segments.actions";
 
 /**
@@ -124,18 +124,31 @@ export function BaraSelectie({
   }
 
   function descarca() {
-    /*
-      ⚠ SE FACE ÎN BROWSER, fără drum la server: datele sunt deja pe ecran.
-      Un drum în plus ar fi însemnat o a doua citire care poate da altceva decât
-      ce vede omul, dacă între timp s-a schimbat ceva.
-    */
-    const fisier = new Blob([csvulClientilor(alesi)], { type: "text/csv;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(fisier);
-    a.download = numeleFisieruluiDeClienti();
-    a.click();
-    URL.revokeObjectURL(a.href);
-    toast.success(`${r.cati} ${r.cati === 1 ? "client descărcat" : "clienți descărcați"}.`);
+    start(async () => {
+      /*
+        ⚠ ÎNTÂI SE ÎNTREABĂ SERVERUL (etapa E8, magazine și roluri): el verifică permisiunea de export și lasă urma în
+        jurnalul magazinului (cine, câți clienți). La refuz, fișierul nu se mai face. Drumul nu aduce date.
+      */
+      let raspuns: Awaited<ReturnType<typeof noteazaExportulDeClienti>>;
+      try {
+        raspuns = await noteazaExportulDeClienti(businessId, alesi.length);
+      } catch {
+        toast.error("Nu am primit răspuns de la server, deci exportul nu a pornit. Încearcă din nou.");
+        return;
+      }
+      if ("error" in raspuns) { toast.error(raspuns.error); return; }
+      /*
+        ⚠ FIȘIERUL SE FACE ÎN BROWSER: datele sunt deja pe ecran.
+        O citire nouă de pe server ar fi putut da altceva decât vede omul, dacă între timp s-a schimbat ceva.
+      */
+      const fisier = new Blob([csvulClientilor(alesi)], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(fisier);
+      a.download = numeleFisieruluiDeClienti();
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast.success(`${r.cati} ${r.cati === 1 ? "client descărcat" : "clienți descărcați"}.`);
+    });
   }
 
   return (

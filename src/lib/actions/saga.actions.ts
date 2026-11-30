@@ -16,8 +16,11 @@ import {
   scrieCheiaRotita,
 } from "@/lib/saga/server";
 import { motivOprireLot } from "@/lib/saga/reguli";
-import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeuSauNimic } = poartaIntegrarii("SAGA");
 
 /*
  * SAGA Web: configurarea si trimiterea in contabilitate a documentelor deja emise.

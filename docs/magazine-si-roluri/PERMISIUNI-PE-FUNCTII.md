@@ -10,7 +10,7 @@ si, pe macar un drum, le cere pe toate.
 
 ## Pe scurt
 
-- trec prin poarta: **730 actiuni**, **37 rute** si **92 pagini** (859 in total);
+- trec prin poarta: **731 actiuni**, **37 rute** si **92 pagini** (860 in total);
 - nu trec prin poarta, cu motivul scris in `src/lib/acces/exceptii-poarta.ts`: 88 actiuni, 175 rute, 6 pagini
   (vitrina, contul omului, panoul platformei, cronuri, webhookuri, contul cumparatorului).
 
@@ -18,12 +18,12 @@ si, pe macar un drum, le cere pe toate.
 
 | Rol | Are voie | Refuzat | Depinde de ce cere |
 |---|---:|---:|---:|
-| Proprietar | 859 | 0 | 0 |
-| Administrator | 855 | 3 | 1 |
-| Manager | 578 | 278 | 3 |
-| Agent de vanzari | 285 | 571 | 3 |
-| Responsabil produse | 169 | 687 | 3 |
-| Operator comenzi | 257 | 600 | 2 |
+| Proprietar | 860 | 0 | 0 |
+| Administrator | 856 | 3 | 1 |
+| Manager | 579 | 278 | 3 |
+| Agent de vanzari | 285 | 572 | 3 |
+| Responsabil produse | 169 | 688 | 3 |
+| Operator comenzi | 257 | 601 | 2 |
 
 „Depinde” = functiile cu cerinta socotita la rulare (jos): omul are voie la o parte din ce face functia.
 
@@ -46,6 +46,7 @@ si, pe macar un drum, le cere pe toate.
 | decontari | `decontari.vede` |  |  | 1 |
 | decontari | `decontari.vede` sau `integrari.vede` | 2 |  |  |
 | clienti | `clienti.editeaza` | 13 |  |  |
+| clienti | `clienti.exporta` | 1 |  |  |
 | clienti | `clienti.sterge` | 3 |  |  |
 | clienti | `clienti.vede` | 2 |  | 2 |
 | produse | `produse.editeaza` | 15 |  | 2 |
@@ -257,6 +258,10 @@ si, pe macar un drum, le cere pe toate.
 - **customer-import**: analyzeCustomerFile, commitCustomerImport, previewCustomerImport
 - **customer-manage**: adaugaClient
 - **customer-segments**: salveazaListaDeClienti, salveazaSegment, stergeSegment
+
+### `clienti.exporta` (1)
+
+- **customer-manage**: noteazaExportulDeClienti
 
 ### `clienti.sterge` (3)
 

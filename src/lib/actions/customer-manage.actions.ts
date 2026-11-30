@@ -12,6 +12,8 @@ import { citesteConfig } from "@/lib/themarketer/server";
 import { modulPornit } from "@/lib/themarketer/config";
 import { anonimizeazaInTheMarketer } from "@/lib/themarketer/sync";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
+import { detaliulCate } from "@/lib/echipa/detalii-jurnal";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -113,6 +115,11 @@ export async function stergeContact(
     };
   }
 
+  /* In jurnal ramane CA s-a sters un contact, nu cine era: numele lui tocmai a fost sters. */
+  await noteazaFaptaCuDetaliu({
+    magazinId: businessId, contId: user.id, actiune: "clienti.date_sterse", permisiune: "clienti.sterge",
+    detalii: { ...detaliulCate(1, "contact", "contacte") },
+  });
   revalidatePath("/dashboard/customers");
   return { ok: true };
 }
@@ -195,6 +202,11 @@ export async function anonimizeazaClienti(
   }
   /* ⚠ Numai daca s-a atins ceva: altfel se reface pagina degeaba. */
   if (urma.comenzi + urma.contacte + urma.cosuri + urma.retururi + urma.mesaje > 0) {
+    /* Cati oameni, nu care: datele lor tocmai au fost sterse, deci nu se scriu nici aici. */
+    await noteazaFaptaCuDetaliu({
+      magazinId: businessId, contId: user.id, actiune: "clienti.date_sterse", permisiune: "clienti.sterge",
+      detalii: { ...detaliulCate(curate.length, "client", "clienți") },
+    });
     revalidatePath("/dashboard/customers");
   }
   /*
@@ -219,4 +231,29 @@ export async function anonimizeazaClienti(
     }
   }
   return { urma };
+}
+
+/**
+ * EXPORTUL DE CLIENTI trece pe aici inainte sa se faca fisierul (etapa E8 din docs/magazine-si-roluri/PLAN.md).
+ *
+ * Fisierul se compune in browser, din clientii deja incarcati in pagina, deci nu exista o descarcare de pazit pe
+ * server. Butonul intreaba intai aici: se verifica `clienti.exporta` si ramane urma in jurnal (cine, cati). La refuz,
+ * butonul nu mai face fisierul.
+ * ⚠ Nu e o paza de date: cine VEDE clientii ii poate copia si de pe ecran. E paza butonului si urma faptei.
+ */
+export async function noteazaExportulDeClienti(
+  businessId: string,
+  cati: number,
+): Promise<{ ok: true } | { error: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Trebuie să fii autentificat." };
+  const { data: magazin } = await magazinulMeuSauNimic(supabase, user.id, businessId, "clienti.exporta");
+  if (!magazin) return { error: "Nu ai voie să exporți clienții acestui magazin." };
+  const numar = Number.isFinite(cati) ? Math.max(0, Math.min(Math.trunc(cati), 1_000_000)) : 0;
+  await noteazaFaptaCuDetaliu({
+    magazinId: businessId, contId: user.id, actiune: "clienti.exportati", permisiune: "clienti.exporta",
+    detalii: { ...detaliulCate(numar, "client", "clienți") },
+  });
+  return { ok: true };
 }

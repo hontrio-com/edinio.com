@@ -2937,7 +2937,11 @@ export function SettingsClient({ profile, email, businessId, businessData, store
                                 );
                                 return;
                               }
-                              if (result && "error" in result) toast.error(result.error);
+                              /*
+                               * Refuzul poate fi o propozitie lunga, cu ce e de facut (un magazin cu echipa nu pleaca
+                               * odata cu contul): ramane pe ecran destul cat sa fie citit.
+                               */
+                              if (result && "error" in result) toast.error(result.error, { duration: 12000 });
                             });
                           }}
                           className="bg-destructive text-white hover:bg-destructive/90"

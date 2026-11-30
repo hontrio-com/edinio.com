@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { logAudit } from "@/lib/audit";
 import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { claimuriDinToken } from "@/lib/auth/mfa";
+import { noteazaIntrareaSuportului } from "@/lib/acces/jurnal";
 import { confirmaSesiuneaMfa } from "@/lib/auth/flux-mfa";
 import {
   COOKIE_IMPERSONARE,
@@ -163,6 +164,14 @@ export async function POST(req: NextRequest) {
     maxAge: VIATA_COOKIE_IMPERSONARE_SEC,
     secure: process.env.NODE_ENV === "production",
   });
+
+  /*
+   * Urma in jurnalul fiecarui magazin in care lucreaza contul preluat (etapa E8 din docs/magazine-si-roluri/PLAN.md,
+   * 5.7): proprietarul si administratorii vad CA suportul a intrat, si cand. Ce face suportul dupa aceea se scrie
+   * oricum, rand cu rand, marcat `ca_suport`.
+   */
+  const ip = clientIp(req);
+  await noteazaIntrareaSuportului(body.userId, ip && ip !== "unknown" ? ip : null);
 
   /*
    * `onboarding_done` ramas de la admin nu e al omului preluat: cu el, panoul sarea verificarea onboardingului, iar

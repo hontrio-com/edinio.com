@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getStripe } from "@/lib/stripe";
 import { magazinulNumit } from "@/lib/acces/magazin";
+import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
 import { clientulStripeAlMagazinului } from "@/lib/abonament/client-stripe";
 
 // „Reia plata" din bannerul de plata restanta. Duce userul DIRECT la pagina
@@ -48,6 +49,11 @@ export async function POST(request: NextRequest) {
     });
     const invoice = openInvoices.data[0];
     if (invoice?.hosted_invoice_url) {
+      if (magazin) {
+        await noteazaFaptaCuDetaliu({
+          magazinId: magazin.id, contId: user.id, actiune: "abonament.plata_reincercata", permisiune: "abonament.administreaza",
+        });
+      }
       return NextResponse.json({ url: invoice.hosted_invoice_url });
     }
   } catch (err) {
@@ -61,6 +67,11 @@ export async function POST(request: NextRequest) {
       customer: customerId,
       return_url: `${siteUrl}/dashboard`,
     });
+    if (magazin) {
+      await noteazaFaptaCuDetaliu({
+        magazinId: magazin.id, contId: user.id, actiune: "abonament.pagina_de_plati", permisiune: "abonament.administreaza",
+      });
+    }
     return NextResponse.json({ url: portalSession.url });
   } catch (err) {
     console.error("[retry-payment] portal session failed:", err);

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { stripe } from "@/lib/stripe";
 import { calculeazaTotal } from "@/lib/domains/preturi";
+import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
+import { detaliulNumelui } from "@/lib/echipa/detalii-jurnal";
 import { magazinulMeu } from "@/lib/acces/magazin";
 
 interface DomainCheckoutBody {
@@ -91,6 +93,12 @@ export async function POST(req: NextRequest) {
       total_price: String(totalPrice),
       contact: JSON.stringify(contact),
     },
+  });
+
+  /* Un domeniu e o plata din contul magazinului: in jurnal ramane cine a pornit-o si pentru ce domeniu. */
+  await noteazaFaptaCuDetaliu({
+    magazinId: businessId, contId: user.id, actiune: "abonament.domeniu_plata_pornita", permisiune: "abonament.administreaza",
+    detalii: { ...detaliulNumelui(typeof domain === "string" ? domain : "") },
   });
 
   return NextResponse.json({ url: session.url });

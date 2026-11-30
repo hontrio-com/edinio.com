@@ -24,8 +24,11 @@ import { stradaDestinatarului, type AdresaLivrare } from "@/lib/orders/adresa";
 import { eComandaDePunct } from "@/lib/orders/punctul-altui-curier";
 import { adresaDupaEmitereSameday, type LockerAles } from "@/lib/sameday/punctul-de-pe-awb";
 import { destinatarulLaPunct } from "@/lib/shipping/punctul-de-pe-comanda";
-import { magazinulMeu } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeu } = poartaIntegrarii("Sameday");
 
 /** Reexportata ca fereastra sa n-o caute in doua locuri. Tipurile nu devin usi chemabile. */
 export type { LockerAles };

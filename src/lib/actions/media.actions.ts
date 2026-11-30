@@ -7,6 +7,8 @@ import { logError } from "@/lib/error-logger";
 import { collectMediaUrls, parseMediaUrl, inferMediaType, inferFolder } from "@/lib/media/scan";
 import { fetchAllRowsStrict } from "@/lib/supabase/fetch-all";
 import type { Database } from "@/types/database.types";
+import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
+import { detaliulCate } from "@/lib/echipa/detalii-jurnal";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 import { INCARCA_FISIERE, type Cerinta } from "@/lib/acces/cerinte";
 
@@ -218,6 +220,13 @@ export async function deleteMedia(magazinCerut: string, ids: string[]): Promise<
   if (delErr) {
     logError({ action: "deleteMedia", message: delErr.message, userId: ctx.userId });
     return { error: "Stergerea a esuat partial." };
+  }
+  if ((rows?.length ?? 0) > 0) {
+    /* Un fisier sters dispare si din paginile care il aratau: in jurnal ramane cine si cate (PLAN.md 5.7). */
+    await noteazaFaptaCuDetaliu({
+      magazinId: ctx.businessId, contId: ctx.userId, actiune: "media.fisiere_sterse", permisiune: "media.sterge",
+      detalii: { ...detaliulCate(rows?.length ?? 0, "fișier", "fișiere") },
+    });
   }
   revalidatePath("/dashboard/editor/media");
   return { success: true, deleted: rows?.length ?? 0 };

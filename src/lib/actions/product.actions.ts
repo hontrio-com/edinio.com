@@ -29,6 +29,8 @@ import {
 } from "@/lib/emag/queue";
 import { problemaPersonalizarii } from "@/lib/customization/salvare";
 import { magazinulMeu } from "@/lib/acces/magazin";
+import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
+import { detaliulCate, detaliulPretului, detaliulPreturilorInMasa, detaliulNumelui } from "@/lib/echipa/detalii-jurnal";
 import { numaraProduseleMagazinului, planulMagazinului } from "@/lib/abonament/magazin";
 
 interface ProductData {
@@ -227,7 +229,7 @@ export async function updateProduct(productId: string, businessId: string, data:
    */
   const { data: oldProduct } = await supabase
     .from("products")
-    .select("images, is_active")
+    .select("images, is_active, price, name")
     .eq("id", productId)
     .eq("business_id", businessId)
     .single();
@@ -319,6 +321,14 @@ export async function updateProduct(productId: string, businessId: string, data:
   // comerciantul salveaza si isi vede magazinul cu datele vechi pana trece
   // cronul. Nu arunca niciodata — randul e deja in coada.
   await proiecteazaImediat(businessId);
+  /* Pretul e o fapta sensibila: in jurnalul magazinului ramane de la cat la cat (PLAN.md 5.7). Neschimbat, nimic. */
+  const pretSchimbat = detaliulPretului(data.name, oldProduct?.price, data.price);
+  if (pretSchimbat) {
+    await noteazaFaptaCuDetaliu({
+      magazinId: businessId, contId: user.id, actiune: "produse.pret_schimbat", permisiune: "produse.editeaza",
+      tintaTip: "produs", tintaId: productId, detalii: { ...pretSchimbat },
+    });
+  }
   revalidatePath("/dashboard/products");
   return { success: true };
 }
@@ -458,7 +468,7 @@ export async function deleteProduct(productId: string, businessId: string) {
   // Fetch images before deleting
   const { data: product } = await supabase
     .from("products")
-    .select("images")
+    .select("images, name")
     .eq("id", productId)
     .eq("business_id", businessId)
     .single();
@@ -545,6 +555,10 @@ export async function deleteProduct(productId: string, businessId: string) {
   // comerciantul salveaza si isi vede magazinul cu datele vechi pana trece
   // cronul. Nu arunca niciodata — randul e deja in coada.
   await proiecteazaImediat(businessId);
+  await noteazaFaptaCuDetaliu({
+    magazinId: businessId, contId: user.id, actiune: "produse.produs_sters", permisiune: "produse.sterge",
+    tintaTip: "produs", tintaId: productId, detalii: { ...detaliulNumelui(product?.name) },
+  });
   revalidatePath("/dashboard/products");
   return { success: true };
 }
@@ -747,6 +761,10 @@ export async function bulkProductAction(
       dupaRaspuns(() => maybeSyncBrevoProductsBulk({ businessId, ids, action: "delete" }), "maybeSyncBrevoProductsBulk", businessId);
       dupaRaspuns(() => maybeSyncKlaviyoProductsBulk({ businessId, ids, action: "delete" }), "maybeSyncKlaviyoProductsBulk", businessId);
       await proiecteazaImediat(businessId);
+      await noteazaFaptaCuDetaliu({
+        magazinId: businessId, contId: user.id, actiune: "produse.produse_sterse", permisiune: "produse.sterge",
+        detalii: { ...detaliulCate((rows ?? []).length || ids.length, "produs", "produse") },
+      });
       revalidatePath("/dashboard/products");
       return { success: true, count: (rows ?? []).length || ids.length };
     }
@@ -810,6 +828,10 @@ export async function bulkProductAction(
       dupaRaspuns(() => maybeSyncBrevoProductsBulk({ businessId, ids, action: "upsert" }), "maybeSyncBrevoProductsBulk", businessId);
       dupaRaspuns(() => maybeSyncKlaviyoProductsBulk({ businessId, ids, action: "upsert" }), "maybeSyncKlaviyoProductsBulk", businessId);
       await proiecteazaImediat(businessId);
+      await noteazaFaptaCuDetaliu({
+        magazinId: businessId, contId: user.id, actiune: "produse.preturi_schimbate", permisiune: "produse.editeaza",
+        detalii: { ...detaliulPreturilorInMasa(count, action.mode, amt) },
+      });
       revalidatePath("/dashboard/products");
       return { success: true, count };
     }

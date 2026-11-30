@@ -252,7 +252,7 @@ test("⚠⚠ tipul intors de poarta e scris de mana (altfel `tsc` ramane fara me
   const exportate = [...s.matchAll(/^export (?:async )?function (\w+)/gm)].map((m) => m[1]);
   assert.deepEqual(
     exportate,
-    ["puneScriitorulDeJurnal", "calitateaDeMembru", "magazinulMeu", "magazinulCuCalitate", "magazinulMeuSauNimic", "magazinulNumit"],
+    ["puneScriitorulDeJurnal", "calitateaDeMembru", "magazinulMeu", "magazinulCuCalitate", "magazinulMeuSauNimic", "magazinulNumit", "poartaIntegrarii"],
     "o functie noua exportata de aici isi scrie si ea tipul intors",
   );
   /* Fiecare functie exportata are tipul intors scris: nicio semnatura lasata pe seama compilatorului. */

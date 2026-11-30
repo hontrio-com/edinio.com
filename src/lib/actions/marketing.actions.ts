@@ -3,7 +3,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { type MarketingConfig, parseMetaPixelId, parseTikTokPixelId, parseGoogleTagId, parseGoogleAdsLabel } from "@/lib/marketing-config";
 import { parseIdConversieAds } from "@/lib/google-ads/conversie";
-import { magazinulMeu } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeu } = poartaIntegrarii("Pixeli și etichete de marketing");
 
 /**
  * Validate + clean the marketing config before persisting. IDs are interpolated

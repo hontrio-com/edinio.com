@@ -11,6 +11,8 @@ import { enqueueAboutYouSyncMany } from "@/lib/aboutyou/queue";
 import { enqueueTrendyolSyncMany } from "@/lib/trendyol/queue";
 import { enqueueEmagSyncMany } from "@/lib/emag/queue";
 import { logError } from "@/lib/error-logger";
+import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
+import { detaliulBranduluiSters } from "@/lib/echipa/detalii-jurnal";
 import { magazinulMeu as magazinulVerificat } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
 
@@ -34,13 +36,13 @@ type Rezultat = { success: true; count: number } | { error: string };
 async function magazinulMeu(cerinta: Cerinta, businessId: string) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { supabase, ok: false as const };
+  if (!user) return { supabase, ok: false as const, userId: null };
   const { data: biz } = await magazinulVerificat(supabase, user.id, businessId, cerinta);
-  return { supabase, ok: !!biz };
+  return { supabase, ok: !!biz, userId: user.id };
 }
 
 async function schimba(cerinta: Cerinta, businessId: string, vechi: string, nou: string | null): Promise<Rezultat> {
-  const { supabase, ok } = await magazinulMeu(cerinta, businessId);
+  const { supabase, ok, userId } = await magazinulMeu(cerinta, businessId);
   if (!ok) return { error: "Magazin negasit." };
 
   const { data: atinse, error } = await supabase.rpc("produse_redenumeste_brandul", {
@@ -60,6 +62,13 @@ async function schimba(cerinta: Cerinta, businessId: string, vechi: string, nou:
     dupaRaspuns(() => enqueueTrendyolSyncMany(businessId, ids), "enqueueTrendyolSyncMany", businessId);
     dupaRaspuns(() => enqueueEmagSyncMany(businessId, ids), "enqueueEmagSyncMany", businessId);
     await proiecteazaImediat(businessId);
+  }
+  /* Stergerea unui brand (`nou` gol): in jurnal ramane numele lui si de pe cate produse a fost scos (PLAN.md 5.7). */
+  if (nou === null && userId) {
+    await noteazaFaptaCuDetaliu({
+      magazinId: businessId, contId: userId, actiune: "produse.brand_sters", permisiune: "produse.sterge",
+      detalii: { ...detaliulBranduluiSters(vechi, ids.length) },
+    });
   }
   revalidatePath("/dashboard/products/brands");
   revalidatePath("/dashboard/products");

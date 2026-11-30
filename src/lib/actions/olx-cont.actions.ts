@@ -9,8 +9,11 @@ import { addAdvertLogo, addBusinessLogo, addBusinessBanner, deleteAdvertLogo,
   getBusinessBanners, getBusinessLogos, getBusinessProfile, isOlxError, updateBusinessProfile,
 } from "@/lib/olx/client";
 import type { OlxBillingEntry, OlxBusinessProfile, OlxConfig, OlxImagineCont, OlxPaidFeature } from "@/lib/olx/types";
-import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import { SCHIMBA_LISTARI, VEDE_LISTARI, type Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeuSauNimic } = poartaIntegrarii("OLX");
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 

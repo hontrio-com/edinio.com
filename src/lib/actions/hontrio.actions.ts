@@ -20,8 +20,11 @@ import { logError } from "@/lib/error-logger";
 import { adreseleDeIntoarcere, hontrioConfigurat } from "@/lib/hontrio/config";
 import { COOKIE_CERERE, adresaCuCod, adresaCuEroare, cerereaDinCookie } from "@/lib/hontrio/cerere";
 import { creeazaCod, revocaConexiunileMagazinului } from "@/lib/hontrio/conexiuni";
-import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeuSauNimic } = poartaIntegrarii("Hontrio");
 
 const CALE = "/dashboard/features/hontrio";
 

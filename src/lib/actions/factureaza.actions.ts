@@ -31,8 +31,11 @@ import {
   type ComandaDeFacturat,
 } from "@/lib/factureaza/document";
 import { acreditari, configurareaMagazinului } from "@/lib/factureaza/server";
-import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import { ORICE_FAPTA_PE_COMENZI, type Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeuSauNimic } = poartaIntegrarii("Factureaza.ro");
 
 /*
  * Factureaza.ro: emiterea facturii, stornarea, incasarea si configurarea.

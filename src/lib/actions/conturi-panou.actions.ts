@@ -7,6 +7,8 @@ import { esteUuid } from "@/lib/supabase/ids";
 import { logError } from "@/lib/error-logger";
 import { mesajulDezlegarii, mesajulLegarii } from "@/lib/cont/panou-texte";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
+import { detaliulCate } from "@/lib/echipa/detalii-jurnal";
 import type { Cerinta } from "@/lib/acces/cerinte";
 
 /*
@@ -24,7 +26,7 @@ import type { Cerinta } from "@/lib/acces/cerinte";
 
 type Rezultat = { ok: true; mesaj: string } | { error: string };
 
-async function garda(cerinta: Cerinta, businessId: unknown, contId: unknown): Promise<{ ok: true } | { error: string }> {
+async function garda(cerinta: Cerinta, businessId: unknown, contId: unknown): Promise<{ ok: true; omId: string } | { error: string }> {
   if (!esteUuid(businessId) || !esteUuid(contId)) return { error: "Cerere nevalidă." };
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -32,7 +34,7 @@ async function garda(cerinta: Cerinta, businessId: unknown, contId: unknown): Pr
   const { data, error } = await magazinulMeuSauNimic(supabase, user.id, businessId, cerinta);
   if (error) return { error: "Nu am putut verifica magazinul. Încearcă din nou." };
   if (!data) return { error: "Magazin negăsit." };
-  return { ok: true };
+  return { ok: true, omId: user.id };
 }
 
 function reimprospateaza(contId: string) {
@@ -122,6 +124,11 @@ export async function stergeContulClientului(businessId: string, contId: string)
     if (error) throw error;
     const r = (data ?? [])[0];
     if (!r?.ok) return { error: "Contul nu mai există." };
+    /* In jurnal ramane CA s-a sters un cont de client, nu al cui: datele lui tocmai au fost sterse. */
+    await noteazaFaptaCuDetaliu({
+      magazinId: businessId, contId: g.omId, actiune: "clienti.date_sterse", permisiune: "clienti.sterge",
+      detalii: { ...detaliulCate(1, "cont de client", "conturi de client") },
+    });
     reimprospateaza(contId);
     const n = Number(r.comenzi_ramase ?? 0);
     return {

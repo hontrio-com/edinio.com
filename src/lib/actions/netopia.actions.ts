@@ -10,7 +10,12 @@ import { secretDinConfig } from "@/lib/integrari/secret-server";
 import { cheieOperatie, cuRegistru } from "@/lib/operatii/registru";
 import { verdictFurnizor } from "@/lib/operatii/eroare-furnizor";
 import { logError } from "@/lib/error-logger";
-import { magazinulMeu } from "@/lib/acces/magazin";
+import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
+import { detaliulRambursarii } from "@/lib/echipa/detalii-jurnal";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeu } = poartaIntegrarii("Netopia");
 
 export async function saveNetopiaConfig(
   businessId: string,
@@ -199,6 +204,12 @@ export async function rambourseazaPrinNetopia(
   if (r.fel === "deja") {
     return { success: true, mesaj: "Rambursarea fusese deja trimisa la Netopia pentru aceasta comanda." };
   }
+
+  /* Banii au plecat inapoi: in jurnalul magazinului ramane cine, pentru ce comanda si cat (PLAN.md 5.7). */
+  await noteazaFaptaCuDetaliu({
+    magazinId: order.business_id, contId: user.id, actiune: "comenzi.plata_rambursata", permisiune: "comenzi.anuleaza",
+    tintaTip: "comanda", tintaId: orderId, detalii: { ...detaliulRambursarii(order.order_number, suma, "Netopia") },
+  });
 
   /*
    * ⚠ SE SCRIE SI DE AICI, desi IPN-ul lor aduce oricum statusul 8 si ar face-o el.

@@ -7,6 +7,8 @@ import { collectSubtreeIds } from "@/lib/categories/tree";
 import { fetchAllRowsStrict } from "@/lib/supabase/fetch-all";
 import { curataTextSeo, SEO_DESCRIERE_CATEGORIE_MAX } from "@/lib/seo";
 import { descriereAutomataCategoriei, type DescriereAutomataCategorie } from "@/lib/storefront/catalog/descriere-automata";
+import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
+import { detaliulCategorieiSterse } from "@/lib/echipa/detalii-jurnal";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
 
@@ -378,6 +380,11 @@ export async function deleteCategory(
     ? await remapeazaProduse(supabase, businessId, disparute, destinatie)
     : 0;
 
+  /* In jurnal ramane numele categoriei: dupa stergere nu mai e nicaieri de citit (PLAN.md 5.7). */
+  await noteazaFaptaCuDetaliu({
+    magazinId: businessId, contId: user.id, actiune: "produse.categorie_stearsa", permisiune: "produse.sterge",
+    tintaTip: "categorie", tintaId: id, detalii: { ...detaliulCategorieiSterse(stearsa.name, subarbore.size - 1) },
+  });
   revalidatePath("/dashboard/products/categories");
   revalidatePath("/dashboard/products");
   return { success: true, produseMutate };

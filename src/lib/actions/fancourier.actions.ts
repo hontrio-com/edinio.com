@@ -26,8 +26,11 @@ import {
   type FanCourierBranch,
 } from "@/lib/fancourier";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
-import { magazinulMeu } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeu } = poartaIntegrarii("FAN Courier");
 
 // ─── Config actions ───────────────────────────────────────────────────────────
 

@@ -520,7 +520,7 @@ export async function updateSmsoConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza", undefined, { despre: "SMSO" });
   if (!biz) return { error: "Magazin negasit" };
 
   // Citit cu SERVICE ROLE: `pastreazaSecretele` are nevoie de valoarea REALA a
@@ -569,7 +569,7 @@ export async function updateSmartbillConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza", undefined, { despre: "SmartBill" });
   if (!biz) return { error: "Magazin negasit" };
 
   // Citit cu SERVICE ROLE, din acelasi motiv ca la `updateSmsoConfig`:

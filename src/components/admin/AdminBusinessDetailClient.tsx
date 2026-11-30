@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, Package, ShoppingCart, Settings2,
-  User, Search, ChevronLeft, ChevronRight, ChevronDown, ChevronUp,
+  User, Users, Search, ChevronLeft, ChevronRight, ChevronDown, ChevronUp,
   Globe, ToggleLeft, ToggleRight, Loader2, Truck, CreditCard,
   Mail, MapPin, CheckCircle2, FileText, Palette,
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { toast } from "sonner";
 import { PLAN_LABELS } from "@/lib/plans";
+import type { EchipaInAdmin } from "@/lib/echipa/pentru-admin";
 
 interface Business {
   id: string; business_name: string; store_name: string | null; slug: string;
@@ -83,7 +84,7 @@ function CourierStatus({ enabled, name }: { enabled: boolean; name: string }) {
 }
 
 export function AdminBusinessDetailClient({
-  business, orders, products, owner, ownerEmail, settings, domains,
+  business, orders, products, owner, ownerEmail, settings, domains, echipa,
 }: {
   business: Business;
   orders: Order[];
@@ -92,6 +93,8 @@ export function AdminBusinessDetailClient({
   ownerEmail: string;
   settings: StoreSettings | null;
   domains: Domain[];
+  /** Oamenii din echipa magazinului (fara proprietar); `null` = echipa nu s-a putut citi. */
+  echipa: EchipaInAdmin | null;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<"orders" | "products" | "settings" | "info">("info");
@@ -289,7 +292,8 @@ export function AdminBusinessDetailClient({
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-800 rounded-xl p-1 w-fit overflow-x-auto">
+      {/* `max-w-full`: fara el, `w-fit` lasa bara cat continutul ei (456 px), iar pe telefon toata pagina se misca in lateral. */}
+      <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-800 rounded-xl p-1 w-fit max-w-full overflow-x-auto">
         {([
           { key: "info", label: "Informatii", icon: FileText },
           { key: "orders", label: "Comenzi", icon: ShoppingCart },
@@ -377,6 +381,45 @@ export function AdminBusinessDetailClient({
               <InfoRow label="Logo" value={business.logo_url ? "Da" : "Nu"} />
               <InfoRow label="Cover" value={business.cover_url ? "Da" : "Nu"} />
             </div>
+          </div>
+
+          {/* Echipa: cine lucreaza in magazin pe langa proprietar (proprietarul e in antet). Sta dupa „Domenii”, pe tot randul. */}
+          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 lg:col-span-2">
+            <h2 className="text-sm font-bold text-zinc-900 dark:text-white mb-4 flex items-center gap-2">
+              <Users className="h-4 w-4 text-zinc-400" /> Echipa{echipa ? ` (${echipa.membri.length})` : ""}
+            </h2>
+            {echipa === null ? (
+              <p className="text-sm text-amber-700">Echipa nu a putut fi citită acum. Reîncarcă pagina.</p>
+            ) : echipa.membri.length === 0 ? (
+              <p className="text-sm text-zinc-500">
+                Doar proprietarul lucrează în magazin.
+                {echipa.invitatiiCareAsteapta > 0 && ` ${echipa.invitatiiCareAsteapta === 1 ? "O invitație așteaptă" : `${echipa.invitatiiCareAsteapta} invitații așteaptă`} răspuns.`}
+              </p>
+            ) : (
+              <>
+                <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                  {echipa.membri.map((m) => (
+                    <div key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+                      {/* Pe telefon numele ia tot randul, iar rolul si legatura coboara sub el: altfel numele se taia dupa cateva litere. */}
+                      <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+                        <p className="truncate text-sm font-semibold text-zinc-900 dark:text-white">{m.nume || m.email || "Fără nume"}</p>
+                        <p className="truncate text-xs text-zinc-400">{m.email}{m.email ? " · " : ""}în echipă din {new Date(m.din).toLocaleDateString("ro-RO")}</p>
+                      </div>
+                      <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">{m.rol}</span>
+                      {m.stare !== "activ" && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">Suspendat</span>
+                      )}
+                      <Link href={`/admin/utilizatori/${m.id}`} className="flex-shrink-0 text-xs font-semibold text-primary hover:underline">Contul lui</Link>
+                    </div>
+                  ))}
+                </div>
+                {echipa.invitatiiCareAsteapta > 0 && (
+                  <p className="mt-3 text-xs text-zinc-500">
+                    {echipa.invitatiiCareAsteapta === 1 ? "O invitație așteaptă" : `${echipa.invitatiiCareAsteapta} invitații așteaptă`} răspuns.
+                  </p>
+                )}
+              </>
+            )}
           </div>
         </div>
       )}

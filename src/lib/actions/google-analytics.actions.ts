@@ -11,8 +11,11 @@ import {
 } from "@/lib/google-analytics/client";
 import type { GoogleAnalyticsConfig } from "@/lib/google-analytics/types";
 import { logError } from "@/lib/error-logger";
-import { magazinulMeu } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeu } = poartaIntegrarii("Google Analytics");
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 

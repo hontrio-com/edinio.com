@@ -31,8 +31,11 @@ import { campuriDinConfigurare, detaliiPentruAwb } from "@/lib/orders/detalii-pe
 import { hotarareaDezlegarii, type CitireaStarii } from "@/lib/epacket/dezlegare";
 import { descriereStare, normalizeazaStatus } from "@/lib/epacket/statusuri";
 import type { Json } from "@/types/database.types";
-import { magazinulMeu } from "@/lib/acces/magazin";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeu } = poartaIntegrarii("e-packet");
 
 /**
  * Actiunile e-packet.

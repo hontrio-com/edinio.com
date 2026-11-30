@@ -12,8 +12,13 @@ import {
 import { produseleDeFinantare, verificaLegatura } from "@/lib/tbi/client";
 import { STARI_DESCHISE, type StareTbi } from "@/lib/tbi/stari";
 import { anuleazaCerereaTbi, ramburseazaCerereaTbi } from "@/lib/tbi/server";
-import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
+import { detaliulRambursarii } from "@/lib/echipa/detalii-jurnal";
+import { poartaIntegrarii } from "@/lib/acces/magazin";
 import { VEDE_COMENZI_DIN_AFARA, type Cerinta } from "@/lib/acces/cerinte";
+
+/* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
+const { magazinulMeuSauNimic } = poartaIntegrarii("tbi bank");
 
 /**
  * Actiunile panoului pentru tbi bank. Fiecare isi verifica omul: un modul "use server" e un set de
@@ -360,6 +365,15 @@ export async function ramburseazaTbiDinPanou(
   if (eroare) return { success: false, error: "Nu am putut citi cererea. Reîncearcă." };
   if (!cerere) return { success: false, error: "Cererea nu a fost găsită." };
   const r = await ramburseazaCerereaTbi(admin, cerere, raw, { tip: p.tip, suma: Number(p.suma) });
+  if (r.ok) {
+    /* Banii pleaca inapoi: in jurnalul magazinului ramane cine, pentru ce comanda si cat (PLAN.md 5.7). */
+    const { data: comanda } = await admin.from("orders").select("order_number").eq("id", orderId).eq("business_id", businessId).maybeSingle();
+    await noteazaFaptaCuDetaliu({
+      magazinId: businessId, contId: om.userId, actiune: "comenzi.plata_rambursata", permisiune: "comenzi.anuleaza",
+      tintaTip: "comanda", tintaId: orderId,
+      detalii: { ...detaliulRambursarii(comanda?.order_number, p.tip === "partial" ? Number(p.suma) : null, "tbi bank") },
+    });
+  }
   revalidatePath(`/dashboard/orders/${orderId}`);
   return r.ok ? { success: true, mesaj: r.mesaj } : { success: false, error: r.mesaj };
 }

@@ -31,6 +31,7 @@ import { puneLaCoada } from "@/lib/edinio-marketing/server/coada-conversii";
 import { destinatiiActive } from "@/lib/edinio-marketing/server/destinatii-active";
 import { consimtamantulCererii, martoriiCererii } from "@/lib/edinio-marketing/server/consimtamant-server";
 import { clientiiStripeAiContului } from "@/lib/abonament/client-stripe";
+import { COOKIE_INVITATIE, caleaInvitatieiInAsteptare } from "@/lib/echipa/invitatie-in-asteptare";
 
 /**
  * IP-ul apelantului. ATENTIE la ce se poate si ce nu se poate face cu el:
@@ -254,6 +255,14 @@ export async function login(formData: { email: string; password: string }) {
 
   // Fara al doilea factor: sesiunea se scrie chiar aici, ca pana acum.
   scrieSesiunea();
+
+  /*
+   * O invitatie in echipa deschisa in acest browser inainte de intrare (etapa E8 a lucrarii „magazine si roluri”):
+   * omul se intoarce la ea, nu in panoul lui si nu la pasii de deschidere a unui magazin. Adresa se construieste doar
+   * dintr-un sir cu forma unui jeton. Cu al doilea factor, acelasi lucru il face ruta care verifica codul.
+   */
+  const invitatie = caleaInvitatieiInAsteptare(cookieStore.get(COOKIE_INVITATIE)?.value);
+  if (invitatie) return { mergiLa: invitatie };
 
   if (!profile?.onboarding_completed) {
     cookieStore.delete("onboarding_done");
@@ -493,7 +502,8 @@ export async function register(formData: {
   }
 
   revalidatePath("/", "layout");
-  redirect("/onboarding/details");
+  /* Contul facut de pe pagina obisnuita de un om cu o invitatie deschisa in browser: se intoarce la invitatie. */
+  redirect(caleaInvitatieiInAsteptare(cookieStore.get(COOKIE_INVITATIE)?.value) ?? "/onboarding/details");
 }
 
 export async function forgotPassword(email: string) {

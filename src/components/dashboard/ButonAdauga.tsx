@@ -5,7 +5,8 @@ import { Plus } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { DE_ADAUGAT } from "@/lib/navigatie-panou";
+import { deAdaugatPentru } from "@/lib/navigatie-panou";
+import { useCalitate } from "@/components/dashboard/CalitateaMea";
 
 /*
   Butonul „Adauga" din bara de sus: cele trei lucruri pe care un comerciant le
@@ -22,6 +23,9 @@ import { DE_ADAUGAT } from "@/lib/navigatie-panou";
 */
 
 export function ButonAdauga() {
+  /* Un om din echipa vede doar ce are voie sa adauge; fara nimic (agentul, operatorul), butonul nu se arata deloc. */
+  const deAdaugat = deAdaugatPentru(useCalitate());
+  if (deAdaugat.length === 0) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger aria-label="Adaugă" className="hidden h-8 items-center gap-1.5 rounded-lg bg-foreground px-3 text-xs font-semibold text-background transition-colors hover:bg-foreground/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:inline-flex">
@@ -30,7 +34,7 @@ export function ButonAdauga() {
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" sideOffset={8} className="w-64 p-1.5">
-        {DE_ADAUGAT.map(({ href, icon: Icon, titlu, detaliu }) => (
+        {deAdaugat.map(({ href, icon: Icon, titlu, detaliu }) => (
           <DropdownMenuItem
             key={href}
             className="gap-3 rounded-lg p-2.5"

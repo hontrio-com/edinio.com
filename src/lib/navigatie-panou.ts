@@ -1,6 +1,6 @@
 import {
-  BarChart2, FileText, LayoutDashboard, MessageSquare, Package, Pencil,
-  ShoppingBag, ShoppingCart, Sparkles, Ticket, Users, Zap,
+  BarChart2, FileText, LayoutDashboard, LifeBuoy, MessageSquare, Package, Pencil, Settings,
+  ShoppingBag, ShoppingCart, Sparkles, Ticket, Undo2, Users, Zap,
   type LucideIcon,
 } from "lucide-react";
 import { EDITEAZA_VITRINA, ORICE_MEMBRU, areVoie, type Calitate, type Cerinta } from "@/lib/acces/cerinte";
@@ -159,12 +159,55 @@ export function intrareActiva(intrare: IntrarePanou, caleaCurenta: string): bool
   (Acasa, Comenzi, Produse, Statistici). „Editor” a ramas pe dinafara: pe telefon nu se editeaza design.
   Sta aici, langa meniu, ca o sectiune redenumita sa nu lase in bara o legatura catre nicaieri.
 */
-export const BARA_DE_JOS: { href: string; icon: LucideIcon; label: string }[] = [
-  { href: "/dashboard", icon: LayoutDashboard, label: "Acasă" },
-  { href: "/dashboard/orders", icon: ShoppingCart, label: "Comenzi" },
-  { href: "/dashboard/products", icon: Package, label: "Produse" },
-  { href: "/dashboard/analytics", icon: BarChart2, label: "Statistici" },
+export interface IntrareBara {
+  href: string;
+  icon: LucideIcon;
+  label: string;
+  /** Ce trebuie sa aiba omul ca sa vada fila: aceeasi cerinta cu a paginii ei. */
+  cerinta: Cerinta;
+}
+
+export const BARA_DE_JOS: IntrareBara[] = [
+  { href: "/dashboard", icon: LayoutDashboard, label: "Acasă", cerinta: ORICE_MEMBRU },
+  { href: "/dashboard/orders", icon: ShoppingCart, label: "Comenzi", cerinta: "comenzi.vede" },
+  { href: "/dashboard/products", icon: Package, label: "Produse", cerinta: "produse.vede" },
+  { href: "/dashboard/analytics", icon: BarChart2, label: "Statistici", cerinta: "statistici.vede" },
 ];
+
+/** Cate file are bara. */
+export const LOCURI_IN_BARA = 4;
+
+/*
+  ⚠ BARA UNUI OM DIN ECHIPA (etapa E8 a lucrarii „magazine si roluri”). Proprietarul are cele patru file alese de el.
+  Un om din echipa le are pe cele pe care rolul lui le deschide; locurile ramase libere se umplu, in ordinea de mai
+  jos, cu ce mai poate deschide. „Suport” si „Setări” se deschid oricui, deci bara are mereu cel putin trei file:
+  o fila catre o pagina care il intoarce pe om in panou ar fi o fila moarta.
+*/
+const REZERVE_BARA: IntrareBara[] = [
+  { href: "/dashboard/customers", icon: Users, label: "Clienți", cerinta: "clienti.vede" },
+  { href: "/dashboard/returns", icon: Undo2, label: "Retururi", cerinta: "retururi.vede" },
+  { href: "/dashboard/offers", icon: Sparkles, label: "Oferte", cerinta: "oferte.vede" },
+  { href: "/dashboard/discounts", icon: Ticket, label: "Discounturi", cerinta: "discounturi.vede" },
+  { href: "/dashboard/abandoned", icon: ShoppingBag, label: "Coșuri", cerinta: "cosuri.vede" },
+  { href: "/dashboard/pages/messages", icon: MessageSquare, label: "Mesaje", cerinta: "mesaje.vede" },
+  { href: "/dashboard/features", icon: Zap, label: "Integrări", cerinta: "integrari.vede" },
+  { href: "/dashboard/suport", icon: LifeBuoy, label: "Suport", cerinta: ORICE_MEMBRU },
+  { href: "/dashboard/settings", icon: Settings, label: "Setări", cerinta: ORICE_MEMBRU },
+];
+
+/** Toate filele care pot ajunge in bara: cele patru alese si rezervele. Pentru proba care le compara cu paginile lor. */
+export const FILE_POSIBILE_IN_BARA: readonly IntrareBara[] = [...BARA_DE_JOS, ...REZERVE_BARA];
+
+/** Filele barei de jos pentru omul acesta. Proprietarul (si contul fara magazin) le are pe cele patru alese. */
+export function baraDeJosPentru(calitate: Calitate | null): IntrareBara[] {
+  if (!calitate || calitate.fel === "proprietar") return BARA_DE_JOS;
+  const ale = BARA_DE_JOS.filter((i) => areVoie(calitate, i.cerinta));
+  for (const rezerva of REZERVE_BARA) {
+    if (ale.length >= LOCURI_IN_BARA) break;
+    if (areVoie(calitate, rezerva.cerinta)) ale.push(rezerva);
+  }
+  return ale;
+}
 
 /**
  * „Adauga”: cele trei lucruri pe care un comerciant le face cel mai des, la o apasare distanta din orice pagina.
@@ -175,11 +218,17 @@ export const BARA_DE_JOS: { href: string; icon: LucideIcon; label: string }[] = 
  * duce la `?nou=1`, iar lista o citeste la prima randare (vezi `DiscountsClient`). Fara asta, „Adauga discount” ar
  * fi lasat omul in fata listei, cautand acelasi buton ca inainte.
  */
-export const DE_ADAUGAT: { href: string; icon: LucideIcon; titlu: string; detaliu: string }[] = [
-  { href: "/dashboard/products/new", icon: Package, titlu: "Produs", detaliu: "Un produs nou în catalog" },
-  { href: "/dashboard/discounts?nou=1", icon: Ticket, titlu: "Discount", detaliu: "Un cod promoțional" },
-  { href: "/dashboard/offers/new", icon: Sparkles, titlu: "Ofertă", detaliu: "O reducere pe produse" },
+export const DE_ADAUGAT: { href: string; icon: LucideIcon; titlu: string; detaliu: string; cerinta: Cerinta }[] = [
+  { href: "/dashboard/products/new", icon: Package, titlu: "Produs", detaliu: "Un produs nou în catalog", cerinta: "produse.editeaza" },
+  { href: "/dashboard/discounts?nou=1", icon: Ticket, titlu: "Discount", detaliu: "Un cod promoțional", cerinta: "discounturi.editeaza" },
+  { href: "/dashboard/offers/new", icon: Sparkles, titlu: "Ofertă", detaliu: "O reducere pe produse", cerinta: "oferte.editeaza" },
 ];
+
+/** Ce poate adauga omul acesta. Fara nimic (agentul de vanzari, operatorul de comenzi), butonul „Adaugă” nu se arata. */
+export function deAdaugatPentru(calitate: Calitate | null): typeof DE_ADAUGAT {
+  if (!calitate) return DE_ADAUGAT;
+  return DE_ADAUGAT.filter((a) => areVoie(calitate, a.cerinta));
+}
 
 /**
  * Clasa pe care o poarta o bara lipita de marginea de jos care IA LOCUL barei de navigare (selectia de comenzi,

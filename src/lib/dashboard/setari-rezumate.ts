@@ -44,6 +44,8 @@ export interface DatePentruRezumate {
   politici: Record<string, unknown>;
   banner: CookieBannerConfig;
   conturi: { pornite: boolean; obligatorii: boolean } | null;
+  /** Echipa magazinului, pentru cine o vede: oamenii (fara proprietar), invitatiile care asteapta, rolurile proprii. */
+  echipa?: { oameni: number; invitatii: number; roluriProprii: number } | null;
 }
 
 /* Numele scurte ale platilor: patru procesatori de card sunt, pentru cine citeste, tot „card”. */
@@ -100,6 +102,15 @@ export function rezumateSetari(d: DatePentruRezumate): RezumateSetari {
     /* Doar adresa: „unde primesti vestea unei comenzi noi” o spune deja lamurirea sectiunii, iar randul e ingust. */
     notificari: d.notificari.comenziNoi ? (d.notificari.adresa.trim() || "Pornite") : "Oprite",
     ...(d.conturi ? { "conturi-clienti": d.conturi.pornite ? (d.conturi.obligatorii ? "Pornite, cerute la comandă" : "Pornite") : "Oprite" } : {}),
+    ...(d.echipa
+      ? {
+          echipa: [
+            d.echipa.oameni === 0 ? "Lucrezi singur" : d.echipa.oameni === 1 ? "Un om în echipă" : `${d.echipa.oameni} oameni în echipă`,
+            ...(d.echipa.invitatii > 0 ? [d.echipa.invitatii === 1 ? "o invitație așteaptă" : `${d.echipa.invitatii} invitații așteaptă`] : []),
+          ].join(", "),
+          roluri: d.echipa.roluriProprii === 0 ? "Rolurile Edinio" : d.echipa.roluriProprii === 1 ? "Un rol propriu" : `${d.echipa.roluriProprii} roluri proprii`,
+        }
+      : {}),
     politici: `${afisate} din ${TIPURI_POLITICI.length} afișate`,
     cookies: d.banner.enabled ? `Pornit, ${POZITIE_BANNER[d.banner.position]}` : "Oprit",
   };

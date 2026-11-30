@@ -101,7 +101,9 @@ test("⚠ cadrul panoului: abonamentele celorlalte magazine se citesc doar cand 
   assert.match(cadru, /const abonamenteleToate = maiMulteMagazine \? await abonamenteleMagazinelor\(supabase, allBusinesses\.map\(\(b\) => b\.id\)\) : null;/);
   /* O citire cazuta nu se ghiceste: lista ramane fara semne. */
   assert.match(cadru, /if \(!abonamenteleToate \|\| abonamenteleToate\.necitite\) return null;/);
-  assert.match(cadru, /const poateAdaugaMagazin = !esteImpersonare && poateAdaugaMagazine\(user\.id\);/);
+  /* Un om care e doar membru (niciun magazin AL LUI) vede „Adaugă” oricum: pentru el e primul magazin, nu inca unul (E8). */
+  assert.match(cadru, /const areMagazinPropriu = lucru\.magazine\.some\(\(m\) => m\.calitate\.fel === "proprietar"\);/);
+  assert.match(cadru, /const poateAdaugaMagazin = !esteImpersonare && \(poateAdaugaMagazine\(user\.id\) \|\| !areMagazinPropriu\);/);
   /* Veghea filelor se monteaza doar la conturile cu mai multe magazine, cu magazinul cadrului. */
   assert.match(cadru, /\{maiMulteMagazine && currentBusiness && \(\s*<VegheMagazin\s+curent=\{currentBusiness\.id\}/);
   assert.match(cadru, /faraAlegere=\{alesInBrowser !== currentBusiness\.id\}/);

@@ -108,3 +108,47 @@ export async function clientulMaiTineAlteRanduri(
   return (data ?? []).some((r) =>
     r.business_id ? !platiteAcum.magazine.includes(r.business_id) : r.cont_in_asteptare !== platiteAcum.cont);
 }
+
+/**
+ * Ce abonamente de plata se anuleaza la STERGEREA unui magazin (etapa E8). `null` = nu s-a putut afla: „nu stiu”
+ * opreste stergerea, altfel omul ar putea ramane taxat pentru un magazin care nu mai e.
+ *
+ *  - randul magazinului are un abonament numit: se anuleaza acela, daca nu-l mai are si alt rand (conturile vechi au
+ *    mai multe magazine pe o singura plata: celalalt magazin traieste din ea);
+ *  - are doar clientul de plata (abonamentele de dinainte de „abonament pe magazin”): se anuleaza abonamentele in
+ *    viata ale clientului, daca acel client nu mai tine si alt rand;
+ *  - n-are nimic de la serviciul de plati (plan pus de mana, ori fara abonament): nimic de anulat.
+ *
+ * `activeAleClientului` intreaba serviciul de plati; `null` = serviciul nu e configurat aici.
+ */
+export async function abonamenteleDeAnulatLaStergere(
+  admin: ClientBaza,
+  businessId: string,
+  activeAleClientului: ((clientId: string) => Promise<string[]>) | null,
+): Promise<string[] | null> {
+  const { data: rand, error } = await admin
+    .from("abonamente_magazin").select("stripe_customer_id, stripe_subscription_id").eq("business_id", businessId).maybeSingle();
+  if (error) return null;
+  if (!rand) return [];
+
+  if (rand.stripe_subscription_id) {
+    const { data: cuAcelasi, error: e } = await admin
+      .from("abonamente_magazin").select("business_id").eq("stripe_subscription_id", rand.stripe_subscription_id);
+    if (e) return null;
+    return (cuAcelasi ?? []).some((r) => r.business_id !== businessId) ? [] : [rand.stripe_subscription_id];
+  }
+
+  if (rand.stripe_customer_id) {
+    const { data: aleClientului, error: e } = await admin
+      .from("abonamente_magazin").select("business_id").eq("stripe_customer_id", rand.stripe_customer_id);
+    if (e) return null;
+    if ((aleClientului ?? []).some((r) => r.business_id !== businessId)) return [];
+    if (!activeAleClientului) return null;
+    try {
+      return await activeAleClientului(rand.stripe_customer_id);
+    } catch {
+      return null;
+    }
+  }
+  return [];
+}

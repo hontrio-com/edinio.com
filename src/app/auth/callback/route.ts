@@ -6,6 +6,7 @@ import { ePrimaAutentificare, idConversieCont } from "@/lib/edinio-marketing/con
 import { puneLaCoada } from "@/lib/edinio-marketing/server/coada-conversii";
 import { destinatiiActive } from "@/lib/edinio-marketing/server/destinatii-active";
 import { consimtamantulCererii, martoriiCererii } from "@/lib/edinio-marketing/server/consimtamant-server";
+import { COOKIE_INVITATIE, caleaInvitatieiInAsteptare } from "@/lib/echipa/invitatie-in-asteptare";
 
 /**
  * Aterizarea din linkurile trimise pe email: confirmarea contului, resetarea
@@ -54,6 +55,12 @@ export async function GET(request: NextRequest) {
     }
 
     const user = utilizator;
+    /*
+     * O invitatie in echipa deschisa in acest browser inainte de intrare (etapa E8 a lucrarii „magazine si roluri”):
+     * omul se intoarce la ea. Un cont nou facut asa nu e o inscriere de comerciant, deci nu se numara mai jos.
+     */
+    const invitatie = caleaInvitatieiInAsteptare(request.cookies.get(COOKIE_INVITATIE)?.value);
+    if (user && invitatie) return NextResponse.redirect(`${origin}${invitatie}`);
     if (user) {
       const { data: profile } = await supabase
         .from("users_profile")

@@ -48,7 +48,8 @@ test("⚠ jetonul de cont nou se scrie INAINTE de redirect", () => {
   const corp = auth.slice(iFunctie, auth.indexOf("export async function", iFunctie + 10));
 
   const iSet = corp.indexOf('cookieStore.set("edinio_signup"');
-  const iRedirect = corp.indexOf('redirect("/onboarding/details")');
+  /* Din etapa E8 a lucrarii „magazine si roluri”, omul cu o invitatie in echipa deschisa in browser se intoarce la ea. */
+  const iRedirect = corp.indexOf('redirect(caleaInvitatieiInAsteptare(cookieStore.get(COOKIE_INVITATIE)?.value) ?? "/onboarding/details")');
   assert.ok(iSet > 0, "jetonul de cont nou nu se mai scrie in `register`");
   assert.ok(iRedirect > 0, "n-am gasit redirectarea din `register`");
   assert.ok(iSet < iRedirect, "jetonul se scrie DUPA redirect — deci niciodata");

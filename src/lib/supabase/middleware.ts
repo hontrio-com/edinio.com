@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import type { Database } from "@/types/database.types";
 import { COOKIE_SESIUNE, cuDurataNoastra } from "./cookie-sesiune";
 import { COOKIE_IMPERSONARE, citesteMarcaj, secundeRamase } from "@/lib/auth/marcaj-impersonare";
+import { COOKIE_INVITATIE, OPTIUNI_COOKIE_INVITATIE, jetonulDinCale } from "@/lib/echipa/invitatie-in-asteptare";
 
 /**
  * Repara steagul `onboarding_completed` ramas pe false desi userul are deja
@@ -237,6 +238,14 @@ export async function updateSession(request: NextRequest) {
       supabaseResponse.cookies.set("onboarding_done", "1", { httpOnly: true, path: "/", maxAge: 60 * 60 * 24 * 30, sameSite: "lax", secure: process.env.NODE_ENV === "production" });
     }
   }
+
+  /*
+   * Pagina unei invitatii in echipa (`/invitatie/<jeton>`): browserul tine minte jetonul o ora, ca omul sa ajunga
+   * INAPOI la invitatie dupa ce intra in cont sau isi face unul (altfel ar ajunge in panoul lui, ori la pasii de
+   * deschidere a unui magazin). Cookie-ul nu da nimic: vezi `lib/echipa/invitatie-in-asteptare`.
+   */
+  const jetonInvitatie = request.method === "GET" ? jetonulDinCale(pathname) : null;
+  if (jetonInvitatie) supabaseResponse.cookies.set(COOKIE_INVITATIE, jetonInvitatie, OPTIUNI_COOKIE_INVITATIE);
 
   return supabaseResponse;
 }

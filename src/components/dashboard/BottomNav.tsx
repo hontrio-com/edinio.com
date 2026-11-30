@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronRight, Plus, ShieldCheck, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
-import { BARA_DE_JOS, DE_ADAUGAT } from "@/lib/navigatie-panou";
+import { LOCURI_IN_BARA, baraDeJosPentru, deAdaugatPentru, type IntrareBara } from "@/lib/navigatie-panou";
+import { useCalitate } from "@/components/dashboard/CalitateaMea";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 
 /*
@@ -56,6 +57,7 @@ const INEL = "outline-none focus-visible:ring-2 focus-visible:ring-primary/60 fo
 
 export function BottomNav({ isAdmin = false }: { isAdmin?: boolean }) {
   const pathname = usePathname();
+  const calitate = useCalitate();
   const [adaugaDeschis, setAdaugaDeschis] = useState(false);
 
   /*
@@ -68,10 +70,103 @@ export function BottomNav({ isAdmin = false }: { isAdmin?: boolean }) {
     /^\/dashboard\/products\/[^/]+\/edit$/.test(pathname);
   if (eFormularDeProdus) return null;
 
-  const deschisa = BARA_DE_JOS.findIndex(({ href }) => (href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href)));
+  /*
+    Filele si lista „Adaugă” sunt ale OMULUI (etapa E8 a lucrarii „magazine si roluri”): proprietarul are bara aleasa
+    de el; un om din echipa are filele pe care rolul lui le deschide si poate adauga doar ce ii lasa rolul.
+  */
+  const bara = baraDeJosPentru(calitate);
+  const deAdaugat = deAdaugatPentru(calitate);
+  const deschisa = bara.findIndex(({ href }) => (href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href)));
   /* Coloana filei deschise, din cele cinci: butonul rotund tine coloana din mijloc. */
   const coloana = deschisa < 0 ? -1 : deschisa < 2 ? deschisa : deschisa + 1;
   const inchide = () => setAdaugaDeschis(false);
+  /*
+    Forma cu butonul rotund la mijloc cere patru file si ceva de pus in spatele butonului. Un om din echipa cu un rol
+    ingust (trei file, ori nimic de adaugat) primeste o bara dreapta, cu filele lui asezate egal: un buton rotund care
+    nu deschide nimic ar fi fost un buton mort in mijlocul ecranului.
+  */
+  const cuButonRotund = bara.length === LOCURI_IN_BARA && (deAdaugat.length > 0 || isAdmin);
+
+  /* Foaia „Adaugă”: aceeasi pentru amandoua formele barei. */
+  const foaia = (
+    <Sheet open={adaugaDeschis} onOpenChange={setAdaugaDeschis}>
+      <SheetContent
+        side="bottom"
+        showCloseButton={false}
+        className="mx-auto max-w-md gap-0 rounded-t-[28px] border-x border-border px-4 pt-2.5 pb-[calc(1rem+env(safe-area-inset-bottom))]"
+      >
+        <span aria-hidden="true" className="mx-auto mb-3 h-1 w-9 rounded-full bg-foreground/15" />
+        <div className="mb-3 flex items-start justify-between gap-3 px-0.5">
+          <div>
+            <SheetTitle className="text-[17px] font-semibold">Adaugă</SheetTitle>
+            <SheetDescription className="mt-0.5 text-[13px]">Alege ce vrei să adaugi în magazin.</SheetDescription>
+          </div>
+          <SheetClose
+            render={<button type="button" aria-label="Închide" className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground transition-colors active:bg-foreground/10", INEL)} />}
+          >
+            <X className="h-[18px] w-[18px]" aria-hidden="true" />
+          </SheetClose>
+        </div>
+
+        <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+          {deAdaugat.map(({ href, icon, titlu, detaliu }) => (
+            <li key={href}>
+              <RandFoaie catre={href} icon={icon} titlu={titlu} lamurire={detaliu} laApasare={inchide} />
+            </li>
+          ))}
+        </ul>
+
+        {/* Administratorul platformei isi avea legatura in bara; aici o gaseste la o apasare in plus. */}
+        {isAdmin && (
+          <ul className="mt-3 overflow-hidden rounded-2xl border border-border bg-card">
+            <li>
+              <RandFoaie catre="/admin" icon={ShieldCheck} titlu="Administrare" lamurire="Panoul platformei Edinio" laApasare={inchide} />
+            </li>
+          </ul>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+
+  if (!cuButonRotund) {
+    const coloane = bara.length + (deAdaugat.length > 0 ? 1 : 0);
+    return (
+      <>
+        <nav
+          aria-label="Navigare principală"
+          className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-3 lg:hidden [body:has(.inlocuieste-bara-de-jos)_&]:hidden"
+          style={{ paddingBottom: "max(0.625rem, env(safe-area-inset-bottom))" }}
+        >
+          <div aria-hidden="true" className="absolute inset-x-0 -top-2 -bottom-px bg-gradient-to-t from-background from-45% to-transparent" />
+          <div className="relative mx-auto max-w-md">
+            {/* Aceeasi suprafata plina, aceeasi linie de par si aceeasi umbra ca la forma cu buton rotund, fara cocoasa. */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 rounded-[24px] bg-card [filter:drop-shadow(0_0_0.5px_rgb(15_23_42/0.38))_drop-shadow(0_1px_2px_rgb(15_23_42/0.06))_drop-shadow(0_10px_22px_rgb(15_23_42/0.10))]"
+            />
+            <div className="pointer-events-auto relative grid h-16" style={{ gridTemplateColumns: `repeat(${coloane}, minmax(0, 1fr))` }}>
+              {bara.map((intrare, i) => <Fila key={intrare.href} intrare={intrare} deschisa={deschisa === i} cuPastila />)}
+              {deAdaugat.length > 0 && (
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  aria-expanded={adaugaDeschis}
+                  onClick={() => setAdaugaDeschis(true)}
+                  className={cn("group relative flex h-16 flex-col items-center justify-center gap-1 rounded-2xl text-muted-foreground", INEL)}
+                >
+                  <span className="grid h-[30px] w-12 place-items-center">
+                    <Plus className="h-[22px] w-[22px] transition-transform duration-150 group-active:scale-90 motion-reduce:transition-none" strokeWidth={1.8} aria-hidden="true" />
+                  </span>
+                  <span className="text-[11px] leading-3 font-medium tracking-[0.01em]">Adaugă</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </nav>
+        {foaia}
+      </>
+    );
+  }
 
   return (
     <>
@@ -109,8 +204,8 @@ export function BottomNav({ isAdmin = false }: { isAdmin?: boolean }) {
               <span className="h-[30px] w-12 rounded-full bg-accent" />
             </span>
 
-            <Fila intrare={BARA_DE_JOS[0]} deschisa={deschisa === 0} />
-            <Fila intrare={BARA_DE_JOS[1]} deschisa={deschisa === 1} />
+            <Fila intrare={bara[0]} deschisa={deschisa === 0} />
+            <Fila intrare={bara[1]} deschisa={deschisa === 1} />
 
             {/* Butonul rotund si cuvantul de sub el sunt un singur buton: se apasa oriunde in coloana. */}
             <button
@@ -133,54 +228,19 @@ export function BottomNav({ isAdmin = false }: { isAdmin?: boolean }) {
               <span className="text-[11px] leading-3 font-medium tracking-[0.01em]">Adaugă</span>
             </button>
 
-            <Fila intrare={BARA_DE_JOS[2]} deschisa={deschisa === 2} />
-            <Fila intrare={BARA_DE_JOS[3]} deschisa={deschisa === 3} />
+            <Fila intrare={bara[2]} deschisa={deschisa === 2} />
+            <Fila intrare={bara[3]} deschisa={deschisa === 3} />
           </div>
         </div>
       </nav>
 
-      <Sheet open={adaugaDeschis} onOpenChange={setAdaugaDeschis}>
-        <SheetContent
-          side="bottom"
-          showCloseButton={false}
-          className="mx-auto max-w-md gap-0 rounded-t-[28px] border-x border-border px-4 pt-2.5 pb-[calc(1rem+env(safe-area-inset-bottom))]"
-        >
-          <span aria-hidden="true" className="mx-auto mb-3 h-1 w-9 rounded-full bg-foreground/15" />
-          <div className="mb-3 flex items-start justify-between gap-3 px-0.5">
-            <div>
-              <SheetTitle className="text-[17px] font-semibold">Adaugă</SheetTitle>
-              <SheetDescription className="mt-0.5 text-[13px]">Alege ce vrei să adaugi în magazin.</SheetDescription>
-            </div>
-            <SheetClose
-              render={<button type="button" aria-label="Închide" className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground transition-colors active:bg-foreground/10", INEL)} />}
-            >
-              <X className="h-[18px] w-[18px]" aria-hidden="true" />
-            </SheetClose>
-          </div>
-
-          <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
-            {DE_ADAUGAT.map(({ href, icon, titlu, detaliu }) => (
-              <li key={href}>
-                <RandFoaie catre={href} icon={icon} titlu={titlu} lamurire={detaliu} laApasare={inchide} />
-              </li>
-            ))}
-          </ul>
-
-          {/* Administratorul platformei isi avea legatura in bara; aici o gaseste la o apasare in plus. */}
-          {isAdmin && (
-            <ul className="mt-3 overflow-hidden rounded-2xl border border-border bg-card">
-              <li>
-                <RandFoaie catre="/admin" icon={ShieldCheck} titlu="Administrare" lamurire="Panoul platformei Edinio" laApasare={inchide} />
-              </li>
-            </ul>
-          )}
-        </SheetContent>
-      </Sheet>
+      {foaia}
     </>
   );
 }
 
-function Fila({ intrare: { href, icon: Icon, label }, deschisa }: { intrare: (typeof BARA_DE_JOS)[number]; deschisa: boolean }) {
+/** O fila a barei. `cuPastila`: in bara dreapta fila deschisa isi poarta singura pastila (acolo nu exista una care aluneca). */
+function Fila({ intrare: { href, icon: Icon, label }, deschisa, cuPastila = false }: { intrare: IntrareBara; deschisa: boolean; cuPastila?: boolean }) {
   return (
     <Link
       href={href}
@@ -191,7 +251,7 @@ function Fila({ intrare: { href, icon: Icon, label }, deschisa }: { intrare: (ty
         INEL,
       )}
     >
-      <span className="grid h-[30px] w-12 place-items-center">
+      <span className={cn("grid h-[30px] w-12 place-items-center", cuPastila && deschisa && "rounded-full bg-accent")}>
         <Icon
           aria-hidden="true"
           className="h-[22px] w-[22px] transition-transform duration-150 group-active:scale-90 motion-reduce:transition-none"

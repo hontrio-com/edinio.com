@@ -366,6 +366,7 @@
 @source "../lib/easybill/server.ts";
 @source "../lib/easybill/stornare.ts";
 @source "../lib/easysales/paza.ts";
+@source "../lib/echipa/etichete-jurnal.ts";
 @source "../lib/ecolet/cautare.ts";
 @source "../lib/ecolet/client.ts";
 @source "../lib/ecolet/documente.ts";

@@ -404,6 +404,12 @@ test("nicio altă pagină din `app/` nu importă direct o foaie de stil", () => 
     */
     "src/app/(public)/preview-sectiune/layout.tsx",
     "src/app/reactivare/layout.tsx",
+    /*
+      Pagina unei invitatii in echipa (etapa E8 a lucrarii „magazine si roluri”). Sta DELIBERAT in afara grupului
+      `(auth)`: acela isi incarca masurarea (pixeli, eticheta), iar adresa invitatiei poarta jetonul ei. Ca la
+      `reactivare`, aici nu se adauga o a doua foaie peste alta: se aduce singura.
+    */
+    "src/app/invitatie/layout.tsx",
   ]);
 
   const umbla = (dir: string) => {

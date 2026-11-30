@@ -73,6 +73,14 @@ export const ACTIUNI_EXCEPTATE: Readonly<Record<string, NumeFel>> = Object.fromE
   ...pe("plata-onboarding", "cont", "verificaPlataOnboarding"),
   ...pe("store", "cont", "updateProfileName"),
   ...pe("tur-actualizare", "cont", "marcheazaTurulVazut"),
+  /* Omul fara niciun magazin isi redeschide pasii de deschidere a unui magazin: atinge doar contul lui. */
+  ...pe("cont-fara-magazin", "cont", "vreauMagazinulMeu"),
+  /*
+   * Acceptarea unei invitatii in echipa: omul nu e INCA in echipa, deci nu are cum trece prin poarta magazinului. Paza
+   * e jetonul din e-mail, adresa contului si folosirea unica, verificate de baza (`accepta_invitatia_in_echipa`).
+   */
+  ...pe("invitatie", "cont", "acceptaInvitatiaMea"),
+  ...pe("invitatie", "autentificare", "inregistreazaInvitatul"),
   /* Orice om logat poate urca un fisier (cu limita de rata). In biblioteca unui magazin intra prin `registerMedia`, care trece prin poarta. */
   ...pe("upload", "cont", "uploadImage", "createVideoUpload"),
 

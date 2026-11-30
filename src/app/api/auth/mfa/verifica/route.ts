@@ -10,6 +10,7 @@ import { confirmaSesiuneaMfa, verificaCodMfa } from "@/lib/auth/flux-mfa";
 import { COOKIE_ASTEPTARE, desigileazaSesiune } from "@/lib/auth/sesiune-asteptare";
 import { COOKIE_SESIUNE, cuDurataNoastra } from "@/lib/supabase/cookie-sesiune";
 import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
+import { COOKIE_INVITATIE, caleaInvitatieiInAsteptare } from "@/lib/echipa/invitatie-in-asteptare";
 
 /**
  * Verificarea codului din email — pasul doi al autentificarii.
@@ -40,6 +41,8 @@ export async function POST(req: NextRequest) {
 
   const cookieStore = await cookies();
   const asteptare = desigileazaSesiune(cookieStore.get(COOKIE_ASTEPTARE)?.value);
+  /* O invitatie in echipa deschisa in acest browser inainte de intrare: dupa cod, omul se intoarce la ea. */
+  const invitatie = caleaInvitatieiInAsteptare(cookieStore.get(COOKIE_INVITATIE)?.value);
 
   /*
    * CALEA NORMALA: sesiunea nu exista inca. Tokenurile stau sigilate in cookie
@@ -110,7 +113,7 @@ export async function POST(req: NextRequest) {
     revalidatePath("/", "layout");
 
     const raspuns = NextResponse.json({
-      catre: rezultat.onboardingFinalizat ? "/dashboard" : "/onboarding/details",
+      catre: invitatie ?? (rezultat.onboardingFinalizat ? "/dashboard" : "/onboarding/details"),
     });
     for (const { name, value, options } of deScris) raspuns.cookies.set(name, value, cuDurataNoastra(options));
     raspuns.cookies.delete(COOKIE_ASTEPTARE);
@@ -150,7 +153,7 @@ export async function POST(req: NextRequest) {
   revalidatePath("/", "layout");
 
   const raspuns = NextResponse.json({
-    catre: rezultat.onboardingFinalizat ? "/dashboard" : "/onboarding/details",
+    catre: invitatie ?? (rezultat.onboardingFinalizat ? "/dashboard" : "/onboarding/details"),
   });
   raspuns.cookies.delete("mfa_pending");
   return raspuns;

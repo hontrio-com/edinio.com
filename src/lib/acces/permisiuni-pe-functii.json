@@ -87,7 +87,7 @@
     "src/app/(dashboard)/dashboard/products/new/page.tsx": "produse.editeaza",
     "src/app/(dashboard)/dashboard/products/page.tsx": "produse.vede",
     "src/app/(dashboard)/dashboard/returns/page.tsx": "retururi.vede",
-    "src/app/(dashboard)/dashboard/settings/page.tsx": "VEDE_SETARI",
+    "src/app/(dashboard)/dashboard/settings/page.tsx": "ORICE_MEMBRU",
     "src/app/(dashboard)/dashboard/settlements/page.tsx": "decontari.vede",
     "src/app/(dashboard)/dashboard/sms/page.tsx": "sms.vede",
     "src/app/(dashboard)/dashboard/suport/page.tsx": "ORICE_MEMBRU",
@@ -307,6 +307,17 @@
     "src/lib/actions/easysales.actions.ts::trimiteComenzileDeschiseEasySales": "integrari.administreaza",
     "src/lib/actions/easysales.actions.ts::trimiteEvenimentDeProbaEasySales": "integrari.administreaza",
     "src/lib/actions/easysales.actions.ts::verificaDateleEasySales": "integrari.administreaza",
+    "src/lib/actions/echipa.actions.ts::incarcaJurnalul": "jurnal.vede",
+    "src/lib/actions/echipa.actions.ts::invitaInEchipa": "echipa.administreaza",
+    "src/lib/actions/echipa.actions.ts::parasesteMagazinul": "ORICE_MEMBRU",
+    "src/lib/actions/echipa.actions.ts::reactiveazaMembrul": "echipa.administreaza",
+    "src/lib/actions/echipa.actions.ts::retrimiteInvitatia": "echipa.administreaza",
+    "src/lib/actions/echipa.actions.ts::revocaInvitatia": "echipa.administreaza",
+    "src/lib/actions/echipa.actions.ts::salveazaRolul": "echipa.administreaza",
+    "src/lib/actions/echipa.actions.ts::schimbaRolulMembrului": "echipa.administreaza",
+    "src/lib/actions/echipa.actions.ts::scoateMembrul": "echipa.administreaza",
+    "src/lib/actions/echipa.actions.ts::stergeRolul": "echipa.administreaza",
+    "src/lib/actions/echipa.actions.ts::suspendaMembrul": "echipa.administreaza",
     "src/lib/actions/ecolet.actions.ts::coteazaEcoletAction": "comenzi.awb",
     "src/lib/actions/ecolet.actions.ts::createEcoletAwbAction": "comenzi.awb",
     "src/lib/actions/ecolet.actions.ts::deleteEcoletAwbAction": "comenzi.awb",
@@ -661,6 +672,8 @@
     "src/lib/actions/product.actions.ts::duplicateProduct": "produse.editeaza",
     "src/lib/actions/product.actions.ts::updateProduct": "produse.editeaza",
     "src/lib/actions/produse-selectie.actions.ts::idurileProduselorFiltrate": "produse.vede",
+    "src/lib/actions/proprietate.actions.ts::mutaProprietateaMagazinului": "DOAR_PROPRIETARUL",
+    "src/lib/actions/proprietate.actions.ts::stergeMagazinulMeu": "DOAR_PROPRIETARUL",
     "src/lib/actions/retur-primit.actions.ts::confirmaReturulPrimit": "retururi.gestioneaza",
     "src/lib/actions/return.actions.ts::deleteReturnRequest": "retururi.gestioneaza",
     "src/lib/actions/return.actions.ts::toggleReturnRead": "retururi.gestioneaza",
@@ -849,28 +862,28 @@
   },
   "roluri": {
     "administrator": {
-      "are": 844,
-      "refuzat": 1,
+      "are": 855,
+      "refuzat": 3,
       "depinde": 1
     },
     "manager": {
-      "are": 577,
-      "refuzat": 266,
+      "are": 578,
+      "refuzat": 278,
       "depinde": 3
     },
     "agent-vanzari": {
-      "are": 283,
-      "refuzat": 560,
+      "are": 285,
+      "refuzat": 571,
       "depinde": 3
     },
     "responsabil-produse": {
-      "are": 167,
-      "refuzat": 676,
+      "are": 169,
+      "refuzat": 687,
       "depinde": 3
     },
     "operator-comenzi": {
-      "are": 255,
-      "refuzat": 589,
+      "are": 257,
+      "refuzat": 600,
       "depinde": 2
     }
   }

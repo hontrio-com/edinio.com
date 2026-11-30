@@ -17,7 +17,7 @@ import { ButonAdauga } from "@/components/dashboard/ButonAdauga";
 import { ButonScapaDeStoc } from "@/components/dashboard/ScapaDeStoc";
 import { ButonHontrio, RandHontrio } from "@/components/dashboard/ButonHontrio";
 import { intrareActiva, meniuPentru } from "@/lib/navigatie-panou";
-import type { Calitate } from "@/lib/acces/cerinte";
+import { areVoie, type Calitate } from "@/lib/acces/cerinte";
 import { formatPrice } from "@/lib/utils/format";
 import { PLAN_LABELS as PLAN_NAMES } from "@/lib/plans";
 import type { Database } from "@/types/database.types";
@@ -261,8 +261,12 @@ export function DashboardTopbar({ userFullName, avatarSvg, plan, recentOrders, n
             doar Hontrio: Scapa de Stoc se vede de la laptop in sus (cerut de
             proprietar; clasele sunt in fiecare buton).
           */}
-          <ButonHontrio />
-          <ButonScapaDeStoc />
+          {/*
+            Usile catre platformele din afara sunt ale celui care hotaraste integrarile magazinului: proprietarul si
+            administratorul. Un om din echipa cu alt rol nu are ce face cu ele (etapa E8, „magazine si roluri”).
+          */}
+          {areVoie(calitate, "integrari.administreaza") && <ButonHontrio />}
+          {areVoie(calitate, "integrari.administreaza") && <ButonScapaDeStoc />}
           <ButonAdauga />
 
         {/* Notification bell */}

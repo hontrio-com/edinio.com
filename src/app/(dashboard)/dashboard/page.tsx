@@ -25,7 +25,8 @@ import { AjutorConfigurare } from "@/components/dashboard/AjutorConfigurare";
 import { COOKIE_AJUTOR_ASCUNS, esteContNou } from "@/lib/dashboard/ajutor-configurare";
 import { CALE_AUTORIZARE, cerereInAsteptare } from "@/lib/hontrio/in-asteptare";
 import { magazinulCurent } from "@/lib/acces/magazin-curent";
-import { ORICE_MEMBRU } from "@/lib/acces/cerinte";
+import { ORICE_MEMBRU, areVoie, type Calitate } from "@/lib/acces/cerinte";
+import { calitateaDeMembru } from "@/lib/acces/magazin";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -40,9 +41,21 @@ export default async function DashboardPage() {
 
   // `custom_domain_healthy` intra in select fiindca bara de stare nu are voie sa
   // dea verde pe un domeniu dovedit mort. `null` inseamna doar „neverificat".
-  const { data: business } = await magazinulCurent(supabase, user.id, ORICE_MEMBRU, "id, slug, custom_domain, custom_domain_healthy, business_name, is_published, logo_url");
+  const { data: business } = await magazinulCurent(supabase, user.id, ORICE_MEMBRU, "id, user_id, slug, custom_domain, custom_domain_healthy, business_name, is_published, logo_url");
 
   if (!business) redirect("/onboarding/details");
+
+  /*
+   * In ce calitate lucreaza omul aici (etapa E8 a lucrarii „magazine si roluri”). Pagina se deschide oricui din
+   * echipa, dar fiecare bucata a ei se arata dupa rol: lista de pornire si publicarea sunt ale celui care construieste
+   * magazinul, cifrele de vanzari ale celui care vede comenzile. Baza ar intoarce oricum zerouri celui fara voie, iar
+   * o cutie cu „0 lei” care nu e adevarata e mai rea decat nicio cutie.
+   */
+  let calitate: Calitate = { fel: "proprietar" };
+  if (business.user_id !== user.id) {
+    const membru = await calitateaDeMembru(supabase, user.id, business.id);
+    calitate = membru.fel === "membru" ? membru : { fel: "membru", rol: { id: "", cheie: null, nume: "" }, permisiuni: [] };
+  }
 
   // Adresa de platforma ramane calculata separat: e ce oferim cand domeniul
   // propriu nu raspunde, si acolo magazinul chiar se deschide.
@@ -77,9 +90,11 @@ export default async function DashboardPage() {
         platformUrl={platformUrl}
         customDomain={business.custom_domain}
         domainHealthy={business.custom_domain_healthy}
+        /* Aceeasi cerinta pe care o pune `updateBusiness` pe coloana `is_published` (`CERINTA_COLOANEI`). */
+        poatePublica={areVoie(calitate, ["setari.magazin.editeaza", "design.editeaza"])}
       />
       <Suspense fallback={<ScheletPanou />}>
-        <ContinutPanou business={business} publicUrl={publicUrl} arataAjutor={arataAjutor} />
+        <ContinutPanou business={business} publicUrl={publicUrl} arataAjutor={arataAjutor} calitate={calitate} />
       </Suspense>
     </div>
   );
@@ -103,9 +118,13 @@ type BusinessPanou = {
 };
 
 async function ContinutPanou({
-  business, publicUrl, arataAjutor,
-}: { business: BusinessPanou; publicUrl: string; arataAjutor: boolean }) {
+  business, publicUrl, arataAjutor, calitate,
+}: { business: BusinessPanou; publicUrl: string; arataAjutor: boolean; calitate: Calitate }) {
   const supabase = await createClient();
+  const eProprietar = calitate.fel === "proprietar";
+  const vedeComenzi = areVoie(calitate, "comenzi.vede");
+  const vedeProduse = areVoie(calitate, "produse.vede");
+  const vedeStatistici = areVoie(calitate, "statistici.vede");
 
   /*
     ⚠ MARGINILE ZILELOR NU SE MAI CALCULEAZA AICI, ci in `panou_carduri`.
@@ -230,18 +249,33 @@ async function ContinutPanou({
   return (
     <>
 
-      <ActivationChecklist
-        steps={activationSteps}
-        publicUrl={publicUrl}
-      />
+      {/* Lista de pornire si oferta de ajutor la configurare sunt ale celui care isi construieste magazinul. */}
+      {eProprietar && (
+        <ActivationChecklist
+          steps={activationSteps}
+          publicUrl={publicUrl}
+        />
+      )}
 
-      {arataAjutor && <AjutorConfigurare />}
+      {eProprietar && arataAjutor && <AjutorConfigurare />}
 
-      <StocScazutRand
-        businessId={business.id}
-        epuizate={numaratoareStoc?.[0]?.epuizate ?? 0}
-        subPrag={numaratoareStoc?.[0]?.sub_prag ?? 0}
-      />
+      {vedeProduse && (
+        <StocScazutRand
+          businessId={business.id}
+          epuizate={numaratoareStoc?.[0]?.epuizate ?? 0}
+          subPrag={numaratoareStoc?.[0]?.sub_prag ?? 0}
+        />
+      )}
+
+      {/* Un om din echipa al carui rol nu vede comenzile: in loc de cutii cu zerouri, un rand care ii spune unde sa mearga. */}
+      {!vedeComenzi && (
+        <div className="mt-4 rounded-xl bg-card px-5 py-5 ring-1 ring-foreground/10">
+          <p className="text-sm font-semibold text-foreground">Bine ai venit în panoul magazinului {business.business_name}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Din meniu ajungi la ce ține de rolul tău{calitate.fel === "membru" && calitate.rol.nume ? ` (${calitate.rol.nume})` : ""}. Cifrele de vânzări le vede cine are acces la comenzi.
+          </p>
+        </div>
+      )}
 
       {/*
         Stat cards
@@ -251,7 +285,8 @@ async function ContinutPanou({
         „12" ramas urias, si cele patru cutii n-ar mai fi aratat ca un set.
         Cerut de el pe 21.09.2026. ⚠ Unitatile intra si ele: se scriu langa cifra.
       */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 mt-4">
+      {vedeComenzi && (<>
+      <div className={vedeStatistici ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 mt-4" : "grid grid-cols-1 gap-4 sm:grid-cols-3 mt-4"}>
         <CardStatistica marime={marimeCifre}
           label="Comenzi azi"
           value={fmt(carduri.azi.comenzi)}
@@ -284,7 +319,8 @@ async function ContinutPanou({
           icon={Receipt}
           empty={medieLuna === null}
         />
-        <CardStatistica marime={marimeCifre}
+        {/* Conversia se socoteste din vizite, care tin de statistici: fara ele ar arata mereu „-”. */}
+        {vedeStatistici && <CardStatistica marime={marimeCifre}
           label="Rata de conversie"
           value={conversieLuna === null ? "-" : conversieLuna.toLocaleString("ro-RO", { maximumFractionDigits: 1 })}
           unit={conversieLuna === null ? undefined : "%"}
@@ -304,7 +340,7 @@ async function ContinutPanou({
             + "acelasi client care revine de trei ori inseamna trei vizite. "
             + `Procentul de dedesubt compara cu aceleasi zile din luna trecuta (${zileleLuniiTrecute}).`
           }
-        />
+        />}
       </div>
 
       {/* Chart + recent orders */}
@@ -372,6 +408,7 @@ async function ContinutPanou({
           )}
         </div>
       </div>
+      </>)}
 
       {/*
         ⚠ AICI A FOST SECTIUNEA „Noutăți”, scoasa pe 24.11.2026 la cererea proprietarului

@@ -5,7 +5,11 @@ import { cookies, headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { COOKIE_IMPERSONARE } from "@/lib/auth/marcaj-impersonare";
 import { clientIpFromHeaders } from "@/lib/utils/rate-limit";
+import type { Json } from "@/types/database.types";
+import type { Calitate } from "./cerinte";
 import type { FaptaDeJurnal } from "./magazin";
+import type { Permisiune } from "./permisiuni";
+import type { CheieFapta } from "@/lib/echipa/etichete-jurnal";
 
 /*
  * JURNALUL MAGAZINULUI: cine, in ce magazin, ce a facut (docs/magazine-si-roluri/PLAN.md, capitolul 5.7).
@@ -108,6 +112,66 @@ async function scrie(fapta: FaptaDeJurnal, cerere: Cerere): Promise<void> {
   } catch {
     /* jurnalul nu opreste nimic */
   }
+}
+
+// ───────────────────────────── faptele cu detaliu ─────────────────────────────
+
+/**
+ * O fapta scrisa cu DETALIU: ce anume s-a facut si asupra carui lucru (PLAN.md 5.7: echipa, abonament, chei de
+ * integrari, exporturi, stergeri, proprietate). O scrie chiar actiunea, dupa ce fapta a reusit.
+ */
+export interface FaptaCuDetaliu {
+  magazinId: string;
+  contId: string;
+  /**
+   * Cheia faptei in jurnal (`echipa.invitatie_trimisa` ...): una din lista `FAPTE_CU_DETALIU`, unde isi are si textul.
+   * NU e o permisiune: permisiunile sunt cheile randurilor scrise singure de poarta.
+   */
+  actiune: CheieFapta;
+  /** In ce calitate a facut-o omul. */
+  calitate: Calitate;
+  /**
+   * Permisiunea cu care a trecut de poarta. Cu ea, randul general pe care poarta l-ar fi scris pentru aceeasi apasare
+   * nu se mai scrie: in jurnal ramane randul cu detaliu, nu doua randuri despre acelasi lucru.
+   */
+  permisiune?: Permisiune;
+  tintaTip?: string;
+  tintaId?: string;
+  detalii?: Record<string, unknown>;
+}
+
+async function scrieCuDetaliu(fapta: FaptaCuDetaliu, cerere: Cerere): Promise<void> {
+  try {
+    const db = createAdminClient();
+    await db.from("jurnal_magazin").insert({
+      business_id: fapta.magazinId,
+      user_id: fapta.contId,
+      nume_om: await numeleOmului(db, fapta.contId),
+      actiune: fapta.actiune,
+      ca_suport: cerere.caSuport,
+      adresa_ip: cerere.adresaIp,
+      tinta_tip: fapta.tintaTip ?? null,
+      tinta_id: fapta.tintaId ?? null,
+      detalii: {
+        ...(fapta.detalii ?? {}),
+        rol: fapta.calitate.fel === "membru" ? fapta.calitate.rol.cheie ?? fapta.calitate.rol.nume : "proprietar",
+      } as Json,
+    });
+  } catch {
+    /* jurnalul nu opreste nimic */
+  }
+}
+
+/**
+ * Scrie in jurnal o fapta cu detaliu. Spre deosebire de randurile portii, se scrie MEREU (si pentru proprietarul
+ * unui magazin fara echipa, si a doua oara in aceleasi 30 de secunde): sunt faptele dupa care se cauta mai tarziu.
+ * Se asteapta: cel care cheama stie ca randul a plecat inainte sa raspunda omului.
+ */
+export async function noteazaInJurnal(fapta: FaptaCuDetaliu): Promise<void> {
+  const cerere = await cerereaInCurs();
+  /* Randul general al portii, pentru aceeasi apasare, e amanat pana dupa raspuns: gaseste cheia tinuta minte si tace. */
+  if (fapta.permisiune) scrisaDeCurand(`${fapta.magazinId}:${fapta.contId}:${fapta.permisiune}:${cerere.caSuport ? 1 : 0}`, Date.now());
+  await scrieCuDetaliu(fapta, cerere);
 }
 
 /** Da fapta jurnalului, fara ca cel care cheama sa astepte. */

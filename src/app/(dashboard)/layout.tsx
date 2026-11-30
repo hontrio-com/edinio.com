@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { getCachedUser } from "@/lib/supabase/cached-queries";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { DashboardTopbar } from "@/components/dashboard/DashboardTopbar";
 import { BottomNav } from "@/components/dashboard/BottomNav";
@@ -29,6 +30,9 @@ import { MagazinCurentProvider } from "@/components/dashboard/MagazinCurent";
 import { VegheMagazin } from "@/components/dashboard/VegheMagazin";
 import { magazinePentruComutator } from "@/lib/magazine-multiple/lista";
 import { poateAdaugaMagazine } from "@/lib/magazine-multiple/comutator-functie";
+import { numeleMagazinului } from "@/lib/magazine-multiple/lista";
+import { CalitateProvider } from "@/components/dashboard/CalitateaMea";
+import { FaraMagazin } from "@/components/dashboard/FaraMagazin";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -94,6 +98,33 @@ export default async function DashboardLayout({ children }: { children: React.Re
    */
   const alesInBrowser = await magazinAlesInBrowser();
   const currentBusiness = curentulDinLista(allBusinesses, alesInBrowser);
+
+  /*
+   * NICIUN MAGAZIN in care sa lucreze (etapa E8): omul a fost scos dintr-o echipa ori suspendat si n-are magazin al
+   * lui, sau si-a sters singurul magazin. Pasii lui de deschidere sunt socotiti incheiati, deci nu e trimis la ei:
+   * stratul de intrare l-ar intoarce aici, la nesfarsit. Cadrul deseneaza un ecran al lui, in locul paginii.
+   *
+   * ⚠ „N-am putut citi magazinele” nu e „n-are magazine”: atunci pagina cade pe ecranul de eroare, care se poate
+   * reincerca, in loc sa-i spuna omului ca nu lucreaza nicaieri.
+   */
+  if (!currentBusiness) {
+    if (lucru.eroare) throw new Error("Magazinele contului nu au putut fi citite.");
+    const { data: suspendate } = await supabase.from("membri_magazin").select("business_id").eq("user_id", user.id).eq("stare", "suspendat");
+    const idSuspendate = (suspendate ?? []).map((m) => m.business_id);
+    /* Numele lor se citesc cu cheia de serviciu: un om suspendat nu mai poate citi magazinul. Identificatorii vin din randurile LUI. */
+    const { data: magazineSuspendate } = idSuspendate.length > 0
+      ? await createAdminClient().from("businesses").select("store_name, business_name").in("id", idSuspendate)
+      : { data: [] };
+    return (
+      <div className={`${fontAplicatie.variable} zona-aplicatie min-h-screen bg-background`}>
+        <FaraMagazin
+          email={user.email ?? ""}
+          suspendate={(magazineSuspendate ?? []).map(numeleMagazinului)}
+          eAdmin={esteAdminConfirmat(user, profile.role)}
+        />
+      </div>
+    );
+  }
   /* In ce calitate lucreaza aici: proprietar, sau membru cu rolul si permisiunile lui (din ele se face meniul). */
   const calitate = lucru.magazine.find((m) => m.magazin.id === currentBusiness?.id)?.calitate ?? null;
   const eMembru = calitate?.fel === "membru";
@@ -140,8 +171,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
     if (motivInactivMagazin(a, [suspendat])) return "inchis";
     return a.plan !== "free" && a.plan !== "trial" && a.payment_failed_at ? "restant" : null;
   });
-  /* „Adaugă un magazin” e la vedere doar pentru conturile numite (`MAGAZINE_MULTIPLE`), si niciodata in impersonare. */
-  const poateAdaugaMagazin = !esteImpersonare && poateAdaugaMagazine(user.id);
+  /*
+   * „Adaugă un magazin” e la vedere doar pentru conturile numite (`MAGAZINE_MULTIPLE`), si niciodata in impersonare.
+   * Un om care e doar membru (n-are niciun magazin AL LUI) il vede oricum: pentru el nu e „inca un magazin”, e primul,
+   * iar plata si crearea lui il lasa deja sa treaca (`api/stripe/checkout`, `createBusiness`).
+   */
+  const areMagazinPropriu = lucru.magazine.some((m) => m.calitate.fel === "proprietar");
+  const poateAdaugaMagazin = !esteImpersonare && (poateAdaugaMagazine(user.id) || !areMagazinPropriu);
 
   const [ordersResult, smsoResult, supportResult, notificationsResult, returnsResult, stareResult] = await Promise.all([
     businessIds.length > 0
@@ -279,6 +315,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
         media e a unui magazin, iar serverul nu-l mai ia din cookie). Vezi `MagazinCurent`.
       */}
       <MagazinCurentProvider magazin={currentBusiness?.id ?? null}>
+      {/* In ce calitate lucreaza omul aici, la indemana componentelor care ascund ce nu poate face. Vezi `CalitateaMea`. */}
+      <CalitateProvider calitate={calitateMeniu}>
       <CadruPanou
         banda={esteImpersonare ? <ImpersonationBanner /> : null}
         laterala={
@@ -333,6 +371,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       >
         {children}
       </CadruPanou>
+      </CalitateProvider>
       </MagazinCurentProvider>
       {/*
         Cu mai multe magazine: fila afla cand browserul a trecut pe altul (in alta fila) si intreaba ce face. Pe un

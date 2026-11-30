@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { BARA_DE_JOS, DE_ADAUGAT, INLOCUIESTE_BARA_DE_JOS } from "../../lib/navigatie-panou";
+import { BARA_DE_JOS, DE_ADAUGAT, INLOCUIESTE_BARA_DE_JOS, baraDeJosPentru, deAdaugatPentru } from "../../lib/navigatie-panou";
 
 /**
  * Bara de jos de pe telefon, forma din 25.11.2026: plutitoare, cu butonul rotund „Adaugă” in mijloc.
@@ -25,17 +25,27 @@ test("ordinea ceruta de proprietar (20.09.2026) ramane: Acasa, Comenzi, Produse,
   /* Texte de panou: cu diacritice. */
   assert.deepEqual(BARA_DE_JOS.map((i) => i.label), ["Acasă", "Comenzi", "Produse", "Statistici"]);
   /* Doua in stanga butonului rotund, doua in dreapta, in ordinea listei. */
-  const ordine = [...BARA.matchAll(/<Fila intrare=\{BARA_DE_JOS\[(\d)\]\} deschisa=\{deschisa === (\d)\} \/>|aria-haspopup="dialog"/g)]
+  /* Forma cu buton rotund (a proprietarului) e a doua intoarcere a componentei: bara dreapta, a rolurilor inguste, e prima. */
+  const cuButonRotund = BARA.slice(BARA.lastIndexOf("  return (\n    <>\n      <nav"));
+  const ordine = [...cuButonRotund.matchAll(/<Fila intrare=\{bara\[(\d)\]\} deschisa=\{deschisa === (\d)\} \/>|aria-haspopup="dialog"/g)]
     .map((m) => (m[1] === undefined ? "adauga" : m[1] === m[2] ? m[1] : "nepotrivit"));
   assert.deepEqual(ordine, ["0", "1", "adauga", "2", "3"]);
+  /* Pentru proprietar, `bara` e chiar lista aleasa de el. */
+  assert.equal(baraDeJosPentru({ fel: "proprietar" }), BARA_DE_JOS);
+  assert.equal(baraDeJosPentru(null), BARA_DE_JOS);
 });
 
 test("⚠ „Adaugă” e o singura lista, pentru butonul de sus si pentru cel de jos", () => {
   const sus = sursa("src/components/dashboard/ButonAdauga.tsx");
-  assert.match(sus, /import \{ DE_ADAUGAT \} from "@\/lib\/navigatie-panou";/);
+  /* Amandoua iau lista din acelasi loc, trecuta prin rolul omului (`deAdaugatPentru`). */
+  assert.match(sus, /import \{ deAdaugatPentru \} from "@\/lib\/navigatie-panou";/);
   assert.doesNotMatch(sus, /href:\s*"\/dashboard/, "butonul de sus si-a facut din nou lista lui");
-  assert.match(sus, /\{DE_ADAUGAT\.map\(/);
-  assert.match(BARA, /\{DE_ADAUGAT\.map\(/);
+  assert.match(sus, /const deAdaugat = deAdaugatPentru\(useCalitate\(\)\);\s*if \(deAdaugat\.length === 0\) return null;/);
+  assert.match(sus, /\{deAdaugat\.map\(/);
+  assert.match(BARA, /const deAdaugat = deAdaugatPentru\(calitate\);/);
+  assert.equal((BARA.match(/\{deAdaugat\.map\(/g) ?? []).length, 1, "foaia „Adaugă” e una singura, pentru amandoua formele barei");
+  assert.equal(deAdaugatPentru({ fel: "proprietar" }).length, 3);
+  assert.equal(deAdaugatPentru(null), DE_ADAUGAT);
   /* Cele trei cerute de proprietar: produs, discount, oferta. */
   assert.deepEqual(DE_ADAUGAT.map((a) => a.titlu), ["Produs", "Discount", "Ofertă"]);
 });

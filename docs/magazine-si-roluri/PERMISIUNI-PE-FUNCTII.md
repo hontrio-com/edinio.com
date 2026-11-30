@@ -10,20 +10,20 @@ si, pe macar un drum, le cere pe toate.
 
 ## Pe scurt
 
-- trec prin poarta: **717 actiuni**, **37 rute** si **92 pagini** (846 in total);
-- nu trec prin poarta, cu motivul scris in `src/lib/acces/exceptii-poarta.ts`: 85 actiuni, 175 rute, 6 pagini
+- trec prin poarta: **730 actiuni**, **37 rute** si **92 pagini** (859 in total);
+- nu trec prin poarta, cu motivul scris in `src/lib/acces/exceptii-poarta.ts`: 88 actiuni, 175 rute, 6 pagini
   (vitrina, contul omului, panoul platformei, cronuri, webhookuri, contul cumparatorului).
 
 ## Pe roluri: la cate functii are voie fiecare
 
 | Rol | Are voie | Refuzat | Depinde de ce cere |
 |---|---:|---:|---:|
-| Proprietar | 846 | 0 | 0 |
-| Administrator | 844 | 1 | 1 |
-| Manager | 577 | 266 | 3 |
-| Agent de vanzari | 283 | 560 | 3 |
-| Responsabil produse | 167 | 676 | 3 |
-| Operator comenzi | 255 | 589 | 2 |
+| Proprietar | 859 | 0 | 0 |
+| Administrator | 855 | 3 | 1 |
+| Manager | 578 | 278 | 3 |
+| Agent de vanzari | 285 | 571 | 3 |
+| Responsabil produse | 169 | 687 | 3 |
+| Operator comenzi | 257 | 600 | 2 |
 
 „Depinde” = functiile cu cerinta socotita la rulare (jos): omul are voie la o parte din ce face functia.
 
@@ -86,7 +86,6 @@ si, pe macar un drum, le cere pe toate.
 | formulare | `formulare.editeaza` | 4 |  | 2 |
 | mesaje | `mesaje.raspunde` | 3 |  |  |
 | mesaje | `mesaje.vede` |  |  | 1 |
-| setari.magazin | `setari.magazin.vede` sau `setari.vanzare.vede` sau `setari.clienti.vede` sau `setari.legal.vede` (`VEDE_SETARI`) |  |  | 1 |
 | setari.magazin | `setari.magazin.editeaza` | 3 | 3 |  |
 | setari.magazin | `setari.magazin.vede` |  | 1 |  |
 | setari.vanzare | `setari.vanzare.editeaza` | 6 |  |  |
@@ -96,9 +95,11 @@ si, pe macar un drum, le cere pe toate.
 | setari.legal | `setari.legal.vede` | 1 |  |  |
 | abonament | `abonament.administreaza` |  | 3 |  |
 | abonament | `abonament.vede` |  | 1 |  |
+| echipa | `echipa.administreaza` | 9 |  |  |
+| jurnal | `jurnal.vede` | 1 |  |  |
 | suport | `suport.scrie` |  | 1 |  |
-| (orice om din echipa) | orice om din echipa | 6 |  | 4 |
-| (doar proprietarul) | doar proprietarul | 1 |  |  |
+| (orice om din echipa) | orice om din echipa | 7 |  | 5 |
+| (doar proprietarul) | doar proprietarul | 3 |  |  |
 | (doar proprietarul) | doar proprietarul **si** `abonament.administreaza` |  | 1 |  |
 | (socotita la rulare) | socotita la rulare | 5 |  |  |
 
@@ -621,10 +622,6 @@ si, pe macar un drum, le cere pe toate.
 
 - dashboard/pages/messages
 
-### `setari.magazin.vede` sau `setari.vanzare.vede` sau `setari.clienti.vede` sau `setari.legal.vede` (`VEDE_SETARI`) (1)
-
-- dashboard/settings
-
 ### `setari.magazin.editeaza` (6)
 
 - /api/domains/connect DELETE
@@ -668,23 +665,34 @@ si, pe macar un drum, le cere pe toate.
 
 - /api/invoice/[id]/pdf GET
 
+### `echipa.administreaza` (9)
+
+- **echipa**: invitaInEchipa, reactiveazaMembrul, retrimiteInvitatia, revocaInvitatia, salveazaRolul, schimbaRolulMembrului, scoateMembrul, stergeRolul, suspendaMembrul
+
+### `jurnal.vede` (1)
+
+- **echipa**: incarcaJurnalul
+
 ### `suport.scrie` (1)
 
 - /api/support/tickets POST
 
-### orice om din echipa (10)
+### orice om din echipa (12)
 
 - dashboard/alt-magazin
 - dashboard
+- dashboard/settings
 - dashboard/suport
 - cadrul panoului
 - **cautare-globala**: cautaInPanou
+- **echipa**: parasesteMagazinul
 - **magazin-curent**: alegeMagazinul, magazinulAcestuiBrowser, tineMinteMagazinul
 - **notification**: markNotificationsRead, markOrderNotificationsSeen
 
-### doar proprietarul (1)
+### doar proprietarul (3)
 
 - **business**: createBusiness
+- **proprietate**: mutaProprietateaMagazinului, stergeMagazinulMeu
 
 ### doar proprietarul **si** `abonament.administreaza` (1)
 

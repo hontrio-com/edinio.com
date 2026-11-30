@@ -27,7 +27,13 @@ export function SiteStatusBar({
   platformUrl,
   customDomain,
   domainHealthy,
+  poatePublica = true,
 }: {
+  /**
+   * Omul are voie sa publice magazinul (setarile magazinului sau designul)? Un om din echipa fara voie vede starea,
+   * nu si butonul: serverul i-ar refuza oricum publicarea.
+   */
+  poatePublica?: boolean;
   isPublished: boolean;
   businessId: string;
   publicUrl: string;
@@ -75,12 +81,16 @@ export function SiteStatusBar({
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 text-warning flex-shrink-0" />
             <span className="text-sm text-warning font-medium">
-              Site-ul tau nu este publicat. Clientii nu il pot vedea.
+              {poatePublica
+                ? "Site-ul tau nu este publicat. Clientii nu il pot vedea."
+                : "Magazinul nu este publicat: clienții nu îl pot vedea. Îl poate publica proprietarul sau un administrator."}
             </span>
           </div>
-          <Button size="sm" onClick={() => setShowConfirm(true)} className="shrink-0 bg-warning text-white hover:bg-warning/90">
-            Publica acum
-          </Button>
+          {poatePublica && (
+            <Button size="sm" onClick={() => setShowConfirm(true)} className="shrink-0 bg-warning text-white hover:bg-warning/90">
+              Publica acum
+            </Button>
+          )}
         </div>
 
         {showConfirm && (

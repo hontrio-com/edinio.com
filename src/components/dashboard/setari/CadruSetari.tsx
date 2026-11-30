@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Search, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import type { RezumateSetari } from "@/lib/dashboard/setari-rezumate";
-import { GRUPA, GRUPE, SECTIUNE, SECTIUNI, cautaSectiuni, celeMaiBunePotriviri, type IdSectiuneSetari } from "@/lib/dashboard/setari-sectiuni";
+import { GRUPA, GRUPE, SECTIUNE, cautaSectiuni, celeMaiBunePotriviri, type IdSectiuneSetari, type Sectiune } from "@/lib/dashboard/setari-sectiuni";
 import { useSectiuneDeschisa } from "./sectiune-deschisa";
 
 /*
@@ -21,6 +21,8 @@ import { useSectiuneDeschisa } from "./sectiune-deschisa";
   ⚠ Corpul sectiunii se deseneaza O SINGURA DATA, in acelasi loc pentru ambele asezari: doua copii ar insemna
   formulare dublate, cu aceleasi `id`-uri.
   ⚠ Suprafetele sunt pline si pictogramele neutre, dinadins: fara fonduri colorate translucide (regula proprietarului).
+  ⚠ Lista, cautarea si vecinele umbla printre sectiunile OMULUI (`sectiuni`), nu printre toate: un om din echipa are
+  in lista doar ce tine de rolul lui (etapa E8 a lucrarii „magazine si roluri”).
 */
 
 export interface PieseCadruSetari {
@@ -32,20 +34,25 @@ export interface PieseCadruSetari {
   corp: (id: IdSectiuneSetari) => ReactNode;
   /** Starea salvata a fiecarei sectiuni, intr-un rand; socotita pe server. */
   rezumate: RezumateSetari;
+  /** Sectiunile pe care le are omul in lista, in ordinea lor (`sectiunilePentru`). */
+  sectiuni: readonly Sectiune[];
 }
 
 const INEL = "outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-export function CadruSetari({ activa, alege, corp, rezumate }: PieseCadruSetari) {
+export function CadruSetari({ activa, alege, corp, rezumate, sectiuni }: PieseCadruSetari) {
   const { deschisa, deschide, inchide } = useSectiuneDeschisa({ activa, alege });
   const [cautare, setCautare] = useState("");
-  const gasite = cautaSectiuni(cautare);
+  const gasite = cautaSectiuni(cautare, sectiuni);
 
-  /* Pe ecran lat, doua panouri fara nimic ales ar lasa dreapta goala: se arata „General”. */
-  const s = SECTIUNE[deschisa ?? "general"];
-  const loc = SECTIUNI.indexOf(s);
-  const inainte = SECTIUNI[loc - 1];
-  const dupa = SECTIUNI[loc + 1];
+  /*
+    Pe ecran lat, doua panouri fara nimic ales ar lasa dreapta goala: se arata „General”. La fel cand adresa cere o
+    sectiune pe care omul n-o are in lista (un semn de carte vechi, o legatura primita de la un coleg cu alt rol).
+  */
+  const s = sectiuni.find((x) => x.id === deschisa) ?? SECTIUNE.general;
+  const loc = sectiuni.indexOf(s);
+  const inainte = loc > 0 ? sectiuni[loc - 1] : undefined;
+  const dupa = loc >= 0 ? sectiuni[loc + 1] : undefined;
 
   const mergiLa = (id: IdSectiuneSetari) => {
     deschide(id);
@@ -57,7 +64,7 @@ export function CadruSetari({ activa, alege, corp, rezumate }: PieseCadruSetari)
   };
   /* Enter in cautare deschide cea mai buna potrivire. */
   const laEnter = () => {
-    const prima = cautare.trim() ? celeMaiBunePotriviri(cautare)[0] : undefined;
+    const prima = cautare.trim() ? celeMaiBunePotriviri(cautare, sectiuni)[0] : undefined;
     if (prima) mergiLa(prima.id);
   };
 

@@ -113,7 +113,7 @@ test("⚠ bara de jos de pe telefon nu trimite nicaieri in afara meniului", () =
 
   /* Si nu si-a facut la loc o lista a ei: ar fi a treia copie a meniului. */
   const bara = sursa("BottomNav.tsx");
-  assert.match(bara, /import \{ BARA_DE_JOS, DE_ADAUGAT \} from "@\/lib\/navigatie-panou";/);
+  assert.match(bara, /import \{ LOCURI_IN_BARA, baraDeJosPentru, deAdaugatPentru, type IntrareBara \} from "@\/lib\/navigatie-panou";/);
   assert.doesNotMatch(bara, /href:\s*"\/dashboard/, "bara de jos si-a facut din nou lista ei de sectiuni");
 });
 

@@ -190,7 +190,8 @@ test("paginile panoului: fiecare cere o vedere a modulului ei, niciuna o fapta",
   assert.equal(LISTA.functii["src/app/(dashboard)/dashboard/page.tsx"], "ORICE_MEMBRU");
   assert.equal(LISTA.functii["src/app/(dashboard)/dashboard/orders/page.tsx"], "comenzi.vede");
   assert.equal(LISTA.functii["src/app/(dashboard)/dashboard/products/page.tsx"], "produse.vede");
-  assert.equal(LISTA.functii["src/app/(dashboard)/dashboard/settings/page.tsx"], "VEDE_SETARI");
+  /* Setarile au si contul omului, si echipa, si jurnalul: se deschid oricui, iar sectiunile se aleg dupa rol (E8). */
+  assert.equal(LISTA.functii["src/app/(dashboard)/dashboard/settings/page.tsx"], "ORICE_MEMBRU");
 });
 
 /*

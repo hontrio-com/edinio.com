@@ -47,7 +47,14 @@ import { GooglePreview, CharCounter } from "@/components/dashboard/SeoFields";
 import { type StoreMode } from "@/lib/storefront/store-mode";
 import { usePlataAbonament } from "@/components/dashboard/PlataAbonament";
 import { CadruSetari } from "@/components/dashboard/setari/CadruSetari";
-import { esteSectiune, type IdSectiuneSetari } from "@/lib/dashboard/setari-sectiuni";
+import { SECTIUNE, esteSectiune, poateEditaSectiunea, sectiunilePentru, type IdSectiuneSetari } from "@/lib/dashboard/setari-sectiuni";
+import { useCalitate } from "@/components/dashboard/CalitateaMea";
+import { EDITEAZA_VITRINA, areVoie } from "@/lib/acces/cerinte";
+import { EchipaSetari } from "@/components/dashboard/setari/EchipaSetari";
+import { RoluriSetari } from "@/components/dashboard/setari/RoluriSetari";
+import { JurnalSetari } from "@/components/dashboard/setari/JurnalSetari";
+import { PleacaDinEchipa, ProprietateSetari } from "@/components/dashboard/setari/ProprietateSetari";
+import type { DateleEchipei } from "@/lib/echipa/date";
 import type { RezumateSetari } from "@/lib/dashboard/setari-rezumate";
 
 /**
@@ -376,6 +383,12 @@ interface Props {
   permalinkuri: Permalinkuri;
   /** Domeniul propriu sau `edinio.com/<slug>`, fara protocol. */
   adresaMagazin: string;
+  /** Numele magazinului in care e deschisa pagina, asa cum il vede omul in panou. */
+  numeMagazin?: string;
+  /** Echipa magazinului (Setari > Echipa): doar pentru cine are `echipa.vede`. `null` = nu s-a putut citi, ori omul n-o vede. */
+  echipa?: DateleEchipei | null;
+  /** Contul are o parola (altfel a intrat doar cu Google): faptele care nu se pot intoarce o cer. */
+  contulAreParola?: boolean;
 }
 
 function ComingSoon({ title }: { title: string }) {
@@ -390,15 +403,24 @@ function ComingSoon({ title }: { title: string }) {
   );
 }
 
-export function SettingsClient({ profile, email, businessId, businessData, storePolicies, vatSettings, notificationsConfig, shippingConfig, activeCourierIds, paymentMethods, paymentReadiness, cardDiscount, codDiscount, codFee, cookieBanner, cookieCategories, areGoogleAds, furnizorChat, stareaConturilor, storeSeo, seoDefaults, seoPreviewUrl, emailInitial, storeMode, oneProductId, products, shippingCategories, mfaEmailEnabled, planSuccess, domainSuccess, sectiuneCeruta, permalinkuri, adresaMagazin, rezumate }: Props) {
+export function SettingsClient({ profile, email, businessId, businessData, storePolicies, vatSettings, notificationsConfig, shippingConfig, activeCourierIds, paymentMethods, paymentReadiness, cardDiscount, codDiscount, codFee, cookieBanner, cookieCategories, areGoogleAds, furnizorChat, stareaConturilor, storeSeo, seoDefaults, seoPreviewUrl, emailInitial, storeMode, oneProductId, products, shippingCategories, mfaEmailEnabled, planSuccess, domainSuccess, sectiuneCeruta, permalinkuri, adresaMagazin, rezumate, numeMagazin = "", echipa = null, contulAreParola = true }: Props) {
+  /*
+    SECTIUNILE OMULUI (etapa E8 a lucrarii „magazine si roluri”): proprietarul le are pe toate; un om din echipa, pe
+    cele ale rolului lui. Calitatea vine din cadrul panoului (`CalitateaMea`). E doar confort: serverul refuza oricum
+    salvarea pe care rolul n-o ingaduie.
+  */
+  const calitate = useCalitate();
+  const sectiuni = sectiunilePentru(calitate);
+  const oAre = (id: SectionId) => sectiuni.some((x) => x.id === id);
+
   /*
     ⚠ `sectiuneCeruta` se verifică față de lista adevărată, nu se turnă orbește.
     Un `?sectiune=orice` din bara de adrese ar fi pus o filă care nu există, iar
-    ecranul ar fi rămas gol fără nicio eroare.
+    ecranul ar fi rămas gol fără nicio eroare. La fel o secțiune pe care omul n-o are în listă.
   */
-  const cerutaValida = esteSectiune(sectiuneCeruta) ? sectiuneCeruta : null;
+  const cerutaValida = esteSectiune(sectiuneCeruta) && oAre(sectiuneCeruta) ? sectiuneCeruta : null;
   const [activeSection, setActiveSection] = useState<SectionId>(
-    cerutaValida ?? (planSuccess ? "plan" : domainSuccess ? "domeniu" : "general"),
+    cerutaValida ?? (planSuccess && oAre("plan") ? "plan" : domainSuccess && oAre("domeniu") ? "domeniu" : "general"),
   );
 
   /*
@@ -435,8 +457,8 @@ export function SettingsClient({ profile, email, businessId, businessData, store
       plan: "plan",
     };
     const mapped = hashMap[hash] ?? (esteSectiune(hash) ? hash : null);
-    if (mapped) setActiveSection(mapped);
-  }, [planSuccess, domainSuccess]);
+    if (mapped && sectiunilePentru(calitate).some((x) => x.id === mapped)) setActiveSection(mapped);
+  }, [planSuccess, domainSuccess, calitate]);
 
 
   // Account
@@ -1059,6 +1081,34 @@ export function SettingsClient({ profile, email, businessId, businessData, store
   */
   const corpulSectiunii = (sectiune: SectionId) => (
     <>
+          {/* ── Omul din echipa: in ce magazin lucreaza si drumul de plecare (deasupra datelor contului lui) ── */}
+          {sectiune === "general" && calitate?.fel === "membru" && businessId && (
+            <div className="mb-4">
+              <PleacaDinEchipa businessId={businessId} numeMagazin={numeMagazin} rol={calitate.rol.nume} />
+            </div>
+          )}
+
+          {/* ── Echipa (etapa E8 a lucrarii „magazine si roluri”): fiecare sectiune e o componenta a ei ── */}
+          {sectiune === "echipa" && <EchipaSetari businessId={businessId} date={echipa} numeMagazin={numeMagazin} />}
+          {sectiune === "roluri" && <RoluriSetari businessId={businessId} date={echipa} />}
+          {sectiune === "jurnal" && (
+            <JurnalSetari
+              businessId={businessId}
+              oameni={echipa ? [
+                { userId: echipa.proprietar.userId, nume: echipa.proprietar.nume || echipa.proprietar.email || "Proprietarul" },
+                ...echipa.membri.map((m) => ({ userId: m.userId, nume: m.nume || m.email || "Fără nume" })),
+              ] : []}
+            />
+          )}
+          {sectiune === "proprietate" && (
+            <ProprietateSetari
+              businessId={businessId}
+              numeMagazin={numeMagazin}
+              areParola={contulAreParola}
+              oameni={(echipa?.membri ?? []).map((m) => ({ userId: m.userId, nume: m.nume || m.email || "Fără nume", activ: m.stare === "activ" }))}
+            />
+          )}
+
           {/* ── General ── */}
           {sectiune === "general" && (
             <div className="space-y-4">
@@ -1099,6 +1149,8 @@ export function SettingsClient({ profile, email, businessId, businessData, store
                 Magazinul, contactul, retelele, datele firmei si numerotarea comenzilor stau din 27.10.2026
                 in fila „Setări” a editorului (etapa 8, la cererea lui). Aici ramane drumul pana acolo.
               */}
+              {/* Drumul duce in editorul magazinului: se arata doar celui care il poate deschide (aceeasi cerinta ca pagina lui). */}
+              {areVoie(calitate, EDITEAZA_VITRINA) && (
               <div className="bg-card ring-1 ring-foreground/10 rounded-xl overflow-hidden">
                 <div className="px-5 py-4 border-b border-border">
                   <p className="text-sm font-semibold text-foreground">Datele magazinului</p>
@@ -1114,6 +1166,7 @@ export function SettingsClient({ profile, email, businessId, businessData, store
                   </Link>
                 </div>
               </div>
+              )}
             </div>
           )}
 
@@ -2900,11 +2953,33 @@ export function SettingsClient({ profile, email, businessId, businessData, store
     </>
   );
 
+  /*
+    O sectiune pe care omul o VEDE fara s-o poata schimba (managerul, la Livrare) se arata blocata: campurile si
+    butoanele ei nu raspund, iar deasupra scrie de ce. `fieldset disabled` le stinge pe toate dintr-o data, fara sa
+    fie nevoie ca fiecare buton din cele 14 sectiuni sa-si stie rolul. Serverul refuza salvarea oricum.
+    `min-w-0`: un `fieldset` nu se ingusteaza singur sub continutul lui, iar pe telefon ar fi impins pagina in lateral.
+  */
+  const corpulCuDrepturi = (sectiune: SectionId) => {
+    const poate = poateEditaSectiunea(calitate, SECTIUNE[sectiune]);
+    return (
+      <>
+        {!poate && (
+          <Callout variant="info" title="Poți doar să vezi aceste setări" className="mb-4">
+            Rolul tău în echipă nu îți dă voie să le schimbi. Vorbește cu proprietarul magazinului sau cu un administrator.
+          </Callout>
+        )}
+        <fieldset disabled={!poate} className="m-0 min-w-0 border-0 p-0">
+          {corpulSectiunii(sectiune)}
+        </fieldset>
+      </>
+    );
+  };
+
   /* Navigarea si asezarea sunt ale cadrului; fereastra de plata a abonamentului ramane la radacina. */
   return (
     <>
       {plataAbonament.fereastra}
-      <CadruSetari activa={activeSection} alege={setActiveSection} corp={corpulSectiunii} rezumate={rezumate} />
+      <CadruSetari activa={activeSection} alege={setActiveSection} corp={corpulCuDrepturi} rezumate={rezumate} sectiuni={sectiuni} />
     </>
   );
 }

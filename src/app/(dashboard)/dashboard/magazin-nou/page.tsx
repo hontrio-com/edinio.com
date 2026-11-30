@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { abonamentulInAsteptare } from "@/lib/abonament/magazin";
 import { eAbonamentPlatitActiv } from "@/lib/abonament/forma";
 import { poateAdaugaMagazine } from "@/lib/magazine-multiple/comutator-functie";
+import { magazineleContului } from "@/lib/acces/magazin-curent";
 import { COOKIE_IMPERSONARE } from "@/lib/auth/marcaj-impersonare";
 import { AdaugaMagazin } from "@/components/dashboard/AdaugaMagazin";
 
@@ -23,8 +24,9 @@ export const metadata: Metadata = { title: "Adaugă un magazin" };
  *   - un abonament platit care inca isi asteapta magazinul (omul a platit si a inchis fila, sau crearea a cazut pe o
  *     adresa luata intre timp): doar datele, fara nicio plata noua.
  *
- * ⚠ Pagina e la vedere numai pentru conturile numite in `MAGAZINE_MULTIPLE`, si niciodata in impersonare. Aceeasi
- * poarta e si pe ruta de plata, si in `createBusiness`: un buton ascuns nu opreste o cerere scrisa de mana.
+ * ⚠ Pagina e la vedere numai pentru conturile numite in `MAGAZINE_MULTIPLE` (si pentru cine n-are inca niciun magazin
+ * al lui: un om care e doar membru intr-o echipa), si niciodata in impersonare. Aceeasi poarta e si pe ruta de plata,
+ * si in `createBusiness`: un buton ascuns nu opreste o cerere scrisa de mana.
  */
 export default async function MagazinNouPage({
   searchParams,
@@ -33,10 +35,20 @@ export default async function MagazinNouPage({
 }) {
   const user = await getCachedUser();
   if (!user) redirect("/login");
-  if (!poateAdaugaMagazine(user.id)) redirect("/dashboard");
   if ((await cookies()).get(COOKIE_IMPERSONARE)?.value != null) redirect("/dashboard");
 
-  const asteapta = await abonamentulInAsteptare(await createClient(), user.id);
+  const supabase = await createClient();
+  if (!poateAdaugaMagazine(user.id)) {
+    /*
+     * Un om care e doar membru intr-o echipa (etapa E8) n-are niciun magazin AL LUI: pentru el pagina deschide primul
+     * magazin, nu „inca unul”, deci nu tine de `MAGAZINE_MULTIPLE`. Plata si crearea il lasa deja sa treaca. „Nu stiu
+     * cate are” inchide pagina.
+     */
+    const { data: aleLui, error } = await magazineleContului(supabase, user.id, "id");
+    if (error || (aleLui ?? []).length > 0) redirect("/dashboard");
+  }
+
+  const asteapta = await abonamentulInAsteptare(supabase, user.id);
   const platitDeja = asteapta && eAbonamentPlatitActiv(asteapta) ? asteapta.plan : null;
 
   const { success, sid, cancelled } = await searchParams;

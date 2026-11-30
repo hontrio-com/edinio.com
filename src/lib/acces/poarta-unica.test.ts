@@ -31,8 +31,9 @@ const MAGAZINUL_CONTULUI: Record<string, number> = {};
 
 /*
  * Liste si numaratori ale magazinelor unui cont, ramase de mana:
- *  - `middleware.ts`: „are contul vreun magazin?”, pentru pasii de inscriere; se schimba in etapa E8, cand un cont
- *    poate fi doar membru, fara magazin al lui.
+ *  - `middleware.ts`: „are contul vreun magazin?”, pentru pasii de inscriere. A ramas si dupa etapa E8: un om primit
+ *    intr-o echipa are pasii de deschidere socotiti incheiati din clipa acceptarii (ii pune baza), deci intrebarea
+ *    aceasta nu i se mai pune.
  * Celelalte liste folosesc `magazineleContului`. Numaratoarea de produse pe cont din `plan-limits.ts` a plecat in
  * etapa E3: planul e al magazinului, deci si limita se numara pe magazin (`lib/abonament/magazin.ts`).
  */
@@ -55,6 +56,17 @@ const LISTE: Record<string, number> = {
  */
 const SCRIERI: Record<string, number> = {
   "src/lib/actions/business.actions.ts": 1,
+};
+
+/*
+ * Scrieri pe `businesses` care trec INTAI prin poarta si poarta, pe deasupra, proprietarul in filtru. Aici filtrul NU e
+ * autorizarea: e garda ca magazinul n-a schimbat proprietarul intre poarta si scriere (compara-si-scrie).
+ *  - `lib/magazin/stergere.ts`: stergerea unui magazin (etapa E8). Poarta e in `proprietate.actions.ts`, cu cerinta
+ *    „doar proprietarul”; intre ea si stergere se anuleaza abonamentul si se scoate domeniul, deci trec secunde.
+ * Proba de mai jos tine legatura: fisierul de aici e chemat doar de actiunea care a trecut prin poarta.
+ */
+const GARZI: Record<string, number> = {
+  "src/lib/magazin/stergere.ts": 1,
 };
 
 /* ── Unelte ────────────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -152,7 +164,7 @@ test("⚠⚠ nicio verificare de proprietate scrisa de mana in afara portii (doa
   }
 
   const ingaduite: Record<string, number> = {};
-  for (const grup of [MAGAZINUL_CONTULUI, LISTE, SCRIERI]) {
+  for (const grup of [MAGAZINUL_CONTULUI, LISTE, SCRIERI, GARZI]) {
     for (const [f, n] of Object.entries(grup)) ingaduite[f] = (ingaduite[f] ?? 0) + n;
   }
 
@@ -178,6 +190,33 @@ test("numaratoarea: 0 citiri „magazinul contului”, o lista si o scriere rama
   assert.equal(suma(MAGAZINUL_CONTULUI), 0, "o citire „magazinul contului” scrisa de mana alege tacut un magazin oarecare");
   assert.ok(suma(LISTE) <= 1, "au aparut liste noi scrise de mana");
   assert.ok(suma(SCRIERI) <= 1, "au aparut scrieri noi pazite doar de filtru");
+  assert.equal(suma(GARZI), 1, "o garda noua se adauga impreuna cu proba ca scrierea ei trece intai prin poarta");
+});
+
+test("⚠ stergerea unui magazin: filtrul cu proprietarul e o garda, poarta e inaintea ei", () => {
+  /* Fapta primeste magazinul DEJA trecut prin poarta: nu-l mai citeste dupa cont. */
+  const fapta = readFileSync(path.join(RADACINA, "src/lib/magazin/stergere.ts"), "utf8");
+  assert.equal(lanturiDeMana(fapta, "stergere.ts"), 1, "un singur lant cu proprietarul: stergerea insasi");
+  assert.match(fapta, /\.from\("businesses"\)\.delete\(\)\.eq\("id", magazin\.id\)\.eq\("user_id", proprietarId\)\.select\("id"\)/);
+  assert.match(fapta, /magazin: \{ id: string; custom_domain: string \| null \},\s*proprietarId: string,/);
+
+  /* O cheama o singura actiune, care a trecut intai prin poarta cu „doar proprietarul” si a confirmat omul. */
+  const cheama: string[] = [];
+  for (const f of fisiereSursa(path.join(RADACINA, "src"))) {
+    const scurt = path.relative(RADACINA, f).split(path.sep).join("/");
+    if (scurt === "src/lib/magazin/stergere.ts") continue;
+    if (/\bstergeMagazinul\(/.test(readFileSync(f, "utf8"))) cheama.push(scurt);
+  }
+  assert.deepEqual(cheama, ["src/lib/actions/proprietate.actions.ts"]);
+  const actiuni = readFileSync(path.join(RADACINA, "src/lib/actions/proprietate.actions.ts"), "utf8");
+  const corp = actiuni.slice(actiuni.indexOf("export async function stergeMagazinulMeu("));
+  const iPoarta = corp.indexOf("await intrare(DOAR_PROPRIETARUL, businessId)");
+  const iConfirmare = corp.indexOf("await confirmaOmul(");
+  const iFapta = corp.indexOf("await stergeMagazinul(");
+  assert.ok(iPoarta > 0 && iConfirmare > iPoarta && iFapta > iConfirmare, "poarta, apoi confirmarea omului, apoi stergerea");
+  assert.match(corp, /\{ id: intrat\.magazin\.id, custom_domain: intrat\.magazin\.custom_domain \},\s*intrat\.user\.id,/, "magazinul si proprietarul vin de la poarta");
+  /* Poarta actiunii e chiar poarta magazinului, cu cerinta primita. */
+  assert.match(actiuni, /const \{ data: magazin \} = await magazinulMeuSauNimic\(supabase, user\.id, businessId, cerinta, COLOANE\);/);
 });
 
 test("⚠ poarta e singurul loc din `src/lib/acces` care intreaba baza, si intreaba in forma stiuta", () => {

@@ -456,6 +456,51 @@ export async function sendAccountWelcomeEmail(
   });
 }
 
+// ── Invitatie in echipa unui magazin → omul invitat ─────────────────────────
+
+/**
+ * Invitatia in echipa unui magazin (etapa E8 din docs/magazine-si-roluri/PLAN.md). `cale` e adresa din aplicatie a
+ * invitatiei, cu jetonul in ea: mesajul e singurul loc in care jetonul exista in clar.
+ *
+ * ⚠ Intoarce daca mesajul A PLECAT. Serviciul de trimitere nu arunca la un refuz: intoarce `{ error }`. Cel care
+ * invita trebuie sa afle ca omul n-a primit nimic, altfel asteapta degeaba un raspuns.
+ */
+export async function sendTeamInvitationEmail(
+  to: string,
+  data: { magazin: string; rol: string; invitatDe: string; cale: string; zileValabila: number },
+): Promise<boolean> {
+  if (!process.env.RESEND_API_KEY) return false;
+  const legatura = escapeUrl(`${SITE_URL}${data.cale}`);
+  const content = `
+    <h2 style="margin:0 0 4px 0;font-size:20px;font-weight:700;color:#18181b;">Ai fost invitat in echipa magazinului ${esc(data.magazin)}</h2>
+    <p style="margin:0 0 24px 0;font-size:14px;color:#71717a;">${data.invitatDe ? `${esc(data.invitatDe)} te-a invitat` : "Ai fost invitat"} sa lucrezi in magazinul <strong>${esc(data.magazin)}</strong>, pe Edinio.</p>
+
+    <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:14px 18px;margin-bottom:24px;">
+      <p style="margin:0;font-size:13px;color:#16a34a;font-weight:600;">Rolul tau: ${esc(data.rol)}</p>
+      <p style="margin:4px 0 0 0;font-size:13px;color:#71717a;">Dupa ce accepti, vezi in panoul magazinului ce tine de rolul tau.</p>
+    </div>
+
+    <div style="text-align:center;margin-bottom:24px;">
+      <a href="${legatura}" style="display:inline-block;background:#07c527;color:#ffffff;font-weight:700;font-size:15px;padding:13px 32px;border-radius:10px;text-decoration:none;">
+        Accepta invitatia
+      </a>
+    </div>
+
+    <p style="margin:0;font-size:13px;color:#71717a;line-height:1.6;">Legatura e valabila ${data.zileValabila} zile si se poate folosi o singura data, cu un cont Edinio pe adresa aceasta de e-mail. Daca nu ai inca un cont, il faci din aceeasi pagina. Daca nu te asteptai la invitatie, ignora mesajul.</p>
+  `;
+  try {
+    const { error } = await getResend().emails.send({
+      from: FROM,
+      to,
+      subject: subiectSigur(`Invitatie in echipa magazinului ${data.magazin}`),
+      html: baseTemplate(content),
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
 export async function sendWelcomeEmail(
   to: string,
   data: { name: string; business_name: string; slug: string; /** Magazinul creat: butonul deschide panoul in el. */ business_id?: string }

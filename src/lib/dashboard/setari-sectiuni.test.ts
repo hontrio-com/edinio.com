@@ -20,7 +20,7 @@ const sursa = (f: string) => readFileSync(path.join(RADACINA, f), "utf8").replac
 const iduri = (lista: readonly { id: string }[]) => lista.map((s) => s.id);
 
 test("fiecare sectiune sta o singura data, intr-o zona care exista, iar lista e in ordinea zonelor", () => {
-  assert.equal(SECTIUNI.length, 16);
+  assert.equal(SECTIUNI.length, 20);
   assert.equal(new Set(iduri(SECTIUNI)).size, SECTIUNI.length, "o sectiune apare de doua ori");
   const zone = new Set(GRUPE.map((g) => g.id));
   for (const s of SECTIUNI) assert.ok(zone.has(s.grupa), `sectiunea „${s.id}” e intr-o zona care nu exista: ${s.grupa}`);
@@ -52,8 +52,10 @@ test("⚠⚠ `SettingsClient` are un corp pentru FIECARE sectiune din lista si n
 
 test("⚠ pagina are o singura navigare: cadrul; forma veche (coloana cu file, pastilele de telefon) nu s-a intors", () => {
   const client = sursa("src/components/dashboard/SettingsClient.tsx");
-  assert.match(client, /<CadruSetari activa=\{activeSection\} alege=\{setActiveSection\} corp=\{corpulSectiunii\} rezumate=\{rezumate\} \/>/);
-  assert.equal((client.match(/corpulSectiunii\(/g) ?? []).length, 0, "corpul se cere numai prin cadru, nu direct");
+  assert.match(client, /<CadruSetari activa=\{activeSection\} alege=\{setActiveSection\} corp=\{corpulCuDrepturi\} rezumate=\{rezumate\} sectiuni=\{sectiuni\} \/>/);
+  /* Corpul se cere numai prin cadru: singura chemare directa e a invelisului care il blocheaza pentru cine doar vede (E8). */
+  assert.equal((client.match(/corpulSectiunii\(/g) ?? []).length, 1, "corpul se cere numai prin invelisul cu drepturi");
+  assert.match(client, /<fieldset disabled=\{!poate\} className="m-0 min-w-0 border-0 p-0">\s*\{corpulSectiunii\(sectiune\)\}\s*<\/fieldset>/);
   assert.doesNotMatch(client, /NAV_SECTIONS|overflow-x-auto">\s*\{NAV/);
   /* Corpul sectiunii se deseneaza O SINGURA DATA in cadru: doua copii ar dubla formularele si `id`-urile lor. */
   const cadru = sursa("src/components/dashboard/setari/CadruSetari.tsx");

@@ -8552,6 +8552,10 @@ export type Database = {
         }
         Returns: Json
       }
+      /* Echipa (etapa E8, `docs/magazine-si-roluri/migratii/2027-02-18-echipa-in-interfata.sql`): doar pentru cheia de serviciu. */
+      accepta_invitatia_in_echipa: { Args: { p_amprenta: string; p_cont: string; p_email: string }; Returns: Json }
+      muta_proprietatea_magazinului: { Args: { p_magazin: string; p_de_la: string; p_catre: string }; Returns: Json }
+      aduce_planul_contului_la_zi: { Args: { p_cont: string }; Returns: undefined }
       stoc_combinatie: { Args: { p_combinatie: Json }; Returns: number }
       combinatie_aprinsa: { Args: { p_combinatie: Json }; Returns: boolean }
       orders_venit_zilnic: { Args: { bid: string; p_zile: number; p_deplasare?: number }; Returns: unknown }

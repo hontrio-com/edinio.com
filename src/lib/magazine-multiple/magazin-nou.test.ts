@@ -113,10 +113,17 @@ test("un depozit stricat sau interzis nu opreste nimic: se citeste si se scrie i
 test("⚠⚠ pagina „Adaugă un magazin” se deschide doar conturilor numite, si niciodata in impersonare", () => {
   const pagina = citeste("src/app/(dashboard)/dashboard/magazin-nou/page.tsx");
   const iOm = pagina.indexOf('if (!user) redirect("/login");');
-  const iFunctie = pagina.indexOf('if (!poateAdaugaMagazine(user.id)) redirect("/dashboard");');
   const iImpersonare = pagina.indexOf('if ((await cookies()).get(COOKIE_IMPERSONARE)?.value != null) redirect("/dashboard");');
+  const iFunctie = pagina.indexOf("if (!poateAdaugaMagazine(user.id)) {");
   const iCitire = pagina.indexOf("await abonamentulInAsteptare(");
-  assert.ok(iOm > 0 && iFunctie > iOm && iImpersonare > iFunctie && iCitire > iImpersonare, "portile stau inaintea oricarei citiri");
+  assert.ok(iOm > 0 && iImpersonare > iOm && iFunctie > iImpersonare && iCitire > iFunctie, "portile stau inaintea oricarei citiri");
+  /*
+   * Din etapa E8: un cont NENUMIT trece doar daca n-are inca niciun magazin al lui (un om care e doar membru intr-o
+   * echipa isi deschide PRIMUL magazin). „Nu stiu cate are” inchide pagina.
+   */
+  const ramura = pagina.slice(iFunctie, iCitire);
+  assert.match(ramura, /const \{ data: aleLui, error \} = await magazineleContului\(supabase, user\.id, "id"\);/);
+  assert.match(ramura, /if \(error \|\| \(aleLui \?\? \[\]\)\.length > 0\) redirect\("\/dashboard"\);/);
   /* Un abonament care asteapta conteaza doar daca e platit si neexpirat. */
   assert.match(pagina, /const platitDeja = asteapta && eAbonamentPlatitActiv\(asteapta\) \? asteapta\.plan : null;/);
   /* Intoarcerea de la plata cere si identificatorul sesiunii: fara el, serverul n-are ce intreba la Stripe. */

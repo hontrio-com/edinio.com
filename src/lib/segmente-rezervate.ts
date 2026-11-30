@@ -39,6 +39,8 @@ export const NON_STORE_SEGMENTS: ReadonlySet<string> = new Set([
   // Aplicatia: panou, autentificare, onboarding, admin, API.
   "dashboard", "login", "register", "forgot-password", "reset-password",
   "onboarding", "admin", "api", "auth", "reactivare",
+  // Pagina unei invitatii in echipa unui magazin (30.11.2026). Verificat in productie si pe baza de proba: niciun magazin cu slugul `invitatie`.
+  "invitatie",
   // Previzualizarea unei sectiuni din editorul de design (src/app/(public)/preview-sectiune).
   "preview-sectiune",
   // Site de prezentare si paginile juridice.

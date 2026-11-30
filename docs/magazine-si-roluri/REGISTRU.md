@@ -11,8 +11,8 @@ Planul: `PLAN.md`, in acelasi folder. Ramura: `magazine-si-roluri` (LOCALA, din 
 | E1 | Poarta unica pe server | GATA (29.11.2026) | `dcb06ddf` |
 | E2 | Magazinul curent | GATA (30.11.2026), probata in browser | `6d77f47c` |
 | E3 | Abonament pe magazin | GATA in cod, pe baza demo si in browser (30.11.2026). ⚠ Platile prin Stripe de TEST nu s-au putut rula: vezi jurnalul | `b4c58c5a` |
-| E4 | Datele de pe cont, pe magazin | URMEAZA | - |
-| E5 | „Adauga un magazin” + comutatorul | neinceputa | - |
+| E4 | Datele de pe cont, pe magazin | GATA in cod, pe baza demo si in browser (30.11.2026) | `c0f926f9` |
+| E5 | „Adauga un magazin” + comutatorul | URMEAZA | - |
 | E6 | Rolurile in baza | neinceputa | - |
 | E7 | Rolurile pe server | neinceputa | - |
 | E8 | Echipa in interfata | neinceputa | - |
@@ -57,15 +57,47 @@ Trecerea e facuta ca sa nu existe nicio clipa in care un comerciant platitor e v
    raman scrise de webhook cat dureaza trecerea).
 8. **Inainte de toate astea, o data, cu chei Stripe de TEST:** scenariile din lista de la jurnalul E3.
 
+### Datele pe magazin (E4): pasii lui, in ordine
+
+Trecerea e facuta ca ordinea sa nu conteze: un rand fara magazin inseamna „al contului” si se vede in orice magazin
+al omului, ca pana acum. Singura regula tare e prima.
+
+1. **Migratia A2 INAINTEA codului.** Codul nou scrie `business_id` in trei tabele, iar baza respinge tot randul cand
+   coloana lipseste: cu codul urcat intai, nu s-ar mai scrie nicio notificare. Codul vechi merge neschimbat cu
+   migratia aplicata (din browser scrie pe notificari doar `is_read`, adica exact cat ii mai lasa migratia).
+2. Push si deploy (odata cu pasii E3).
+3. **Imediat dupa deploy, inainte de rularea de la ora fixa: simularea cronului de e-mailuri**, pe productie, cu
+   secretul de cron: `GET /api/cron/email-automations?simulare=1`. Nu scrie si nu trimite nimic; intoarce `wouldSend`
+   si numarul pe fiecare e-mail. Trebuie sa fie de marimea unei ore obisnuite (cateva). Un numar mare inseamna ca urma
+   veche nu e recunoscuta si ca la ora fixa ar pleca un val de e-mailuri catre comercianti: se intoarce deploy-ul, NU
+   se asteapta rularea.
+4. `select * from privat.pune_magazinul_pe_datele_contului();` Se poate rula de mai multe ori; a doua oara intoarce
+   zero peste tot. Apoi simularea inca o data: acelasi numar.
+5. Verificarile din tabelul C.
+6. **Daca se intoarce codul la cel vechi DUPA ce cronul nou a apucat sa trimita:** e-mailurile lui au urma cu
+   magazinul in cheie (`cheie#magazin`), pe care codul vechi nu o recunoaste, deci le-ar trimite inca o data. Inainte
+   de a lasa cronul vechi sa ruleze, o data:
+
+       insert into public.email_automations (user_id, email_key, business_id, sent_at)
+       select user_id, split_part(email_key, '#', 1), business_id, sent_at
+         from public.email_automations where email_key like '%#%'
+       on conflict (user_id, email_key) do nothing;
+
 ## A. Migratii
 
 | nr | fisier | ce face | demo | productie |
 |---|---|---|---|---|
 | A1 | `docs/magazine-si-roluri/migratii/2027-02-15-abonament-pe-magazin.sql` | Tabelul `abonamente_magazin` (citeste doar proprietarul, din browser nu se scrie), declansatorul prin care magazinul nou isi ia abonamentul platit care il astepta, unicitatea „o plata, un magazin”, functiile de copiere si de comparatie. ADITIVA: nu atinge nimic din ce exista. | aplicata 30.11.2026 | la lansare |
+| A2 | `docs/magazine-si-roluri/migratii/2027-02-16-date-pe-magazin.sql` | `business_id` pe `notifications`, `invoices` si `email_automations` (toate pot ramane goale: gol = al contului); tabelul `stare_membru` (om, magazin: cand a vazut ultima oara comenzile noi; il citeste doar omul, scrie serverul); magazinul nou isi ia, odata cu abonamentul care il astepta, si facturile de abonament emise inaintea lui; functia de completare. ADITIVA, cu o singura strangere: din browser, pe `notifications` se mai poate scrie doar `is_read`. Se aplica INAINTEA codului. | aplicata 30.11.2026 (fara randurile `drop`) | la lansare |
 
 La lansare fisierul se muta in `migrations/`, iar schema de referinta se regenereaza in acelasi comit.
 
-Dupa migratie, o data: `select * from privat.copiaza_abonamentele_de_pe_cont();` (vezi pasii de mai sus).
+Dupa migratie, o data: `select * from privat.copiaza_abonamentele_de_pe_cont();` (vezi pasii de mai sus), apoi
+`select * from privat.pune_magazinul_pe_datele_contului();` (A2).
+
+Ramase pe baza DEMO, de prisos si fara urmari (pleaca odata cu ea; scoaterea lor cere confirmarea omului in
+conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai veche) si indecsii
+`email_automations_cont_key` si `email_automations_magazin_key` (A2, o forma mai veche).
 
 ## B. Variabile de mediu noi
 
@@ -80,6 +112,12 @@ Dupa migratie, o data: `select * from privat.copiaza_abonamentele_de_pe_cont();`
   reactivare; vitrina unui magazin platit se deschide, a unuia expirat arata „momentan indisponibil”; in `/admin`,
   cifrele pe planuri sunt cele de dinainte. Prima reinnoire Stripe de dupa lansare: randul magazinului are data noua
   si `stripe_subscription_id` completat, iar contul are aceeasi data (scrierea dubla).
+- **Datele pe magazin (E4):** simularea cronului de e-mailuri intoarce un numar mic (pasul 3 de mai sus), inainte si
+  dupa completare; dupa prima rulare adevarata, `sent` e de marimea obisnuita, randurile noi din `email_automations`
+  au `business_id`, iar in jurnalul de erori nu apare „marcajul de trimitere nu s-a putut scrie”. Un comerciant cu un
+  singur magazin isi vede in clopotel aceleasi notificari si acelasi numar de necitite ca inainte, iar in Setari,
+  la Facturare, aceleasi facturi. „Marcheaza ca citite” merge (scrie `is_read`, singura coloana ramasa de scris din
+  browser). Dupa prima expediere returnata sau primul retur: notificarea noua are `business_id`.
 
 ## D. Hotarari luate pe drum (de aratat proprietarului la final)
 
@@ -104,6 +142,14 @@ Dupa migratie, o data: `select * from privat.copiaza_abonamentele_de_pe_cont();`
 | 30.11.2026 | **In Admin, „abonamente platite” se numara pe client Stripe** (si, pentru planurile asezate de mana, pe cont), nu pe randuri si nu pe conturi. | Contul cu 30 de magazine are 30 de randuri si plateste cel mult o data; un om cu doua abonamente plateste de doua ori. Pentru conturile cu un singur magazin iese numarul de pana acum. | Da: `abonamentelePlatitoare`. |
 | 30.11.2026 | **La schimbarea planului, un rand urmeaza abonamentul Stripe VIU cel mai NOU.** O plata intarziata a abonamentului vechi nu mai poate calca planul nou. | E incidentul din 24.07 (planul Ultra al unui client rescris pe Premium), inchis acum prin constructie, nu doar pentru facturile de 0 lei. | - |
 | 30.11.2026 | **Factura fiscala a abonamentului iese pe firma MAGAZINULUI platit**, nu pe „magazinul contului”. | Cu doua magazine pot fi doua firme. Cu un singur magazin e acelasi lucru. | Da. |
+| 30.11.2026 | **O notificare, o factura sau un e-mail FARA magazin e „al contului” si se vede in orice magazin al omului.** Asa raman mesajele platformei catre toata lumea si tot ce s-a scris inainte de E4 la un om cu mai multe magazine. | Nu se poate sti al carui magazin a fost un rand vechi al unui om cu doua magazine. In productie, la 29.11.2026, niciun rand nu era al unui asemenea cont. | - |
+| 30.11.2026 | **E-mailurile automate despre un magazin se trimit o data pe MAGAZIN** (sfaturi, „nu ai produse”, „nu ai comenzi”, expirarea probei, reactivarea, magazin oprit, prima comanda, pragurile de comenzi). **„N-ai mai intrat de 7 / 14 zile” si pasii de inscriere raman o data pe CONT.** | Primele sunt despre un magazin, deci al doilea magazin trebuie sa le primeasca pe ale lui. Ultimele sunt despre om: un om cu doua magazine nu trebuie sa primeasca doua e-mailuri ca n-a mai intrat. | Da: un argument la fiecare trimitere. |
+| 30.11.2026 | **Un rand vechi din urma e-mailurilor tine loc pentru ORICE magazin al omului daca n-are magazin**, si doar pentru magazinul lui daca a fost completat. | Mai bine un e-mail de bun-venit lipsa la al doilea magazin al unui om care are deja unul decat un val de e-mailuri repetate la lansare. | - |
+| 30.11.2026 | **Urma e-mailurilor pe magazin sta in CHEIE (`cheie#magazin`), iar unicitatea veche (om, cheie) ramane.** | Migratia ramane doar de adaugat, codul vechi merge cu ea, iar intoarcerea la codul vechi cere o singura comanda (vezi pasii E4). Varianta cu unicitate noua (om, cheie, magazin) cerea scoaterea celei vechi si lasa codul vechi fara paza in fereastra dintre migratie si deploy. | Da. |
+| 30.11.2026 | **Din browser, pe o notificare se mai poate scrie doar `is_read`.** Pana acum rolul logat avea UPDATE pe toate coloanele si o regula care il lasa sa-si rescrie propriile notificari. | Gasit pe drum: cu `business_id` pe rand, un om si-ar fi putut muta o notificare, cu titlul si mesajul lui, in magazinul altcuiva; cand notificarile se vor vedea dupa magazin (E6), ar fi aparut in clopotelul acelui magazin. Codul scria din browser oricum doar `is_read`. La fel e si in productie azi (citit, neschimbat). | Da: un `grant`. |
+| 30.11.2026 | **„Comenzi vazute” (clopotelul) e pe (om, magazin), in tabelul nou `stare_membru`.** Acelasi tabel va tine si „ultimul magazin in care a lucrat” (E5), iar cu rolurile (E6) fiecare membru are randul lui. | Semnul unic de pe cont facea ca „marcheaza ca citite” intr-un magazin sa stinga comenzile noi si in celalalt. | - |
+| 30.11.2026 | **Magazinul nou isi ia, odata cu abonamentul care il astepta, TOATE facturile de abonament fara magazin ale contului.** | Prima factura a unui abonament platit inaintea magazinului se emite cand magazinul inca nu exista. Caz-limita stiut: doua plati facute inaintea a doua magazine, fara ca vreunul sa fie creat; primul magazin creat le ia pe amandoua (documentul fiscal nu e atins, doar lista din Setari). | Da. |
+| 30.11.2026 | **Miezul cronului de e-mailuri automate a iesit din ruta** (`lib/emailuri-automate/rulare.ts`) si a primit un mod de simulare (`?simulare=1`). | Mediul local are cheia de trimitere, deci cronul adevarat nu se poate rula pe demo fara sa plece e-mailuri. Mutat, acelasi cod ruleaza in probe cu un expeditor fals; simularea e plasa din ziua lansarii. Mutarea e mecanica (corpul neschimbat, sapte inlocuiri numarate). | - |
 | 30.11.2026 | Scenariile cu bani sunt probe automate pe o baza in memorie (`src/lib/probe/baza-in-memorie.ts`), nu rulari in Stripe. | Masina de lucru nu are chei Stripe, nici de test (cheia e doar in Vercel). | Se adauga rularea in Stripe de test, cu el, inainte de lansare. |
 
 ## E. Masuratori (reperele de la pornire)
@@ -147,6 +193,14 @@ Copierea abonamentului (E3) trebuie sa puna planul contului pe FIECARE magazin a
 
 Urmarea: cazul „un client Stripe impartit de mai multe magazine” NU exista in productie. Codul il trateaza (pe demo
 exista), dar la lansare fiecare client Stripe ajunge pe exact un magazin.
+
+**Recitit pe 30.11.2026, pentru E4 (tot doar citire):**
+
+| Ce | Cat |
+|---|---|
+| Functii ale bazei care ating `notifications`, `invoices`, `email_automations` sau `orders_seen_at` | niciuna: toate scrierile vin din cod |
+| Drepturi pe `notifications` | identice cu demo-ul de dinainte de A2: rolul logat are UPDATE pe tot tabelul; regulile sunt „Users can read own notifications” si „Users can update own notifications” |
+| `invoices`, `email_automations` | RLS pornit; `invoices` are doar regula de citire a proprietarului, `email_automations` nu are nicio regula (din browser nu se vede si nu se scrie) |
 
 ### E.2 Baza demo (`krycmubsiojipwslxrka`), 29.11.2026
 
@@ -391,3 +445,86 @@ webhookului de test, puse intr-un mediu de previzualizare sau in `.env.developme
 6. O unicitate „intre randurile care asteapta acum” nu ajunge cand randul isi schimba starea: dupa ce magazinul si-a
    luat randul, o a doua cerere putea scrie altul. Unicitatea trebuie pusa pe ce NU se schimba (felul in care s-a
    nascut randul).
+
+### E4. Datele de pe cont, pe magazin
+
+**Facut (30.11.2026), `c0f926f9`:**
+
+- **Baza** (migratia A2, aplicata doar pe demo): `business_id` pe `notifications`, `invoices` si `email_automations`;
+  tabelul `stare_membru`; magazinul nou isi ia si facturile abonamentului care il astepta; functia de completare.
+  Completarea pe demo: 2 notificari, 24 de facturi, 20 de urme de e-mail si 9 stari; a doua rulare, zero.
+- **Notificarile:** cele 20 de locuri care scriu o notificare isi numesc magazinul (11 cronuri de urmarire a coletelor,
+  ofertele fara stoc, retururile, cererile de stergere a contului de client, easySales, feedul de stoc, Innoship,
+  semnalarile de comenzi, plata esuata din webhook). Mesajele platformei spun pe fata ca sunt ale contului.
+- **Clopotelul** arata notificarile magazinului in care esti, plus cele ale contului. „Marcheaza ca citite” scrie
+  semnul de comenzi vazute pe (om, magazin).
+- **Facturile** platformei isi poarta magazinul (abonament, domeniu, copia de la reemiterea din Admin), iar lista din
+  Setari le arata pe ale magazinului curent, plus cele ale contului.
+- **E-mailurile automate:** cronul trece prin fiecare magazin al omului, cu urma pe magazin. Miezul lui sta in
+  `lib/emailuri-automate/rulare.ts`, iar regula urmei in `lib/emailuri-automate/urma.ts`.
+
+**Ce NU s-a schimbat pentru cine are un singur magazin:** nimic din ce vede. Aceleasi notificari, aceleasi facturi,
+aceleasi e-mailuri, o singura data.
+
+**Porti, toate verzi:** `tsc` 0 erori; suita 13.197 trecute din 13.199 (2 sarite, ca inainte); `lint:prag --check`
+(51 de erori, ca inainte; un avertisment mai putin); `build:ci`; `tipuri-db --check`.
+
+**Probe:**
+
+| Ce | Unde | Rezultat |
+|---|---|---|
+| Cronul de e-mailuri rulat cap-coada, 17 scenarii (doua magazine, randuri vechi cu si fara magazin, e-mailurile de cont, prima comanda, pragurile, magazin oprit, marcaj cazut, doua rulari deodata, citiri cazute, simulare) | `src/lib/emailuri-automate/rulare.test.ts` | trec |
+| Regula urmei, 9 probe | `src/lib/emailuri-automate/urma.test.ts` | trec |
+| Notificari, facturi, „comenzi vazute”: 8 probe, intre care una statica (orice notificare scrisa isi numeste magazinul) | `src/lib/notificari/ale-magazinului.test.ts` | trec |
+| 8 mutatii (regula stricata pe rand: randul vechi nu mai tine loc, inactivitatea pe magazin, doar primul magazin, trimite inainte de a revendica, prima comanda pe cont, citirea cazuta nu mai opreste, filtrul primeste orice, o notificare fara magazin) | `scratchpad`, nepastrat | toate prinse de probe |
+| Regulile bazei, cu roluri adevarate, 29 de randuri | `scripts/tests/proba-date-pe-magazin.sql`, pe demo | trec toate |
+| Proba de acces (`reper-e4` fata de `reper-e3`), 10 persoane | demo | 95 de diferente, toate pe cele trei tabele atinse; niciun alt tabel schimbat pentru nimeni |
+
+Cele 95 de diferente, pe intelesul lor: 49 sunt tabelul nou `stare_membru` (fiecare isi vede doar randurile lui,
+nimeni nu scrie din browser). 29 sunt pe `notifications` si 17 pe `invoices`: cu `business_id` pe ele, proba le
+intreaba altfel (numara si randurile magazinului, cauta un rand al magazinului ca sablon de adaugare, iar incercarea de
+stergere a vizitatorului nelogat cade acum la citirea coloanei), iar la `notifications` modificarea e refuzata, fiindca
+proba incearca sa scrie chiar `business_id`: e strangerea facuta cu buna stiinta (12 randuri modificabile inainte,
+refuz acum).
+
+**Proba in browser, pe demo, cu contul care are doua magazine** (o notificare si o factura date, pentru proba,
+fiecarui magazin; puse la loc la final):
+
+| Ce am incercat | Ce a iesit |
+|---|---|
+| Clopotelul in Casa Lumen | 9, cat spune baza (4 notificari necitite + 5 comenzi noi); arata „Stoc epuizat” (al ei), nu si returul Outlet-ului |
+| Clopotelul in Outlet | 4; arata „Cerere de retur” (al lui), nu si „Stoc epuizat” |
+| „Marcheaza ca citite” in Outlet | Outlet: 0. Semnul de comenzi vazute s-a scris doar pe Outlet; al Casei Lumen si cel de pe cont au ramas neatinse |
+| Clopotelul in Casa Lumen, dupa | 6: notificarea ei necitita + cele 5 comenzi noi. Inainte de E4 ar fi aratat 1 |
+| Setari, Facturare, in Casa Lumen | FC 0612 (a ei) si FC 0301 (a contului); fara FC 0306 |
+| Setari, Facturare, in Outlet | FC 0306 (a lui) si FC 0301 (a contului); fara FC 0612 |
+| Jurnalul serverului si consola | fara erori |
+
+**Ce NU s-a rulat:** cronul adevarat de e-mailuri pe demo. Mediul local are cheia de trimitere, deci ar fi plecat
+e-mailuri. Acelasi cod e rulat in probe cu un expeditor fals, iar pentru ziua lansarii exista simularea.
+
+**De rezolvat in etapele urmatoare (stiute, nu uitate):**
+
+- Paginile de facturi din Admin nu arata inca magazinul facturii (E5, „Admin adus la zi”).
+- Cu rolurile (E6), notificarile unui magazin trebuie vazute si de membrii lui care au voie, nu doar de cel pe numele
+  caruia s-au scris; regula de citire a tabelului se rescrie atunci. Strangerea de azi (doar `is_read` din browser)
+  e conditia ca rescrierea sa fie sigura.
+- `users_profile.orders_seen_at` nu mai e scrisa; ramane citita ca rezerva cand un om n-are inca rand in
+  `stare_membru`. Se scoate la strangere.
+- `stare_membru.folosit_la` exista, dar nu e scrisa inca: o scrie comutatorul (E5).
+
+**Lectii:**
+
+1. ⚠⚠ **O coloana noua pe un tabel cu UPDATE deschis mosteneste dreptul de scriere.** `notifications` avea UPDATE pe
+   toate coloanele pentru rolul logat si o regula „isi schimba propriile randuri”. `business_id` adaugat acolo era,
+   din prima clipa, de scris din browser. Inainte de a adauga o coloana care spune AL CUI e un rand, se citesc
+   drepturile pe coloane ale tabelului, nu doar regulile pe randuri.
+2. ⚠⚠ **Un cron care trimite mesaje nu se poate proba „pe demo” daca mediul local are cheia de trimitere.** Se scoate
+   miezul din ruta, cu expeditorul primit din afara, si se ruleaza in probe. Acelasi miez primeste un mod de simulare
+   pentru ziua in care regula „s-a trimis deja” isi schimba forma.
+3. ⚠ **Proba de acces isi schimba intrebarile cand un tabel primeste `business_id`**, deci diferentele de pe acel
+   tabel nu sunt toate schimbari de acces. Se citesc pe feluri (`ce`, inainte, dupa), nu se numara.
+4. ⚠ **Numele persoanelor din proba de acces trebuie luate din rularea de reper**, nu din tabelul scris in registru:
+   cu un nume diferit, comparatia arata 2.000 de „diferente” care sunt de fapt doua persoane diferite.
+5. O proba scrisa pentru codul propriu care trece din prima nu dovedeste nimic pana nu e stricat codul: cele 8
+   mutatii au luat cinci minute si au aratat ca fiecare regula e chiar tinuta de o proba.

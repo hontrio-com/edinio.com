@@ -130,6 +130,58 @@ test("⚠⚠ nimeni in afara modulului nu SCRIE planul pe cont", () => {
     "o scriere pe `users_profile` cu un obiect dintr-o variabila: citeste-o si, daca nu poarta coloane de abonament, trece-o in lista de sus");
 });
 
+test("⚠⚠ nici printr-un lant tinut intr-o VARIABILA: `query = query.eq(\"plan\", ...)`", () => {
+  /*
+   * Proba de mai sus urmareste lantul scris dintr-o bucata, de la `from("users_profile")`. Un filtru adaugat mai
+   * tarziu pe o variabila (`let q = db.from("users_profile").select("id"); if (...) q = q.eq("plan", x)`) nu e in
+   * acelasi lant, deci ii scapa. Asa a scapat prima oara filtrul din `api/admin/broadcast`, gasit cu ochiul.
+   *
+   * Aici se cauta ORICE filtru cu numele unei coloane de abonament al carui lant porneste de la o variabila, in
+   * fisierele care citesc `users_profile`. Un filtru pe alt tabel, scris dintr-o bucata (`from("invoices")...
+   * .neq("plan", "domain")`), porneste de la `from(...)` si nu e atins.
+   */
+  const FILTRE = ["eq", "neq", "in", "is", "not", "lt", "lte", "gt", "gte", "order", "filter", "or"];
+  const vinovati: string[] = [];
+  for (const { cale, text } of SURSE) {
+    if (cale.startsWith(MODUL) || !text.includes('from("users_profile")')) continue;
+    const sf = ts.createSourceFile(cale, text, ts.ScriptTarget.Latest, true, cale.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const mergi = (nod: ts.Node) => {
+      if (ts.isCallExpression(nod) && ts.isPropertyAccessExpression(nod.expression) && FILTRE.includes(nod.expression.name.text)) {
+        const coloana = nod.arguments[0];
+        if (coloana && ts.isStringLiteralLike(coloana) && COLOANE.includes(coloana.text)) {
+          /* Coboara pe lant pana la radacina lui: `from("...")` sau o variabila. */
+          let radacina: ts.Expression = nod.expression.expression;
+          while (ts.isCallExpression(radacina) && ts.isPropertyAccessExpression(radacina.expression)
+            && radacina.expression.name.text !== "from") radacina = radacina.expression.expression;
+          const dinFrom = ts.isCallExpression(radacina) && ts.isPropertyAccessExpression(radacina.expression) && radacina.expression.name.text === "from";
+          if (!dinFrom) {
+            vinovati.push(`${cale}:${sf.getLineAndCharacterOfPosition(nod.getStart()).line + 1} filtreaza dupa \`${coloana.text}\` pe un lant tinut intr-o variabila`);
+          }
+        }
+      }
+      ts.forEachChild(nod, mergi);
+    };
+    mergi(sf);
+  }
+  assert.deepEqual(vinovati, []);
+
+  /* Martor: forma care a scapat e vazuta. */
+  const martor = ts.createSourceFile("m.ts", 'let q = db.from("users_profile").select("id"); q = q.eq("plan", x); const f = db.from("invoices").neq("plan", "domain");', ts.ScriptTarget.Latest, true);
+  const gasite: string[] = [];
+  const cauta = (nod: ts.Node) => {
+    if (ts.isCallExpression(nod) && ts.isPropertyAccessExpression(nod.expression) && FILTRE.includes(nod.expression.name.text)
+      && nod.arguments[0] && ts.isStringLiteralLike(nod.arguments[0]) && COLOANE.includes(nod.arguments[0].text)) {
+      let radacina: ts.Expression = nod.expression.expression;
+      while (ts.isCallExpression(radacina) && ts.isPropertyAccessExpression(radacina.expression)
+        && radacina.expression.name.text !== "from") radacina = radacina.expression.expression;
+      gasite.push(ts.isCallExpression(radacina) ? "din from" : "din variabila");
+    }
+    ts.forEachChild(nod, cauta);
+  };
+  cauta(martor);
+  assert.deepEqual(gasite, ["din variabila", "din from"]);
+});
+
 test("⚠ tabelul `abonamente_magazin` e atins numai din modul", () => {
   const vinovati = SURSE
     .filter(({ cale }) => !cale.startsWith(MODUL))

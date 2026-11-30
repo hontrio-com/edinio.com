@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/admin-guard";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logAudit } from "@/lib/audit";
+import { planurileConturilor } from "@/lib/abonament/magazin";
 
 interface BroadcastBody {
   subject: string;
@@ -24,14 +25,27 @@ export async function POST(req: NextRequest) {
 
   const adminClient = createAdminClient();
 
-  // Toti userii care se potrivesc filtrului, in ferestre .range() — un query
+  /*
+   * Filtrul pe plan: planul e al MAGAZINELOR (etapa E3 din docs/magazine-si-roluri/PLAN.md), deci „conturile de pe
+   * planul X” sunt cele al caror plan de aratat e X (cel mai bun dintre abonamentele magazinelor lor); `free` = cele
+   * fara niciun abonament platit. Pana la E3 filtrul era pe coloana de pe cont.
+   *
+   * O citire cazuta opreste trimiterea: cu planuri necunoscute, mesajul ar pleca la altcineva decat a ales adminul.
+   */
+  let planuri: Awaited<ReturnType<typeof planurileConturilor>> | null = null;
+  if (body.filter?.plan) {
+    try {
+      planuri = await planurileConturilor(adminClient);
+    } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : "planurile nu s-au putut citi" }, { status: 500 });
+    }
+  }
+
+  // Toti userii care se potrivesc filtrului, in ferestre .range(): un query
   // simplu e taiat silentios la 1000 si broadcast-ul ar sari peste restul.
   const users: { id: string }[] = [];
   for (let from = 0; ; from += 1000) {
     let query = adminClient.from("users_profile").select("id");
-    if (body.filter?.plan) {
-      query = query.eq("plan", body.filter.plan);
-    }
     if (body.filter?.role) {
       query = query.eq("role", body.filter.role);
     }
@@ -39,7 +53,7 @@ export async function POST(req: NextRequest) {
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
-    users.push(...(data ?? []));
+    users.push(...(data ?? []).filter((u) => !planuri || (planuri.get(u.id)?.plan ?? "free") === body.filter?.plan));
     if (!data || data.length < 1000) break;
   }
 

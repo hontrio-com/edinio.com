@@ -83,6 +83,7 @@ export async function GET(req: NextRequest) {
 
       const { error: eNot } = await admin.from("notifications").insert({
         user_id: o.user_id,
+        business_id: o.business_id,
         type: "oferta_fara_stoc",
         title: "O ofertă nu se mai poate cumpăra",
         message:

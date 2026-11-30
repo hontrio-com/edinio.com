@@ -1,6 +1,8 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 import { revalidatePath } from "next/cache";
 
 export async function markNotificationsRead(ids: string[]): Promise<{ success: true } | { error: string }> {
@@ -22,18 +24,24 @@ export async function markNotificationsRead(ids: string[]): Promise<{ success: t
 }
 
 // Order notifications (pending orders shown in the bell) have no per-row DB record,
-// so "mark as read" is a server-side watermark on the user's profile. An order is
-// unread when its created_at is newer than orders_seen_at. Mirrors
-// markAnnouncementsSeen — persists across devices, unlike the old localStorage-only flag.
-export async function markOrderNotificationsSeen(): Promise<void> {
+// so "mark as read" is a server-side watermark. An order is unread when its created_at
+// is newer than the watermark. Persists across devices, unlike the old localStorage-only flag.
+//
+// Din etapa E4 a lucrarii „magazine si roluri” semnul e pe (om, MAGAZIN), in `stare_membru`: pana atunci era unul
+// pe cont (`users_profile.orders_seen_at`), deci deschiderea clopotelului intr-un magazin stingea comenzile noi si
+// in celalalt. Magazinul vine de la pagina si trece prin poarta: un magazin strain nu primeste nimic.
+export async function markOrderNotificationsSeen(businessId: string): Promise<void> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return;
 
-  await supabase
-    .from("users_profile")
-    .update({ orders_seen_at: new Date().toISOString() })
-    .eq("id", user.id);
+  const { data: magazin } = await magazinulMeuSauNimic(supabase, user.id, businessId);
+  if (!magazin) return;
+
+  /* Cu clientul de serviciu: in `stare_membru` nu se scrie din browser (nu exista nicio regula de scriere). */
+  await createAdminClient()
+    .from("stare_membru")
+    .upsert({ user_id: user.id, business_id: magazin.id, comenzi_vazute_la: new Date().toISOString() }, { onConflict: "user_id,business_id" });
 
   revalidatePath("/dashboard");
 }

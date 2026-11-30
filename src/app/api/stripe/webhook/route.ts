@@ -13,6 +13,7 @@ import { validVid } from "@/lib/edinio-marketing/consimtamant/stare";
 import { monedaDeIncredere } from "@/lib/edinio-marketing/moneda-incasata";
 import { magazinulContului } from "@/lib/acces/magazin-curent";
 import { clientulMaiTineAlteRanduri, contulClientuluiStripe } from "@/lib/abonament/client-stripe";
+import { notificarileMagazinului } from "@/lib/notificari/ale-magazinului";
 import {
   laAbonamentAnulat, laAbonamentNou, laFacturaPlatita, laPlataEsuata, type AbonamentStripeVazut,
 } from "@/lib/abonament/evenimente-stripe";
@@ -202,6 +203,8 @@ async function emitSubscriptionInvoice(
   } else {
     const { error: invoiceError } = await admin.from("invoices").insert({
       user_id: userId,
+      /* Magazinul platit (etapa E4). Gol la plata dinaintea magazinului: il pune baza cand magazinul isi ia abonamentul. */
+      business_id: magazinId ?? null,
       plan,
       amount: planPrice,
       currency: monedaFacturii,
@@ -306,6 +309,7 @@ async function emitDomainOrderInvoice(admin: SupabaseClient, o: DomainInvoiceMet
   } else {
     const { error: invoiceError } = await admin.from("invoices").insert({
       user_id: o.userId,
+      business_id: o.businessId,
       plan: "domain",
       amount: o.totalPrice,
       currency: "RON",
@@ -399,6 +403,20 @@ async function resolveInvoiceSub(invoice: Stripe.Invoice): Promise<InvoiceSubInf
 async function citesteAbonamentStripe(id: string): Promise<AbonamentStripeVazut> {
   const sub = await stripe.subscriptions.retrieve(id);
   return { status: sub.status, created: sub.created };
+}
+
+/*
+ * Notificarile de plata ale UNUI abonament (etapa E4) sunt ale magazinului lui: `notificarileMagazinului`. Un abonament
+ * care acopera mai multe magazine, sau unul care inca isi asteapta magazinul, are notificarea pe cont (fara magazin).
+ *
+ * La un magazin se potrivesc si notificarile FARA magazin: cele scrise inainte de E4 nu-l au, iar o plata esuata atunci
+ * si recuperata acum trebuie sa-si gaseasca notificarea, altfel ramane necitita si e-mailul de „plata recuperata” nu
+ * mai pleaca.
+ */
+
+/** Magazinul pe care se scrie notificarea unui eveniment: cel platit, cand e unul singur; altfel niciunul (contul). */
+function magazinulNotificarii(magazine: readonly string[]): string | null {
+  return magazine.length === 1 ? magazine[0] : null;
 }
 
 // Rezolva userul Edinio pentru un abonament: intai din metadata.user_id (setat la
@@ -951,17 +969,18 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
     // invoice.attempt_count: acesta e neschimbat la retry-uri de webhook si ar
     // duce la email-uri duplicate; o plata initiala/reinnoire normala nu are
     // oricum notificare de esec.)
-    const { data: pendingFailure } = await admin
+    const magazinRecuperat = magazinulNotificarii(magazinePlatite);
+    const { data: pendingFailure } = await notificarileMagazinului(admin
       .from("notifications")
       .select("id")
       .eq("user_id", userId)
       .eq("type", "payment")
-      .eq("is_read", false)
+      .eq("is_read", false), magazinRecuperat)
       .limit(1);
 
     if (pendingFailure && pendingFailure.length > 0) {
-      await admin.from("notifications").update({ is_read: true })
-        .eq("user_id", userId).eq("type", "payment").eq("is_read", false);
+      await notificarileMagazinului(admin.from("notifications").update({ is_read: true })
+        .eq("user_id", userId).eq("type", "payment").eq("is_read", false), magazinRecuperat);
 
       const { data: recAuth } = await admin.auth.admin.getUserById(userId);
       const { data: recProfile } = await admin.from("users_profile").select("full_name").eq("id", userId).maybeSingle();
@@ -1054,18 +1073,22 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
       // Notificare persistenta in clopotel (nu doar email efemer). Stripe reincearca
       // plata de mai multe ori pe parcursul dunning-ului — nu inseram duplicate cat
       // timp exista deja una necitita din ultimele 3 zile.
-      const { data: existingNotif } = await admin
+      //
+      // A MAGAZINULUI cu plata esuata (etapa E4): cu doua magazine, banda si notificarea apar la cel neplatit.
+      const magazinRestant = magazinulNotificarii(urmare.magazine);
+      const { data: existingNotif } = await notificarileMagazinului(admin
         .from("notifications")
         .select("id")
         .eq("user_id", userId)
         .eq("type", "payment")
         .eq("is_read", false)
-        .gte("created_at", new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString())
+        .gte("created_at", new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString()), magazinRestant)
         .limit(1);
 
       if (!existingNotif || existingNotif.length === 0) {
         const { error: notifError } = await admin.from("notifications").insert({
           user_id: userId,
+          business_id: magazinRestant,
           type: "payment",
           title: "Plata abonamentului a esuat",
           message: `Nu am putut procesa plata pentru abonamentul ${capitalize(plan)}. Reia plata sau actualizeaza cardul din Setari > Abonament ca sa iti pastrezi magazinul activ.`,

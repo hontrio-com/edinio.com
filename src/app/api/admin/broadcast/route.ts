@@ -63,6 +63,8 @@ export async function POST(req: NextRequest) {
   if (recipientCount > 0) {
     const rows = users.map((u) => ({
       user_id: u.id,
+      /* Un mesaj al platformei e al CONTULUI, nu al unui magazin: fara magazin, se vede in oricare dintre magazinele omului. */
+      business_id: null,
       title: body.subject,
       message: body.message,
       type: "broadcast",

@@ -203,7 +203,7 @@ export async function anonimizeazaClienti(
         .eq("business_id", businessId).not("trimisa_la", "is", null);
       if ((count ?? 0) > 0) {
         await admin.from("notifications").insert({
-          user_id: user.id, type: "easysales",
+          user_id: user.id, business_id: businessId, type: "easysales",
           title: "Șterge datele clienților și din easySales",
           message: "Ai anonimizat clienți în Edinio. Dacă le-ai trimis comenzi prin easySales, numele, telefonul și adresa lor au rămas acolo: șterge-le și din easySales.",
         });

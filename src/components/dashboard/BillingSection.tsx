@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import { Loader2, FileText, ExternalLink, CreditCard, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+/* Aceeasi regula ca la clopotel: ale magazinului, plus cele fara magazin (ale contului). */
+import { notificarileMagazinului } from "@/lib/notificari/ale-magazinului";
 import type { Database } from "@/types/database.types";
 import { PLAN_LABELS, PLAN_PRICES, type BillingInterval, getAnnualPrice } from "@/lib/plans";
 
@@ -14,9 +16,11 @@ interface Props {
   planExpiresAt: string | null;
   interval?: BillingInterval;
   paymentFailed?: boolean;
+  /** Magazinul ale carui facturi se arata. Abonamentul e al magazinului, deci si facturile lui. */
+  businessId: string | null;
 }
 
-export function BillingSection({ plan, planExpiresAt, interval = "monthly", paymentFailed = false }: Props) {
+export function BillingSection({ plan, planExpiresAt, interval = "monthly", paymentFailed = false, businessId }: Props) {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [portalLoading, setPortalLoading] = useState(false);
@@ -29,15 +33,17 @@ export function BillingSection({ plan, planExpiresAt, interval = "monthly", paym
 
   useEffect(() => {
     const supabase = createClient();
-    supabase
-      .from("invoices")
-      .select("*")
+    /*
+     * Facturile magazinului IN CARE ESTI, plus cele ale contului fara magazin (cele de dinainte de etapa E4 a
+     * lucrarii „magazine si roluri”, la un om cu mai multe magazine). Pana la E4 lista le arata pe toate ale contului.
+     */
+    notificarileMagazinului(supabase.from("invoices").select("*"), businessId)
       .order("created_at", { ascending: false })
       .then(({ data }) => {
         setInvoices(data ?? []);
         setLoading(false);
       });
-  }, []);
+  }, [businessId]);
 
   async function openPortal() {
     setPortalLoading(true);

@@ -190,7 +190,8 @@ export function DashboardTopbar({ userFullName, avatarSvg, plan, recentOrders, n
       // Si anunturile isi sting bulina instant (setter-ul optimist cere tranzitie).
       marcheazaCititeOptimist(unreadPlatformIds);
       try {
-        await markOrderNotificationsSeen();
+        /* Semnul „comenzi vazute” e al magazinului in care esti; fara magazin nu sunt comenzi de marcat. */
+        if (currentBusiness) await markOrderNotificationsSeen(currentBusiness.id);
       } catch {
         /* ⚠ PRIMA DIN DOUA ASTEPTARI, si nici macar atribuita, de aceea blocul n-are `let`.
            ⚠ TACE, ca si ramura de eroare de mai jos: in tot fisierul nu exista `toast`, iar casa a

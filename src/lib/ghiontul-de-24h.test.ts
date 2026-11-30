@@ -64,7 +64,8 @@ test("cheia emailului ramane aceeasi — altfel se retrimite tuturor", () => {
 });
 
 test("cronul acopera `plan` si nu mai cauta valoarea inexistenta", () => {
-  const cron = citeste("src/app/api/cron/email-automations/route.ts")
+  /* Miezul cronului: din etapa E4 a lucrarii „magazine si roluri” sta in `lib/emailuri-automate/rulare.ts`, ruta doar il cheama. */
+  const cron = citeste("src/lib/emailuri-automate/rulare.ts")
     .replace(/\/\*[\s\S]*?\*\//g, "");
 
   assert.doesNotMatch(

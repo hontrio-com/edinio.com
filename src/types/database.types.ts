@@ -3550,24 +3550,35 @@ export type Database = {
       }
       email_automations: {
         Row: {
+          business_id: string | null
           email_key: string
           id: string
           sent_at: string
           user_id: string
         }
         Insert: {
+          business_id?: string | null
           email_key: string
           id?: string
           sent_at?: string
           user_id: string
         }
         Update: {
+          business_id?: string | null
           email_key?: string
           id?: string
           sent_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "email_automations_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       email_marketing_coada: {
         Row: {
@@ -4086,6 +4097,7 @@ export type Database = {
       invoices: {
         Row: {
           amount: number
+          business_id: string | null
           created_at: string
           currency: string
           id: string
@@ -4099,6 +4111,7 @@ export type Database = {
         }
         Insert: {
           amount: number
+          business_id?: string | null
           created_at?: string
           currency?: string
           id?: string
@@ -4112,6 +4125,7 @@ export type Database = {
         }
         Update: {
           amount?: number
+          business_id?: string | null
           created_at?: string
           currency?: string
           id?: string
@@ -4123,7 +4137,15 @@ export type Database = {
           stripe_invoice_id?: string | null
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "invoices_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       mailchimp_suppressions: {
         Row: {
@@ -4437,6 +4459,7 @@ export type Database = {
       }
       notifications: {
         Row: {
+          business_id: string | null
           created_at: string
           id: string
           is_read: boolean
@@ -4446,6 +4469,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          business_id?: string | null
           created_at?: string
           id?: string
           is_read?: boolean
@@ -4455,6 +4479,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          business_id?: string | null
           created_at?: string
           id?: string
           is_read?: boolean
@@ -4463,7 +4488,15 @@ export type Database = {
           type?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "notifications_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       offers: {
         Row: {
@@ -6703,6 +6736,41 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "sms_templates_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stare_membru: {
+        Row: {
+          business_id: string
+          comenzi_vazute_la: string | null
+          created_at: string
+          folosit_la: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          business_id: string
+          comenzi_vazute_la?: string | null
+          created_at?: string
+          folosit_la?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          business_id?: string
+          comenzi_vazute_la?: string | null
+          created_at?: string
+          folosit_la?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stare_membru_business_id_fkey"
             columns: ["business_id"]
             isOneToOne: false
             referencedRelation: "businesses"

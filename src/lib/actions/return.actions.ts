@@ -313,6 +313,7 @@ export async function submitReturnRequest(input: {
     if (biz?.user_id) {
       await admin.from("notifications").insert({
         user_id: biz.user_id,
+        business_id: input.businessId,
         type: "return",
         title: "Cerere de retur",
         message: `${order.order_number} - ${order.customer_name ?? "client"}`,
@@ -326,6 +327,7 @@ export async function submitReturnRequest(input: {
       if (procesataInEasySales((sursa as { order_source?: unknown } | null)?.order_source)) {
         await admin.from("notifications").insert({
           user_id: biz.user_id,
+          business_id: input.businessId,
           type: "easysales",
           title: `Retur pe o comandă procesată în easySales: ${order.order_number}`,
           message: "Stornează factura în easySales. Rambursarea plății online se face din Edinio, iar marfa o repui în stoc din Edinio, dacă e vandabilă.",

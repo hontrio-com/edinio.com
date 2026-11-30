@@ -102,6 +102,7 @@ export async function semnaleazaExpedierea(admin: Admin, p: Semnalare): Promise<
   if (p.userId) {
     const { error } = await admin.from("notifications").insert({
       user_id: p.userId,
+      business_id: p.businessId,
       type: p.tip,
       title: p.titlu,
       message: p.mesaj,

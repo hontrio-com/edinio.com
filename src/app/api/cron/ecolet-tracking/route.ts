@@ -551,7 +551,7 @@ async function semnaleaza(
 
   if (p.userId) {
     const { error } = await admin.from("notifications").insert({
-      user_id: p.userId, type: "ecolet", title: titlu, message: mesaj,
+      user_id: p.userId, business_id: p.businessId, type: "ecolet", title: titlu, message: mesaj,
     });
     if (error) console.error("[ecolet-tracking] notificarea nu s-a scris:", error.message);
   }

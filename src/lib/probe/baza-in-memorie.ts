@@ -15,8 +15,8 @@
  *
  * Nu e Postgres. Stie atat cat le trebuie probelor: `select` cu coloane numite sau `*`, filtrele `eq`, `neq`, `in`,
  * `is`, `not(..., "is", null)`, `gt/gte/lt/lte`, `order`, `limit`, `range`, numaratoarea (`count`/`head`), `insert`,
- * `update` si `delete` cu `select` dupa ele, `single` si `maybeSingle`. Fara legaturi intre tabele in `select`, fara
- * RLS, fara tranzactii. O regula a bazei descrisa aici e o COPIE a celei din migratie: cea adevarata se probeaza pe
+ * `update` si `delete` cu `select` dupa ele, `single` si `maybeSingle`, si `rpc` pentru functiile declarate cu
+ * `functie`. Fara legaturi intre tabele in `select`, fara RLS, fara tranzactii. O regula a bazei descrisa aici e o COPIE a celei din migratie: cea adevarata se probeaza pe
  * baza (vezi `scripts/tests/proba-*.sql`), iar copia trebuie tinuta la pas cu ea.
  */
 
@@ -72,6 +72,8 @@ export class BazaInMemorie {
   private readonly tabele = new Map<string, Rand[]>();
   private readonly definitii = new Map<string, DefinitieTabel>();
   private readonly caderi: Cadere[] = [];
+  private readonly functii = new Map<string, (argumente: Rand, baza: BazaInMemorie) => unknown>();
+  private readonly caderiFunctii = new Map<string, { mesaj: string; ramase: number }>();
   private urmatorul = 0;
   /** Fiecare interogare dusa la capat, in ordine: pentru probele care numara citirile sau scrierile. */
   readonly jurnal: { tabel: string; operatie: Operatie }[] = [];
@@ -107,6 +109,29 @@ export class BazaInMemorie {
   /** Urmatoarele `deCateOri` interogari de felul acesta raspund cu o eroare, ca o baza care nu raspunde. */
   cade(tabel: string, operatie: Operatie, mesaj = "baza a cazut", deCateOri = 1): void {
     this.caderi.push({ tabel, operatie, mesaj, ramase: deCateOri });
+  }
+
+  /** Declara o functie a bazei, de chemat cu `rpc`. Ce intoarce corpul ajunge in `data`. */
+  functie(nume: string, corp: (argumente: Rand, baza: BazaInMemorie) => unknown): this {
+    this.functii.set(nume, corp);
+    return this;
+  }
+
+  /** Urmatoarele `deCateOri` chemari ale functiei raspund cu o eroare. */
+  cadeFunctia(nume: string, mesaj = "functia a cazut", deCateOri = 1): void {
+    this.caderiFunctii.set(nume, { mesaj, ramase: deCateOri });
+  }
+
+  /** `rpc(nume, argumente)`: cheama o functie declarata cu `functie`. */
+  rpc(nume: string, argumente: Rand = {}): Promise<Raspuns> {
+    const corp = this.functii.get(nume);
+    if (!corp) throw new Error(`baza de proba nu are functia „${nume}”`);
+    const cadere = this.caderiFunctii.get(nume);
+    if (cadere && cadere.ramase > 0) {
+      cadere.ramase--;
+      return Promise.resolve({ data: null, error: { message: cadere.mesaj, code: "XX000" }, count: null });
+    }
+    return Promise.resolve({ data: corp(argumente, this), error: null, count: null });
   }
 
   /** @internal */

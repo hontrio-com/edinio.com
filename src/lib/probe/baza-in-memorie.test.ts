@@ -153,3 +153,19 @@ test("jurnalul tine fiecare interogare dusa la capat, in ordine", async () => {
   await b.from("lucruri").update({ nota: 1 }).eq("nume", "a");
   assert.deepEqual(b.jurnal.map((j) => j.operatie), ["insert", "select", "update"]);
 });
+
+test("`rpc` cheama o functie declarata, cu argumentele ei si cu baza in fata; o cadere pregatita ii raspunde cu eroare", async () => {
+  const b = baza().functie("cate_lucruri", (argumente, baza) => ({
+    cate: baza.randuri("lucruri").filter((r) => r.nume !== argumente.fara).length,
+  }));
+  await b.from("lucruri").insert([{ nume: "a" }, { nume: "b" }, { nume: "c" }]);
+
+  assert.deepEqual(await b.rpc("cate_lucruri", { fara: "b" }), { data: { cate: 2 }, error: null, count: null });
+  assert.deepEqual((await b.rpc("cate_lucruri")).data, { cate: 3 }, "fara argumente");
+
+  b.cadeFunctia("cate_lucruri", "functia a cazut");
+  assert.deepEqual(await b.rpc("cate_lucruri"), { data: null, error: { message: "functia a cazut", code: "XX000" }, count: null });
+  assert.equal((await b.rpc("cate_lucruri")).error, null, "a doua oara merge");
+
+  assert.throws(() => b.rpc("alta_functie"), /nu are functia/, "o functie nedeclarata strica proba zgomotos");
+});

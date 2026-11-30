@@ -127,7 +127,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const { data: invoice } = await adminClient
     .from("invoices")
-    .select("user_id, plan, amount, currency")
+    .select("user_id, business_id, plan, amount, currency")
     .eq("id", id)
     .single();
 
@@ -137,6 +137,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     .from("invoices")
     .insert({
       user_id: invoice.user_id,
+      /* Copia ramane a aceluiasi magazin (etapa E4): altfel ar aparea in lista de facturi a tuturor magazinelor omului. */
+      business_id: invoice.business_id,
       plan: invoice.plan,
       amount: invoice.amount,
       currency: invoice.currency,

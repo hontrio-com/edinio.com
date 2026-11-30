@@ -199,17 +199,16 @@ export async function markRun(
     /*
      * Si o instiintare in clopotel, ca sa nu depinda de intrarea in fila.
      *
-     * ⚠ `notifications` are DOAR `user_id`, `title`, `message`, `type`, `is_read`
-     * si `created_at` — verificat in baza, nu presupus. Nu are `business_id` si
-     * nu are `link`; scrise, insertul ar fi cazut cu 400, iar `as never` ar fi
-     * ascuns greseala si de tsc.
+     * ⚠ `notifications` NU are `link`: scris, insertul ar fi cazut cu 400. Din etapa E4 a lucrarii „magazine si
+     * roluri” are `business_id`, deci notificarea apare doar in magazinul al carui feed s-a oprit.
      */
     const { error: eroareNotificare } = await client.from("notifications").insert({
       user_id: source.user_id,
+      business_id: source.business_id,
       type: "stock_feed_disabled",
       title: "Un feed de stoc a fost oprit",
       message: `„${source.name}" a esuat de ${failures} ori la rand si a fost oprit. Ultimul motiv: ${result.error}`,
-    } as never);
+    });
 
     if (eroareNotificare) {
       logError({

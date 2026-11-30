@@ -616,6 +616,7 @@ async function semnaleaza(
   if (p.userId) {
     const { error } = await admin.from("notifications").insert({
       user_id: p.userId,
+      business_id: p.businessId,
       type: "dhl",
       title: titlu,
       message: mesaj,

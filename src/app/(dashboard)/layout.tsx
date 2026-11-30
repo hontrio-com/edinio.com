@@ -24,6 +24,7 @@ import { Suspense } from "react";
 import { TurActualizare } from "@/components/dashboard/TurActualizare";
 import { deschideLaIntrare } from "@/lib/actualizari/tur-actualizare";
 import { curentulDinLista, magazinAlesInBrowser, magazineleContului } from "@/lib/acces/magazin-curent";
+import { notificarileMagazinului } from "@/lib/notificari/ale-magazinului";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -102,7 +103,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     if (inactive) redirect("/reactivare");
   }
 
-  const [ordersResult, smsoResult, supportResult, notificationsResult, returnsResult] = await Promise.all([
+  const [ordersResult, smsoResult, supportResult, notificationsResult, returnsResult, stareResult] = await Promise.all([
     businessIds.length > 0
       ? supabase
           .from("orders")
@@ -120,10 +121,15 @@ export default async function DashboardLayout({ children }: { children: React.Re
       .select("id", { count: "exact", head: true })
       .eq("user_id", user.id)
       .eq("has_unread_reply", true),
-    supabase
-      .from("notifications")
-      .select("id, title, message, type, is_read, created_at")
-      .eq("user_id", user.id)
+    /*
+     * Notificarile magazinului IN CARE ESTI, plus cele ale contului (fara magazin: mesajele platformei si cele de
+     * dinainte de etapa E4). Pana la E4 clopotelul le arata pe toate ale contului, deci cu doua magazine o expediere
+     * returnata a unuia aparea si in celalalt.
+     */
+    notificarileMagazinului(
+      supabase.from("notifications").select("id, title, message, type, is_read, created_at").eq("user_id", user.id),
+      currentBusiness?.id ?? null,
+    )
       .order("created_at", { ascending: false })
       .limit(20),
     businessIds.length > 0
@@ -133,6 +139,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
           .in("business_id", businessIds)
           .eq("is_read", false)
       : Promise.resolve({ count: 0 }),
+    /* Cand a vazut omul ultima oara comenzile noi ale ACESTUI magazin (clopotelul). Pana la E4 era o data pe cont. */
+    currentBusiness
+      ? supabase.from("stare_membru").select("comenzi_vazute_la").eq("user_id", user.id).eq("business_id", currentBusiness.id).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
 
   const recentOrders = ordersResult.data ?? [];
@@ -140,6 +150,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const unreadSupportCount = supportResult.count ?? 0;
   const unreadReturnsCount = returnsResult.count ?? 0;
   const notifications = notificationsResult.data ?? [];
+  /*
+   * ⚠ Fara rand in `stare_membru` se cade pe data veche, de pe cont: asa, intre migratie si completarea datelor
+   * (si pentru cine n-a deschis inca niciodata clopotelul in magazinul asta), clopotelul nu se aprinde de la sine
+   * pentru toate comenzile. Coloana de pe cont se scoate la strangere, cu tot cu randul asta.
+   */
+  const comenziVazuteLa = stareResult.data?.comenzi_vazute_la ?? profile.orders_seen_at;
 
   /* Banda de gratie e a magazinului curent (pana la E3: a oricarui magazin suspendat al contului). */
   const suspendedBusiness = currentBusiness?.suspended_until ? currentBusiness : undefined;
@@ -242,7 +258,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             plan={abonament.plan}
             recentOrders={recentOrders}
             notifications={notifications}
-            ordersSeenAt={profile.orders_seen_at}
+            ordersSeenAt={comenziVazuteLa}
             currentBusiness={currentBusiness}
             smsoEnabled={smsoEnabled}
             unreadSupportCount={unreadSupportCount}

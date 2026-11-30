@@ -33,7 +33,7 @@ export async function anunta(admin: Admin, businessId: string, a: Anunt): Promis
     const userId = (data as { user_id?: string | null } | null)?.user_id ?? null;
     if (userId) {
       const { error } = await admin.from("notifications").insert({
-        user_id: userId, type: "easysales", title: a.titlu.slice(0, 200), message: a.mesaj.slice(0, 1000),
+        user_id: userId, business_id: businessId, type: "easysales", title: a.titlu.slice(0, 200), message: a.mesaj.slice(0, 1000),
       });
       if (error) console.error("[easysales] notificarea nu s-a scris:", error.message);
     }

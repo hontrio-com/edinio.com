@@ -1351,7 +1351,7 @@ export function SettingsClient({ profile, email, businessId, businessData, store
 
           {/* ── Facturare ── */}
           {sectiune === "facturare" && (
-            <BillingSection plan={profile.plan as "basic" | "premium" | "ultra" | "trial" | "free"} planExpiresAt={profile.plan_expires_at} interval={currentInterval} paymentFailed={!!profile.payment_failed_at} />
+            <BillingSection plan={profile.plan as "basic" | "premium" | "ultra" | "trial" | "free"} planExpiresAt={profile.plan_expires_at} interval={currentInterval} paymentFailed={!!profile.payment_failed_at} businessId={businessId} />
           )}
           {sectiune === "livrare" && (
             <div className="space-y-6">

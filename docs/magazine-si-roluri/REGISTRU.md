@@ -16,10 +16,10 @@ Planul: `PLAN.md`, in acelasi folder. Ramura: `magazine-si-roluri` (LOCALA, din 
 | E6 | Rolurile in baza | GATA pe baza demo, cu toate probele (30.11.2026). ⚠ Regulile proprietarului NU s-au rescris, cum cerea planul: membrii au primit reguli alaturate (vezi D si jurnalul) | `6a047651` |
 | E7 | Rolurile pe server | GATA in cod, pe baza demo si in browser (30.11.2026). 846 de functii, rute si pagini isi declara permisiunea; lista lor: `PERMISIUNI-PE-FUNCTII.md`. ⚠ Plata abonamentului de catre un administrator membru nu s-a putut rula (fara chei Stripe de test): vezi jurnalul | `66bd00c9` |
 | E8 | Echipa in interfata | GATA in cod, pe baza demo si in browser (30.11.2026), in trei pasi: (1) echipa pe server, Setari > Echipa (membri, invitatii, roluri proprii, jurnal), pagina invitatiei, mutarea proprietatii si stergerea unui magazin, cadrul panoului dupa rol; (2) butoanele si formularele din pagini, dupa rol; (3) detaliile din jurnal, exportul de clienti prin poarta, stergerea unui cont cu echipa, echipa in Admin. ⚠ Ramane sa treaca EL prin fiecare rol in browser (asa cere planul) si sa stearga magazinul de proba de pe demo: vezi jurnalul | `bbad9d7f`, `74d96642`, `622965f9` |
-| E9 | Verificarea finala si lansarea | neinceputa | - |
+| E9 | Verificarea finala si lansarea | VERIFICAREA FINALA FACUTA (30.11.2026): proba „proprietarul de ieri”, regulile rolurilor, lista de atac, planurile de executie, toate migratiile pe o baza goala ridicata din schema de referinta, drumul de intoarcere scris si probat, portile de dinaintea urcarii. ⚠ LANSAREA NU E FACUTA: se face cu el, dupa lista „Ziua lansarii” de mai jos | `4e218968` |
 
-**Cum se reia:** urmeaza E9 (verificarea finala si lansarea). Citesti capatul sectiunii E8 din „Jurnalul etapelor”
-(jos): acolo scrie ce a ramas de facut cu el si ce nu s-a putut proba.
+**Cum se reia:** codul si verificarile sunt incheiate. Ramane ce se face CU EL: citesti „Ce ramane, cu el” din
+jurnalul E9 (jos) si lista „Ziua lansarii” (imediat mai jos). Nimic nu e urcat si nimic nu e aplicat in productie.
 
 ## Reguli date de proprietar pentru lucrarea asta (29.11.2026)
 
@@ -29,17 +29,60 @@ Planul: `PLAN.md`, in acelasi folder. Ramura: `magazine-si-roluri` (LOCALA, din 
 - Productia se doar CITESTE, pentru masuratori (structura si numere, fara date de oameni).
 - Fara agenti, direct in chat (regula lui veche).
 
-## Ordinea de la final (ziua lansarii)
+## Ziua lansarii: pasii, in ordine, intr-o singura fereastra
 
-1. Porti: `tsc`, `npm test`, `npm run build`, `lint:prag --check`, `tipuri-db`, `schema-baseline.sh --check`,
-   `coloane-cerute-exista`.
-2. Migratiile din tabelul A, in ordinea din `PLAN.md`, capitolul 10: intai cele care doar adauga, apoi codul, apoi
-   copierea datelor, apoi mutarea citirilor, apoi politicile, apoi pornirea functiilor; strangerea, dupa o perioada
-   de liniste.
-3. Baseline regenerat in acelasi comit cu migratiile.
-4. Variabilele din tabelul B in Vercel (Production), inainte de push.
-5. Unire `magazine-si-roluri` -> `main`, push, verificare productie + CI (tabelul C).
-6. Abia apoi: lista de inchidere a redesignului (stergerea bazei demo), daca nu mai e nevoie de ea.
+Lista asta le leaga pe cele de pe etape (mai jos), care raman de citit pentru „de ce”. Totul se face cu el de fata.
+Verificata la E9 (30.11.2026): fiecare interogare numita aici a fost rulata pe demo ori pe baza goala.
+
+**Inainte de fereastra (pe demo si local):**
+
+0. El trece prin fiecare rol in browser, pe demo, si sterge „Proba Magazin Nou” din Setari > Proprietate. Cu chei
+   Stripe de TEST: scenariile de plata din jurnalul E3. Hotararile din tabelul D, citite si confirmate.
+1. Ramura se aduce peste `main` de atunci. ⚠ `magazine-si-roluri` porneste din `main` LOCAL (`92f10bbb`), care are doua
+   comituri neurcate din seria din 24.11 (`a1e63dcb`, `92f10bbb`): urcarea ramurii le urca si pe ele.
+2. Porti, pe rand, cu serverul local oprit: `tsc`, toata suita, `lint:prag --check`, `build:ci`, `tipuri-db`,
+   `roluri-baza`, `permisiuni-functii -- --check`, `foaie-vitrina`.
+3. `bash scripts/schema-baseline.sh --check`. La 30.11.2026 arata o singura diferenta, fara legatura cu lucrarea:
+   tabelul de rezerva `privat.esafe_20261126_variante_inainte` exista in productie si nu in fisier. Orice ALTA
+   diferenta inseamna ca productia s-a schimbat de la repetitie: se regenereaza fisierul si se ruleaza din nou
+   repetitia pe baza goala (`docs/magazine-si-roluri/intoarcere/repetitie-pe-baza-goala.mjs`; antetul spune cum).
+4. `node --env-file=.env.local scripts/tests/coloane-cerute-exista.mjs` (productia). INAINTE de migratii trebuie sa
+   arate lipsa exact cele 51 de coloane ale lucrarii: sase tabele (`abonamente_magazin`, `stare_membru`,
+   `roluri_magazin`, `membri_magazin`, `invitatii_magazin`, `jurnal_magazin`) si `business_id` pe `notifications`,
+   `invoices`, `email_automations`. Altceva lipsa = o migratie a altei lucrari neaplicata.
+
+**In fereastra:**
+
+5. Vercel (Production): `ABONAMENT_DE_PE_CONT=1`. Fara `MAGAZINE_MULTIPLE`.
+6. Migratiile, pe productie, in ordine, fiecare fisier intreg (se pot rula de mai multe ori): A1, A2, A3, A4.
+   - dupa A3: interogarea tiparita de `npm run roluri-amprente` da cele patru amprente din cod;
+     `select count(*) from pg_policies where policyname in ('membri_citesc','membri_adauga','membri_modifica','membri_sterg');`
+     da 120; `select count(*) from public.membri_magazin;` da zero;
+   - dupa A4: `has_function_privilege('authenticated', ...)` da `false` pentru cele trei functii (pasul 2 de la E8);
+     `select count(*) from public.businesses where lower(slug) = 'invitatie';` da zero.
+7. Pasul 4 din nou: ZERO coloane lipsa. Abia acum se poate urca codul.
+8. Fisierele migratiilor se muta in `migrations/`, `bash scripts/schema-baseline.sh` regenereaza schema de referinta,
+   totul intr-un comit. (Proba `drumul-de-intoarcere.test.ts` si repetitia citesc migratiile din
+   `docs/magazine-si-roluri/migratii/`: se muta si calea din ele, in acelasi comit.)
+9. Unire in `main`, push, deploy. Platforma merge ca inainte: citeste planul de pe cont.
+10. Imediat, inainte de ora fixa a cronului: `GET /api/cron/email-automations?simulare=1` (pasul 3 de la E4). Un
+    numar mare = se intoarce deploy-ul.
+11. `select * from privat.copiaza_abonamentele_de_pe_cont();` apoi `select * from privat.compara_abonamentele();`:
+    ZERO randuri. Altfel nu se merge mai departe.
+12. `select * from privat.pune_magazinul_pe_datele_contului();` apoi simularea de la pasul 10 inca o data.
+13. Verificarile din tabelul C, toate etapele, si CI-ul verde.
+14. Se scoate `ABONAMENT_DE_PE_CONT` si se reface deploy-ul: citirile trec pe magazin. Se urmaresc erorile si platile.
+
+**Dupa fereastra, cand productia e linistita:**
+
+15. `MAGAZINE_MULTIPLE=<contul lui>`, redeploy; isi deschide al doilea magazin. Apoi `MAGAZINE_MULTIPLE=toti`.
+16. Prima invitatie adevarata in echipa (a lui), apoi anuntul catre comercianti.
+17. Strangerea (coloanele de plan de pe cont, regulile vechi), dupa o perioada de liniste. Nu e scrisa inca.
+18. Lista de inchidere a redesignului (stergerea bazei demo), daca nu mai e nevoie de ea.
+
+**Daca ceva merge rau:** variabila `ABONAMENT_DE_PE_CONT=1` (abonamentul), intoarcerea deploy-ului (codul), frana de
+urgenta de la E6 (inchide accesul tuturor membrilor, fara sa scoata nimic). Scoaterea migratiilor din baza e ultima
+iesire, cu pierderile scrise in antetul ei: `docs/magazine-si-roluri/intoarcere/scoaterea-migratiilor.sql`.
 
 ### Abonamentul pe magazin (E3): pasii lui, in ordine
 
@@ -203,6 +246,10 @@ pagina unui utilizator (acesta doar la conturile care lucreaza undeva).
 
 La lansare fisierul se muta in `migrations/`, iar schema de referinta se regenereaza in acelasi comit.
 
+**Drumul de intoarcere** al celor patru: `docs/magazine-si-roluri/intoarcere/scoaterea-migratiilor.sql` (patru
+sectiuni, in ordine inversa; ce se pierde scrie in antet). Probat la E9 pe o baza ridicata din schema de referinta,
+cu `repetitie-pe-baza-goala.mjs` de langa el. NU e un pas al lansarii.
+
 Dupa migratie, o data: `select * from privat.copiaza_abonamentele_de_pe_cont();` (vezi pasii de mai sus), apoi
 `select * from privat.pune_magazinul_pe_datele_contului();` (A2).
 
@@ -364,6 +411,8 @@ conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai
 | 30.11.2026 | **Un cont nu se sterge cat timp vreun magazin al lui are oameni in echipa** (activi ori suspendati). Mesajul spune in ce magazin si ce e de facut: muta proprietatea, scoate oamenii ori sterge magazinul. Invitatiile care asteapta nu opresc stergerea. Un cont care e doar membru se sterge fara nicio intrebare in plus (locurile lui din echipe pleaca odata cu el; randurile lui din jurnal raman, cu numele). Se verifica dupa parola si inaintea anularii abonamentelor; „nu stiu” opreste stergerea. | Riscul din plan („stergerea unui cont care are magazine si membri: date orfane”). Masurat pe legaturile tabelelor: nu raman date orfane, dar oamenii din echipa s-ar fi trezit fara magazin, fara niciun cuvant. | Da. |
 | 30.11.2026 | **Magazinul de proba de pe demo („Proba Magazin Nou”) NU a fost sters.** Din interfata, stergerea cere parola contului, pe care nu o introduc; un script cu cheia de serviciu ar fi ocolit confirmarea pe care conectorul bazei i-o cere LUI la orice stergere. | Il sterge el, din Setari > Proprietate, pe demo: e si proba stergerii unui magazin pana la capat, care altfel lipseste. | - |
 | 30.11.2026 | **Textele noi din panoul de Admin sunt cu diacritice**, desi vecinele lor din aceleasi pagini sunt fara. | Regula lui pentru panou. Paginile de Admin au ramas amestecate; nu le-am rescris. | Da. |
+| 30.11.2026 | **Drumul de intoarcere al migratiilor e probat pe o baza goala ridicata din schema de referinta, nu pe demo** (planul spunea „probat pe demo”). Baza e un Postgres care ruleaza in memoria unui proces (PGlite 0.6.1, adica Postgres 19; productia e 17.6), instalat intr-un dosar temporar, in afara proiectului. | Pe demo, comenzile de scoatere cer confirmarea lui in conector, iar migratiile trebuie sa ramana acolo pentru probe. Masina de lucru nu are PostgreSQL ori Docker. Baza goala are si un castig: e schema PRODUCTIEI, nu a demo-ului, care difera de ea in cateva locuri. | - |
+| 30.11.2026 | **Poarta `coloane-cerute-exista` verifica acum si tabelele lucrarii** (sase tabele noi si `business_id` pe trei vechi). | Lista ei de tabele e inchisa si nu le cuprindea: inaintea urcarii ar fi spus „OK” fara sa le fi intrebat, adica exact cazul pentru care exista (cod urcat inaintea migratiei). | - |
 
 ## E. Masuratori (reperele de la pornire)
 
@@ -451,6 +500,11 @@ Cele doua din „Cris Jewels” sunt din proba pasului 2 (unul e randul „pagin
 dinaintea indreptarii). Contul de admin are rolul de platforma la loc si niciun rand de membru in afara celui
 suspendat din magazinul lui Popa.
 
+La 30.11.2026, dupa E9 (nicio migratie noua): in schema `proba`, rularea `e9-final` (10 persoane, 104 tabele) si
+functia `proba.roluri()` adusa la zi (57 de verificari; identica cu `scripts/tests/proba-roluri.sql`).
+`privat.copiaza_abonamentele_de_pe_cont()` a fost rescrisa din fisierul migratiei A1 (acelasi corp, plus un rand de
+comentariu pe care demo nu-l avea). Nimic altceva scris.
+
 ⚠ **De sters cu el, la sfarsit** (stergerile cer confirmarea lui in conectorul bazei, ori parola lui in interfata):
 magazinul „Proba Magazin Nou” (`64d450dc-...`, din Setari > Proprietate: e si proba stergerii pana la capat), randul
 de membru suspendat al contului de admin din magazinul lui Popa, randurile de proba din `jurnal_magazin`,
@@ -529,6 +583,16 @@ celelalte 99 de tabele: ZERO diferente, pentru toate persoanele. Patru persoane 
 | anonim-la-lumen | `88f01edaf2ce5ba24cc4d22475563400` (neschimbata) |
 
 `proba.roluri()` (56 de verificari, numarate in raspunsul ei) a ramas curata dupa cele trei reguli schimbate.
+
+**Rularea de la E9 e `e9-final`** (aceleasi 10 persoane, 104 tabele), facuta dupa toata etapa E8. Fata de `reper-e7`:
+24 de diferente, TOATE in sase tabele in care probele din browser ale etapei E8 au lasat randuri (`error_logs`,
+`gmc_sync_queue`, `olx_sync_queue`, `invitatii_magazin`, `jurnal_magazin`, `roluri_magazin`) si numai la persoanele
+care le vad. Pe celelalte 98 de tabele: ZERO diferente, pentru toate persoanele. In jurnal nu poate adauga nimeni din
+browser, nici proprietarul (`E42501` la toate cele 10 persoane).
+
+⚠ Persoana de reper a contului de admin se numeste in `proba.rulari` „proprietar-lumen (si admin)”, cu paranteza.
+O rulare noua facuta cu numele scurt arata 1.018 diferente care nu exista (fiecare tabel „lipseste” intr-o parte).
+Numele se iau cu `select distinct persona from proba.rulari where rulare = 'reper-e7';`.
 
 Uneltele rolurilor, tot in schema `proba` a bazei demo: `proba.matrice(...)` (persoana x tabel x comanda, in
 `scripts/tests/proba-acces-rls.sql`) si `proba.roluri()` (regulile fine, in `scripts/tests/proba-roluri.sql`). Rularile
@@ -1347,3 +1411,126 @@ In browser, pe demo, ca proprietar al magazinului Casa Lumen (care are 7 oameni 
    membri pe plan (cifrele lui).
 3. Cu chei Stripe de TEST: scenariile de plata din jurnalul E3, plus plata pornita si pagina de plati deschisa de un
    administrator membru (acum lasa si urma in jurnal).
+
+### E9. Verificarea finala (fara lansare)
+
+Planul cere la E9 capitolele 8.6-8.8 intregi, apoi capitolul 10 (lansarea). Aici e tot ce s-a putut face fara el;
+lansarea e lista „Ziua lansarii”, de sus.
+
+**1. Regula „proprietarul de ieri” (8.5).** Rularea `e9-final` fata de `reper-e7`: 24 de diferente, toate urme de
+proba, in sase tabele; 98 de tabele fara nicio diferenta, la toate cele 10 persoane (vezi E.3).
+
+**2. Regulile fine ale rolurilor, pe baza.** `select proba.roluri();`: 57 de verificari, niciuna rea. Cele patru
+amprente cod-baza se potrivesc pe demo; 120 de reguli pentru membri.
+
+**3. Proba de refuz (8.3).** `refuzul-opreste.test.ts`: pe arborele de sintaxa, niciuna dintre cele 276 de chemari
+ale portii din afara dosarului ei nu-si arunca raspunsul si niciun raspuns pus intr-o variabila nu ramane necitit.
+Cercetat in plus, cu un script: toate cele 268 de raspunsuri puse in variabile sunt si verificate (intr-o conditie,
+cu `!`, `?.`, intoarse ori date altei functii); niciunul nu e folosit direct, fara intrebare.
+
+**4. Lista de atac (8.7).** Unde e dovada fiecarei incercari:
+
+| Incercarea | Ce o opreste | Dovada |
+|---|---|---|
+| Un membru isi schimba singur rolul | tabelele echipei nu se scriu din browser; fapta de schimbare a rolului il refuza pe cel care se schimba pe sine | pe baza: `proba.roluri()` 3a, 3c (42501); in memorie: `reguli.test.ts`, `fapte.test.ts` |
+| Un membru se face proprietar | `businesses` se scrie doar prin server; mutarea proprietatii cere „doar proprietarul”, numele scris si parola | pe baza: 5a, 9e; `proba-echipa.sql` (mutarea catre un strain, un suspendat, el insusi); `in-aplicatie.test.ts` |
+| Un membru scos, cu fila ramasa deschisa | permisiunile se citesc din baza la fiecare cerere | pe baza: 8a, 8b (394 de comenzi vazute, apoi zero); `poarta-roluri.test.ts` („o permisiune scoasa din rol se pierde la urmatoarea cerere”); in browser, la pasul 1 al E8 |
+| Invitatie folosita a doua oara, expirata, cu alta adresa | functia bazei verifica invitatia si o marcheaza folosita in aceeasi tranzactie | pe baza: `proba-echipa.sql` (39 de rezultate); `invitatie.test.ts` |
+| Cookie-ul magazinului schimbat de mana cu un magazin strain | magazinul din cookie trece prin poarta, ca oricare altul | `magazin-curent.test.ts`; in browser, la E2 |
+| Actiune chemata direct, fara pagina | fiecare functie isi cheama poarta, iar refuzul o opreste | `permisiuni-pe-functii.test.ts` (860 de functii, rol x functie), `refuzul-opreste.test.ts`; in browser, la E7 (anulare refuzata, comanda neschimbata) |
+| Functie a bazei chemata direct cu alt magazin | 90 din cele 100 de functii chemabile de un om logat ruleaza cu drepturile lui (le pazesc regulile de acces); din cele 10 cu drepturi depline, 4 primesc un magazin si isi verifica singure omul | pe baza: 5b, 5c (catalogul unui magazin nepublicat), 7a-7c (`cont_rupe_legaturile`: managerul refuzat, administratorul altui magazin refuzat); matricea `proba.matrice` |
+| Membru care cere cheile integrarilor | cheile se citesc criptate cu drepturile omului; in clar le citeste doar serverul, dupa poarta, cu `integrari.administreaza` | pe baza: 4h, 4j (`enc.v1.`), 4c (managerul nu rescrie cheia de facturare); `credentiale-nu-pleaca-in-browser.test.ts` |
+| Membru care exporta clientii fara drept | butonul e ascuns, iar exportul intreaba intai serverul (`clienti.exporta`); exportul de comenzi cere `comenzi.exporta` | `detalii-jurnal.test.ts`, `butoane-dupa-rol.test.ts`; in browser, la pasii 2 si 3 ai E8. ⚠ Cine VEDE clientii ii poate copia de pe ecran (vezi D) |
+| Administrator care incearca sa scoata proprietarul | proprietarul nu e un rand de membru; nimeni nu atinge un om mai puternic decat el | pe baza: 2a (23514); `reguli.test.ts` |
+| Doua file pe doua magazine, salvare in cea veche | actiunile isi primesc magazinul de la pagina, nu din cookie | `magazinul-vine-de-la-pagina.test.ts`; in browser, la E5 |
+| Intrarea suportului intr-un cont cu mai multe magazine | fiecare magazin al contului primeste randul lui in jurnal; faptele suportului sunt marcate | in memorie: `jurnal-reguli.test.ts`. ⚠ In browser nu s-a facut: preluarea unui cont cere acordul lui |
+
+**5. Banii (8.6).** Cele 24 de scenarii din `scenarii-bani.test.ts` trec pe toata lucrarea (sunt in suita). Platile
+prin Stripe de TEST raman de rulat cu el: lista e in jurnalul E3.
+
+**6. Viteza (8.8).** Planurile de executie, cu rolul unui om logat:
+
+- lista de comenzi a Casei Lumen (demo, dupa lucrare): pe indexul `idx_orders_business_created`, 2,1 ms pentru
+  proprietar si 1,6 ms pentru un manager membru. Regula membrilor e un subplan socotit O DATA pe interogare (1,1-1,3
+  ms la rece), nu pe fiecare rand; pentru un membru, subplanul proprietarului nici nu mai e rulat;
+- o interogare care se bazeaza doar pe regulile de acces (fara filtru pe magazin): in productie AZI si pe demo dupa
+  lucrare planul are aceeasi forma (filtru cu subplan socotit o data). Lucrarea adauga un subplan, nu schimba forma.
+- ⚠ Catalogul de 100.000 de produse nu s-a putut masura cu regulile noi: demo n-are unul, iar in productie regulile
+  inca nu exista. Se masoara dupa migratia A3, in fereastra de lansare (lista de produse a celui mai mare magazin).
+
+**7. Toate migratiile pe o baza goala (8.8).** `repetitie-pe-baza-goala.mjs`, 24 de verificari, toate trecute:
+
+- schema de referinta se ridica intreaga (173 de tabele, 317 functii, 128 de reguli: cifrele masurate la E0);
+- A1, A2, A3 si A4 trec in ordine, fisiere INTREGI, si a doua rulare a fiecareia nu schimba nimic. Sunt primele
+  rulari ale randurilor `drop ... if exists` din A1 si A2, pe care demo nu le-a rulat niciodata;
+- migratiile adauga 314 obiecte si schimba 5 (cele patru functii si drepturile pe `notifications`); nu scot nimic
+  in afara de dreptul de a rescrie din browser coloanele notificarilor;
+- amprentele rolurilor din baza sunt cele din cod; 120 de reguli, 5 roluri de sistem; functiile echipei nu se pot
+  chema din browser.
+
+Legat de asta, citit din bazele adevarate (doar structura):
+
+- **demo fata de fisiere:** din cele 319 obiecte adaugate ori schimbate, toate sunt identice pe demo, in afara de:
+  35 de randuri de catalog `..._not_null` (Postgres 18+ le tine, 17 nu; nulitatea e in amprenta coloanei) si
+  `cont_rupe_legaturile`, care pe demo n-are cinci randuri de comentariu pe care productia le are. O a doua
+  diferenta, un comentariu din `copiaza_abonamentele_de_pe_cont`, a fost stearsa aducand functia de pe demo la
+  litera fisierului;
+- **productia de azi fata de schema de referinta:** identice (toate cele 317 functii cu drepturile lor, 128 de
+  reguli, 50 de declansatoare, 531 de constrangeri, drepturile pe 173 de tabele), in afara de tabelul de rezerva
+  `privat.esafe_20261126_variante_inainte`. `schema-baseline.sh --check` spune acelasi lucru;
+- **reperele din productie:** randul pe care migratia rolurilor il schimba in cele patru functii apare exact o data
+  in fiecare, in productia de azi.
+
+**8. Drumul de intoarcere (capitolul 10).** `intoarcere/scoaterea-migratiilor.sql`, probat de aceeasi repetitie:
+dupa scoaterea fiecarei migratii, inventarul bazei (5.462 de obiecte la schema de referinta: coloane, functii cu
+drepturile lor, declansatoare, indexuri, constrangeri, reguli, drepturi pe tabele si pe coloane, secvente, vederi) e
+identic cu cel de dinaintea ei; fiecare sectiune se poate repeta; dupa intoarcere, migratiile merg din nou, cu
+acelasi rezultat; la fel o intoarcere oprita la jumatate (A4 si A3). Proba `drumul-de-intoarcere.test.ts` tine
+fisierul legat de migratii: un tabel, o functie, un declansator ori o coloana adaugate fara scoaterea lor o fac sa cada.
+
+**9. Portile de dinaintea urcarii (8.9).** `coloane-cerute-exista`: pe demo, toate tabelele lucrarii intregi (lipsesc
+doar doua coloane Pepita, pe care demo nu le are si productia le are); pe productie, azi, exact cele 51 de coloane pe
+care le aduc migratiile. `schema-baseline.sh --check`: vezi punctul 7.
+
+Portile de cod, la sfarsitul etapei: `tsc` 0 erori; suita, fara nicio cadere; lint (ca inainte), `build:ci`, tipuri,
+`roluri-baza`, `permisiuni-functii` (860).
+
+**Gasite la E9:**
+
+- ⚠⚠ **Poarta `coloane-cerute-exista` nu stia de niciun tabel al lucrarii.** Lista ei e inchisa; rulata inaintea
+  urcarii, ar fi spus „OK”. E poarta facuta tocmai pentru „cod urcat inaintea migratiei”, iar codul nou cere
+  tabelele acestea la fiecare pagina a panoului. In plus raporta cinci lipsuri care nu existau: o constanta locala
+  numita `coloane` (citirea rolurilor, E8) era luata drept lista de coloane a oricarui `.select(coloane)`, deci si a
+  celui din poarta, pe `businesses`.
+- ⚠ **O proba cu cifre fixe da alarma falsa dupa prima folosire adevarata.** `proba.roluri()` astepta „1 rand de
+  jurnal” in Casa Lumen; dupa proba din browser a pasului 3 erau 5 si verificarea 3d iesea „RAU”, fara nicio paza
+  cazuta. Acum numara fata de ce are magazinul si verifica separat ca nu se vede nimic din alte magazine.
+- ⚠ **Baza demo nu e productia nici in afara lucrarii** (o functie fara comentarii, doua coloane lipsa). De aceea
+  repetitia peste schema productiei arata altceva decat proba pe demo: ca migratia rolurilor isi gaseste randul si
+  in functiile de ACOLO.
+- ⚠ **Productia are un tabel pe care schema de referinta nu-l are** (rezerva eSAFE din 26.11). Urmatoarea urcare ar
+  cadea la poarta de schema din CI pana se regenereaza fisierul; la lansare se regenereaza oricum.
+- ⚠ Repetitia ruleaza pe Postgres 19, productia e pe 17.6. Toate comenzile au rulat si pe demo (17.6), in afara de
+  randurile `drop ... if exists` din A1 si A2, care sunt sintaxa veche.
+
+**Ce NU s-a putut face aici:**
+
+- platile prin Stripe de test (nicio cheie pe masina de lucru);
+- viteza pe un catalog de 100.000 de produse cu regulile noi (vezi punctul 6);
+- drumul de intoarcere pe o baza adevarata (pe demo, comenzile de scoatere cer confirmarea lui);
+- trecerea lui prin fiecare rol, in browser.
+
+**Ce ramane, CU EL:**
+
+1. Pe demo: trece prin fiecare rol (inviti, accepti, lucrezi, esti refuzat unde trebuie, scoti omul) si sterge
+   „Proba Magazin Nou” din Setari > Proprietate, cu parola lui. Apoi curatenia din E.2.
+2. Cu chei Stripe de TEST: scenariile din jurnalul E3, plata celui de-al doilea magazin, plata facuta de un
+   administrator membru.
+3. Hotararile din tabelul D, mai ales: limita de membri pe plan (Basic 1, Premium 5, Ultra nelimitat: cifrele mele),
+   regulile proprietarului nerescrise (membrii au reguli alaturate), cele 14 fapte lasate la vedere pentru roluri
+   proprii, pagina unei integrari blocata toata, ce vine de la Stripe nu se scrie in jurnal, exportul de clienti.
+4. Daca vrea stergerea din panou si pentru magazinele foarte mari: functia din baza cu limita de 120 de secunde
+   (contine o comanda de stergere, deci se aplica doar cu confirmarea lui).
+5. Ziua lansarii, dupa lista de sus.
+6. In afara lucrarii, de hotarat tot cu el: cele 25 de trimiteri din `src/lib/email.ts` care nu citesc raspunsul
+   serviciului de e-mail; intrarea in cont care nu tine minte pagina ceruta dintr-un e-mail.

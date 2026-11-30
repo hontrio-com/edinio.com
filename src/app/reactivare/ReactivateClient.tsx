@@ -7,6 +7,8 @@ import { Loader2, Check, ShieldCheck, Infinity as InfinityIcon, LogOut, Zap, Cro
 import { toast } from "sonner";
 import { cn } from "@/lib/utils/cn";
 import { usePlataAbonament } from "@/components/dashboard/PlataAbonament";
+import { alegeMagazinul } from "@/lib/actions/magazin-curent.actions";
+import { anuntaMagazinulAles, deschidePanoulDeLaCapat } from "@/components/dashboard/canal-magazin";
 import {
   type BillingInterval,
   PLAN_PRICES,
@@ -49,9 +51,60 @@ interface Props {
   userEmail: string;
   /** Magazinul care se reactiveaza: plata pleaca pentru EL, nu pentru „magazinul curent” din clipa platii. */
   magazinId: string;
+  /** Numele lui, spus pe ecran cand omul are mai multe magazine. */
+  numeMagazin: string;
+  /** Celelalte magazine ale omului: de aici poate trece in ele (etapa E5 a lucrarii „magazine si roluri”). */
+  alteMagazine: { id: string; nume: string }[];
 }
 
-export function ReactivateClient({ reason, success, currentPlan, userEmail, magazinId }: Props) {
+/**
+ * Celelalte magazine ale omului. Cel de pe ecran e inactiv, dar celelalte pot merge: fara lista asta, pagina de
+ * reactivare ar fi fost un zid in fata intregului cont.
+ */
+function AlteMagazine({ numeMagazin, alteMagazine }: { numeMagazin: string; alteMagazine: Props["alteMagazine"] }) {
+  const [inLucru, setInLucru] = useState<string | null>(null);
+  if (alteMagazine.length === 0) return null;
+
+  async function trece(id: string) {
+    if (inLucru) return;
+    setInLucru(id);
+    let raspuns: Awaited<ReturnType<typeof alegeMagazinul>>;
+    try {
+      raspuns = await alegeMagazinul(id);
+    } catch {
+      raspuns = { error: "Nu am putut schimba magazinul. Verifică conexiunea și încearcă din nou." };
+    }
+    if ("error" in raspuns) { toast.error(raspuns.error); setInLucru(null); return; }
+    anuntaMagazinulAles(raspuns.magazin);
+    deschidePanoulDeLaCapat();
+  }
+
+  return (
+    <div className="mb-8 rounded-2xl border border-border bg-surface p-4 text-left">
+      <p className="text-sm text-foreground">
+        Reactivezi magazinul <strong className="font-semibold">{numeMagazin}</strong>. Celelalte magazine ale tale nu sunt afectate.
+      </p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        {alteMagazine.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            onClick={() => trece(m.id)}
+            disabled={inLucru !== null}
+            className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-border px-3.5 py-2.5 text-left text-sm font-medium text-foreground transition-colors hover:border-primary/50 disabled:opacity-60"
+          >
+            <span className="min-w-0 truncate">Intră în {m.nume}</span>
+            {inLucru === m.id
+              ? <Loader2 className="h-4 w-4 flex-shrink-0 animate-spin text-muted-foreground" />
+              : <span aria-hidden className="flex-shrink-0 text-muted-foreground">→</span>}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function ReactivateClient({ reason, success, currentPlan, userEmail, magazinId, numeMagazin, alteMagazine }: Props) {
   const router = useRouter();
   const [selectedPlan, setSelectedPlan] = useState<string>(
     PAID_PLANS.some((p) => p.id === currentPlan) ? currentPlan : "premium"
@@ -125,6 +178,8 @@ export function ReactivateClient({ reason, success, currentPlan, userEmail, maga
             Datele tale (produse, comenzi, setari) sunt pastrate integral.
           </p>
         </div>
+
+        <AlteMagazine numeMagazin={numeMagazin} alteMagazine={alteMagazine} />
 
         {/* Toggle facturare */}
         <div className="mb-6 flex justify-center">

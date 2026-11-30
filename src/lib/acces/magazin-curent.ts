@@ -38,6 +38,22 @@ type ClientBaza = SupabaseClient<Database>;
 /** Cookie-ul in care sta magazinul ales in acest browser. Il scrie comutatorul de magazin (etapa E5). */
 export const COOKIE_MAGAZIN = "edinio_magazin";
 
+/**
+ * Cum se scrie cookie-ul magazinului ales (`lib/actions/magazin-curent.actions.ts`, singurul loc care il scrie):
+ *  - `httpOnly`: JavaScript din pagina nu il citeste si nu il schimba. Nu e un secret (e un identificator pe care omul
+ *    il vede in adresele panoului), dar asa singura cale de a-l schimba e actiunea care il verifica;
+ *  - `lax`: pleaca la navigarile catre panou (un link dintr-un e-mail deschide magazinul ales), nu si la cererile
+ *    pornite de alte site-uri;
+ *  - un an: alegerea ramane intre vizite. Pe un browser fara cookie se cade pe ultimul magazin folosit.
+ */
+export const OPTIUNI_COOKIE_MAGAZIN = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+  maxAge: 60 * 60 * 24 * 365,
+};
+
 const ARATA_A_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**

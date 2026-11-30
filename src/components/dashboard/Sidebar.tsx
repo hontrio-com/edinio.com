@@ -7,75 +7,14 @@ import { ChevronRight, LifeBuoy, Settings, ShieldCheck, Zap } from "lucide-react
 import { cn } from "@/lib/utils/cn";
 import { Logo } from "@/components/ui/Logo";
 import { intrareActiva, meniuPentru, type IntrarePanou } from "@/lib/navigatie-panou";
-import { stareMagazin } from "@/lib/stare-magazin";
-import type { Database } from "@/types/database.types";
-
-type Business = Database["public"]["Tables"]["businesses"]["Row"];
+import { CardMagazin } from "@/components/dashboard/ComutatorMagazin";
+import type { MagazinDeAles } from "@/lib/magazine-multiple/lista";
 
 /*
   ⚠ MENIUL NU MAI E SCRIS AICI: vine din `@/lib/navigatie-panou`, acelasi pentru
   bara laterala si pentru sertarul de pe telefon. Erau doua liste, si divergisera
   (vezi nota din modul).
 */
-
-export function BusinessCard({ business }: { business: Business | null }) {
-  const color = business?.primary_color ?? "#07c527";
-  const name = business?.store_name ?? business?.business_name ?? "Magazinul tau";
-  const initial = name[0]?.toUpperCase() ?? "M";
-  const domain = business?.custom_domain
-    ? business.custom_domain
-    : business?.slug
-      ? `edinio.com/${business.slug}`
-      : null;
-  const stare = stareMagazin(business);
-
-  return (
-    <div
-      className="relative overflow-hidden rounded-xl p-3"
-      style={{ background: `linear-gradient(135deg, ${color}12, ${color}06)` }}
-    >
-      <div
-        className="absolute -top-3 -right-3 h-16 w-16 rounded-full"
-        style={{ backgroundColor: color, opacity: 0.06 }}
-      />
-      <div className="relative flex items-center gap-3">
-        {/*
-          Sigla magazinului, nu initiala lui. Cand nu exista sigla incarcata,
-          ramane initiala pe fundal colorat: un patrat gol ar arata a lipsa.
-
-          `<img>` simplu, nu `next/image`: siglele stau pe domenii de magazin
-          care nu sunt in lista de gazde ingaduite, iar optimizatorul le-ar
-          refuza. E o imagine de 36 de pixeli.
-        */}
-        {business?.logo_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={business.logo_url}
-            alt=""
-            className="h-9 w-9 flex-shrink-0 rounded-xl bg-card object-contain ring-1 ring-foreground/10"
-          />
-        ) : (
-          <div
-            className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white"
-            style={{ backgroundColor: color, boxShadow: `0 4px 12px ${color}30` }}
-          >
-            {initial}
-          </div>
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-semibold text-foreground">{name}</div>
-          {domain && (
-            <div className="mt-0.5 flex items-center gap-1.5" title={stare.text}>
-              <span className={cn("h-1.5 w-1.5 flex-shrink-0 rounded-full", stare.culoare)} />
-              <span className="truncate text-[11px] text-muted-foreground">{domain}</span>
-              <span className="sr-only">{stare.text}</span>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function NavItem({ href, icon: Icon, label, active, badge = 0 }: {
   href: string;
@@ -202,8 +141,11 @@ function GrupNav({
   );
 }
 
-export function Sidebar({ currentBusiness, plan, smsoEnabled = false, unreadSupportCount = 0, unreadReturnsCount = 0, isAdmin = false }: {
-  currentBusiness: Business | null;
+export function Sidebar({ currentBusiness, magazine, poateAdaugaMagazin, plan, smsoEnabled = false, unreadSupportCount = 0, unreadReturnsCount = 0, isAdmin = false }: {
+  currentBusiness: { id: string } | null;
+  /** Magazinele omului, pentru cardul care e si comutator de magazin. */
+  magazine: MagazinDeAles[];
+  poateAdaugaMagazin: boolean;
   plan: string;
   smsoEnabled?: boolean;
   unreadSupportCount?: number;
@@ -223,7 +165,7 @@ export function Sidebar({ currentBusiness, plan, smsoEnabled = false, unreadSupp
       </div>
 
       <div className="border-b border-sidebar-border px-3 py-3">
-        <BusinessCard business={currentBusiness} />
+        <CardMagazin magazine={magazine} curent={currentBusiness?.id ?? null} poateAdauga={poateAdaugaMagazin} />
       </div>
 
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-3">

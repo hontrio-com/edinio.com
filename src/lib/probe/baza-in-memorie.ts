@@ -15,8 +15,8 @@
  *
  * Nu e Postgres. Stie atat cat le trebuie probelor: `select` cu coloane numite sau `*`, filtrele `eq`, `neq`, `in`,
  * `is`, `not(..., "is", null)`, `gt/gte/lt/lte`, `order`, `limit`, `range`, numaratoarea (`count`/`head`), `insert`,
- * `update` si `delete` cu `select` dupa ele, `single` si `maybeSingle`, si `rpc` pentru functiile declarate cu
- * `functie`. Fara legaturi intre tabele in `select`, fara RLS, fara tranzactii. O regula a bazei descrisa aici e o COPIE a celei din migratie: cea adevarata se probeaza pe
+ * `update` si `delete` cu `select` dupa ele, `upsert` cu `onConflict`, `single` si `maybeSingle`, si `rpc` pentru
+ * functiile declarate cu `functie`. Fara legaturi intre tabele in `select`, fara RLS, fara tranzactii. O regula a bazei descrisa aici e o COPIE a celei din migratie: cea adevarata se probeaza pe
  * baza (vezi `scripts/tests/proba-*.sql`), iar copia trebuie tinuta la pas cu ea.
  */
 
@@ -52,7 +52,7 @@ export interface DefinitieTabel {
   dupaStergere?: (sters: Rand, baza: BazaInMemorie) => void;
 }
 
-type Operatie = "select" | "insert" | "update" | "delete";
+type Operatie = "select" | "insert" | "update" | "delete" | "upsert";
 
 interface Cadere {
   tabel: string;
@@ -174,6 +174,31 @@ export class BazaInMemorie {
       return q.coloane === null ? { data: null, error: null } : q.incheie(noi);
     }
 
+    if (q.operatie === "upsert") {
+      /* `insert ... on conflict (coloane) do update`: randul care are aceleasi valori pe coloanele numite se schimba, altfel se adauga. */
+      const atinse: Rand[] = [];
+      for (const brut of q.valori) {
+        const vechi = randuri.find((r) => q.peConflict.every((c) => r[c] === brut[c]));
+        if (vechi) {
+          const nou: Rand = { ...vechi, ...brut };
+          definitie.inainteDeScriere?.(nou, vechi);
+          const eroare = this.incalca(definitie, nou, randuri.filter((r) => r !== vechi), vechi);
+          if (eroare) return { data: null, error: eroare, count: null };
+          Object.assign(vechi, nou);
+          atinse.push(vechi);
+        } else {
+          const rand: Rand = { ...(definitie.implicite?.(this) ?? {}), ...brut };
+          definitie.inainteDeScriere?.(rand, null);
+          const eroare = this.incalca(definitie, rand, randuri, null);
+          if (eroare) return { data: null, error: eroare, count: null };
+          randuri.push(rand);
+          definitie.dupaInserare?.(rand, this);
+          atinse.push(rand);
+        }
+      }
+      return q.coloane === null ? { data: null, error: null } : q.incheie(atinse);
+    }
+
     if (q.operatie === "update") {
       const tinta = potrivite();
       const schimbate: Rand[] = [];
@@ -229,6 +254,8 @@ export class Interogare implements PromiseLike<Raspuns> {
   limita: number | null = null;
   interval: [number, number] | null = null;
   valori: Rand[] = [];
+  /** Coloanele din `onConflict`, la `upsert`. */
+  peConflict: string[] = [];
   readonly numeTabel: string;
   private readonly baza: BazaInMemorie;
   private unul: "single" | "maybeSingle" | null = null;
@@ -249,6 +276,16 @@ export class Interogare implements PromiseLike<Raspuns> {
   insert(valori: Rand | Rand[]): this {
     this.operatie = "insert";
     this.valori = Array.isArray(valori) ? valori : [valori];
+    this.coloane = null;
+    return this;
+  }
+  upsert(valori: Rand | Rand[], optiuni?: { onConflict?: string }): this {
+    const coloane = (optiuni?.onConflict ?? "").split(",").map((c) => c.trim()).filter(Boolean);
+    /* Fara `onConflict`, PostgREST foloseste cheia primara, pe care baza de proba nu o stie: se cere numita. */
+    if (coloane.length === 0) throw new Error(`baza de proba: upsert pe „${this.numeTabel}” fara onConflict`);
+    this.operatie = "upsert";
+    this.valori = Array.isArray(valori) ? valori : [valori];
+    this.peConflict = coloane;
     this.coloane = null;
     return this;
   }

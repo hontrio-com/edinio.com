@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { ReactivateClient } from "./ReactivateClient";
 import { esteAdminConfirmat } from "@/lib/admin-guard";
-import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { curentulDinLista, magazinAlesInBrowser, magazineleContului } from "@/lib/acces/magazin-curent";
+import { numeleMagazinului } from "@/lib/magazine-multiple/lista";
 import { abonamentulMagazinului, motivInactivMagazin } from "@/lib/abonament/magazin";
 
 export const metadata: Metadata = {
@@ -34,8 +35,17 @@ export default async function ReactivarePage({
    * contului. Cadrul panoului te trimite aici cand magazinul curent e inactiv; celelalte magazine ale tale nu sunt
    * atinse. Fara niciun magazin nu e nimic de reactivat.
    */
-  const { data: magazin } = await magazinulCurent(supabase, user.id, "id, suspended_until");
+  /*
+   * Se citesc TOATE magazinele omului (etapa E5), cu aceeasi regula a magazinului curent ca in panou (cel ales in
+   * browser, altfel cel mai nou): de aici omul trebuie sa poata trece in alt magazin al lui. Fara asta, cu magazinul
+   * curent neplatit, pagina asta ar fi fost singurul lucru pe care il mai putea vedea, desi celelalte magazine merg.
+   */
+  const { data: magazine } = await magazineleContului(supabase, user.id, "id, store_name, business_name, suspended_until");
+  const magazin = curentulDinLista(magazine ?? [], await magazinAlesInBrowser());
   if (!magazin) redirect("/dashboard");
+  const alteMagazine = (magazine ?? [])
+    .filter((m) => m.id !== magazin.id)
+    .map((m) => ({ id: m.id, nume: numeleMagazinului(m) }));
   const abonament = await abonamentulMagazinului(supabase, magazin.id);
 
   const reason = motivInactivMagazin(abonament, [magazin.suspended_until]);
@@ -55,6 +65,8 @@ export default async function ReactivarePage({
       currentPlan={abonament.plan}
       userEmail={user.email ?? ""}
       magazinId={magazin.id}
+      numeMagazin={numeleMagazinului(magazin)}
+      alteMagazine={alteMagazine}
     />
   );
 }

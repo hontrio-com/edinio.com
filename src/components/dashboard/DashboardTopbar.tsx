@@ -10,7 +10,8 @@ import {
 import { cn } from "@/lib/utils/cn";
 import { markNotificationsRead, markOrderNotificationsSeen } from "@/lib/actions/notification.actions";
 import { Logo } from "@/components/ui/Logo";
-import { BusinessCard } from "@/components/dashboard/Sidebar";
+import { CardMagazin } from "@/components/dashboard/ComutatorMagazin";
+import type { MagazinDeAles } from "@/lib/magazine-multiple/lista";
 import { CautareGlobala } from "@/components/dashboard/CautareGlobala";
 import { ButonAdauga } from "@/components/dashboard/ButonAdauga";
 import { ButonScapaDeStoc } from "@/components/dashboard/ScapaDeStoc";
@@ -65,12 +66,15 @@ interface Props {
   notifications: PlatformNotif[];
   ordersSeenAt?: string | null;
   currentBusiness: Business | null;
+  /** Magazinele omului, pentru cardul din sertarul de pe telefon (care e si comutator de magazin). */
+  magazine: MagazinDeAles[];
+  poateAdaugaMagazin: boolean;
   smsoEnabled?: boolean;
   unreadSupportCount?: number;
   isAdmin?: boolean;
 }
 
-export function DashboardTopbar({ userFullName, avatarSvg, plan, recentOrders, notifications, ordersSeenAt = null, currentBusiness, smsoEnabled = false, unreadSupportCount = 0, isAdmin = false }: Props) {
+export function DashboardTopbar({ userFullName, avatarSvg, plan, recentOrders, notifications, ordersSeenAt = null, currentBusiness, magazine, poateAdaugaMagazin, smsoEnabled = false, unreadSupportCount = 0, isAdmin = false }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -472,7 +476,7 @@ export function DashboardTopbar({ userFullName, avatarSvg, plan, recentOrders, n
 
         {/* Business info */}
         <div className="px-3 py-3 border-b border-sidebar-border">
-          <BusinessCard business={currentBusiness} />
+          <CardMagazin magazine={magazine} curent={currentBusiness?.id ?? null} poateAdauga={poateAdaugaMagazin} />
         </div>
 
         {/* Navigation */}

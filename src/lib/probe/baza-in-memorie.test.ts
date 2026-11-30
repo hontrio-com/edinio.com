@@ -169,3 +169,32 @@ test("`rpc` cheama o functie declarata, cu argumentele ei si cu baza in fata; o 
 
   assert.throws(() => b.rpc("alta_functie"), /nu are functia/, "o functie nedeclarata strica proba zgomotos");
 });
+
+test("`upsert` cu `onConflict`: randul care exista se schimba, cel nou se adauga, iar regulile tabelului raman in picioare", async () => {
+  const b = new BazaInMemorie().tabel("stari", {
+    implicite: () => ({ vazut: null, folosit: null }),
+    unice: [{ nume: "stari_pkey", coloane: ["om", "magazin"] }],
+    verifica: (r) => (r.magazin === "interzis" ? "stari_magazin_check" : null),
+  });
+
+  assert.equal((await b.from("stari").upsert({ om: "a", magazin: "m1", folosit: 1 }, { onConflict: "om,magazin" })).error, null);
+  assert.deepEqual(b.randuri("stari"), [{ vazut: null, folosit: 1, om: "a", magazin: "m1" }], "rand nou, cu valorile implicite");
+
+  /* Acelasi (om, magazin): se schimba doar coloanele trimise, restul raman. */
+  await b.from("stari").upsert({ om: "a", magazin: "m1", vazut: 7 }, { onConflict: "om,magazin" });
+  assert.deepEqual(b.randuri("stari"), [{ vazut: 7, folosit: 1, om: "a", magazin: "m1" }]);
+
+  /* Alt magazin al aceluiasi om: rand nou. Si `select` dupa. */
+  const r = await b.from("stari").upsert({ om: "a", magazin: "m2", folosit: 2 }, { onConflict: "om,magazin" }).select("magazin, folosit");
+  assert.deepEqual(r.data, [{ magazin: "m2", folosit: 2 }]);
+  assert.equal(b.randuri("stari").length, 2);
+
+  /* Verificarile opresc si un upsert, iar o cadere pregatita ii raspunde cu eroare. */
+  assert.equal((await b.from("stari").upsert({ om: "a", magazin: "interzis" }, { onConflict: "om,magazin" })).error?.code, "23514");
+  b.cade("stari", "upsert", "scrierea a cazut");
+  assert.equal((await b.from("stari").upsert({ om: "a", magazin: "m3" }, { onConflict: "om,magazin" })).error?.message, "scrierea a cazut");
+  assert.equal(b.randuri("stari").length, 2);
+
+  assert.throws(() => b.from("stari").upsert({ om: "a", magazin: "m4" }), /fara onConflict/);
+  assert.deepEqual(b.jurnal.map((j) => j.operatie), ["upsert", "upsert", "upsert", "upsert"]);
+});

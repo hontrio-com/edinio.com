@@ -12,7 +12,7 @@ import { zileRamase } from "@/lib/abonament-timp";
 import { avatarUtilizator } from "@/lib/avatar-blob";
 import { TrialBanner } from "@/components/dashboard/TrialBanner";
 import { PaymentPastDueBanner } from "@/components/dashboard/PaymentPastDueBanner";
-import { abonamentulMagazinului, motivInactivMagazin } from "@/lib/abonament/magazin";
+import { abonamentulMagazinului, abonamenteleMagazinelor, motivInactivMagazin } from "@/lib/abonament/magazin";
 import { ABONAMENT_NECITIT } from "@/lib/abonament/forma";
 import { esteAdminConfirmat } from "@/lib/admin-guard";
 import { sesiuneCurentaNeconfirmata } from "@/lib/auth/cere-mfa";
@@ -26,6 +26,9 @@ import { deschideLaIntrare } from "@/lib/actualizari/tur-actualizare";
 import { curentulDinLista, magazinAlesInBrowser, magazineleContului } from "@/lib/acces/magazin-curent";
 import { notificarileMagazinului } from "@/lib/notificari/ale-magazinului";
 import { MagazinCurentProvider } from "@/components/dashboard/MagazinCurent";
+import { VegheMagazin } from "@/components/dashboard/VegheMagazin";
+import { magazinePentruComutator } from "@/lib/magazine-multiple/lista";
+import { poateAdaugaMagazine } from "@/lib/magazine-multiple/comutator-functie";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -76,7 +79,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const allBusinesses = businesses ?? [];
   /* Magazinul ales in acest browser, daca e al contului; altfel cel mai nou, ca pana acum. Vezi `lib/acces/magazin-curent`. */
-  const currentBusiness = curentulDinLista(allBusinesses, await magazinAlesInBrowser());
+  const alesInBrowser = await magazinAlesInBrowser();
+  const currentBusiness = curentulDinLista(allBusinesses, alesInBrowser);
   /*
    * Clopotelul de comenzi noi si numarul de retururi sunt ale magazinului IN CARE ESTI, nu ale tuturor magazinelor
    * contului. Cu un singur magazin e acelasi lucru. Cu mai multe, o cifra adunata peste toate ar fi stat langa o lista
@@ -103,6 +107,23 @@ export default async function DashboardLayout({ children }: { children: React.Re
     const inactive = motivInactivMagazin(abonament, [currentBusiness.suspended_until]);
     if (inactive) redirect("/reactivare");
   }
+
+  /*
+   * COMUTATORUL DE MAGAZIN (etapa E5): magazinele omului, pentru cardul din capul meniului. Cu un singur magazin nu se
+   * citeste nimic in plus. Cu mai multe, se citesc si abonamentele celorlalte, ca lista sa spuna care e inactiv sau
+   * are plata restanta; o citire cazuta lasa lista fara aceste semne, nu le ghiceste.
+   */
+  const maiMulteMagazine = allBusinesses.length > 1;
+  const abonamenteleToate = maiMulteMagazine ? await abonamenteleMagazinelor(supabase, allBusinesses.map((b) => b.id)) : null;
+  const magazineDeAles = magazinePentruComutator(allBusinesses, currentBusiness?.id ?? null, (id) => {
+    if (!abonamenteleToate || abonamenteleToate.necitite) return null;
+    const a = abonamenteleToate.deLa(id);
+    const suspendat = allBusinesses.find((b) => b.id === id)?.suspended_until ?? null;
+    if (motivInactivMagazin(a, [suspendat])) return "inchis";
+    return a.plan !== "free" && a.plan !== "trial" && a.payment_failed_at ? "restant" : null;
+  });
+  /* „Adaugă un magazin” e la vedere doar pentru conturile numite (`MAGAZINE_MULTIPLE`), si niciodata in impersonare. */
+  const poateAdaugaMagazin = !esteImpersonare && poateAdaugaMagazine(user.id);
 
   const [ordersResult, smsoResult, supportResult, notificationsResult, returnsResult, stareResult] = await Promise.all([
     businessIds.length > 0
@@ -232,6 +253,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
         laterala={
           <Sidebar
             currentBusiness={currentBusiness}
+            magazine={magazineDeAles}
+            poateAdaugaMagazin={poateAdaugaMagazin}
             plan={abonament.plan}
             smsoEnabled={smsoEnabled}
             unreadSupportCount={unreadSupportCount}
@@ -266,6 +289,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
             notifications={notifications}
             ordersSeenAt={comenziVazuteLa}
             currentBusiness={currentBusiness}
+            magazine={magazineDeAles}
+            poateAdaugaMagazin={poateAdaugaMagazin}
             smsoEnabled={smsoEnabled}
             unreadSupportCount={unreadSupportCount}
             isAdmin={esteAdminConfirmat(user, profile.role)}
@@ -276,6 +301,17 @@ export default async function DashboardLayout({ children }: { children: React.Re
         {children}
       </CadruPanou>
       </MagazinCurentProvider>
+      {/*
+        Cu mai multe magazine: fila afla cand browserul a trecut pe altul (in alta fila) si intreaba ce face. Pe un
+        browser fara alegere (cookie lipsa sau al altui cont) tine minte ultimul magazin folosit. Vezi `VegheMagazin`.
+      */}
+      {maiMulteMagazine && currentBusiness && (
+        <VegheMagazin
+          curent={currentBusiness.id}
+          magazine={magazineDeAles.map(({ id, nume }) => ({ id, nume }))}
+          faraAlegere={alesInBrowser !== currentBusiness.id}
+        />
+      )}
       {/* Pe telefon, mesajele apar deasupra barei de jos. */}
       <NotificariToast pesteBaraDeJos />
       {/* `Suspense`: fereastra citeste `?tur=actualizare` din adresa (`useSearchParams`). */}

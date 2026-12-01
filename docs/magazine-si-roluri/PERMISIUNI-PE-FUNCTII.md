@@ -11,7 +11,7 @@ si, pe macar un drum, le cere pe toate.
 ## Pe scurt
 
 - trec prin poarta: **731 actiuni**, **37 rute** si **92 pagini** (860 in total);
-- nu trec prin poarta, cu motivul scris in `src/lib/acces/exceptii-poarta.ts`: 88 actiuni, 175 rute, 6 pagini
+- nu trec prin poarta, cu motivul scris in `src/lib/acces/exceptii-poarta.ts`: 88 actiuni, 176 rute, 6 pagini
   (vitrina, contul omului, panoul platformei, cronuri, webhookuri, contul cumparatorului).
 
 ## Pe roluri: la cate functii are voie fiecare

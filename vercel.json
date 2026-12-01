@@ -48,7 +48,7 @@
       "schedule": "*/15 * * * *"
     },
     {
-      "path": "/api/cron/gmc-sync",
+      "path": "/api/cron/sincronizari-marketplace",
       "schedule": "* * * * *"
     },
     {
@@ -57,14 +57,6 @@
     },
     {
       "path": "/api/cron/aboutyou-sync",
-      "schedule": "* * * * *"
-    },
-    {
-      "path": "/api/cron/trendyol-sync",
-      "schedule": "* * * * *"
-    },
-    {
-      "path": "/api/cron/emag-sync",
       "schedule": "* * * * *"
     },
     {

@@ -71,6 +71,13 @@ import { bucatiDeIduri } from "@/lib/supabase/id-chunks";
  * cad toti odata.
  */
 
+/*
+ * ⚠ Din 01.12.2026 trecerea asta NU mai e programata singura in `vercel.json`: o porneste, in acelasi minut si
+ * in aceeasi rulare cu celelalte doua sincronizari de marketplace, `/api/cron/sincronizari-marketplace`. De ce si ce
+ * se pierde prin asta: `src/lib/cron/impreuna.ts`. Ruta ramane, cu poarta ei, si poate fi chemata si direct.
+ *
+ * ⚠ Limita de mai jos se aplica numai cand ruta e chemata DIRECT. Din ruta comuna, limita e a aceleia (300 s).
+ */
 export const maxDuration = 60;
 
 type Admin = ReturnType<typeof createClient<Database>>;

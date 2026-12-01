@@ -76,6 +76,11 @@ function verifyCron(req: NextRequest): boolean {
 /** ⚠ Scris o data: fiecare scriere in coada trece prin CAS pe generatie. */
 const COADA = "gmc_sync_queue" as const;
 
+/*
+ * ⚠ Din 01.12.2026 trecerea asta NU mai e programata singura in `vercel.json`: o porneste, in acelasi minut si
+ * in aceeasi rulare cu celelalte doua sincronizari de marketplace, `/api/cron/sincronizari-marketplace`. De ce si ce
+ * se pierde prin asta: `src/lib/cron/impreuna.ts`. Ruta ramane, cu poarta ei, si poate fi chemata si direct.
+ */
 export async function GET(req: NextRequest) {
   if (!verifyCron(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

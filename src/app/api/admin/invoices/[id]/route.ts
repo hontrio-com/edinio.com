@@ -49,16 +49,26 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const { data: invoice } = await adminClient
     .from("invoices")
-    .select("id, user_id, plan, amount, smartbill_series, stripe_invoice_id")
+    .select("id, user_id, business_id, plan, amount, smartbill_series, stripe_invoice_id")
     .eq("id", id)
     .single();
 
   if (!invoice) return NextResponse.json({ error: "Factura negasita" }, { status: 404 });
   if (invoice.smartbill_series) return NextResponse.json({ error: "Factura are deja serie SmartBill" }, { status: 400 });
 
+  /*
+   * ⚠ FIRMA E A MAGAZINULUI FACTURII, nu a celui mai nou magazin al contului (01.12.2026). Factura isi poarta
+   * magazinul din etapa E4; pana acum butonul lua firma de la `magazinulContului`, adica de la cel mai nou magazin al
+   * omului. Cu doua magazine pe doua firme, factura unuia s-ar fi reemis pe firma celuilalt, iar un document fiscal
+   * gresit nu se ia inapoi, se storneaza. Numai o factura fara magazin (dinaintea etapei E4, ori a unei plati care
+   * inca isi asteapta magazinul) cade pe magazinul contului, ca inainte.
+   */
+  const COLOANE_FIRMA = "business_name, address, city, county, cui";
   // Fetch client info
   const [{ data: bizData }, { data: profileData }, { data: authData }] = await Promise.all([
-    magazinulContului(adminClient, invoice.user_id, "business_name, address, city, county, cui"),
+    invoice.business_id
+      ? adminClient.from("businesses").select(COLOANE_FIRMA).eq("id", invoice.business_id).maybeSingle()
+      : magazinulContului(adminClient, invoice.user_id, COLOANE_FIRMA),
     adminClient.from("users_profile").select("full_name").eq("id", invoice.user_id).maybeSingle(),
     adminClient.auth.admin.getUserById(invoice.user_id),
   ]);

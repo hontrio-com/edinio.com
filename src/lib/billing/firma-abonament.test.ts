@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
-  areCuiDeFacturare, clientFacturaDinMetadata, firmaDinAnaf, firmaFaraAnaf, metadataFacturare,
+  areCuiDeFacturare, clientFacturaDinMetadata, firmaDinAnaf, firmaFaraAnaf, metadataFacturare, sursaFirmeiFacturii,
 } from "./firma-abonament";
 import type { AnafCompany } from "@/lib/anaf/lookup";
 
@@ -100,4 +100,57 @@ test("nimeni nu cheama /api/stripe/checkout ocolind fereastra de CUI", () => {
   const ruta = new RegExp("fetch\\(\\s*[\"'`]/api/stripe/checkout[\"'`]");
   const cheama = fisiere.filter((f) => ruta.test(readFileSync(f, "utf8")));
   assert.deepEqual(cheama.map((f) => f.split("\\").join("/")), ["src/components/dashboard/PlataAbonament.tsx"]);
+});
+
+/*
+ * FACTURA CELUI DE-AL DOILEA MAGAZIN IESE PE FIRMA DATA LA PLATA (01.12.2026).
+ *
+ * Gasit la verificarea de dupa lansarea lucrarii „magazine si roluri”. La „Adaugă un magazin” omul plateste INAINTE
+ * ca magazinul sa existe si da la plata CUI-ul firmei lui (ruta de plata il cere mereu cand nu e niciun magazin numit).
+ * Webhookul, neavand magazin, lua firma celui mai nou magazin AL CONTULUI: primul magazin al omului. Cu doua firme,
+ * factura fiscala a celui nou iesea pe firma celui vechi. Cat un cont avea un singur magazin nu se putea intampla:
+ * „fara magazin” insemna inscrierea, deci contul n-avea de unde lua alta firma.
+ */
+test("⚠⚠ de unde se ia firma facturii: magazinul platit, apoi firma din plata unui magazin nou, abia apoi contul", () => {
+  const cuFirma = { user_id: "ana", plan: "basic", interval: "monthly", ...metadataFacturare(firmaDinAnaf(anaf)) };
+  const MAGAZIN = "0b8f4c2e-1a2b-4c3d-8e9f-001122334455";
+
+  /* Magazinul platit exista: firma lui, orice ar purta plata. */
+  assert.equal(sursaFirmeiFacturii(MAGAZIN, { ...cuFirma, magazin_nou: "1" }), "magazin");
+  assert.equal(sursaFirmeiFacturii(MAGAZIN, null), "magazin");
+
+  /* Plata pentru un magazin care inca nu exista, cu firma verificata la plata: firma din plata, NU a altui magazin al contului. */
+  assert.equal(sursaFirmeiFacturii(null, { ...cuFirma, magazin_nou: "1" }), "plata");
+  assert.equal(sursaFirmeiFacturii(undefined, { ...cuFirma, magazin_nou: "1" }), "plata");
+
+  /* Fara semnul „magazin nou” (abonament mostenit, pe mai multe magazine) ori fara firma in plata: contul, ca inainte. */
+  assert.equal(sursaFirmeiFacturii(null, cuFirma), "cont", "firma din metadate fara semnul „magazin nou” nu trece inaintea contului");
+  assert.equal(sursaFirmeiFacturii(null, { user_id: "ana", plan: "basic", magazin_nou: "1" }), "cont", "plata fara firma: nu se emite pe nimeni");
+  assert.equal(sursaFirmeiFacturii(null, { ...cuFirma, magazin_nou: "1", fact_cui: "123" }), "cont", "un CUI care nu trece cifra de control nu e o firma");
+  assert.equal(sursaFirmeiFacturii(null, { ...cuFirma, magazin_nou: "da" }), "cont");
+  assert.equal(sursaFirmeiFacturii(null, null), "cont");
+  assert.equal(sursaFirmeiFacturii(null, undefined), "cont");
+});
+
+test("webhookul alege firma facturii cu regula de mai sus si nu mai intreaba contul la plata unui magazin nou", () => {
+  const ruta = readFileSync("src/app/api/stripe/webhook/route.ts", "utf8");
+  const functie = ruta.slice(ruta.indexOf("async function emitSubscriptionInvoice("), ruta.indexOf("async function emitDomainOrderInvoice("));
+  assert.match(functie, /const sursaFirmei = sursaFirmeiFacturii\(magazinId, metaAbonament\);/);
+  assert.match(functie, /sursaFirmei === "magazin"\s*\? admin\.from\("businesses"\)\.select\("business_name, address, city, county, cui"\)\.eq\("id", magazinId as string\)\.maybeSingle\(\)\s*: sursaFirmei === "plata"\s*\? Promise\.resolve\(\{ data: null \}\)\s*: magazinulContului\(admin, userId, "business_name, address, city, county, cui"\),/);
+  /* Fara magazin citit, firma vine din plata: randul care o alege a ramas cum era. */
+  assert.match(functie, /const dinPlata = areCuiDeFacturare\(bizData\?\.cui\) \? null : clientFacturaDinMetadata\(metaAbonament, userEmail\);/);
+  assert.equal(functie.split("magazinulContului(").length - 1, 1, "contul se intreaba intr-un singur loc, ca ultima varianta");
+});
+
+test("⚠ „Reincearca SmartBill” din Admin ia firma de la MAGAZINUL facturii, nu de la cel mai nou magazin al contului", () => {
+  /*
+   * 01.12.2026. Factura isi poarta magazinul (`business_id`) din etapa E4, dar butonul lua firma de la
+   * `magazinulContului`, adica de la cel mai nou magazin al omului: cu doua magazine pe doua firme, factura unuia s-ar
+   * fi reemis pe firma celuilalt. Numai o factura fara magazin mai cade pe cont.
+   */
+  const ruta = readFileSync("src/app/api/admin/invoices/[id]/route.ts", "utf8").replace(/\r\n/g, "\n");
+  const reincercare = ruta.slice(ruta.indexOf("export async function PUT("), ruta.indexOf("export async function POST("));
+  assert.match(reincercare, /\.select\("id, user_id, business_id, plan, amount, smartbill_series, stripe_invoice_id"\)/);
+  assert.match(reincercare, /invoice\.business_id\s*\? adminClient\.from\("businesses"\)\.select\(COLOANE_FIRMA\)\.eq\("id", invoice\.business_id\)\.maybeSingle\(\)\s*: magazinulContului\(adminClient, invoice\.user_id, COLOANE_FIRMA\),/);
+  assert.equal(reincercare.split("magazinulContului(").length - 1, 1, "contul se intreaba numai cand factura n-are magazin");
 });

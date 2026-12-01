@@ -96,7 +96,8 @@ test("⚠⚠ `deleteAccount`: „nu stiu ce abonamente are omul” opreste sterg
   const corp = cod.slice(inceput, cod.indexOf("\nexport async function ", inceput + 10));
   const iLista = corp.indexOf("clientiiStripeAiContului(admin0, user.id)");
   const iOprire = corp.indexOf("if (clientiNecititi) {");
-  const iAnulare = corp.indexOf("stripe.subscriptions.cancel(");
+  /* Anularile se fac cu regula comuna a stergerilor (`lib/abonament/plati-stripe`), nu cu o bucla proprie. */
+  const iAnulare = corp.indexOf("await anuleazaAbonamenteleClientilor(plati, clientiStripe)");
   assert.ok(iLista > 0 && iOprire > iLista && iAnulare > iOprire, "lista, apoi oprirea, apoi abia anularile");
   /* Pana la 01.12.2026 o lista care putea fi incompleta doar se scria in jurnal, iar stergerea mergea mai departe. */
   assert.match(corp.slice(iOprire, iAnulare),

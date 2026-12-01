@@ -71,8 +71,17 @@ const COLOANE_TINTA = "id, business_id, cont_in_asteptare, stripe_subscription_i
  *     magazinul), altfel un rand nou in asteptare;
  *  4. MOSTENIT (abonamente deschise inainte de E3, fara magazin in metadate): randurile care poarta clientul Stripe
  *     al contului, copiate de pe cont la trecere;
- *  5. mostenit, fara nicio urma in tabel: magazinele contului care nu sunt legate de alt abonament; daca omul nu are
- *     niciun magazin, un rand in asteptare (a platit la inscriere si inca nu si-a creat magazinul).
+ *  5. mostenit, fara nicio urma in tabel: magazinele contului care nu sunt legate de alt abonament SI nu poarta alt
+ *     client Stripe; daca omul nu are niciun magazin, un rand in asteptare (a platit la inscriere si inca nu si-a
+ *     creat magazinul).
+ *
+ * ⚠⚠ PASUL 5 NU ATINGE UN MAGAZIN PLATIT DE ALT CLIENT STRIPE (01.12.2026). Cat un cont avea un singur abonament,
+ * „magazinele nelegate ale contului” erau chiar ale lui. De la lansare un cont poate avea mai multe magazine, fiecare
+ * cu clientul lui Stripe, iar randurile copiate de pe conturi raman nelegate pana la prima lor plata. Un eveniment
+ * ajuns aici (abonamentul unui magazin STERS intre timp: randul a plecat, clientul nu mai apare nicaieri) le lua pe
+ * toate: anularea le punea in gratie, o plata le scria planul ei, desi fiecare e platit la zi de alt client. Gasit
+ * dupa prima mutare de proprietate din productie, care a adunat trei asemenea magazine pe un cont. Un rand care
+ * poarta ALT client e al altui abonament; unul fara client (plan pus de mana) ori cu acelasi client ramane aici.
  *
  * ⚠ NU hotaraste daca un rand legat de ALT abonament poate fi preluat: intoarce si randurile acelea, iar cine cheama
  * (webhookul, care poate intreba Stripe) alege. Vezi `poatePreluaRandul` din ruta webhookului.
@@ -120,11 +129,18 @@ export async function tintaAbonamentului(admin: ClientBaza, indicii: IndiciiAbon
     const iduri = (magazine ?? []).map((m) => m.id);
     if (iduri.length === 0) return { fel: "gasita", randuri: [], deCreat: [{ cont_in_asteptare: userId }] };
 
-    const { data: randuri, error: eRanduri } = await tabel().in("business_id", iduri);
+    const { data: randuriCuClient, error: eRanduri } = await admin
+      .from("abonamente_magazin").select(`${COLOANE_TINTA}, stripe_customer_id`).in("business_id", iduri);
     if (eRanduri) return { fel: "eroare", mesaj: eRanduri.message };
-    const cuRand = new Set((randuri ?? []).map((r) => r.business_id));
-    /* Un magazin legat deja de ALT abonament si-l plateste pe al lui: abonamentul mostenit al contului nu il atinge. */
-    const nelegate = (randuri ?? []).filter((r) => !r.stripe_subscription_id);
+    const cuRand = new Set((randuriCuClient ?? []).map((r) => r.business_id));
+    /*
+     * Un magazin legat deja de ALT abonament si-l plateste pe al lui: abonamentul mostenit al contului nu il atinge.
+     * La fel unul care poarta ALT client Stripe (vezi antetul): e platit de altcineva, chiar daca randul lui nu e
+     * inca legat de abonament.
+     */
+    const nelegate: RandTinta[] = (randuriCuClient ?? [])
+      .filter((r) => !r.stripe_subscription_id && (!r.stripe_customer_id || !customerId || r.stripe_customer_id === customerId))
+      .map(({ stripe_customer_id: _clientul, ...rand }) => { void _clientul; return rand; });
     const faraRand = iduri.filter((id) => !cuRand.has(id)).map((id) => ({ business_id: id }));
     if (nelegate.length === 0 && faraRand.length === 0) {
       return { fel: "necunoscuta", motiv: "toate magazinele contului au deja alt abonament" };

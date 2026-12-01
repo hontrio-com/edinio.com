@@ -11,7 +11,8 @@ import { COOKIE_IMPERSONARE } from "@/lib/auth/marcaj-impersonare";
 import { sesiuneCurentaNeconfirmata } from "@/lib/auth/cere-mfa";
 import { consumaLimita, mesajLimita, reseteazaLimita } from "@/lib/utils/limita-durabila";
 import { numeleMagazinului } from "@/lib/magazine-multiple/lista";
-import { mutaProprietatea, stergeMagazinul, type PlatiMagazin } from "@/lib/magazin/stergere";
+import { mutaProprietatea, stergeMagazinul } from "@/lib/magazin/stergere";
+import { platileStripe } from "@/lib/abonament/plati-stripe";
 import { removeDomainFromVercel } from "@/lib/vercel";
 import { logError } from "@/lib/error-logger";
 
@@ -102,32 +103,6 @@ export async function mutaProprietateaMagazinului(
   return { success: true };
 }
 
-/** Serviciul de plati, cat ii trebuie stergerii. `null` = nicio cheie aici. */
-function platile(): PlatiMagazin | null {
-  if (!process.env.STRIPE_SECRET_KEY) return null;
-  const INCHEIATE = new Set(["canceled", "incomplete_expired"]);
-  return {
-    async activeAleClientului(clientId) {
-      const { stripe } = await import("@/lib/stripe");
-      /* Toate cele care ar mai putea taxa omul, nu doar cele „active”: si cele cu plata restanta sau in proba. */
-      const lista = await stripe.subscriptions.list({ customer: clientId, status: "all", limit: 100 });
-      return lista.data.filter((a) => !INCHEIATE.has(a.status)).map((a) => a.id);
-    },
-    async anuleaza(abonamentId) {
-      const { stripe } = await import("@/lib/stripe");
-      try {
-        const abonament = await stripe.subscriptions.retrieve(abonamentId);
-        if (INCHEIATE.has(abonament.status)) return;
-      } catch (e) {
-        /* Abonamentul nu mai exista la serviciul de plati: nu mai e nimic de anulat. */
-        if ((e as { code?: string } | null)?.code === "resource_missing") return;
-        throw e;
-      }
-      await stripe.subscriptions.cancel(abonamentId);
-    },
-  };
-}
-
 /**
  * Sterge magazinul cu tot ce tine de el. Contul omului ramane, la fel celelalte magazine ale lui. Dupa stergere,
  * panoul lui cade pe alt magazin in care lucreaza; daca nu mai are niciunul, i se spune asta.
@@ -140,7 +115,7 @@ export async function stergeMagazinulMeu(businessId: string, date: { numeScris: 
   if (refuz) return { error: refuz };
 
   const rezultat = await stergeMagazinul(
-    { admin: createAdminClient(), plati: platile(), scoateDomeniul: removeDomainFromVercel },
+    { admin: createAdminClient(), plati: platileStripe(), scoateDomeniul: removeDomainFromVercel },
     { id: intrat.magazin.id, custom_domain: intrat.magazin.custom_domain },
     intrat.user.id,
   );

@@ -40,9 +40,12 @@ function stripeFals(abonamente: Record<string, AbonamentStripeVazut>): CitesteAb
 }
 const STRIPE_TACUT: CitesteAbonamentStripe = async () => { throw new Error("Stripe nu raspunde"); };
 
-/** O plata confirmata de Stripe, cum o intoarce `aduSiVerificaPlata`. */
-const plataBuna = (abonamentStripe: string | null, clientStripe: string | null, plan = "basic", interval: "monthly" | "annual" | null = "monthly"): PlataVerificata =>
-  ({ ok: true, sesiune: "cs_test", plan, interval, suma: 99, moneda: "RON", abonamentStripe, clientStripe });
+/**
+ * O plata confirmata de Stripe, cum o intoarce `aduSiVerificaPlata`: facuta pentru un magazin NOU, cu abonamentul ei
+ * in viata. Scenariile despre alte feluri de plati schimba campurile acestea pe fata.
+ */
+const plataBuna = (abonamentStripe: string | null, clientStripe: string | null, plan = "basic", interval: "monthly" | "annual" | null = "monthly"): PlataVerificata & { ok: true } =>
+  ({ ok: true, sesiune: "cs_test", plan, interval, suma: 99, moneda: "RON", abonamentStripe, clientStripe, pentruMagazinNou: true, abonamentViu: true, platitPanaLa: null });
 
 const contul = (baza: BazaInMemorie, id: string) => baza.randuri("users_profile").find((r) => r.id === id);
 const magazinul = (baza: BazaInMemorie, id: string) => baza.randuri("businesses").find((r) => r.id === id);
@@ -159,6 +162,103 @@ test("⚠⚠ o plata nu creeaza doua magazine", async () => {
   const citit = await abonamentulMagazinului(db, alDoilea);
   assert.equal(citit.stare, "lipsa");
   assert.equal(motivInactivMagazin(citit, [null]), "trial", "un magazin fara abonament e inchis pana la plata");
+});
+
+/*
+ * ⚠⚠ NUMAI O PLATA FACUTA PENTRU UN MAGAZIN NOU, CU ABONAMENTUL IN VIATA, CREEAZA UN MAGAZIN (01.12.2026).
+ *
+ * Gasit la verificarea de dupa lansare. `createBusiness` primeste de la browser un identificator de sesiune Stripe si
+ * intreaba Stripe daca e platita si a omului. Atat. Daca randul platii nu exista in tabel, il scria din sesiune, cu
+ * data „de azi intr-o luna”. Trei drumuri prin care un om primea astfel un magazin pe care nu l-a platit:
+ *   - sesiunea cu care si-a platit magazinul EXISTENT (reactivare, schimbare de plan), trimisa inainte sa ajunga
+ *     webhookul, ori oricand cat randul magazinului nu e legat de abonament (dupa lansare, niciunul din cele 181 de
+ *     randuri copiate de pe cont nu era);
+ *   - o sesiune veche, platita candva: Stripe o arata „platita” pe veci;
+ *   - sesiunea unui magazin sters intre timp (randul a plecat cu el, abonamentul e anulat): aceeasi sesiune dadea, la
+ *     fiecare trimitere, inca o luna gratuita.
+ * In toate trei abonamentul ramanea legat de randul magazinului nou, iar reinnoirile magazinului adevarat se scriau pe
+ * cel fals.
+ */
+test("⚠⚠ plata facuta pentru un magazin care EXISTA nu creeaza altul, nici inainte sa ajunga webhookul", async () => {
+  const baza = bazaAbonamente();
+  const db = client(baza);
+  await contNou(baza, "ana");
+  /* Magazinul Anei, cu randul copiat de pe cont la trecere: are clientul Stripe, dar nu e legat de niciun abonament. */
+  const magazin = await magazinNou(baza, "ana");
+  await baza.from("abonamente_magazin").insert({
+    business_id: magazin, plan: "basic", plan_interval: "monthly", plan_expires_at: peste(20), stripe_customer_id: "cus_ana",
+  });
+  const cate = randuri(baza).length;
+
+  /* Ana schimba planul magazinului (sesiunea poarta magazinul, nu semnul „magazin nou”) si o trimite la crearea altuia. */
+  const pentruCelVechi: PlataVerificata = { ...plataBuna("sub_nou", "cus_ana", "ultra"), pentruMagazinNou: false };
+  assert.deepEqual(await abonamentulPentruMagazinNou(db, "ana", pentruCelVechi), { ok: false, motiv: "fara-plata" });
+  assert.equal(randuri(baza).length, cate, "nu s-a scris niciun rand care sa astepte un magazin");
+
+  /* La fel dupa ce webhookul a scris plata pe magazinul ei: randul lui poarta abonamentul, deci plata e „folosita”. */
+  await laAbonamentNou(db, {
+    metadata: meta("ana", "ultra", magazin), customerId: "cus_ana", subscriptionId: "sub_nou", plan: "ultra", interval: "monthly", expiraLa: peste(30),
+  });
+  assert.deepEqual(await abonamentulPentruMagazinNou(db, "ana", pentruCelVechi), { ok: false, motiv: "plata-folosita" });
+  assert.equal(randuri(baza).length, cate);
+  assert.equal(abonamentul(baza, magazin)?.plan, "ultra", "plata a ajuns unde trebuia");
+});
+
+test("⚠⚠ o sesiune al carei abonament a murit (magazin sters, abonament anulat) nu mai da nimic, oricat s-ar retrimite", async () => {
+  const baza = bazaAbonamente();
+  const db = client(baza);
+  await contNou(baza, "ana");
+
+  /* Ana plateste, isi creeaza magazinul, apoi il sterge: randul pleaca odata cu el, abonamentul Stripe e anulat. */
+  const plata = plataBuna("sub_1", "cus_1");
+  assert.deepEqual(await abonamentulPentruMagazinNou(db, "ana", plata), { ok: true });
+  const magazin = await magazinNou(baza, "ana");
+  assert.equal(abonamentul(baza, magazin)?.stripe_subscription_id, "sub_1");
+  await baza.from("businesses").delete().eq("id", magazin);
+  assert.equal(randuri(baza).length, 0, "randul a plecat odata cu magazinul");
+
+  /* Sesiunea ramane „platita” la Stripe pe veci, dar abonamentul ei nu mai e viu. */
+  const aceeasiSesiune: PlataVerificata = { ...plata, abonamentViu: false };
+  for (let i = 0; i < 3; i++) {
+    assert.deepEqual(await abonamentulPentruMagazinNou(db, "ana", aceeasiSesiune), { ok: false, motiv: "fara-plata" });
+  }
+  assert.equal(randuri(baza).length, 0, "nicio luna gratuita");
+});
+
+test("randul scris din sesiune poarta data pana la care a platit Stripe; iar cand Stripe nu spune daca abonamentul e viu, asteapta webhookul", async () => {
+  const baza = bazaAbonamente();
+  const db = client(baza);
+  await contNou(baza, "ana");
+  await contNou(baza, "bob");
+
+  /* Stripe da sfarsitul perioadei platite: acela se scrie, nu „de azi intr-o luna”. */
+  assert.deepEqual(await abonamentulPentruMagazinNou(db, "ana", { ...plataBuna("sub_1", "cus_1"), platitPanaLa: peste(12) }), { ok: true });
+  assert.equal(randuri(baza).find((r) => r.cont_in_asteptare === "ana")?.plan_expires_at, peste(12));
+
+  /* Fara starea abonamentului (Stripe n-a dat obiectul), nu se scrie din sesiune: „nu stiu”, pagina reincearca. */
+  const faraStare: PlataVerificata = { ...plataBuna("sub_2", "cus_2"), abonamentViu: null };
+  assert.deepEqual(await abonamentulPentruMagazinNou(db, "bob", faraStare), { ok: false, motiv: "indisponibil" });
+  assert.equal(randuri(baza).filter((r) => r.cont_in_asteptare === "bob").length, 0);
+  /* Webhookul isi scrie randul; de acum plata asteapta un magazin si creeaza unul. */
+  await laAbonamentNou(db, { metadata: meta("bob", "basic", null), customerId: "cus_2", subscriptionId: "sub_2", plan: "basic", interval: "monthly", expiraLa: peste(30) });
+  assert.deepEqual(await abonamentulPentruMagazinNou(db, "bob", faraStare), { ok: true });
+});
+
+test("o sesiune fara semnul „magazin nou” (deschisa inainte de lansare) merge numai pe plata care asteapta deja", async () => {
+  const baza = bazaAbonamente();
+  const db = client(baza);
+  await contNou(baza, "ana");
+  await contNou(baza, "bob");
+  const veche: PlataVerificata = { ...plataBuna("sub_vechi", "cus_vechi"), pentruMagazinNou: false };
+
+  /* Ana a platit la inscriere inainte de lansare si nu si-a creat magazinul: plata ei a fost copiata intr-un rand care asteapta. */
+  await baza.from("abonamente_magazin").insert({ cont_in_asteptare: "ana", plan: "basic", plan_interval: "monthly", plan_expires_at: peste(9), stripe_customer_id: "cus_vechi" });
+  assert.deepEqual(await abonamentulPentruMagazinNou(db, "ana", veche), { ok: true });
+  assert.equal(randuri(baza).filter((r) => r.cont_in_asteptare === "ana").length, 1, "nu i s-a mai scris un al doilea rand din sesiune");
+
+  /* Bob n-are nicio plata care asteapta: sesiunea singura nu ajunge. */
+  assert.deepEqual(await abonamentulPentruMagazinNou(db, "bob", veche), { ok: false, motiv: "fara-plata" });
+  assert.equal(randuri(baza).filter((r) => r.cont_in_asteptare === "bob").length, 0);
 });
 
 test("fara plata, fara magazin; iar „nu stiu” nu e „n-a platit”", async () => {
@@ -279,9 +379,20 @@ test("⚠⚠ schimbare de plan: o plata intarziata a abonamentului VECHI nu calc
   /* Incidentul din 24.07, pe usa noua: factura abonamentului vechi soseste DUPA schimbare. Amandoua sunt inca vii. */
   const stripe = stripeFals({ sub_vechi: { status: "active", created: 100 }, sub_nou: { status: "active", created: 200 } });
   const tarzie = await laFacturaPlatita(db, stripe, { metadata: meta("ana", "basic", null), customerId: "cus_1", subscriptionId: "sub_vechi", subscriptionCreated: 100, plan: "basic", interval: "monthly", expiraLa: peste(31) });
-  assert.deepEqual(tarzie, { fel: "scris", magazine: [] }, "nu s-a scris pe niciun magazin");
+  /*
+   * ⚠ Nu s-a scris pe niciun magazin, DAR se spune care a fost sarit (01.12.2026): banii s-au incasat pe un abonament
+   * inlocuit, adica omul plateste de doua ori pentru acelasi magazin. Ruta striga asta (`abonament.plataPeAbonamentInlocuit`).
+   */
+  assert.deepEqual(tarzie, { fel: "scris", magazine: [], sarite: [magazin] });
   assert.equal(abonamentul(baza, magazin)?.plan, "ultra", "planul nou a ramas");
   assert.equal(abonamentul(baza, magazin)?.stripe_subscription_id, "sub_nou");
+  /*
+   * ⚠ Si NU s-a nascut un rand platit care sa astepte un magazin. Abonamentul vechi a fost deschis la inscriere, deci
+   * poarta semnul „magazin nou”: pana la 01.12.2026 plata lui tarzie, negasind niciun rand legat de el, isi facea unul
+   * in asteptare, cu care omul putea deschide inca un magazin, pe tacute.
+   */
+  assert.equal(randuri(baza).filter((r) => r.business_id === null).length, 0, "niciun rand in asteptare");
+  assert.equal(randuri(baza).length, 1, "magazinul are in continuare un singur rand");
 
   /* Si anularea abonamentului vechi nu suspenda magazinul, care il plateste pe cel nou. */
   const anulat = await laAbonamentAnulat(db, { metadata: meta("ana", "basic", null), customerId: "cus_1", subscriptionId: "sub_vechi", gratiePanaLa: peste(15) });
@@ -534,4 +645,155 @@ test("un eveniment fara niciun indiciu (nici magazin, nici abonament, nici clien
   const baza = bazaAbonamente();
   const r = await laPlataEsuata(client(baza), { metadata: {}, customerId: null, subscriptionId: null, laOra: new Date().toISOString() });
   assert.equal(r.fel, "fara-tinta");
+});
+
+// ───────────────────────────── Abonamentul VECHI al unui magazin, dupa schimbarea planului ─────────────────────────────
+
+/*
+ * Un abonament deschis la inscriere poarta pe veci semnul „magazin nou”. Dupa schimbarea planului, randul magazinului
+ * trece pe abonamentul nou, iar cel vechi nu mai e legat de nimic. Daca anularea lui a cazut, el mai incaseaza: plata
+ * aceea nu are voie sa nasca un rand platit „in asteptarea unui magazin” (pana la 01.12.2026 asta facea, pe tacute).
+ * Scenariul de baza (abonamentul nou e viu: plata se sare si se striga) e mai sus, la „o plata intarziata a
+ * abonamentului VECHI”. Aici sunt marginile regulii.
+ */
+
+/** Ana: magazin deschis la inscriere pe `sub_vechi`, trecut apoi pe `sub_nou` (acelasi client Stripe). */
+async function magazinCuPlanSchimbat() {
+  const baza = bazaAbonamente();
+  const db = client(baza);
+  await contNou(baza, "ana");
+  const magazin = await magazinPlatit(baza, "ana", "basic", "cus_1", "sub_vechi");
+  await laAbonamentNou(db, { metadata: meta("ana", "ultra", magazin), customerId: "cus_1", subscriptionId: "sub_nou", plan: "ultra", interval: "monthly", expiraLa: peste(30) });
+  const plataPeCelVechi = { metadata: meta("ana", "basic", null), customerId: "cus_1", subscriptionId: "sub_vechi", subscriptionCreated: 100, plan: "basic", interval: "monthly" as const, expiraLa: peste(31) };
+  return { baza, db, magazin, plataPeCelVechi };
+}
+
+test("⚠ abonamentul nou a MURIT, cel vechi inca incaseaza: cel vechi preia randul magazinului, nu naste altul", async () => {
+  const { baza, db, magazin, plataPeCelVechi } = await magazinCuPlanSchimbat();
+  /* Omul a renuntat la abonamentul nou; magazinul e in gratie. Cel vechi (anularea lui cazuse) e inca viu si plateste. */
+  await laAbonamentAnulat(db, { metadata: meta("ana", "ultra", magazin), customerId: "cus_1", subscriptionId: "sub_nou", gratiePanaLa: peste(15) });
+  assert.ok(magazinul(baza, magazin)?.suspended_until, "magazinul a intrat in gratie");
+
+  const stripe = stripeFals({ sub_vechi: { status: "active", created: 100 }, sub_nou: { status: "canceled", created: 200 } });
+  assert.deepEqual(await laFacturaPlatita(db, stripe, plataPeCelVechi), { fel: "scris", magazine: [magazin] });
+  assert.equal(abonamentul(baza, magazin)?.plan, "basic", "magazinul traieste din abonamentul care chiar plateste");
+  assert.equal(abonamentul(baza, magazin)?.stripe_subscription_id, "sub_vechi");
+  assert.equal(magazinul(baza, magazin)?.suspended_until, null, "plata ridica gratia");
+  assert.equal(randuri(baza).length, 1, "niciun rand in asteptare");
+});
+
+test("⚠⚠ o plata NOUA facuta pe clientul unui magazin (abonament mai nou decat al lui) isi asteapta magazinul, nu il calca pe cel vechi", async () => {
+  const baza = bazaAbonamente();
+  const db = client(baza);
+  await contNou(baza, "ana");
+  const primul = await magazinPlatit(baza, "ana", "ultra", "cus_1", "sub_primul");
+  const stripe = stripeFals({ sub_primul: { status: "active", created: 100 }, sub_al_doilea: { status: "active", created: 500 } });
+
+  /* Factura platii pentru AL DOILEA magazin soseste inaintea sesiunii, pe acelasi client: e mai noua decat abonamentul primului. */
+  const r = await laFacturaPlatita(db, stripe, { metadata: meta("ana", "basic", null), customerId: "cus_1", subscriptionId: "sub_al_doilea", subscriptionCreated: 500, plan: "basic", interval: "monthly", expiraLa: peste(30) });
+  assert.deepEqual(r, { fel: "scris", magazine: [] });
+  assert.equal(abonamentul(baza, primul)?.plan, "ultra", "primul magazin, neatins");
+  assert.equal(abonamentul(baza, primul)?.stripe_subscription_id, "sub_primul");
+  const asteapta = randuri(baza).filter((x) => x.business_id === null);
+  assert.equal(asteapta.length, 1, "plata noua isi asteapta magazinul");
+  assert.equal(asteapta[0].stripe_subscription_id, "sub_al_doilea");
+  assert.equal(asteapta[0].plan, "basic");
+});
+
+test("⚠ cand Stripe nu spune nimic despre abonamentul de pe rand, plata ramane una noua: „nu stiu” nu ia nimanui magazinul platit", async () => {
+  const { baza, db, magazin, plataPeCelVechi } = await magazinCuPlanSchimbat();
+
+  /* Stripe tace: nu se stie daca abonamentul de pe rand e viu si mai nou. Randul magazinului nu se atinge. */
+  assert.deepEqual(await laFacturaPlatita(db, STRIPE_TACUT, plataPeCelVechi), { fel: "scris", magazine: [] });
+  assert.equal(abonamentul(baza, magazin)?.plan, "ultra");
+  assert.equal(abonamentul(baza, magazin)?.stripe_subscription_id, "sub_nou");
+
+  /* La fel cand evenimentul nu-si cunoaste varsta (Stripe n-a dat abonamentul facturii). */
+  const { baza: b2, db: db2, magazin: m2, plataPeCelVechi: p2 } = await magazinCuPlanSchimbat();
+  const stripe = stripeFals({ sub_vechi: { status: "active", created: 100 }, sub_nou: { status: "active", created: 200 } });
+  assert.deepEqual(await laFacturaPlatita(db2, stripe, { ...p2, subscriptionCreated: null }), { fel: "scris", magazine: [] });
+  assert.equal(abonamentul(b2, m2)?.plan, "ultra");
+});
+
+test("ruta striga cele doua semne de taxare dubla: plata pe un abonament inlocuit si anularea cazuta a celui vechi", async () => {
+  const { readFileSync } = await import("node:fs");
+  const ruta = readFileSync("src/app/api/stripe/webhook/route.ts", "utf8");
+  const reinnoire = ruta.slice(ruta.indexOf('if (event.type === "invoice.payment_succeeded")'), ruta.indexOf('if (event.type === "invoice.payment_failed")'));
+  assert.match(reinnoire, /if \(urmare\.fel === "scris" && urmare\.sarite && urmare\.sarite\.length > 0 && amountPaid > 0\) \{\s*await logError\(\{\s*action: "abonament\.plataPeAbonamentInlocuit",[\s\S]*?severity: "critical",/);
+  /* Alarma vine inaintea facturii fiscale, care se emite oricum: banii s-au incasat. */
+  assert.ok(reinnoire.indexOf('"abonament.plataPeAbonamentInlocuit"') < reinnoire.indexOf("emitSubscriptionInvoice(admin, invoice,"));
+
+  const sesiune = ruta.slice(ruta.indexOf("// ── Subscription plan payment"), ruta.indexOf('if (event.type === "customer.subscription.deleted")'));
+  assert.match(sesiune, /console\.error\("\[webhook\] cancel old subscriptions failed:", err\);[\s\S]*?await logError\(\{\s*action: "abonament\.anulareaVechiuluiEsuata",[\s\S]*?severity: "critical",/);
+});
+
+// ───────────────────────────── Un cont cu mai multe magazine, fiecare platit de clientul lui ─────────────────────────────
+
+/*
+ * ⚠⚠ UN EVENIMENT NU ATINGE MAGAZINELE PLATITE DE ALT CLIENT STRIPE (01.12.2026).
+ *
+ * Prima mutare de proprietate din productie a adunat trei magazine pe un cont. Fiecare isi are abonamentul si clientul
+ * lui Stripe, iar randurile lor (copiate de pe conturi la lansare) nu sunt inca legate de niciun abonament: se leaga
+ * la prima plata. Ultimul pas al regulii „al cui e evenimentul” (abonamente vechi, fara nicio urma in tabel) lua
+ * „magazinele contului care nu sunt legate de alt abonament”, adica pe TOATE trei. Daca unul dintre magazine e sters
+ * (randul lui pleaca, abonamentul e anulat), evenimentul de anulare soseste dupa: nu mai gaseste nici abonamentul,
+ * nici clientul, si cadea pe celelalte doua, pe care le punea in gratie, desi sunt platite la zi. La fel, o plata
+ * ratacita le-ar fi scris planul ei. Un rand care poarta ALT client Stripe e platit de altcineva: nu se atinge.
+ */
+async function contCuTreiMagazinePlatiteSeparat() {
+  const baza = bazaAbonamente();
+  const db = client(baza);
+  await contNou(baza, "ana");
+  const magazine: string[] = [];
+  for (const [plan, clientStripe] of [["basic", "cus_a"], ["ultra", "cus_b"], ["premium", "cus_c"]] as const) {
+    const m = await magazinNou(baza, "ana");
+    /* Rand copiat de pe cont la lansare: are clientul Stripe, dar nu e legat de niciun abonament. */
+    await baza.from("abonamente_magazin").insert({ business_id: m, plan, plan_interval: "monthly", plan_expires_at: peste(20), stripe_customer_id: clientStripe });
+    magazine.push(m);
+  }
+  return { baza, db, magazine };
+}
+
+test("⚠⚠ un magazin sters, apoi evenimentul de anulare al abonamentului lui: celelalte magazine ale contului NU intra in gratie", async () => {
+  const { baza, db, magazine: [a, b, c] } = await contCuTreiMagazinePlatiteSeparat();
+
+  /* Magazinul B e sters: randul lui pleaca odata cu el, abonamentul lui (deschis inainte de lansare) e anulat la Stripe. */
+  await baza.from("businesses").delete().eq("id", b);
+  const anulat = await laAbonamentAnulat(db, { metadata: metaVeche("ana", "ultra"), customerId: "cus_b", subscriptionId: "sub_b", gratiePanaLa: peste(15) });
+
+  assert.equal(magazinul(baza, a)?.suspended_until, null, "magazinul A e platit de clientul lui");
+  assert.equal(magazinul(baza, c)?.suspended_until, null, "magazinul C la fel");
+  assert.deepEqual(anulat, { fel: "fara-tinta", motiv: "toate magazinele contului au deja alt abonament" });
+});
+
+test("⚠⚠ o plata ori o plata esuata a unui abonament fara rand nu se scrie pe magazinele platite de alt client", async () => {
+  const { baza, db, magazine: [a, b, c] } = await contCuTreiMagazinePlatiteSeparat();
+  await baza.from("businesses").delete().eq("id", b);
+  const stripe = stripeFals({ sub_b: { status: "active", created: 100 } });
+
+  const platita = await laFacturaPlatita(db, stripe, { metadata: metaVeche("ana", "ultra"), customerId: "cus_b", subscriptionId: "sub_b", subscriptionCreated: 100, plan: "ultra", interval: "monthly", expiraLa: peste(40) });
+  assert.equal(platita.fel, "fara-tinta", "banii se striga in ruta (`abonament.plataFaraTinta`), nu se scriu pe altcineva");
+  assert.deepEqual([abonamentul(baza, a)?.plan, abonamentul(baza, a)?.stripe_customer_id, abonamentul(baza, a)?.plan_expires_at], ["basic", "cus_a", peste(20)]);
+  assert.deepEqual([abonamentul(baza, c)?.plan, abonamentul(baza, c)?.stripe_customer_id, abonamentul(baza, c)?.plan_expires_at], ["premium", "cus_c", peste(20)]);
+
+  await laPlataEsuata(db, { metadata: metaVeche("ana", "ultra"), customerId: "cus_b", subscriptionId: "sub_b", laOra: new Date().toISOString() });
+  assert.equal(abonamentul(baza, a)?.payment_failed_at, null);
+  assert.equal(abonamentul(baza, c)?.payment_failed_at, null);
+});
+
+test("un rand FARA client Stripe (plan pus de mana) ori cu ACELASI client ramane al abonamentului vechi al contului, ca inainte", async () => {
+  const baza = bazaAbonamente();
+  const db = client(baza);
+  await contNou(baza, "ana");
+  const faraClient = await magazinNou(baza, "ana");
+  const cuAltClient = await magazinNou(baza, "ana");
+  await baza.from("abonamente_magazin").insert({ business_id: faraClient, plan: "basic", plan_expires_at: peste(5) });
+  await baza.from("abonamente_magazin").insert({ business_id: cuAltClient, plan: "premium", plan_expires_at: peste(5), stripe_customer_id: "cus_altul" });
+
+  /* Abonamentul vechi al contului, cu un client care nu apare pe niciun rand: ia magazinul fara client, nu si pe cel al altui client. */
+  const r = await laFacturaPlatita(db, stripeFals({}), { metadata: metaVeche("ana", "ultra"), customerId: "cus_vechi", subscriptionId: "sub_vechi", subscriptionCreated: 100, plan: "ultra", interval: "monthly", expiraLa: peste(30) });
+  assert.deepEqual(r, { fel: "scris", magazine: [faraClient] });
+  assert.equal(abonamentul(baza, faraClient)?.plan, "ultra");
+  assert.equal(abonamentul(baza, faraClient)?.stripe_customer_id, "cus_vechi");
+  assert.equal(abonamentul(baza, cuAltClient)?.plan, "premium", "platit de alt client: neatins");
 });

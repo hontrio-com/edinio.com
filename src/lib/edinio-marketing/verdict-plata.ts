@@ -35,6 +35,20 @@ export type PlataVerificata =
        */
       abonamentStripe: string | null;
       clientStripe: string | null;
+      /**
+       * Sesiunea a fost deschisa pentru un magazin care se creeaza DUPA plata (inscrierea, „Adaugă un magazin”): poarta
+       * semnul `magazin_nou` si niciun magazin. ⚠ O plata facuta pentru un magazin care EXISTA (reactivare, schimbare
+       * de plan) e si ea „platita si a omului”, dar nu are voie sa creeze alt magazin.
+       */
+      pentruMagazinNou: boolean;
+      /**
+       * Abonamentul sesiunii mai e in viata si la zi la Stripe (`active` ori `trialing`)? `null` = Stripe n-a dat
+       * starea lui (sesiunea a venit fara abonamentul desfacut). ⚠ O sesiune ramane „platita” pe veci, si dupa ce
+       * abonamentul ei a fost anulat: fara intrebarea asta, aceeasi sesiune ar da un magazin de cate ori e trimisa.
+       */
+      abonamentViu: boolean | null;
+      /** Sfarsitul perioadei platite, cum il spune Stripe (ISO), sau `null` cand nu-l spune. */
+      platitPanaLa: string | null;
     }
   | { ok: false; motiv: "neautentificat" | "fara-sesiune" | "alt-om" | "neplatita" | "indisponibil" };
 
@@ -48,13 +62,64 @@ export type SesiuneStripe = {
   client_reference_id?: string | null;
   metadata?: Record<string, string> | null;
   /** Stripe le da ca identificator sau ca obiect intreg, dupa cum a fost ceruta sesiunea. */
-  subscription?: string | { id: string } | null;
+  subscription?: string | AbonamentulSesiunii | null;
   customer?: string | { id: string } | null;
+};
+
+/**
+ * Abonamentul unei sesiuni, cand e cerut desfacut (`expand: ["subscription"]`). Sfarsitul perioadei platite sta, dupa
+ * versiunea API-ului Stripe, pe abonament ori pe liniile lui.
+ */
+export type AbonamentulSesiunii = {
+  id: string;
+  status?: string | null;
+  current_period_end?: number | null;
+  items?: { data?: { current_period_end?: number | null }[] | null } | null;
 };
 
 function idStripe(ref: string | { id: string } | null | undefined): string | null {
   if (!ref) return null;
   return typeof ref === "string" ? ref : ref.id ?? null;
+}
+
+/**
+ * Statusurile Stripe in care abonamentul unei sesiuni e in viata SI LA ZI. ⚠ Fara `past_due`, spre deosebire de
+ * webhook si de cronul de reconciliere: acolo intrebarea e „il mai suspendam?”, aici e „mai da plata asta un magazin?”,
+ * iar un abonament cu plata restanta are perioada curenta NEPLATITA.
+ */
+const ABONAMENT_VIU: readonly string[] = ["active", "trialing"];
+const ARATA_A_MAGAZIN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Starea abonamentului unei sesiuni: viu, mort, ori necunoscut (`null`).
+ *
+ * ⚠ `incomplete` E „NU STIU”, nu „mort”: e starea unui abonament a carui PRIMA plata inca se aseaza. Un om care tocmai
+ * a platit nu are voie sa fie trimis sa plateasca din nou din pricina unei clipe in care Stripe n-a apucat sa-l treaca
+ * pe „active”: cu „nu stiu”, pagina reincearca, iar webhookul isi scrie randul. La fel cand Stripe a dat doar
+ * identificatorul abonamentului.
+ */
+function abonamentulEViu(ref: SesiuneStripe["subscription"]): boolean | null {
+  if (!ref || typeof ref === "string" || typeof ref.status !== "string") return null;
+  if (ref.status === "incomplete") return null;
+  return ABONAMENT_VIU.includes(ref.status);
+}
+
+/** Sfarsitul perioadei platite a abonamentului sesiunii, in ISO, sau `null`. */
+function platitPanaLa(ref: SesiuneStripe["subscription"]): string | null {
+  if (!ref || typeof ref === "string") return null;
+  const peLinii = (ref.items?.data ?? []).map((l) => l.current_period_end).filter((s): s is number => typeof s === "number" && s > 0);
+  const secunde = typeof ref.current_period_end === "number" && ref.current_period_end > 0
+    ? ref.current_period_end
+    : peLinii.length > 0 ? Math.max(...peLinii) : null;
+  return secunde === null ? null : new Date(secunde * 1000).toISOString();
+}
+
+/**
+ * Sesiunea a fost deschisa pentru un magazin care se creeaza dupa plata? Aceeasi citire a metadatelor ca in webhook
+ * (`indiciiDinMetadate` din `lib/abonament/eveniment`): semnul `magazin_nou`, si niciun magazin numit.
+ */
+function ePentruMagazinNou(meta: Record<string, string> | null | undefined): boolean {
+  return meta?.magazin_nou === "1" && !ARATA_A_MAGAZIN.test((meta?.business_id ?? "").trim());
 }
 
 /**
@@ -109,6 +174,9 @@ export function verdictulPlatii(s: SesiuneStripe, idOmului: string): PlataVerifi
     moneda,
     abonamentStripe: idStripe(s.subscription),
     clientStripe: idStripe(s.customer),
+    pentruMagazinNou: ePentruMagazinNou(s.metadata),
+    abonamentViu: abonamentulEViu(s.subscription),
+    platitPanaLa: platitPanaLa(s.subscription),
   };
 }
 

@@ -31,6 +31,7 @@ const ACTION_LABELS: Record<string, string> = {
   "user.suspend": "A suspendat utilizatorul",
   "user.unsuspend": "A reactivat utilizatorul",
   "user.delete": "A sters contul",
+  "user.delete_oprit": "Stergerea contului s-a oprit (abonament neanulat)",
   "user.edit": "A editat detaliile",
   "user.impersonate": "S-a conectat ca utilizator",
   "user.impersonate_refuzat": "Impersonare refuzata (tinta e admin)",

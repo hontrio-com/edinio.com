@@ -182,6 +182,7 @@ test("⚠ daca Stripe nu stie planul sau intervalul, browserul NU inventeaza", (
     ok: true as const, sesiune: "cs_1", plan: "pro",
     interval: "annual" as const, suma: 249, moneda: "RON",
     abonamentStripe: "sub_1", clientStripe: "cus_1",
+    pentruMagazinNou: true, abonamentViu: true, platitPanaLa: null,
   };
 
   const c = conversiaDinPlata(bun);
@@ -220,4 +221,53 @@ test("abonamentul si clientul Stripe ai sesiunii ajung in verdict, ca identifica
   assert.ok(fara.ok);
   assert.equal(fara.abonamentStripe, null);
   assert.equal(fara.clientStripe, null);
+});
+
+test("⚠⚠ verdictul spune PENTRU CE a fost plata si daca abonamentul ei mai e in viata", () => {
+  /*
+    01.12.2026. `createBusiness` creeaza un magazin dupa o plata confirmata, iar identificatorul sesiunii il trimite
+    browserul. „Platita si a omului” e adevarat si pentru sesiunea cu care si-a platit magazinul EXISTENT, si pentru
+    una veche, al carei abonament a fost anulat. Din amandoua iesea inca un magazin (`lib/abonament/magazin-nou.ts`).
+    De aceea verdictul poarta trei lucruri citite de la Stripe, nu de la om.
+  */
+  const MAGAZIN = "0b8f4c2e-1a2b-4c3d-8e9f-001122334455";
+  const cu = (metadata: Record<string, string>, subscription?: SesiuneStripe["subscription"]) => {
+    const v = verdictulPlatii({ ...buna, metadata: { ...buna.metadata, ...metadata }, subscription }, OM);
+    assert.ok(v.ok);
+    return v;
+  };
+
+  /* Pentru ce a fost plata: semnul `magazin_nou`, fara magazin numit. */
+  assert.equal(cu({ magazin_nou: "1" }).pentruMagazinNou, true, "inscrierea si „Adaugă un magazin”");
+  assert.equal(cu({ business_id: MAGAZIN }).pentruMagazinNou, false, "plata unui magazin care exista");
+  assert.equal(cu({}).pentruMagazinNou, false, "o sesiune fara niciun semn (deschisa inainte de lansare)");
+  assert.equal(cu({ magazin_nou: "1", business_id: MAGAZIN }).pentruMagazinNou, false, "cu amandoua, magazinul castiga, ca in webhook");
+  assert.equal(cu({ magazin_nou: "da" }).pentruMagazinNou, false, "numai valoarea scrisa de ruta de plata");
+  assert.equal(cu({ magazin_nou: "1", business_id: "nu-e-un-id" }).pentruMagazinNou, true, "un magazin care nu arata a identificator se ignora, ca in webhook");
+
+  /* Starea abonamentului: numai cand Stripe o da (sesiunea ceruta cu abonamentul desfacut). */
+  assert.equal(cu({}, "sub_1").abonamentViu, null, "doar identificatorul: nu se stie");
+  assert.equal(cu({}).abonamentViu, null);
+  assert.equal(cu({}, { id: "sub_1" }).abonamentViu, null, "obiect fara stare: nu se stie");
+  assert.equal(cu({}, { id: "sub_1", status: "active" }).abonamentViu, true);
+  assert.equal(cu({}, { id: "sub_1", status: "trialing" }).abonamentViu, true);
+  for (const mort of ["canceled", "incomplete_expired", "unpaid", "paused", "past_due"]) {
+    assert.equal(cu({}, { id: "sub_1", status: mort }).abonamentViu, false, `${mort}: perioada curenta nu e platita`);
+  }
+  /* Prima plata inca se aseaza: „nu stiu”, nu „mort”. Un om care tocmai a platit nu e trimis sa plateasca din nou. */
+  assert.equal(cu({}, { id: "sub_1", status: "incomplete" }).abonamentViu, null);
+
+  /* Sfarsitul perioadei platite: de pe abonament ori, la versiunile noi ale API-ului, de pe liniile lui. */
+  const SECUNDE = 1_800_000_000;
+  const ISO = new Date(SECUNDE * 1000).toISOString();
+  assert.equal(cu({}, { id: "sub_1", status: "active", current_period_end: SECUNDE }).platitPanaLa, ISO);
+  assert.equal(cu({}, { id: "sub_1", status: "active", items: { data: [{ current_period_end: SECUNDE - 50 }, { current_period_end: SECUNDE }] } }).platitPanaLa, ISO);
+  assert.equal(cu({}, { id: "sub_1", status: "active" }).platitPanaLa, null, "Stripe nu spune: se socoteste ca la cumparare");
+  assert.equal(cu({}, "sub_1").platitPanaLa, null);
+  assert.equal(cu({}, { id: "sub_1", status: "active", current_period_end: 0 }).platitPanaLa, null);
+});
+
+test("sesiunea se cere de la Stripe cu abonamentul desfacut (altfel verdictul n-ar sti daca mai e viu)", () => {
+  const sursa = readFileSync("src/lib/edinio-marketing/server/plata-stripe.ts", "utf8");
+  assert.match(sursa, /checkout\.sessions\.retrieve\(sid, \{ expand: \["subscription"\] \}\)/);
 });

@@ -107,3 +107,31 @@ export function clientFacturaDinMetadata(
     county: meta?.fact_judet?.trim() || undefined,
   };
 }
+
+/** De unde se ia firma de pe factura unei plati de abonament. */
+export type SursaFirmeiFacturii = "magazin" | "plata" | "cont";
+
+/**
+ * De unde se ia firma de pe factura unei plati de abonament:
+ *
+ *  - `magazin`: plata e a UNUI magazin care exista. Firma lui (iar daca n-are CUI bun, cea purtata de plata);
+ *  - `plata`: plata a fost facuta pentru un magazin care INCA NU EXISTA (inscrierea, „Adaugă un magazin”) si poarta
+ *    firma verificata la plata. Aceea e firma magazinului care urmeaza sa se nasca;
+ *  - `cont`: orice altceva (un abonament mostenit care acopera mai multe magazine, o plata fara firma): cel mai nou
+ *    magazin al contului, ca inainte.
+ *
+ * ⚠ `plata` EXISTA DIN 01.12.2026. Pana atunci o plata fara magazin lua firma celui mai nou magazin AL CONTULUI. Cat
+ * un cont avea un singur magazin, „fara magazin” insemna inscrierea, deci contul n-avea niciunul si se ajungea oricum
+ * la firma din plata. De la „Adaugă un magazin”, contul are deja un magazin cand plateste pentru al doilea: factura
+ * celui nou iesea pe firma celui vechi, chiar daca omul daduse la plata alt CUI (al doilea magazin, alta firma). O
+ * factura fiscala pe firma gresita nu se poate lua inapoi, se storneaza.
+ */
+export function sursaFirmeiFacturii(
+  magazinId: string | null | undefined,
+  meta: Record<string, string> | null | undefined,
+): SursaFirmeiFacturii {
+  if (magazinId) return "magazin";
+  /* Acelasi semn pe care il citeste webhookul ca sa afle al cui e evenimentul (`lib/abonament/eveniment`). */
+  const pentruMagazinNou = meta?.magazin_nou === "1";
+  return pentruMagazinNou && clientFacturaDinMetadata(meta, "") !== null ? "plata" : "cont";
+}

@@ -34,7 +34,21 @@ export async function clientulStripeAlMagazinului(db: ClientBaza, businessId: st
  * drept „planul vechi” al lui. Deci magazinul care plateste separat primeste client nou.
  */
 export async function clientulStripeAlPlatii(db: ClientBaza, userId: string, businessId: string | null): Promise<string | null> {
-  if (!businessId) return (await abonamentulInAsteptare(db, userId))?.stripe_customer_id ?? null;
+  if (!businessId) {
+    const asteapta = (await abonamentulInAsteptare(db, userId))?.stripe_customer_id ?? null;
+    /*
+     * ⚠ In starea „de pe cont” (`ABONAMENT_DE_PE_CONT=1`) „plata care asteapta” e planul CONTULUI, cu clientul celui
+     * mai vechi magazin al omului (01.12.2026). Refolosit la plata pentru INCA un magazin, clientul ar fi ajuns
+     * impartit intre doua magazine: la stergerea primului, abonamentul lui n-ar mai fi fost anulat (un client care
+     * mai tine si alt rand nu se atinge), iar omul ar fi platit mai departe pentru un magazin sters. Deci acolo
+     * clientul contului se refoloseste numai cat omul nu are inca niciun magazin (o plata reluata la inscriere).
+     */
+    if (asteapta && abonamentulSeCitesteDePeCont()) {
+      const { data: magazine, error } = await magazineleContului(db, userId, "id");
+      if (error || (magazine ?? []).length > 0) return null;
+    }
+    return asteapta;
+  }
 
   const client = await clientulStripeAlMagazinului(db, businessId);
   if (!client || abonamentulSeCitesteDePeCont()) return client;

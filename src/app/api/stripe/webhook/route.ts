@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { stripe } from "@/lib/stripe";
 import { createClient as createAdminClient, type SupabaseClient } from "@supabase/supabase-js";
 import { emiteFacturaPlatforma, type ClientFactura } from "@/lib/billing/factura-platforma";
-import { areCuiDeFacturare, clientFacturaDinMetadata } from "@/lib/billing/firma-abonament";
+import { areCuiDeFacturare, clientFacturaDinMetadata, sursaFirmeiFacturii } from "@/lib/billing/firma-abonament";
 import type { Database } from "@/types/database.types";
 import type Stripe from "stripe";
 import { logError } from "@/lib/error-logger";
@@ -102,12 +102,19 @@ async function emitSubscriptionInvoice(
     return;
   }
 
+  /*
+   * Firma de pe factura: a magazinului platit; la o plata facuta pentru un magazin care inca nu exista, cea data la
+   * plata (NU a altui magazin al contului: al doilea magazin poate fi al altei firme); altfel, a contului. Regula si
+   * povestea ei: `sursaFirmeiFacturii`.
+   */
+  const sursaFirmei = sursaFirmeiFacturii(magazinId, metaAbonament);
   const [{ data: authUserData }, { data: bizData }, { data: profileData }] = await Promise.all([
     admin.auth.admin.getUserById(userId),
-    /* Firma magazinului platit; fara el (plata dinaintea magazinului, abonament mostenit pe mai multe), a contului. */
-    magazinId
-      ? admin.from("businesses").select("business_name, address, city, county, cui").eq("id", magazinId).maybeSingle()
-      : magazinulContului(admin, userId, "business_name, address, city, county, cui"),
+    sursaFirmei === "magazin"
+      ? admin.from("businesses").select("business_name, address, city, county, cui").eq("id", magazinId as string).maybeSingle()
+      : sursaFirmei === "plata"
+        ? Promise.resolve({ data: null })
+        : magazinulContului(admin, userId, "business_name, address, city, county, cui"),
     admin.from("users_profile").select("full_name").eq("id", userId).maybeSingle(),
   ]);
 
@@ -809,6 +816,18 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
           }
         } catch (err) {
           console.error("[webhook] cancel old subscriptions failed:", err);
+          /*
+           * ⚠ UN ESEC AICI INSEAMNA DOUA ABONAMENTE VII PENTRU ACELASI MAGAZIN (01.12.2026): cel nou e platit, iar cel
+           * vechi isi face reinnoirile mai departe. Pana acum ramanea doar in jurnalul functiei, unde nu se uita
+           * nimeni. Se striga, ca abonamentul vechi sa fie anulat de mana din Stripe inaintea urmatoarei lui plati.
+           */
+          await logError({
+            action: "abonament.anulareaVechiuluiEsuata",
+            message: `abonamentul vechi nu a putut fi anulat dupa plata celui nou: ${err instanceof Error ? err.message : "eroare necunoscuta"}`,
+            details: { client: customerId, abonamentNou: newSubId, magazin: magazinPlatit },
+            userId,
+            severity: "critical",
+          });
         }
       });
     }
@@ -988,6 +1007,23 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
       });
     }
     const magazinePlatite = urmare.fel === "scris" ? urmare.magazine : [];
+
+    /*
+     * ⚠ BANI INCASATI PE UN ABONAMENT INLOCUIT (01.12.2026). Randul magazinului e legat de un abonament viu mai NOU,
+     * deci plata asta nu s-a scris nicaieri: omul plateste doua abonamente pentru acelasi magazin. Se intampla cand
+     * anularea abonamentului vechi a cazut la schimbarea planului (vezi mai jos, la `checkout.session.completed`).
+     * Pana acum trecea cu un rand in jurnalul functiei si cu o factura fiscala emisa. Un om o vede acum: abonamentul
+     * vechi se anuleaza din Stripe, iar plata se da inapoi.
+     */
+    if (urmare.fel === "scris" && urmare.sarite && urmare.sarite.length > 0 && amountPaid > 0) {
+      await logError({
+        action: "abonament.plataPeAbonamentInlocuit",
+        message: "s-a incasat o plata pe un abonament inlocuit de altul mai nou: de anulat in Stripe si de returnat",
+        details: { stripeInvoiceId, abonament: subId, client: idClient, magazine: urmare.sarite, plan },
+        userId,
+        severity: "critical",
+      });
+    }
 
     /*
      * ⚠ OMUL PLATII E PROPRIETARUL DE ACUM AL MAGAZINULUI, nu contul din metadatele abonamentului (01.12.2026).

@@ -7,6 +7,7 @@ export type AuditAction =
   | "user.suspend"
   | "user.unsuspend"
   | "user.delete"
+  | "user.delete_oprit"
   | "user.edit"
   | "user.impersonate"
   | "user.impersonate_refuzat"

@@ -31,7 +31,12 @@ export async function aduSiVerificaPlata(idSesiune: string, idOmului: string): P
   if (!sid || !sid.startsWith("cs_")) return { ok: false, motiv: "fara-sesiune" };
 
   try {
-    const sesiune = await getStripe().checkout.sessions.retrieve(sid);
+    /*
+     * Cu abonamentul DESFACUT (`expand`): verdictul are nevoie de starea lui si de sfarsitul perioadei platite. Sesiunea
+     * singura spune „platita” si dupa ce abonamentul ei a fost anulat, deci nu ajunge ca sa creeze un magazin
+     * (`lib/abonament/magazin-nou.ts`).
+     */
+    const sesiune = await getStripe().checkout.sessions.retrieve(sid, { expand: ["subscription"] });
     return verdictulPlatii(sesiune, idOmului);
   } catch (e) {
     /*

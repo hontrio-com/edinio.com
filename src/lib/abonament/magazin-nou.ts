@@ -47,6 +47,18 @@ export function expirareaLaCumparare(interval: "monthly" | "annual" | null, acum
  *
  * ⚠ O PLATA NU CREEAZA DOUA MAGAZINE. Daca abonamentul sesiunii sta deja pe un magazin, sesiunea a fost folosita.
  *
+ * ⚠⚠ „PLATITA SI A OMULUI” NU AJUNGE CA SA SE SCRIE UN RAND DIN SESIUNE (01.12.2026). Identificatorul sesiunii vine
+ * din browser, iar Stripe arata „platita” orice sesiune platita candva de omul acela, pe veci. Randul se scrie din
+ * sesiune numai daca:
+ *   - plata a fost facuta PENTRU UN MAGAZIN NOU (`pentruMagazinNou`). Sesiunea cu care omul si-a platit magazinul
+ *     existent ar fi dat, trimisa aici, inca un magazin; iar abonamentul ar fi ramas legat de randul celui nou, deci
+ *     reinnoirile magazinului adevarat s-ar fi scris pe cel fals;
+ *   - abonamentul ei e in viata si la zi (`abonamentViu`). Sesiunea unui magazin sters intre timp (randul a plecat
+ *     cu el, abonamentul e anulat) ar fi dat, la fiecare trimitere, inca o luna gratuita;
+ *   - data scrisa e cea pana la care a platit Stripe (`platitPanaLa`), nu „de azi intr-o luna”.
+ * Altfel se merge numai pe ce asteapta deja in tabel (scris de webhook ori copiat de pe cont la trecere). Cand Stripe
+ * n-a dat starea abonamentului, raspunsul e „nu stiu”: pagina reincearca, iar webhookul isi scrie randul.
+ *
  * In starea „de pe cont” (`ABONAMENT_DE_PE_CONT=1`) regula e cea de dinainte de E3: plata confirmata, sau plan
  * platit activ pe cont.
  */
@@ -80,11 +92,21 @@ export async function abonamentulPentruMagazinNou(
   const inainte = await randulPlatii();
   if (inainte !== "lipsa") return raspuns(inainte);
 
+  /*
+   * Randul platii nu exista. Din sesiune il scrie numai o plata facuta pentru un magazin nou, cu abonamentul in viata
+   * (vezi antetul). Orice alta sesiune platita merge doar pe ce asteapta deja: daca nu asteapta nimic, omul n-a platit
+   * pentru un magazin nou.
+   */
+  if (!plata.pentruMagazinNou || plata.abonamentViu === false) {
+    return eAbonamentPlatitActiv(await abonamentulInAsteptare(admin, userId)) ? { ok: true } : { ok: false, motiv: "fara-plata" };
+  }
+  if (plata.abonamentViu === null) return dinAsteptare();
+
   const { error: eScriere } = await admin.from("abonamente_magazin").insert({
     cont_in_asteptare: userId,
     plan: plata.plan,
     plan_interval: plata.interval === "annual" ? "annual" : "monthly",
-    plan_expires_at: expirareaLaCumparare(plata.interval).toISOString(),
+    plan_expires_at: plata.platitPanaLa ?? expirareaLaCumparare(plata.interval).toISOString(),
     payment_failed_at: null,
     stripe_customer_id: plata.clientStripe,
     stripe_subscription_id: abonamentStripe,

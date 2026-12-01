@@ -68,6 +68,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "user.suspend": "Suspendare",
   "user.unsuspend": "Ridicare suspendare",
   "user.delete": "Stergere cont",
+  "user.delete_oprit": "Stergere de cont oprita",
   "user.edit": "Editare detalii",
   "user.impersonate": "Conectare ca utilizator",
   "user.impersonate_refuzat": "Impersonare refuzata",

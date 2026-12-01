@@ -22,6 +22,7 @@ Planul: `PLAN.md`, in acelasi folder. Ramura `magazine-si-roluri` a fost unita i
 
 | Lansare | Migratiile in productie, codul pe `main`, verificarile de dupa | FACUTA (01.12.2026): A1-A4 aplicate si comparate obiect cu obiect cu repetitia, abonamentele copiate (zero diferente), simularea e-mailurilor 0, prima rulare adevarata a cronului lor cu un singur e-mail (cel asteptat), toate paginile panoului deschise in productie, CI verde. Fara `ABONAMENT_DE_PE_CONT` (vezi jurnalul). `MAGAZINE_MULTIPLE=toti` pus de el in aceeasi zi, la o jumatate de ora dupa lansare: „Adaugă un magazin” e deschis tuturor | `2f0bbabb` |
 | Indreptari | Prima mutare de proprietate din productie si ce a scos la iveala | FACUTE (01.12.2026): doua magazine ale unui comerciant mutate din baza pe contul celui de-al treilea, la cuvantul proprietarului; patru gauri pe drumul unei mutari (webhookul de plati ii scria fostului proprietar, stergerea contului vechi anula abonamentul magazinului mutat, urma e-mailului ciocnit ramanea in urma, stergerea contului vechi stergea din magazin randurile scrise de el) si iesirea de urgenta, indreptate in cod si in migratiile A5 si A6, cu probe in suita, pe demo si pe o baza goala | vezi jurnalul |
+| Verificare | Toate drumurile de bani, citite cap-coada si comparate cu productia, dupa lansare | FACUTA (01.12.2026, seara): opt defecte gasite si indreptate in cod, fara nicio migratie (factura celui de-al doilea magazin pe firma primului; magazin nou creat cu o plata facuta pentru altceva; stergerea contului care lasa in viata abonamente; stergerea din Admin fara anulare; firma la reincercarea facturii din Admin; un eveniment care atingea magazinele altui client Stripe; plata pe abonamentul vechi care nastea un rand platit; clientul impartit in starea „de pe cont”), cu probe si un banc de 27 de mutanti | vezi jurnalul |
 
 **Cum se reia:** lucrarea e in productie, cu „Adaugă un magazin” deschis tuturor (`MAGAZINE_MULTIPLE=toti`, pus de el).
 De urmarit: primul magazin deschis asa si prima plata prin Stripe. Ramane, la cuvantul lui: prima invitatie adevarata
@@ -449,6 +450,11 @@ conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai
 | 01.12.2026 | **Plata unui domeniu se scrie pe numele proprietarului de ACUM al magazinului** (comanda, domeniul, factura), nu al celui care a platit. Lista „Domeniile tale” o vede in continuare numai proprietarul. | Plata o poate deschide un membru cu voie la abonament; scrise pe numele lui, proprietarul nu si-ar fi vazut domeniul, mutarea proprietatii nu l-ar fi luat, iar contul membrului, sters, l-ar fi sters. | Da. O regula de citire pentru membri (sa vada si ei domeniile magazinului) ramane de hotarat. |
 | 01.12.2026 | **Vestea „Un feed de stoc a fost oprit” merge la proprietarul de ACUM al magazinului**, nu la cel care a configurat sursa. | Dupa o mutare de proprietate acela e fostul proprietar, iar cand a configurat-o un membru, proprietarul nu afla ca stocurile nu se mai aduc la zi. | Da. |
 | 01.12.2026 | **`privat.compara_abonamentele()` a ramas cum era**, desi din ziua asta intoarce randuri si pentru starea corecta (magazine platite separat de planul contului). | Asa e scrisa (de aceea are coloana `sursa`) si asa raspunde la intrebarea de dinaintea scoaterii lui A1: ce abonamente exista doar pe magazin. Oglinda de pe cont se verifica cu interogarea din jurnal. | - |
+| 01.12.2026 | **O plata confirmata creeaza un magazin numai daca a fost facuta pentru un magazin nou si abonamentul ei e in viata si la zi**; randul scris din sesiune poarta data pana la care a platit Stripe. O sesiune fara semnul „magazin nou” merge doar pe plata care asteapta deja in tabel. | Identificatorul sesiunii vine din browser, iar Stripe arata „platita” orice sesiune platita candva: cea a magazinului existent ori una veche dadeau inca un magazin, neplatit. | Da. |
+| 01.12.2026 | **Factura unei plati facute pentru un magazin care inca nu exista iese pe firma data la plata**, nu pe firma altui magazin al contului. | Al doilea magazin poate fi al altei firme; o factura fiscala gresita se storneaza. | Da. |
+| 01.12.2026 | **Stergerea unui cont (de catre om ori din Admin) anuleaza tot ce l-ar mai putea taxa si se OPRESTE daca o anulare cade**; din Admin trece si prin poarta echipelor (un cont cu magazine care au oameni in echipa nu se sterge). Pana acum: numai abonamentele „active”, cu esecul inghitit; din Admin, nimic. | Un abonament ramas viu dupa stergerea contului taxeaza omul fara cont din care sa-l opreasca. Stripe cazut o clipa inseamna o stergere amanata cateva minute, nu una pierduta. | Da. |
+| 01.12.2026 | **Un eveniment Stripe nu atinge un magazin care poarta alt client Stripe**, nici cand nu-si gaseste randul (ultimul pas al regulii „al cui e evenimentul”). O plata fara tinta se striga (`abonament.plataFaraTinta`). | La un cont cu mai multe magazine platite separat, anularea abonamentului unui magazin sters le punea pe celelalte in gratie. | Da. |
+| 01.12.2026 | **O plata incasata pe abonamentul vechi al unui magazin (inlocuit la schimbarea planului) nu se scrie si nu naste un rand in asteptare; se striga** (`abonament.plataPeAbonamentInlocuit`). Daca abonamentul nou a murit intre timp, cel vechi preia randul. Cand Stripe nu spune, ramane o plata noua. | E semnul unei taxari duble: de anulat in Stripe si de returnat, nu de transformat intr-un magazin in plus. | Da. |
 
 ## E. Masuratori (reperele de la pornire)
 
@@ -2026,3 +2032,85 @@ un om raman ale magazinului; vestea de feed oprit merge la proprietar.
 **De urmarit.** Reinnoirile magazinelor mutate (14.12 si 24.12.2026): planul se prelungeste pe randul magazinului,
 factura apare la proprietarul de acum, oglinda de pe contul lui poarta data celui mai vechi magazin. Primul cont
 sters dintre cele vechi: randurile magazinului raman, fara autor (interogarea de numarare e in proba, blocul 4).
+
+### Dupa lansare: verificarea completa a drumurilor de bani (01.12.2026, seara)
+
+**De unde a pornit.** Dupa indreptarile de mai sus, proprietarul platformei a cerut: „mai fa o verificare completa la
+toata functia asta cu multistore ca sa ne asiguram ca nu mai avem probleme pe viitor, trebuie sa fim foarte precauti
+de acum sa nu se incurce platile, abonamentele, facturile”. Facuta de o singura mana, fara agenti, pe trei planuri:
+codul citit cap-coada pe fiecare drum al banilor, datele din productie (doar citite) si probele.
+
+**Ce s-a citit.** Regulile abonamentului (`src/lib/abonament/*`), ruta de plata, webhookul intreg, portalul de plati
+si reincercarea platii, crearea magazinului dupa plata (`createBusiness`, `magazin-nou.ts`, verdictul platii),
+stergerea magazinului, stergerea contului, mutarea proprietatii, cronul de reconciliere cu Stripe, rutele de Admin
+(planul unui om, planuri in masa, stergerea unui cont, facturile), lista de facturi si descarcarea lor, declansatorul
+din baza prin care magazinul nou isi ia plata, si cele 26 de locuri care cer planul unui magazin (toate il cer pentru
+magazinul in care se lucreaza).
+
+**Ce spun datele din productie (18:00 UTC, numai citite).** 181 de magazine, fiecare cu un singur rand de abonament;
+un rand in asteptare (pus de mana, fara data); niciun client Stripe pe doua randuri, niciun abonament Stripe pe doua
+randuri; 47 de planuri platite active (24 cu client Stripe, restul puse de mana); 5 magazine in gratie trecuta, toate
+cu planul expirat de mult; 4 in reincercarile Stripe dupa o plata esuata; niciun magazin suspendat cu planul la zi.
+95 de facturi: toate cu magazin, toate pe numele proprietarului magazinului, niciuna dublata, niciuna cu eroare de
+facturare. Oglinda de pe cont, fara diferente. ⚠ De la lansare n-a sosit NICIUN eveniment Stripe (toate randurile au
+inca `sursa = 'copiat'` si niciunul nu e legat de un abonament): prima reinnoire (02.12.2026, 17:37 UTC, un cont cu un
+singur magazin) e prima proba adevarata a webhookului nou. Doua conturi au mai multe magazine: unul cu 30 (planuri
+puse de mana, fara Stripe) si cel adunat azi (trei magazine, trei clienti Stripe).
+
+**Ce s-a gasit si s-a indreptat (opt defecte; primele sapte dovedite intai cu o proba care cadea).**
+
+1. **Factura celui de-al doilea magazin iesea pe firma primului.** La „Adaugă un magazin” omul plateste inainte ca
+   magazinul sa existe si da la plata CUI-ul firmei lui. Webhookul, neavand magazin, lua firma celui mai nou magazin
+   al contului. Cat un cont avea un singur magazin nu se putea intampla (fara magazin = inscrierea). Acum firma se
+   alege cu `sursaFirmeiFacturii`: magazinul platit; la plata unui magazin nou, firma data la plata; abia apoi contul.
+2. **Un magazin nou se putea crea cu o plata facuta pentru altceva.** `createBusiness` intreaba Stripe daca sesiunea
+   trimisa de browser e platita si a omului, iar daca randul platii nu exista in tabel, il scria din sesiune, cu data
+   „de azi intr-o luna”. Trecea si sesiunea cu care omul si-a platit magazinul existent (niciunul din cele 181 de
+   randuri nu e inca legat de abonamentul lui), si una veche, si cea a unui magazin sters intre timp (la fiecare
+   trimitere, inca o luna). Abonamentul ramanea legat de magazinul nou, deci reinnoirile celui adevarat s-ar fi scris
+   pe cel fals. Acum verdictul platii poarta trei lucruri citite de la Stripe (`pentruMagazinNou`, `abonamentViu`,
+   `platitPanaLa`; sesiunea se cere cu abonamentul desfacut), iar randul se scrie din sesiune numai pentru o plata
+   facuta pentru un magazin nou, cu abonamentul in viata si la zi, cu data pana la care a platit Stripe.
+3. **Stergerea contului lasa in viata abonamentele cu plata restanta.** `deleteAccount` anula numai abonamentele cu
+   starea „active” si inghitea esecul fiecarei anulari. Un abonament in reincercari (erau patru in productie) ori unul
+   a carui anulare cadea ramanea viu: omul era taxat pentru un cont sters, fara cont din care sa opreasca plata.
+4. **Stergerea unui cont din Admin nu anula nimic** si nu se uita la echipele magazinelor: abonamentele Stripe
+   ramaneau vii, iar fiecare plata ajungea la un webhook care nu mai avea pe cine s-o scrie.
+   Pentru 3 si 4, o singura regula (`lib/abonament/plati-stripe.ts`), aceeasi ca la stergerea unui magazin: se
+   anuleaza tot ce nu e incheiat, iar un esec opreste stergerea. Din Admin se trece si prin poarta echipelor.
+5. **„Reincearca SmartBill” din Admin** lua firma de la cel mai nou magazin al contului, nu de la magazinul facturii.
+6. **Un eveniment fara rand atingea magazinele platite de alt client.** Ultimul pas al regulii „al cui e evenimentul”
+   (abonamente vechi, fara urma in tabel) lua toate magazinele nelegate ale contului. Randurile copiate la lansare
+   raman nelegate pana la prima lor plata, deci la un cont cu mai multe magazine platite separat (cel adunat azi)
+   stergerea unui magazin ar fi pus celelalte in gratie, iar o plata ratacita le-ar fi scris planul ei. Acum un rand
+   care poarta alt client Stripe nu se atinge.
+7. **O plata pe abonamentul vechi al unui magazin nastea un rand platit „in asteptarea unui magazin”.** Orice
+   abonament deschis la inscriere poarta pe veci semnul „magazin nou”; dupa schimbarea planului nu mai e legat de
+   nimic. Daca anularea lui cadea, plata urmatoare (omul plateste de doua ori) isi facea un rand nou, cu care se
+   putea deschide inca un magazin, fara nicio alarma. Acum `laFacturaPlatita` il recunoaste dupa clientul Stripe si
+   varsta: abonamentul de pe rand e viu, plata se sare si magazinul se intoarce in `sarite`; a murit, cel vechi
+   preia randul. Ruta striga doua semne de taxare dubla, pana acum mute: `abonament.plataPeAbonamentInlocuit` si
+   `abonament.anulareaVechiuluiEsuata`.
+8. **In starea „de pe cont”, plata pentru inca un magazin refolosea clientul Stripe al primului** (gasit citind, fara
+   proba dinainte). Clientul impartit ar fi facut ca stergerea primului magazin sa nu-i mai anuleze abonamentul.
+
+**Probe.** Scenariile de bani (`scenarii-bani.test.ts`, de la 24 la 35): plata pentru un magazin existent, sesiunea
+unui abonament mort, data din Stripe, sesiunea fara semn, cele trei margini ale platii pe abonamentul vechi, contul
+cu trei magazine platite separat (anulare, plata, plata esuata), alarmele rutei. `plati-stripe.test.ts` (6, nou):
+regula anularii si cele trei locuri care o folosesc. `firma-abonament.test.ts` (+3), `verdict-plata.test.ts` (+2),
+`magazin.test.ts` (+1). Un al doilea banc de mutanti, rulat de mana: 27 de reguli stricate pe rand, toate prinse.
+
+**Ce a ramas cum era, spus proprietarului.**
+
+- Planul unui magazin vine din metadatele abonamentului Stripe, nu din pretul lui: daca portalul de plati ar lasa
+  omul sa-si schimbe singur planul, pretul s-ar schimba si planul nu. De verificat in setarile portalului Stripe.
+- Cu doua plati care asteapta un magazin, magazinul nou o ia pe cea care expira cel mai tarziu, iar declansatorul din
+  baza ii trece toate facturile fara magazin ale contului. Rar; nu pierde bani.
+- O a doua plata pentru un magazin nou, facuta inainte de a-l crea pe primul, o inlocuieste pe prima (acelasi client,
+  abonamentul dintai e anulat). Pagina arata pasul de creare cat exista o plata care asteapta.
+- In Admin, planul de pe pagina unui om se scrie pe toate magazinele lui (pagina o spune); cel de pe pagina unui
+  magazin, numai pe acela.
+- Un plan pus de mana, cu data, nu inchide vitrina cand data trece (nu are client Stripe de intrebat); panoul se
+  inchide dupa 45 de zile.
+- E-mailul „abonament activat” merge la cel care a platit, nu la proprietar.
+- Scenariile cu chei de test Stripe (hotarate inca din E3) nu s-au rulat: Stripe e fals in probe.

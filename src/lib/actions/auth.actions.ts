@@ -31,6 +31,8 @@ import { puneLaCoada } from "@/lib/edinio-marketing/server/coada-conversii";
 import { destinatiiActive } from "@/lib/edinio-marketing/server/destinatii-active";
 import { consimtamantulCererii, martoriiCererii } from "@/lib/edinio-marketing/server/consimtamant-server";
 import { clientiiStripeAiContului } from "@/lib/abonament/client-stripe";
+import { anuleazaAbonamenteleClientilor, platileStripe } from "@/lib/abonament/plati-stripe";
+import { logError } from "@/lib/error-logger";
 import { COOKIE_INVITATIE, caleaInvitatieiInAsteptare } from "@/lib/echipa/invitatie-in-asteptare";
 import { ceOpresteStergereaContului, echipeleMagazinelorContului } from "@/lib/echipa/stergere-cont";
 
@@ -710,18 +712,35 @@ export async function deleteAccount(parola?: string) {
     console.error("[deleteAccount] clientii Stripe ai contului nu s-au putut citi; stergerea s-a oprit", { userId: user.id });
     return { error: "Nu am putut verifica abonamentele tale, deci contul nu a fost șters. Încearcă din nou peste câteva minute." };
   }
-  for (const clientStripe of clientiStripe) {
-    try {
-      const { stripe } = await import("@/lib/stripe");
-      const abonamente = await stripe.subscriptions.list({
-        customer: clientStripe, status: "active", limit: 100,
+  /*
+   * ⚠ SE ANULEAZA TOT CE AR MAI PUTEA TAXA OMUL, SI UN ESEC OPRESTE STERGEREA (01.12.2026).
+   *
+   * Pana acum se anulau numai abonamentele „active”, iar esecul fiecarei anulari era inghitit. Doua feluri de
+   * abonamente ramaneau astfel in viata dupa ce contul disparea:
+   *   - cele cu plata restanta (`past_due`): Stripe le mai reincearca saptamani, iar cardul refacut intre timp e taxat
+   *     pentru un cont care nu mai exista;
+   *   - cele a caror anulare a cazut (Stripe n-a raspuns o clipa).
+   * In amandoua, omul era taxat luna de luna, fara cont din care sa opreasca plata si fara rand in baza dupa care sa
+   * fie gasit. De aceea aceeasi regula ca la stergerea unui magazin (`anuleazaAbonamenteleClientilor`): tot ce nu e
+   * incheiat se anuleaza, iar la primul esec nu se mai sterge nimic. Omul poate incerca din nou; daca o parte s-a
+   * anulat deja, mesajul o spune si il trimite la suport, iar suportul afla din jurnal.
+   */
+  if (clientiStripe.length > 0) {
+    const plati = platileStripe();
+    const anulare = plati ? await anuleazaAbonamenteleClientilor(plati, clientiStripe) : { anulate: 0, esec: true };
+    if (anulare.esec) {
+      await logError({
+        action: "deleteAccount.abonamentNeanulat",
+        message: `stergerea contului s-a oprit: un abonament de plata nu a putut fi anulat (${anulare.anulate} anulate inainte)`,
+        severity: "critical",
+        userId: user.id,
+        details: { anulate: anulare.anulate, clienti: clientiStripe.length },
       });
-      for (const ab of abonamente.data) {
-        await stripe.subscriptions.cancel(ab.id).catch(() => {});
-      }
-    } catch {
-      // Stripe cazut nu trebuie sa blocheze stergerea contului; ramane in loguri.
-      console.error("[deleteAccount] anularea abonamentului Stripe a esuat", { userId: user.id });
+      return {
+        error: anulare.anulate > 0
+          ? "O parte din abonamente au fost anulate, dar nu toate, deci contul NU a fost șters. Scrie-ne din Suport, ca să ducem noi ștergerea la capăt."
+          : "Abonamentul nu a putut fi anulat, deci contul nu a fost șters. Încearcă din nou peste câteva minute.",
+      };
     }
   }
 
@@ -753,7 +772,7 @@ export async function deleteAccount(parola?: string) {
    * ⚠ MESAJUL SPUNE SI CE S-A INTAMPLAT DEJA, nu doar ca n-a mers.
    *
    * Cand se ajunge aici, abonamentul Stripe a fost DEJA anulat mai sus, in blocul care cheama
-   * `stripe.subscriptions.cancel`. Ordinea aceea ramane dinadins: mutata dupa stergere, ar
+   * `anuleazaAbonamenteleClientilor`. Ordinea aceea ramane dinadins: mutata dupa stergere, ar
    * deschide capcana inversa, adica stergerea trece, anularea cade, si omul ramane taxat fara
    * cont si fara sa mai existe de unde afla `stripe_customer_id`.
    *

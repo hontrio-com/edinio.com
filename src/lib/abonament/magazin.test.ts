@@ -352,3 +352,27 @@ test("planul de aratat pe cont: cel mai bun dintre magazinele lui si platile car
   assert.equal((await abonamentulDeAratatAlContului(db, "ana"))?.plan, "basic", "de pe cont: planul contului");
   assert.equal((await planurileConturilor(db)).get("ana")?.plan, "basic");
 });
+
+test("⚠ de pe cont: plata pentru INCA un magazin nu refoloseste clientul Stripe al primului", async () => {
+  /*
+   * 01.12.2026. In starea „de pe cont”, „plata care asteapta un magazin” e planul contului, cu clientul celui mai
+   * vechi magazin al omului. Refolosit la „Adaugă un magazin”, clientul ar fi ajuns impartit intre doua magazine: la
+   * stergerea primului, abonamentul lui n-ar mai fi fost anulat (`abonamenteleDeAnulatLaStergere` nu atinge un client
+   * care mai tine si alt rand), iar omul ar fi platit mai departe pentru un magazin sters.
+   */
+  const baza = bazaAbonamente();
+  const db = client(baza);
+  await contNou(baza, "ana", { plan: "basic", plan_expires_at: peste(10), stripe_customer_id: "cus_cont", plan_interval: "monthly" });
+  await contNou(baza, "bob", { plan: "basic", plan_expires_at: peste(10), stripe_customer_id: "cus_bob", plan_interval: "monthly" });
+  await magazinNou(baza, "ana");
+  dePeCont(baza);
+
+  assert.equal((await abonamentulInAsteptare(db, "ana"))?.stripe_customer_id, "cus_cont", "planul contului e „plata care asteapta”, ca inainte");
+  assert.equal(await clientulStripeAlPlatii(db, "ana", null), null, "Ana are deja un magazin: al doilea isi primeste clientul lui");
+  /* Bob a platit la inscriere si inca n-are magazin: plata reluata refoloseste clientul, ca sa nu se dubleze. */
+  assert.equal(await clientulStripeAlPlatii(db, "bob", null), "cus_bob");
+
+  /* Daca magazinele nu se pot citi, nu se refoloseste: un client nou in plus e mai ieftin decat unul impartit. */
+  baza.cade("businesses", "select");
+  assert.equal(await clientulStripeAlPlatii(db, "bob", null), null);
+});

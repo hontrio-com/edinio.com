@@ -49,8 +49,13 @@ export interface EvenimentAbonament {
 }
 
 export type Urmare =
-  /** Scris. `magazine` = magazinele atinse (pot lipsi: o plata care inca isi asteapta magazinul). */
-  | { fel: "scris"; magazine: string[] }
+  /**
+   * Scris. `magazine` = magazinele atinse (pot lipsi: o plata care inca isi asteapta magazinul).
+   * `sarite` apare numai la o factura platita si numai cand nu e gol: magazinele al caror rand NU s-a scris, fiindca e
+   * legat de un abonament viu mai NOU decat cel al evenimentului. Banii s-au incasat insa: e semnul unui abonament
+   * vechi ramas in viata dupa o schimbare de plan (anularea lui a cazut), adica al unei taxari duble. Ruta il striga.
+   */
+  | { fel: "scris"; magazine: string[]; sarite?: string[] }
   /** Nu e al nimanui cunoscut. Se scrie in jurnal si evenimentul se inchide: reluat, n-ar gasi altceva. */
   | { fel: "fara-tinta"; motiv: string }
   /** Baza n-a raspuns. Ruta raspunde 500 si Stripe reia evenimentul; toate scrierile de aici se pot repeta. */
@@ -154,17 +159,65 @@ export async function laFacturaPlatita(
   if (tinta.fel === "necunoscuta") return { fel: "fara-tinta", motiv: tinta.motiv };
 
   const randuri: RandTinta[] = [];
-  for (const rand of tinta.randuri) {
+  const sarite: string[] = [];
+  let randuriTinta: readonly RandTinta[] = tinta.randuri;
+  let deCreat: readonly RandDeCreat[] = tinta.deCreat;
+
+  /*
+   * ⚠⚠ O PLATA CARE SI-AR FACE UN RAND NOU IN ASTEPTARE: e o plata noua, ori abonamentul VECHI al unui magazin care
+   * si-a schimbat planul? (01.12.2026)
+   *
+   * Orice abonament deschis la inscriere ori la „Adaugă un magazin” poarta pe veci semnul „magazin nou”. Dupa ce
+   * magazinul lui isi schimba planul, randul trece pe abonamentul nou, iar cel vechi nu mai e legat de nimic. Daca
+   * acela mai incaseaza o plata (anularea lui a cazut: omul plateste de doua ori), tinta nu gasea niciun rand si ii
+   * facea unul NOU, platit, in asteptare: un magazin in plus pe care nu l-a cerut nimeni, fara nicio alarma.
+   *
+   * Il da de gol clientul Stripe, impreuna cu VARSTA: clientul e al unui magazin, iar abonamentul evenimentului e
+   * mai VECHI decat cel de care e legat randul magazinului. Atunci evenimentul e al acelui magazin:
+   *   - abonamentul de pe rand e viu: plata nu se scrie nicaieri (magazinul il plateste pe cel nou), iar magazinul se
+   *     intoarce in `sarite`, ca ruta sa strige taxarea dubla;
+   *   - abonamentul de pe rand a murit: cel vechi, inca viu, preia randul (regula „randul urmeaza abonamentul viu”).
+   * Orice altceva ramane o plata noua, cu randul ei in asteptare, ca pana acum: clientul nu e al niciunui magazin,
+   * randul magazinului nu e legat de nimic, abonamentul evenimentului e mai NOU (o plata pentru alt magazin facuta pe
+   * acelasi client), ori Stripe nu spune. „Nu stiu” nu ia nimanui magazinul platit.
+   */
+  if (tinta.randuri.length === 0 && tinta.deCreat.some((d) => "cont_in_asteptare" in d) && ev.customerId && ev.subscriptionId && ev.subscriptionCreated !== null) {
+    const { data: aleClientului, error } = await admin
+      .from("abonamente_magazin").select("id, business_id, cont_in_asteptare, stripe_subscription_id")
+      .eq("stripe_customer_id", ev.customerId).not("business_id", "is", null);
+    if (error) return { fel: "eroare", mesaj: error.message };
+    const dePreluat: RandTinta[] = [];
+    for (const rand of aleClientului ?? []) {
+      if (!rand.business_id || !rand.stripe_subscription_id || rand.stripe_subscription_id === ev.subscriptionId) continue;
+      let dePeRand: AbonamentStripeVazut;
+      try {
+        dePeRand = await citeste(rand.stripe_subscription_id);
+      } catch {
+        continue;
+      }
+      if (ev.subscriptionCreated >= dePeRand.created) continue;
+      if (STATUSURI_VII.includes(dePeRand.status)) sarite.push(rand.business_id);
+      else dePreluat.push(rand);
+    }
+    if (sarite.length > 0 || dePreluat.length > 0) {
+      console.log("[abonament] plata pe abonamentul vechi al unui magazin:", { eveniment: ev.subscriptionId, sarite, preluate: dePreluat.map((r) => r.business_id) });
+      randuriTinta = dePreluat;
+      deCreat = [];
+    }
+  }
+
+  for (const rand of randuriTinta) {
     if (randulUrmeazaAbonamentul(rand, ev.subscriptionId)) { randuri.push(rand); continue; }
     /* `randulUrmeazaAbonamentul` a spus „nu”, deci randul e legat de alt abonament decat al evenimentului. */
     if (await poatePreluaRandul(citeste, rand.stripe_subscription_id as string, { created: ev.subscriptionCreated })) {
       randuri.push(rand);
     } else {
       console.log("[abonament] rand legat de un abonament mai nou, neatins:", { rand: rand.id, eveniment: ev.subscriptionId });
+      if (rand.business_id) sarite.push(rand.business_id);
     }
   }
 
-  const scris = await scrieSiOglindeste(admin, { randuri, deCreat: tinta.deCreat }, {
+  const scris = await scrieSiOglindeste(admin, { randuri, deCreat }, {
     plan: ev.plan,
     plan_expires_at: ev.expiraLa,
     plan_interval: ev.interval,
@@ -176,7 +229,7 @@ export async function laFacturaPlatita(
 
   const eSuspendare = await scrieSuspendarea(admin, scris.magazine, null);
   if (eSuspendare) return { fel: "eroare", mesaj: eSuspendare };
-  return { fel: "scris", magazine: scris.magazine };
+  return { fel: "scris", magazine: scris.magazine, ...(sarite.length > 0 ? { sarite } : {}) };
 }
 
 /**

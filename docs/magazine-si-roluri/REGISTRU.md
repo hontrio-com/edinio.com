@@ -21,11 +21,13 @@ Planul: `PLAN.md`, in acelasi folder. Ramura `magazine-si-roluri` a fost unita i
 | Proba | Proba cap-coada in browser, pe demo | FACUTA (01.12.2026), la cererea lui: proprietar si membru pe fiecare rol, toate paginile, echipa, invitatia de la e-mail la panou, fila ramasa deschisa. Gasit si indreptat: citirile lasau urma in jurnal; cinci lucruri mici in ecranele echipei. ⚠ Intrarea suportului intr-un cont n-a putut fi probata: clicul a fost refuzat de paza sesiunii (vezi jurnalul) | `1464aebc` |
 
 | Lansare | Migratiile in productie, codul pe `main`, verificarile de dupa | FACUTA (01.12.2026): A1-A4 aplicate si comparate obiect cu obiect cu repetitia, abonamentele copiate (zero diferente), simularea e-mailurilor 0, prima rulare adevarata a cronului lor cu un singur e-mail (cel asteptat), toate paginile panoului deschise in productie, CI verde. Fara `ABONAMENT_DE_PE_CONT` (vezi jurnalul). `MAGAZINE_MULTIPLE=toti` pus de el in aceeasi zi, la o jumatate de ora dupa lansare: „Adaugă un magazin” e deschis tuturor | `2f0bbabb` |
+| Indreptari | Prima mutare de proprietate din productie si ce a scos la iveala | FACUTE (01.12.2026): doua magazine ale unui comerciant mutate din baza pe contul celui de-al treilea, la cuvantul proprietarului; patru gauri pe drumul unei mutari (webhookul de plati ii scria fostului proprietar, stergerea contului vechi anula abonamentul magazinului mutat, urma e-mailului ciocnit ramanea in urma, stergerea contului vechi stergea din magazin randurile scrise de el) si iesirea de urgenta, indreptate in cod si in migratiile A5 si A6, cu probe in suita, pe demo si pe o baza goala | vezi jurnalul |
 
 **Cum se reia:** lucrarea e in productie, cu „Adaugă un magazin” deschis tuturor (`MAGAZINE_MULTIPLE=toti`, pus de el).
 De urmarit: primul magazin deschis asa si prima plata prin Stripe. Ramane, la cuvantul lui: prima invitatie adevarata
 (pasul 16 din lista de mai jos), strangerea (17), inchiderea bazei demo (18) si ce scrie la „Ce ramane, cu el” in
-jurnalul E9 si la sfarsitul sectiunii „Lansarea (01.12.2026)”.
+jurnalul E9 si la sfarsitul sectiunii „Lansarea (01.12.2026)”. Ce a urmat in aceeasi zi (prima mutare de proprietate,
+indreptarile ei si ce e de urmarit la reinnoirile magazinelor mutate) e in ultima sectiune a jurnalului.
 
 ## Reguli date de proprietar pentru lucrarea asta (29.11.2026)
 
@@ -253,13 +255,19 @@ pagina unui utilizator (acesta doar la conturile care lucreaza undeva).
 | A3 | `migrations/2027-02-17-roluri-in-baza.sql` | Rolurile in baza: tabelele `roluri_magazin`, `membri_magazin`, `invitatii_magazin`, `jurnal_magazin` (nu se scriu din browser), functiile `privat.magazinele_membrului`, `magazinele_in_care_sunt_membru`, `magazinele_mele`, cele 5 roluri de sistem, 120 de reguli de acces pentru MEMBRI puse alaturi de cele ale proprietarului (care nu se ating), paza coloanelor din setari pentru scrierile membrilor, `stare_membru.notificari_vazute_la`, iar cele patru functii cu drepturi depline care isi verifica singure proprietarul primesc si membrii. ADITIVA. Bucata dintre marcajele „GENERAT” vine din cod (`npm run roluri-baza`). | aplicata 30.11.2026, intreaga (nu are nicio comanda de scoatere); amprentele din baza egale cu cele din cod | aplicata 01.12.2026 |
 
 | A4 | `migrations/2027-02-18-echipa-in-interfata.sql` | Trei functii, chemate doar cu cheia de serviciu: acceptarea unei invitatii (verifica invitatia, face omul membru, o marcheaza folosita si scrie in jurnal, intr-o singura tranzactie), mutarea proprietatii (cei doi isi schimba locurile; notificarile, facturile, domeniile si urma e-mailurilor magazinului merg cu el) si aducerea la zi a coloanelor de plan de pe cont. ADITIVA: doar functii. | aplicata 30.11.2026 | aplicata 01.12.2026 |
+| A5 | `migrations/2027-02-19-mutarea-proprietatii-pana-la-capat.sql` | Indreptari dupa prima mutare de proprietate: inlocuieste corpul a doua functii ale lui A4, cu aceleasi nume, argumente si drepturi. `aduce_planul_contului_la_zi` scoate de pe contul ramas fara nimic clientul de plata care apare pe randul altcuiva; `muta_proprietatea_magazinului` lasa omului urmele e-mailurilor despre el si trece o urma ciocnita cu cheia pe magazin. NU ADAUGA NIMIC; codul vechi merge cu ea. | aplicata 01.12.2026 (amprenta corpurilor = fisierul) | aplicata 01.12.2026, 15:55 UTC (amprenta corpurilor = fisierul; drepturile, cele dinainte) |
+| A6 | `migrations/2027-02-20-randurile-magazinului-nu-pleaca-cu-omul.sql` | Indreptari, a doua: in `media_library`, `product_imports` si `stock_feed_sources` coloana autorului (`user_id`) devine optionala, iar legatura ei spre om devine `on delete set null`. Randul e al magazinului si ramane cand omul care l-a scris isi sterge contul (un membru al echipei, ori fostul proprietar dupa o mutare). NU ADAUGA NIMIC si nu atinge niciun rand; codul vechi merge cu ea. | aplicata 01.12.2026 (blocul 4 al probei echipei: toate randurile cum se asteptau) | aplicata 01.12.2026, 17:10 UTC (trei legaturi `on delete set null`, validate; numarul randurilor, cel dinainte) |
 
 La lansare (01.12.2026) fisierele s-au mutat in `migrations/`, iar schema de referinta s-a regenerat in acelasi comit
 (`2f0bbabb`).
 
 **Drumul de intoarcere** al celor patru: `docs/magazine-si-roluri/intoarcere/scoaterea-migratiilor.sql` (patru
 sectiuni, in ordine inversa; ce se pierde scrie in antet). Probat la E9 pe o baza ridicata din schema de referinta,
-cu `repetitie-pe-baza-goala.mjs` de langa el. NU e un pas al lansarii.
+cu `repetitie-pe-baza-goala.mjs` de langa el. NU e un pas al lansarii. A5 nu are sectiune: nu adauga nimic, iar
+drumul ei inapoi e fisierul lui A4 rulat din nou (probat cu `repetitie-indreptari.mjs`, tot acolo). A6 are
+sectiunea ei, prima din fisier, singura care se poate rula si singura (probata cu
+`repetitie-randurile-magazinului.mjs`): nu sterge nimic, iar randurile ramase fara autor il primesc pe proprietarul
+magazinului.
 
 Dupa migratie, o data: `select * from privat.copiaza_abonamentele_de_pe_cont();` (vezi pasii de mai sus), apoi
 `select * from privat.pune_magazinul_pe_datele_contului();` (A2). Rulate amandoua pe 01.12.2026, inainte de urcare.
@@ -272,12 +280,14 @@ conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai
 
 | cheie | de ce | pusa in Vercel |
 |---|---|---|
-| `ABONAMENT_DE_PE_CONT` | Cu valoarea `1`, toate citirile de abonament se intorc la coloanele de pe cont, ca inainte de E3. Se pune INAINTE de push si se scoate dupa copiere si comparatie; se poate pune la loc oricand, ca iesire de urgenta. Fara ea (starea obisnuita): abonamentul se citeste de pe magazin. | NU s-a pus (lansat 01.12.2026 fara ea: copierea s-a facut inaintea urcarii). Ramane iesirea de urgenta |
+| `ABONAMENT_DE_PE_CONT` | Cu valoarea `1`, toate citirile de abonament se intorc la coloanele de pe cont, ca inainte de E3. Se pune INAINTE de push si se scoate dupa copiere si comparatie; se poate pune la loc oricand, ca iesire de urgenta. Fara ea (starea obisnuita): abonamentul se citeste de pe magazin. ⚠ Din 01.12.2026 planul contului acopera numai magazinul cel mai vechi al contului si magazinele fara rand propriu de abonament; un magazin platit separat isi citeste randul lui si cu variabila pusa (altfel un magazin Ultra de pe un cont al carui cel mai vechi magazin e Basic ar fi fost tratat ca Basic). | NU s-a pus (lansat 01.12.2026 fara ea: copierea s-a facut inaintea urcarii). Ramane iesirea de urgenta |
 | `MAGAZINE_MULTIPLE` | Cine vede „Adauga un magazin” si are voie sa deschida inca un magazin. Lipsa sau goala: nimeni. Id-uri de cont despartite prin virgula: doar acele conturi. `toti`: oricine. Comutatorul de magazin NU depinde de ea (il vede oricine are deja doua magazine). | DA, `toti`, pusa de el pe 01.12.2026 (republicare incheiata la 13:46 UTC), la o jumatate de ora dupa lansare |
 
 ## C. Ce se verifica dupa push
 
-- **Abonamentul (E3):** `privat.compara_abonamentele()` intoarce zero randuri; un cont platitor isi deschide panoul si
+- **Abonamentul (E3):** `privat.compara_abonamentele()` intoarce zero randuri (⚠ valabil pana la primul cont cu
+  magazine platite separat, 01.12.2026: de atunci intoarce si randurile lor, cum e scrisa; oglinda de pe cont se
+  verifica cu interogarea din ultima sectiune a jurnalului); un cont platitor isi deschide panoul si
   vede in Setari acelasi plan si aceeasi data ca inainte; un cont cu testarea expirata ajunge tot la pagina de
   reactivare; vitrina unui magazin platit se deschide, a unuia expirat arata „momentan indisponibil”; in `/admin`,
   cifrele pe planuri sunt cele de dinainte. Prima reinnoire Stripe de dupa lansare: randul magazinului are data noua
@@ -429,6 +439,16 @@ conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai
 | 01.12.2026 | **Fereastra de stergere a unui rol pe care il are cineva nu mai ofera stergerea**: spune cati oameni il au si ce e de facut („Dă-i întâi alt rol, din Membri”), cu un singur buton, „Am înțeles”. | Butonul „Șterge rolul” ducea de fiecare data la refuzul serverului. | Da. |
 | 01.12.2026 | **Intrarea din Admin in contul unui om de proba („Conectare ca utilizator”) NU s-a facut**, desi el a cerut proba „de la cap la coada”. Clicul a fost refuzat de paza sesiunii in care lucrez („acces neautorizat”). N-am cautat alt drum (cererea facuta direct din pagina ar fi fost o ocolire). | Intrarea in contul altcuiva, fie si de proba, cere vorba lui anume. | Se face cand o cere el; pasii sunt in jurnalul probei. |
 | 01.12.2026 | **Un membru al unui magazin cu abonamentul expirat nu poate pleca din echipa lui** (pagina „Magazinul ... este inactiv” n-are „Pleacă din echipă”; magazinul ii ramane in lista). Lasat asa. | Nu strica nimic: omul vede ce e de facut si trece in celelalte magazine. Un buton nou pe pagina de reactivare e o functie in plus, de hotarat cu el. | Da. |
+| 01.12.2026 | **Prima mutare de proprietate s-a facut din baza, nu din ecran**, la cuvantul lui („Muta tu tot.”), pentru doua magazine ale aceluiasi comerciant. Fostele conturi au ramas Administrator in magazinul lor (asa face functia); nu le-am scos din echipa. | El a cerut-o; comerciantul isi dovedise deja firma (acelasi CUI si acelasi nume pe toate trei conturile). Scoase din echipa, oamenii care intra cu ele ar fi ramas pe dinafara fara niciun cuvant. | Da (noul proprietar le poate da inapoi ori ii poate scoate din echipa). |
+| 01.12.2026 | **Omul unui eveniment de plata e proprietarul de ACUM al magazinului platit**, nu contul din metadatele abonamentului: pe numele lui se scriu factura, e-mailul si notificarea de plata esuata si e-mailul de plata recuperata. Cu mai multe magazine ale unor oameni diferiti pe acelasi abonament, ori fara magazin, ramane contul din eveniment. | Dupa o mutare de proprietate (ori cand plateste un administrator din echipa) contul din metadate nu mai e cel care raspunde de magazin, iar factura scrisa pe numele lui nu apare la proprietar. | Da. |
+| 01.12.2026 | **Stergerea contului se opreste cand clientii de plata ai omului nu se pot citi** („Nu am putut verifica abonamentele tale, deci contul nu a fost șters.”). Pana acum o lista care putea fi incompleta doar se scria in jurnalul serverului. | Aceeasi regula ca la echipe, cu doua randuri mai sus in aceeasi functie: „nu stiu” opreste o fapta care nu se mai poate intoarce. | Da. |
+| 01.12.2026 | **Clientul de plata de pe coloana veche a contului nu mai e socotit al omului daca apare pe randul unui magazin strain**, iar la mutarea proprietatii se scoate de pe contul ramas fara nimic. Unul care nu apare pe niciun rand ramane al omului. | Altfel fostul proprietar si-ar fi sters contul si ar fi anulat abonamentul unui magazin care nu mai e al lui. | Da (migratia A4 rulata din nou). |
+| 01.12.2026 | **La mutarea proprietatii, urmele e-mailurilor despre OM (inscriere, inactivitate) raman ale omului; cele despre magazin trec, iar una a carei cheie se ciocneste trece cu cheia pe magazin.** Pana acum treceau toate, iar cea ciocnita ramanea pe fostul proprietar. | Urma ramasa in urma ii aducea noului proprietar acelasi e-mail inca o data; urma despre om, mutata, ii lua un e-mail pe care nu-l primise. | Da (migratia A4 rulata din nou). |
+| 01.12.2026 | **Iesirea de urgenta `ABONAMENT_DE_PE_CONT=1` acopera doar ce descrie contul**: magazinul cel mai vechi al contului si magazinele fara rand propriu; un magazin platit separat isi citeste randul. Daca randurile nu se pot citi, planul contului le acopera pe toate. | Dupa prima mutare, contul cu trei magazine poarta planul celui mai vechi (Basic); citite de pe el, un magazin Ultra si unul Premium ar fi fost tratate ca Basic. | Da. |
+| 01.12.2026 | **Randurile scrise de un om intr-un magazin raman ale magazinului cand omul isi sterge contul** (biblioteca media, importurile, sursele de stoc): coloana autorului a devenit optionala, cu `on delete set null` (migratia A6). Randurile magazinelor deja mutate NU s-au trecut pe numele noului proprietar: coloana spune cine a scris randul, nu al cui e. | Pana acum stergerea contului unui membru ori a fostului proprietar ar fi sters din magazin fisierele, importurile si sursele de stoc scrise de el. Schimbarea e in baza, deci tine oricine ar sterge contul si pe orice drum. | Da (sectiunea A6 din fisierul de intoarcere). |
+| 01.12.2026 | **Plata unui domeniu se scrie pe numele proprietarului de ACUM al magazinului** (comanda, domeniul, factura), nu al celui care a platit. Lista „Domeniile tale” o vede in continuare numai proprietarul. | Plata o poate deschide un membru cu voie la abonament; scrise pe numele lui, proprietarul nu si-ar fi vazut domeniul, mutarea proprietatii nu l-ar fi luat, iar contul membrului, sters, l-ar fi sters. | Da. O regula de citire pentru membri (sa vada si ei domeniile magazinului) ramane de hotarat. |
+| 01.12.2026 | **Vestea „Un feed de stoc a fost oprit” merge la proprietarul de ACUM al magazinului**, nu la cel care a configurat sursa. | Dupa o mutare de proprietate acela e fostul proprietar, iar cand a configurat-o un membru, proprietarul nu afla ca stocurile nu se mai aduc la zi. | Da. |
+| 01.12.2026 | **`privat.compara_abonamentele()` a ramas cum era**, desi din ziua asta intoarce randuri si pentru starea corecta (magazine platite separat de planul contului). | Asa e scrisa (de aceea are coloana `sursa`) si asa raspunde la intrebarea de dinaintea scoaterii lui A1: ce abonamente exista doar pe magazin. Oglinda de pe cont se verifica cu interogarea din jurnal. | - |
 
 ## E. Masuratori (reperele de la pornire)
 
@@ -1827,3 +1847,182 @@ toate `sursa = 'copiat'`, unul in asteptare pe cont); niciun magazin nou de la p
 5. ramase de la proba din browser: intrarea suportului intr-un cont (neprobata), ce cere parola, scenariile Stripe cu
    chei de test, hotararile din tabelul D (limitele de membri pe plan, citirile fara urma in jurnal, membrul unui
    magazin inactiv care nu poate pleca din echipa), strangerea (pasul 17) si inchiderea bazei demo (pasul 18).
+
+### Dupa lansare: prima mutare de proprietate si indreptarile ei (01.12.2026)
+
+**De unde a pornit.** In ziua lansarii, un comerciant cu trei magazine pe trei conturi (aceeasi firma, acelasi CUI,
+acelasi nume de proprietar) a intrebat daca le poate aduna intr-un singur cont. Se poate, prin „Mută proprietatea”:
+magazinul isi invita in echipa contul principal, acela accepta, apoi proprietarul muta din Setari > Proprietate.
+Citind codul ca sa-i scriu pasii, au iesit doua lucruri neduse pana la capat; al treilea a iesit facand mutarea, iar
+al patrulea verificand daca fostele conturi se pot inchide. Proprietarul platformei a cerut intai mutarea facuta de
+mine („Muta tu tot.”, cu magazinul care ramane principal si cele doua de adus pe contul lui), apoi: „Pai rezolva tot
+ce mai e de rezolvat, te rog. Vreau sa fie totul ca la carte”.
+
+**Mutarea, din baza (15:08 si 15:09 UTC), prin conector, cu confirmarile lui.** A fost prima mutare de proprietate din
+productie; apasarea finala din ecran nu fusese probata nici pe demo (cere parola contului). Inainte: cele trei
+magazine citite din productie (firma, proprietar, abonament, client de plata, echipa, randurile scrise pe numele
+proprietarului). Apoi cate un bloc `do` pe magazin, „totul sau nimic”, incepand cu cel mai linistit:
+
+1. garzi: magazinul si proprietarul lui sunt cei cititi, tinta e tot proprietarul magazinului principal, echipa e
+   goala, rolul de Administrator e cel citit; orice abatere opreste blocul fara nicio scriere;
+2. contul tinta primeste un rand de membru Administrator (functia muta numai catre un membru activ);
+3. `public.muta_proprietatea_magazinului(...)` = `mutata`;
+4. urmele de e-mail ramase pe contul vechi (vezi gaura 3) trec pe contul tinta cu cheia pe magazin;
+5. clientul de plata se scoate de pe coloana contului vechi (vezi gaura 2);
+6. verificari in acelasi bloc: proprietarul nou, un singur rand in echipa (fostul proprietar, Administrator activ),
+   niciun rand al magazinului ramas pe contul vechi.
+
+Dupa: contul principal are trei magazine, fiecare cu abonamentul, clientul de plata si data lui, neatinse; 12 facturi
+de abonament, 53 de notificari si urmele de e-mail au trecut pe el; fostele conturi sunt Administrator in magazinul
+lor, fara magazine proprii, cu planul contului „fara abonament”; vitrinele raspund ca inainte; nicio eroare in jurnal.
+La 15:09:56 proprietarul platformei a intrat din Admin in contul principal: trei randuri „Suportul Edinio a intrat în
+cont” in jurnalul magazinelor, cate unul pe magazin. E prima dovada din productie ca intrarea suportului lasa urma.
+
+**Ce a scos la iveala (patru gauri pe drumul unei mutari de proprietate):**
+
+1. **Webhookul de plati ii scria contului din metadatele abonamentului.** Abonamentul Stripe poarta contul care a
+   deschis plata, adica fostul proprietar (ori, cand plateste un administrator din echipa, un membru). Planul se
+   prelungea corect (magazinul se gaseste dupa clientul Stripe), dar factura fiscala, e-mailul si notificarea de plata
+   esuata si e-mailul de plata recuperata mergeau la contul acela. Factura noua nici nu aparea la proprietar: lista
+   din Setari se citeste cu drepturile omului, dupa `user_id`. Jurnalul E3 il avea la „de rezolvat in etapele
+   urmatoare” („metadatele din Stripe pastreaza contul vechi”); la E8 s-a facut numai pentru abonamentul anulat.
+2. **Stergerea contului vechi anula abonamentul magazinului mutat.** `aduce_planul_contului_la_zi` lasa pe coloana
+   contului ramas fara magazine clientul de plata al magazinului dat, iar stergerea contului opreste abonamentele
+   tuturor clientilor contului. Mesajul de la stergerea contului chiar indeamna: „mută proprietatea ..., apoi” sterge.
+3. **Urma e-mailului care se ciocneste ramanea in urma.** Functia muta urmele de e-mail numai daca noul proprietar
+   n-avea aceeasi cheie. Randurile de dinainte de E4 au cheia simpla, deci `milestone_10` al magazinului mutat se
+   ciocnea cu `milestone_10` al magazinului pe care tinta il avea deja. Cronul de la ora urmatoare nu l-ar mai fi
+   gasit si i-ar fi trimis contului principal „primele 10 comenzi” pentru un magazin cu 387. (Proba de pe baza a
+   echipei chiar cerea ca randul ciocnit sa ramana pe loc: pazea purtarea gresita.) Invers, urmele e-mailurilor despre
+   OM (inscriere, inactivitate) plecau cu magazinul, luandu-i noului proprietar un e-mail pe care nu-l primise.
+4. **Stergerea contului vechi stergea din magazin randurile scrise de el.** `media_library`, `product_imports` si
+   `stock_feed_sources` tineau randul magazinului si pe numele celui care l-a scris, cu `user_id` obligatoriu si
+   `on delete cascade` spre `auth.users`. Mutarea proprietatii nu le atinge, deci 297 de fisiere din biblioteca media
+   si 8 importuri ale celor doua magazine mutate stateau pe conturile vechi: la stergerea contului, baza le-ar fi
+   luat din magazin (fisierele din stocare raman, dar biblioteca, cu textele ei alternative, nu). La fel, de la
+   lansarea echipelor, pentru orice membru care incarca fisiere, importa produse ori configureaza o sursa de stoc.
+   Gasit numarand in productie ce mai atarna de fostele conturi, inainte de a-i scrie comerciantului ca le poate
+   inchide.
+
+Tot atunci: **iesirea de urgenta `ABONAMENT_DE_PE_CONT=1` nu mai era sigura.** Coloanele de pe cont il oglindesc pe
+cel mai vechi magazin al contului; dupa mutare, contul principal poarta planul Basic al celui mai vechi dintre cele
+trei. Cu variabila pusa, toate trei ar fi fost citite ca Basic (unul e Ultra, cu aproape 4.000 de produse), iar
+produsele s-ar fi numarat peste toate trei fata de limita Basic.
+
+Si doua locuri, gasite pe acelasi fir, in care un rand al magazinului se scria pe numele cui nu trebuia:
+
+- **plata unui domeniu** o poate deschide un membru cu voie la abonament, iar comanda, domeniul si factura se scriau
+  pe numele lui. `domain_orders` si `domains` se citesc cu drepturile omului, dupa `user_id`, si se muta odata cu
+  proprietatea: proprietarul nu si-ar fi vazut domeniul in „Domeniile tale”, iar contul membrului, sters, l-ar fi
+  luat cu el. In productie nu exista inca niciun asemenea rand;
+- **vestea „Un feed de stoc a fost oprit”** mergea la cel care a configurat sursa, nu la cel care raspunde de magazin.
+
+**Ce s-a schimbat.**
+
+- `src/lib/abonament/evenimente-stripe.ts`, `omulEvenimentului`: omul unui eveniment de plata e proprietarul de ACUM
+  al magazinelor lui, cand au toate acelasi proprietar; altfel (niciun magazin, proprietari diferiti, citire cazuta)
+  contul din eveniment. Ruta webhookului il foloseste la plata reusita (factura, recuperarea), la plata esuata
+  (e-mailul, notificarea) si la plata unui domeniu (comanda si factura). Anularea abonamentului anunta deja
+  proprietarii de acum.
+- `src/lib/abonament/client-stripe.ts`, `clientiiStripeAiContului`: clientul de pe coloana contului se ia in seama
+  numai daca nu apare pe randul unui magazin strain ori al platii in asteptare a altui cont. `deleteAccount`: daca
+  lista clientilor nu se poate citi, stergerea se OPRESTE (pana acum doar scria in jurnalul serverului).
+- `src/lib/abonament/magazin.ts`, starea „de pe cont”: planul contului acopera magazinul lui cel mai vechi si
+  magazinele fara rand propriu; un magazin platit separat isi citeste randul (`acoperireaConturilor`, o singura
+  citire pentru oricate conturi). Daca randurile nu se pot citi, planul contului le acopera pe toate, ca inainte de
+  E3. Starea obisnuita (fara variabila) e neatinsa.
+- `src/lib/import/stock-feed/sources.ts`, `destinatarulVestii`: notificarea de feed oprit se scrie proprietarului de
+  acum al magazinului; daca magazinul nu se poate citi, autorului sursei; fara niciunul, nu se scrie si se spune in
+  jurnalul de erori de ce. Tipurile (`database.types.ts`, `StockFeedSource`, randul de import) spun ca autorul poate
+  lipsi.
+- Migratia A5, `migrations/2027-02-19-mutarea-proprietatii-pana-la-capat.sql`: inlocuieste corpul a doua functii ale
+  lui A4, cu aceleasi nume, argumente si drepturi. `aduce_planul_contului_la_zi` scoate de pe contul ramas fara nimic
+  clientul de plata care apare pe randul altcuiva. `muta_proprietatea_magazinului`: urmele e-mailurilor despre om
+  (cheile `onboarding_*` si `inactive_*`) raman ale omului si se desprind de magazin; cele despre magazin trec, iar
+  una ciocnita trece cu cheia pe magazin (`cheie#magazin`).
+- Migratia A6, `migrations/2027-02-20-randurile-magazinului-nu-pleaca-cu-omul.sql`: in cele trei tabele de la gaura
+  4, coloana autorului devine optionala, iar legatura ei spre om devine `on delete set null`. Randul e al magazinului
+  si pleaca numai odata cu el; cand omul care l-a scris dispare, ramane fara autor. Nu adauga nimic, nu muta si nu
+  sterge niciun rand; codul scrie autorul in continuare.
+
+**Probe.**
+
+- `omul-evenimentului.test.ts` (8): regula, scenariul „magazin mutat, abonament vechi” la plata reusita si la plata
+  esuata, ruta citita (in cele doua ramuri nimic despre om nu se mai ia dupa contul din metadate) si plata unui
+  domeniu (comanda si factura pe numele proprietarului; cu magazinul necitit, pe platitor);
+- `magazin.test.ts` (+6): un cont cu trei magazine platite separat, de pe cont (fiecare cu planul lui, produsele
+  numarate pe magazin, lista de admin); magazinul fara rand propriu; tabelul abonamentelor cazut; clientii Stripe ai
+  contului dupa o mutare; „nu stiu al cui e clientul” se declara;
+- `stergere-cont.test.ts` (+1): `deleteAccount` se opreste inaintea oricarei anulari cand lista e incompleta;
+- `urma-la-mutarea-proprietatii.test.ts` (7): cum citeste codul un rand trecut cu cheia pe magazin; care e-mailuri
+  sunt despre om (din constructorii lor si din trimiterile cronului) fata de prefixele din functia bazei; forma
+  functiilor din migratie; nicio bara inversa in fisier (trece prin conector);
+- `randurile-magazinului-raman.test.ts` (5): citeste SCHEMA DE REFERINTA si cere ca niciun tabel al magazinului sa
+  nu-si piarda randurile la stergerea unui om, in afara celor noua numite, fiecare cu motivul lui (ale omului, ori
+  scrise pe numele proprietarului si mutate odata cu proprietatea); forma migratiei A6; tipurile. Pana la aplicarea
+  in productie si regenerarea schemei de referinta, primele doua probe au cazut, aratand exact cele trei tabele;
+- `vestea-opririi.test.ts` (4): destinatarul vestii in toate cazurile si locul in care e folosit;
+- `drumul-de-intoarcere.test.ts` (+2): A5 nu adauga nimic si inlocuieste doar functii pe care fisierul de intoarcere
+  le scoate deja, cu acelasi antet; sectiunea A6 desface exact ce schimba migratia, fara sa stearga nimic;
+- un banc de mutanti, rulat de mana: 24 de reguli stricate pe rand in cod, in migratii, in schema de referinta, in
+  fisierul de intoarcere si in tipuri; toate au fost prinse de proba lor. La prima rulare doi au scapat: o proba care
+  nu deosebea „primul proprietar gasit” de „contul din eveniment” (indreptata) si o ramura de prisos in cod (scoasa);
+- pe baza demo, cu functiile si legaturile noi: `scripts/tests/proba-echipa.sql`, blocul 1 (toate drumurile
+  acceptarii si ale mutarii, plus datul inapoi: 4l, 4m), blocul 2 (randurile care merg cu magazinul; la urmele de
+  e-mail asteptarile sunt cele noi), blocul 3, nou (clientul de plata de pe contul fostului proprietar: scos cand e
+  pe randul magazinului dat, pastrat cand nu apare pe niciun rand) si blocul 4, nou (un membru si un fost proprietar
+  isi sterg conturile: fisierele, importurile cu randurile lor si sursele de stoc raman in magazine, fara autor).
+  Toate randurile, cum se asteptau;
+- pe o baza goala ridicata din schema de referinta: `intoarcere/repetitie-indreptari.mjs` (A5: fisierul intreg, de
+  doua ori; inventarul difera prin exact cele doua functii; corpurile din baza au amprenta textului din fisier;
+  migratia A4 rulata din nou le aduce la schema de dinainte, iar indreptarile se pun la loc) si
+  `intoarcere/repetitie-randurile-magazinului.mjs` (A6: proba de control, in care inaintea migratiei randurile
+  DISPAR odata cu autorul; inventarul difera prin exact trei legaturi si trei coloane; dupa migratie randurile raman;
+  sectiunea A6 a fisierului de intoarcere readuce inventarul identic si le da randurilor fara autor proprietarul
+  magazinului; migratia se pune la loc). ⚠ PGlite ruleaza un PostgreSQL mai nou decat productia (17.6): de aceea
+  blocul 4 de pe demo, care e pe 17.6, conteaza ca a doua dovada, nu ca o repetare.
+
+**In productie (01.12.2026, cu confirmarile proprietarului in fereastra conectorului).**
+
+- 15:55 UTC, A5: corpurile celor doua functii au amprenta textului din fisier, drepturile sunt cele dinainte (le
+  cheama doar rolul de serviciu), nu a aparut nicio a doua functie cu acelasi nume;
+- 15:56 UTC, doua corecturi de date la mutarile facute de mana, intr-un bloc cu garzi: cele trei urme de e-mail
+  despre om (inactivitate) s-au intors la fostele conturi, cu cheia simpla si fara magazin (mutarea de mana le
+  trecuse si pe ele); cele doua randuri „A mutat proprietatea magazinului” din jurnalul magazinelor au primit
+  lamurirea „făcută de suportul Edinio, la cererea proprietarului” (functia le scrie pe numele fostului proprietar);
+- 16:00 UTC, prima rulare a cronului de e-mailuri de dupa mutare: nicio urma noua (1.158 inainte si dupa), nimic
+  trimis vreunuia dintre cele trei conturi;
+- 17:10 UTC, A6 (intai pe demo, cu blocul 4 al probei): cele trei legaturi sunt `on delete set null` si validate,
+  coloanele optionale; numarul randurilor e cel dinainte (30.510 fisiere, 3.518 importuri, 2 surse de stoc), niciun
+  rand fara autor; magazinele mutate isi au cele 297 de fisiere si 8 importuri;
+- schema de referinta regenerata dupa fiecare (functiile lui A5, apoi cele trei coloane si trei legaturi ale lui A6),
+  egala cu productia. Prima regenerare a primit o data un raspuns gol si n-a scris nimic; reluata, a mers.
+
+**Ce a ramas cum era, dinadins, si limitele stiute.**
+
+- `privat.compara_abonamentele()` compara FIECARE magazin cu planul contului lui. Din ziua asta intoarce randuri si
+  pentru starea corecta (magazinele platite separat de planul contului): asa e scrisa (comentariul ei din A1 o spune,
+  de aceea are coloana `sursa`) si asa trebuie sa ramana pentru intrebarea „ce se pierde daca scot A1”. Nu mai e un
+  semn de sanatate. Oglinda de pe cont se verifica asa (trebuie sa iasa gol):
+  `select c.* from privat.compara_abonamentele() c where c.magazin = (select b.id from public.businesses b where
+  b.user_id = c.cont order by b.created_at, b.id limit 1);`
+- In Admin, trei conturi platitoare au devenit unul si doua fara abonament (un plan pe cont: cel mai bun dintre
+  magazinele lui). Venitul se socoteste din facturi si nu se schimba.
+- Fisierele incarcate stau in stocare sub dosarul celui care le-a incarcat, iar stergerea din stocare e ingaduita
+  numai in dosarul propriu ori in cel al magazinului (paza impotriva unui rand care arata spre fisierul altui
+  magazin). Dupa o mutare, noul proprietar poate scoate din biblioteca un fisier incarcat de cel vechi, dar fisierul
+  ramane in stocare. E risipa de spatiu, nu pierdere; paza nu a fost atinsa.
+- „Domeniile tale” si comenzile de domenii se citesc numai de proprietar (regula bazei e pe `user_id`). Un membru cu
+  voie la abonament poate plati un domeniu, dar lista o vede proprietarul. O regula de citire pentru membri ar fi o
+  schimbare la A3; n-am facut-o.
+- Randurile celor doua magazine mutate au ramas pe numele fostelor conturi (cine le-a incarcat): nu s-au mutat.
+  Cand conturile acelea se sterg, randurile raman in magazin, fara autor.
+
+**Hotarari luate singur** (trecute si in tabelul D): mutarea facuta din baza, nu din ecran, cu fostele conturi lasate
+Administrator; omul unui eveniment de plata, inclusiv la plata unui domeniu; oprirea stergerii contului la „nu stiu”;
+ce acopera planul contului in starea de urgenta; urmele e-mailurilor despre om raman ale omului; randurile scrise de
+un om raman ale magazinului; vestea de feed oprit merge la proprietar.
+
+**De urmarit.** Reinnoirile magazinelor mutate (14.12 si 24.12.2026): planul se prelungeste pe randul magazinului,
+factura apare la proprietarul de acum, oglinda de pe contul lui poarta data celui mai vechi magazin. Primul cont
+sters dintre cele vechi: randurile magazinului raman, fara autor (interogarea de numarare e in proba, blocul 4).

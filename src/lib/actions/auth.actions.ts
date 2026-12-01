@@ -698,7 +698,18 @@ export async function deleteAccount(parola?: string) {
   // si clientul lui, plus platile care inca isi asteapta magazinul si clientul vechi, de pe cont. Pana la E3 era unul
   // singur, de pe cont: cu doua magazine, al doilea abonament ar fi ramas viu dupa stergerea contului.
   const { clienti: clientiStripe, necitit: clientiNecititi } = await clientiiStripeAiContului(admin0, user.id);
-  if (clientiNecititi) console.error("[deleteAccount] lista clientilor Stripe poate fi incompleta", { userId: user.id });
+  /*
+   * „Nu stiu” opreste stergerea, ca la echipe (01.12.2026). Pana acum o lista care putea fi incompleta doar se scria in
+   * jurnalul serverului, iar stergerea mergea mai departe: omul putea ramane taxat pentru un abonament neanulat, fara
+   * cont din care sa-l opreasca. Pana aici nu s-a schimbat nimic, deci poate incerca din nou.
+   *
+   * Lista cuprinde clientul de pe coloana veche a contului numai daca nu e al unui magazin care a trecut la alt om
+   * (mutarea proprietatii): abonamentul aceluia il plateste proprietarul lui de acum. Vezi `clientiiStripeAiContului`.
+   */
+  if (clientiNecititi) {
+    console.error("[deleteAccount] clientii Stripe ai contului nu s-au putut citi; stergerea s-a oprit", { userId: user.id });
+    return { error: "Nu am putut verifica abonamentele tale, deci contul nu a fost șters. Încearcă din nou peste câteva minute." };
+  }
   for (const clientStripe of clientiStripe) {
     try {
       const { stripe } = await import("@/lib/stripe");

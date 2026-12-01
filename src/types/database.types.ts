@@ -4306,7 +4306,7 @@ export type Database = {
           type: string
           updated_at: string
           url: string
-          user_id: string
+          user_id: string | null
           width: number | null
         }
         Insert: {
@@ -4328,7 +4328,7 @@ export type Database = {
           type?: string
           updated_at?: string
           url: string
-          user_id: string
+          user_id?: string | null
           width?: number | null
         }
         Update: {
@@ -4350,7 +4350,7 @@ export type Database = {
           type?: string
           updated_at?: string
           url?: string
-          user_id?: string
+          user_id?: string | null
           width?: number | null
         }
         Relationships: [
@@ -6183,7 +6183,7 @@ export type Database = {
           status: string
           totals: Json
           updated_at: string
-          user_id: string
+          user_id: string | null
         }
         Insert: {
           business_id: string
@@ -6201,7 +6201,7 @@ export type Database = {
           status?: string
           totals?: Json
           updated_at?: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           business_id?: string
@@ -6219,7 +6219,7 @@ export type Database = {
           status?: string
           totals?: Json
           updated_at?: string
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -6993,7 +6993,7 @@ export type Database = {
           run_hour: number
           updated_at: string
           url: string
-          user_id: string
+          user_id: string | null
         }
         Insert: {
           business_id: string
@@ -7013,7 +7013,7 @@ export type Database = {
           run_hour?: number
           updated_at?: string
           url: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           business_id?: string
@@ -7033,7 +7033,7 @@ export type Database = {
           run_hour?: number
           updated_at?: string
           url?: string
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {

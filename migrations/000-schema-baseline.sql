@@ -1787,6 +1787,11 @@ begin
        where u.id = p_cont
          and (u.plan is distinct from 'free' or u.plan_expires_at is null or u.plan_expires_at > now()
               or u.payment_failed_at is not null);
+      update public.users_profile u
+         set stripe_customer_id = null
+       where u.id = p_cont
+         and u.stripe_customer_id is not null
+         and exists (select 1 from public.abonamente_magazin m where m.stripe_customer_id = u.stripe_customer_id);
       return;
     end if;
   end if;
@@ -9566,11 +9571,27 @@ begin
   update public.invoices f set user_id = p_catre where f.business_id = p_magazin and f.user_id = p_de_la;
   update public.domains d set user_id = p_catre where d.business_id = p_magazin and d.user_id = p_de_la;
   update public.domain_orders o set user_id = p_catre where o.business_id = p_magazin and o.user_id = p_de_la;
-  -- Urma e-mailurilor: unica pe (cont, cheie). Un rand care s-ar ciocni cu unul al noului proprietar ramane pe loc.
+
+  -- Urmele e-mailurilor despre OM raman ale lui si nu mai atarna de un magazin care nu mai e al lui.
+  update public.email_automations e set business_id = null
+   where e.business_id = p_magazin and e.user_id = p_de_la
+     and (starts_with(e.email_key, 'onboarding_') or starts_with(e.email_key, 'inactive_'));
+  -- Urma e-mailurilor despre magazin: intai randurile care nu se ciocnesc cu nimic...
   update public.email_automations e set user_id = p_catre
    where e.business_id = p_magazin and e.user_id = p_de_la
+     and not starts_with(e.email_key, 'onboarding_') and not starts_with(e.email_key, 'inactive_')
      and not exists (
        select 1 from public.email_automations x where x.user_id = p_catre and x.email_key = e.email_key
+     );
+  -- ...apoi cele ramase din pricina unicitatii, cu cheia pe magazin.
+  update public.email_automations e
+     set user_id = p_catre, email_key = e.email_key || '#' || p_magazin::text
+   where e.business_id = p_magazin and e.user_id = p_de_la
+     and not starts_with(e.email_key, 'onboarding_') and not starts_with(e.email_key, 'inactive_')
+     and position('#' in e.email_key) = 0
+     and not exists (
+       select 1 from public.email_automations x
+        where x.user_id = p_catre and x.email_key = e.email_key || '#' || p_magazin::text
      );
 
   update public.users_profile u set onboarding_completed = true where u.id = p_catre and not u.onboarding_completed;
@@ -14135,7 +14156,7 @@ create table if not exists public.mailchimp_suppressions (
 create table if not exists public.media_library (
   id uuid default gen_random_uuid() not null,
   business_id uuid not null,
-  user_id uuid not null,
+  user_id uuid,
   url text not null,
   r2_key text not null,
   type text default 'image'::text not null,
@@ -14657,7 +14678,7 @@ create table if not exists public.product_import_rows (
 create table if not exists public.product_imports (
   id uuid default gen_random_uuid() not null,
   business_id uuid not null,
-  user_id uuid not null,
+  user_id uuid,
   source text not null,
   status text default 'uploaded'::text not null,
   file_url text,
@@ -14860,7 +14881,7 @@ create table if not exists public.stare_membru (
 create table if not exists public.stock_feed_sources (
   id uuid default gen_random_uuid() not null,
   business_id uuid not null,
-  user_id uuid not null,
+  user_id uuid,
   name text default ''::text not null,
   url text not null,
   mapping jsonb default '{}'::jsonb not null,
@@ -15704,7 +15725,7 @@ alter table public.invoices add constraint invoices_user_id_fkey FOREIGN KEY (us
 alter table public.jurnal_magazin add constraint jurnal_magazin_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.mailchimp_suppressions add constraint mailchimp_suppressions_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.media_library add constraint media_library_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
-alter table public.media_library add constraint media_library_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public.media_library add constraint media_library_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
 alter table public.membri_magazin add constraint membri_magazin_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.membri_magazin add constraint membri_magazin_invitat_de_fkey FOREIGN KEY (invitat_de) REFERENCES auth.users(id) ON DELETE SET NULL;
 alter table public.membri_magazin add constraint membri_magazin_rol_id_fkey FOREIGN KEY (rol_id) REFERENCES roluri_magazin(id) ON DELETE RESTRICT;
@@ -15746,7 +15767,7 @@ alter table public.product_import_rows add constraint product_import_rows_busine
 alter table public.product_import_rows add constraint product_import_rows_import_id_fkey FOREIGN KEY (import_id) REFERENCES product_imports(id) ON DELETE CASCADE;
 alter table public.product_import_rows add constraint product_import_rows_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL;
 alter table public.product_imports add constraint product_imports_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
-alter table public.product_imports add constraint product_imports_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public.product_imports add constraint product_imports_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
 alter table public.products add constraint products_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.recenzii_produse add constraint recenzii_produse_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.recenzii_produse add constraint recenzii_produse_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE;
@@ -15769,7 +15790,7 @@ alter table public.stare_membru add constraint stare_membru_business_id_fkey FOR
 alter table public.stare_membru add constraint stare_membru_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 alter table public.stock_feed_sources add constraint stock_feed_sources_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.stock_feed_sources add constraint stock_feed_sources_last_import_id_fkey FOREIGN KEY (last_import_id) REFERENCES product_imports(id) ON DELETE SET NULL;
-alter table public.stock_feed_sources add constraint stock_feed_sources_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public.stock_feed_sources add constraint stock_feed_sources_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
 alter table public.storefront_design_versions add constraint storefront_design_versions_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.storefront_design_versions add constraint storefront_design_versions_publicat_de_fkey FOREIGN KEY (publicat_de) REFERENCES auth.users(id) ON DELETE SET NULL;
 alter table public.support_messages add constraint support_messages_ticket_id_fkey FOREIGN KEY (ticket_id) REFERENCES support_tickets(id) ON DELETE CASCADE;

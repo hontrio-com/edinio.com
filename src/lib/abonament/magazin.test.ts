@@ -220,6 +220,125 @@ test("⚠ lista tuturor abonamentelor ARUNCA la o citire cazuta: o lista pe juma
   await assert.rejects(planurileConturilor(db), /magazinele nu s-au putut citi/);
 });
 
+/**
+ * Maria, ca primul cont adunat din productie (01.12.2026): trei magazine platite separat. Coloanele de pe cont il
+ * oglindesc pe cel mai VECHI (`basic`); al doilea e `ultra`, al treilea `premium`, fiecare cu randul si clientul lui.
+ */
+async function mariaCuTreiMagazinePlatiteSeparat() {
+  const baza = bazaAbonamente();
+  baza.tabel("products");
+  await contNou(baza, "maria", { plan: "basic", plan_expires_at: peste(13), stripe_customer_id: "cus_vechi", plan_interval: "monthly" });
+  const vechi = await magazinNou(baza, "maria");
+  const mare = await magazinNou(baza, "maria");
+  const mijlociu = await magazinNou(baza, "maria");
+  await baza.from("abonamente_magazin").insert([
+    { business_id: vechi, plan: "basic", plan_interval: "monthly", plan_expires_at: peste(13), stripe_customer_id: "cus_vechi" },
+    { business_id: mare, plan: "ultra", plan_interval: "monthly", plan_expires_at: peste(23), stripe_customer_id: "cus_mare" },
+    { business_id: mijlociu, plan: "premium", plan_interval: "monthly", plan_expires_at: peste(23), stripe_customer_id: "cus_mijlociu" },
+  ]);
+  await baza.from("products").insert([
+    { id: "v1", business_id: vechi }, { id: "m1", business_id: mare }, { id: "m2", business_id: mare }, { id: "m3", business_id: mare },
+    { id: "j1", business_id: mijlociu }, { id: "j2", business_id: mijlociu },
+  ]);
+  return { baza, db: client(baza), vechi, mare, mijlociu };
+}
+
+test("⚠⚠ de pe cont: un magazin platit separat isi citeste planul LUI, nu pe al celui mai vechi magazin al contului", async () => {
+  const { baza, db, vechi, mare, mijlociu } = await mariaCuTreiMagazinePlatiteSeparat();
+  dePeCont(baza);
+
+  /* Cel mai vechi e chiar cel pe care il descriu coloanele contului. */
+  assert.deepEqual(await abonamentulMagazinului(db, vechi), {
+    stare: "citit", plan: "basic", plan_interval: "monthly", plan_expires_at: peste(13), payment_failed_at: null,
+    stripe_customer_id: "cus_vechi", stripe_subscription_id: null,
+  });
+  /* Celelalte doua nu pot fi descrise de cont: citite de pe el, un magazin Ultra ar fi fost tratat ca Basic. */
+  assert.equal(await planulMagazinului(db, mare), "ultra");
+  assert.equal((await abonamentulMagazinului(db, mare)).plan_expires_at, peste(23));
+  assert.equal(await planulMagazinului(db, mijlociu), "premium");
+  assert.equal(await clientulStripeAlMagazinului(db, mare), "cus_mare", "si clientul de plata e al magazinului");
+
+  const pe = await abonamenteleMagazinelor(db, [mare, vechi, mijlociu]);
+  assert.deepEqual([pe.deLa(vechi).plan, pe.deLa(mare).plan, pe.deLa(mijlociu).plan], ["basic", "ultra", "premium"]);
+  assert.equal(pe.necitite, false);
+  /* Si cand lista cere doar un magazin al contului, „e cel mai vechi?” se afla tot de la baza. */
+  assert.equal((await abonamenteleMagazinelor(db, [mare])).deLa(mare).plan, "ultra");
+  assert.equal((await abonamenteleMagazinelor(db, [vechi])).deLa(vechi).plan, "basic");
+
+  /* Limita de produse: fiecare magazin platit separat se numara singur, fata de planul lui. */
+  assert.equal(await numaraProduseleMagazinului(db, vechi), 1);
+  assert.equal(await numaraProduseleMagazinului(db, mare), 3);
+  assert.equal(await numaraProduseleMagazinului(db, mijlociu), 2);
+
+  const toate = await toateAbonamentele(db);
+  assert.deepEqual(toate.map((a) => [a.business_id, a.cont, a.plan]), [[vechi, "maria", "basic"], [mare, "maria", "ultra"], [mijlociu, "maria", "premium"]]);
+  assert.equal((await planurileConturilor(db)).get("maria")?.plan, "ultra", "in admin, contul se arata cu cel mai bun plan al lui");
+  assert.equal((await abonamentulDeAratatAlContului(db, "maria"))?.plan, "ultra");
+});
+
+test("⚠ de pe cont: un magazin fara rand al lui ramane acoperit de planul contului, ca inainte de E3", async () => {
+  const { baza, db, vechi, mare, mijlociu } = await mariaCuTreiMagazinePlatiteSeparat();
+  baza.sterge("abonamente_magazin", (r) => r.business_id === mijlociu);
+  dePeCont(baza);
+
+  assert.equal(await planulMagazinului(db, mijlociu), "basic", "n-are rand: il acopera planul contului");
+  assert.equal(await planulMagazinului(db, mare), "ultra", "cel cu rand ramane pe al lui");
+  /* Magazinele acoperite de planul contului se numara impreuna (altfel al doilea ar dubla limita). */
+  assert.equal(await numaraProduseleMagazinului(db, vechi), 3);
+  assert.equal(await numaraProduseleMagazinului(db, mijlociu), 3);
+  assert.equal(await numaraProduseleMagazinului(db, mare), 3, "trei produse, toate ale lui");
+});
+
+test("⚠ de pe cont, cu tabelul abonamentelor cazut: planul contului pentru toate (e iesirea de urgenta tocmai pentru ziua aceea)", async () => {
+  const { baza, db, vechi, mare, mijlociu } = await mariaCuTreiMagazinePlatiteSeparat();
+  dePeCont(baza);
+  baza.cade("abonamente_magazin", "select");
+  assert.equal(await planulMagazinului(db, mare), "basic", "„necitit” ar fi insemnat limitele planului gratuit");
+  baza.cade("abonamente_magazin", "select");
+  const pe = await abonamenteleMagazinelor(db, [vechi, mare, mijlociu]);
+  assert.equal(pe.necitite, false);
+  assert.deepEqual([pe.deLa(vechi).plan, pe.deLa(mare).plan, pe.deLa(mijlociu).plan], ["basic", "basic", "basic"]);
+  /* Magazinele NU se pot citi: atunci chiar nu se stie nimic. */
+  baza.cade("businesses", "select");
+  assert.equal((await abonamentulMagazinului(db, mare)).stare, "necitit");
+});
+
+test("⚠⚠ stergerea contului dupa o mutare de proprietate: clientul magazinului dat NU mai e al fostului proprietar", async () => {
+  const baza = bazaAbonamente();
+  const db = client(baza);
+  /* Ana si-a platit magazinul inainte de E3: clientul e si pe cont, si pe randul magazinului. Apoi magazinul trece la Bob. */
+  await contNou(baza, "ana", { stripe_customer_id: "cus_magazin" });
+  await contNou(baza, "bob", { stripe_customer_id: "cus_bob" });
+  const magazin = await magazinNou(baza, "ana");
+  await baza.from("abonamente_magazin").insert({ business_id: magazin, plan: "premium", stripe_customer_id: "cus_magazin" });
+  assert.deepEqual((await clientiiStripeAiContului(db, "ana")).clienti, ["cus_magazin"], "cat e al ei, stergerea contului il opreste");
+
+  baza.schimba("businesses", (r) => r.id === magazin, { user_id: "bob" });
+  assert.deepEqual(await clientiiStripeAiContului(db, "ana"), { clienti: [], necitit: false },
+    "abonamentul il plateste acum Bob: stergerea contului Anei nu are voie sa i-l anuleze");
+  assert.deepEqual((await clientiiStripeAiContului(db, "bob")).clienti.sort(), ["cus_bob", "cus_magazin"], "la Bob, da");
+
+  /* Un client de pe cont care nu mai apare pe niciun rand ramane al omului (abonament de dinaintea randurilor). */
+  await contNou(baza, "carmen", { stripe_customer_id: "cus_vechi_de_tot" });
+  assert.deepEqual((await clientiiStripeAiContului(db, "carmen")).clienti, ["cus_vechi_de_tot"]);
+
+  /* La fel o plata care asteapta magazinul ALTUI cont, pe acelasi client: nu e a ei. */
+  await contNou(baza, "dana", { stripe_customer_id: "cus_asteapta" });
+  await baza.from("abonamente_magazin").insert({ cont_in_asteptare: "bob", plan: "basic", stripe_customer_id: "cus_asteapta" });
+  assert.deepEqual((await clientiiStripeAiContului(db, "dana")).clienti, []);
+});
+
+test("⚠ „nu stiu al cui e clientul de pe cont” se spune: lista e declarata incompleta, iar clientul ramane neatins", async () => {
+  const baza = bazaAbonamente();
+  const db = client(baza);
+  await contNou(baza, "ana", { stripe_customer_id: "cus_de_verificat" });
+  /* Ana n-are magazine, deci tabelul e citit de doua ori: platile care asteapta, apoi „al cui e clientul de pe cont”. */
+  baza.cade("abonamente_magazin", "select", "baza a cazut", 2);
+  assert.deepEqual(await clientiiStripeAiContului(db, "ana"), { clienti: [], necitit: true });
+  /* Dupa ce baza isi revine: e al ei (nu apare pe niciun rand) si lista e intreaga. */
+  assert.deepEqual(await clientiiStripeAiContului(db, "ana"), { clienti: ["cus_de_verificat"], necitit: false });
+});
+
 test("planul de aratat pe cont: cel mai bun dintre magazinele lui si platile care asteapta", async () => {
   const { baza, db } = await anaCuDouaMagazine();
   assert.equal((await planurileConturilor(db)).get("ana")?.plan, "premium");

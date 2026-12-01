@@ -17,7 +17,7 @@ import { notificarileMagazinului } from "@/lib/notificari/ale-magazinului";
 import { numeleMagazinului } from "@/lib/magazine-multiple/lista";
 import type { MagazinInEmail } from "@/lib/email";
 import {
-  laAbonamentAnulat, laAbonamentNou, laFacturaPlatita, laPlataEsuata, type AbonamentStripeVazut,
+  laAbonamentAnulat, laAbonamentNou, laFacturaPlatita, laPlataEsuata, omulEvenimentului, type AbonamentStripeVazut,
 } from "@/lib/abonament/evenimente-stripe";
 import { indiciiDinMetadate, seAnuleazaLaSchimbare } from "@/lib/abonament/eveniment";
 
@@ -548,8 +548,17 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
         return NextResponse.json({ received: true });
       }
 
+      /*
+       * ⚠ COMANDA SI FACTURA SE SCRIU PE NUMELE PROPRIETARULUI DE ACUM AL MAGAZINULUI (01.12.2026), nu al celui care a
+       * platit. `user_id` din metadate e omul care a deschis plata: cu echipe, poate fi un membru cu voie la abonament.
+       * Comenzile si domeniile se citesc cu drepturile omului, dupa `user_id`, si se muta odata cu proprietatea; scrise
+       * pe numele unui membru, proprietarul nu si-ar fi vazut domeniul, iar contul membrului, sters, l-ar fi luat cu el.
+       * Aceeasi regula ca la platile de abonament: `omulEvenimentului`. Daca magazinul nu se poate citi, ramane platitorul.
+       */
+      const omul = await omulEvenimentului(admin, [business_id], user_id);
+
       const orderRow = {
-        user_id,
+        user_id: omul,
         business_id,
         domain,
         tld,
@@ -587,7 +596,7 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
       // (starea care conteaza) e deja salvata sincron, iar Stripe primeste 200
       // fara sa astepte apelul lent Smartbill.
       after(() => emitDomainOrderInvoice(admin, {
-        userId: user_id,
+        userId: omul,
         businessId: business_id,
         orderId: createdOrder?.id ?? null,
         domain,
@@ -980,6 +989,16 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
     }
     const magazinePlatite = urmare.fel === "scris" ? urmare.magazine : [];
 
+    /*
+     * ⚠ OMUL PLATII E PROPRIETARUL DE ACUM AL MAGAZINULUI, nu contul din metadatele abonamentului (01.12.2026).
+     *
+     * `userId` e contul care a DESCHIS plata. Dupa o mutare de proprietate acela e fostul proprietar, iar cand plata
+     * a deschis-o un administrator din echipa, e un membru. Factura scrisa pe numele lui nu aparea la proprietar
+     * (lista din Setari o citeste dupa `user_id`), iar vestea recuperarii pleca la cine nu mai raspunde de magazin.
+     * De aici in jos, tot ce e despre OM foloseste `omul`. Regula si cazurile ei: `omulEvenimentului`.
+     */
+    const omul = await omulEvenimentului(admin, magazinePlatite, userId);
+
     // 3. Revalidate dashboard
     revalidatePath("/dashboard", "layout");
 
@@ -994,17 +1013,17 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
     const { data: pendingFailure } = await notificarileMagazinului(admin
       .from("notifications")
       .select("id")
-      .eq("user_id", userId)
+      .eq("user_id", omul)
       .eq("type", "payment")
       .eq("is_read", false), magazinRecuperat)
       .limit(1);
 
     if (pendingFailure && pendingFailure.length > 0) {
       await notificarileMagazinului(admin.from("notifications").update({ is_read: true })
-        .eq("user_id", userId).eq("type", "payment").eq("is_read", false), magazinRecuperat);
+        .eq("user_id", omul).eq("type", "payment").eq("is_read", false), magazinRecuperat);
 
-      const { data: recAuth } = await admin.auth.admin.getUserById(userId);
-      const { data: recProfile } = await admin.from("users_profile").select("full_name").eq("id", userId).maybeSingle();
+      const { data: recAuth } = await admin.auth.admin.getUserById(omul);
+      const { data: recProfile } = await admin.from("users_profile").select("full_name").eq("id", omul).maybeSingle();
       if (recAuth?.user?.email) {
         const magazinPlatit = await magazinulPentruEmail(admin, magazinePlatite);
         import("@/lib/email").then(({ sendPaymentRecoveredEmail }) => {
@@ -1016,7 +1035,7 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
           }).catch((err) => console.error("[webhook] payment recovered email failed:", err));
         }).catch(() => {});
       }
-      console.log("[webhook] invoice.payment_succeeded — recovery detected:", { userId, plan });
+      console.log("[webhook] invoice.payment_succeeded, recovery detected:", { userId: omul, plan });
     }
 
     // 3. Emite factura fiscala Smartbill DEFERAT (dupa raspuns) prin `after()`, ca
@@ -1026,12 +1045,12 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
     // DOAR pentru incasari reale — 0 lei (acoperit din credit) nu se factureaza.
     if (amountPaid > 0) {
       const magazinId = magazinePlatite.length === 1 ? magazinePlatite[0] : null;
-      after(() => emitSubscriptionInvoice(admin, invoice, { userId, plan, interval, stripeInvoiceId, metaAbonament: subMeta, magazinId }));
+      after(() => emitSubscriptionInvoice(admin, invoice, { userId: omul, plan, interval, stripeInvoiceId, metaAbonament: subMeta, magazinId }));
     } else {
       console.log("[webhook] plata 0 lei (credit de proratare) — fara factura Smartbill:", stripeInvoiceId);
     }
 
-    console.log("[webhook] invoice.payment_succeeded processed (Smartbill deferred):", { userId, plan });
+    console.log("[webhook] invoice.payment_succeeded processed (Smartbill deferred):", { userId: omul, contulPlatii: userId, plan });
   }
 
   // ── invoice.payment_failed ───────────────────────────────────────────────
@@ -1082,8 +1101,12 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
         return NextResponse.json({ received: true });
       }
 
-      const { data: failedAuthData } = await admin.auth.admin.getUserById(userId);
-      const { data: failedProfile } = await admin.from("users_profile").select("full_name").eq("id", userId).maybeSingle();
+      /* Vestea merge la proprietarul de ACUM al magazinului, nu la contul din metadatele abonamentului (dupa o mutare
+         de proprietate acela e fostul proprietar). Aceeasi regula ca la plata reusita: `omulEvenimentului`. */
+      const omul = await omulEvenimentului(admin, urmare.magazine, userId);
+
+      const { data: failedAuthData } = await admin.auth.admin.getUserById(omul);
+      const { data: failedProfile } = await admin.from("users_profile").select("full_name").eq("id", omul).maybeSingle();
       if (failedAuthData?.user?.email) {
         const magazinNeplatit = await magazinulPentruEmail(admin, urmare.magazine);
         import("@/lib/email").then(({ sendPaymentFailedEmail }) => {
@@ -1104,7 +1127,7 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
       const { data: existingNotif } = await notificarileMagazinului(admin
         .from("notifications")
         .select("id")
-        .eq("user_id", userId)
+        .eq("user_id", omul)
         .eq("type", "payment")
         .eq("is_read", false)
         .gte("created_at", new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString()), magazinRestant)
@@ -1112,7 +1135,7 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
 
       if (!existingNotif || existingNotif.length === 0) {
         const { error: notifError } = await admin.from("notifications").insert({
-          user_id: userId,
+          user_id: omul,
           business_id: magazinRestant,
           type: "payment",
           title: "Plata abonamentului a esuat",
@@ -1124,7 +1147,7 @@ async function proceseazaEveniment(admin: SupabaseClient, event: Stripe.Event): 
       // Actualizeaza dashboard-ul ca bannerul de plata restanta sa apara imediat.
       revalidatePath("/dashboard", "layout");
 
-      console.log("[webhook] invoice.payment_failed — email + notification:", { userId, plan });
+      console.log("[webhook] invoice.payment_failed, email + notification:", { userId: omul, contulPlatii: userId, plan });
     }
   }
 

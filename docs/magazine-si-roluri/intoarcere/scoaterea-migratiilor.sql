@@ -27,6 +27,68 @@
 -- constrangeri, reguli, drepturi pe tabele, secvente, vederi) e IDENTIC cu cel de dinaintea migratiei scoase, iar dupa
 -- ultima, cu schema de referinta. Apoi migratiile au fost rulate din nou, cu acelasi rezultat ca prima oara.
 -- Pe baza demo NU s-a rulat: acolo migratiile trebuie sa ramana, iar comenzile de stergere cer confirmarea lui.
+--
+-- INDREPTARILE DE DUPA LANSARE (`migrations/2027-02-19-mutarea-proprietatii-pana-la-capat.sql`, 01.12.2026) nu au o
+-- sectiune a lor: nu adauga nimic, doar inlocuiesc corpul a doua functii ale migratiei A4
+-- (`aduce_planul_contului_la_zi` si `muta_proprietatea_magazinului`), pe care sectiunea A4 de mai jos le scoate oricum.
+-- Ca sa revii DOAR la versiunile de dinaintea indreptarilor, rulezi din nou fisierul migratiei A4 (se poate rula
+-- oricand). Si invers: daca fisierul A4 se ruleaza din nou din alt motiv, indreptarile se pun la loc dupa el.
+-- Probat cu `repetitie-indreptari.mjs`, de langa acest fisier.
+--
+-- A DOUA MIGRATIE DE INDREPTARI (`migrations/2027-02-20-randurile-magazinului-nu-pleaca-cu-omul.sql`, 01.12.2026) are
+-- sectiunea ei, prima de mai jos (A6): nu adauga nimic, dar schimba trei legaturi si trei coloane pe tabele care
+-- existau dinainte, deci intoarcerea ei nu vine de la sine odata cu celelalte. E SINGURA sectiune care se poate rula
+-- si singura, fara celelalte: nu pierde nimic si nu atarna de A1-A4. ⚠ Dupa ea, stergerea contului unui om sterge din
+-- nou din magazin fisierele, importurile si sursele de stoc scrise de el: de aceea se ruleaza numai daca si codul se
+-- intoarce la cel de dinaintea lansarii (un singur om pe magazin).
+-- Probata cu `repetitie-randurile-magazinului.mjs`, de langa acest fisier.
+
+-- ═══ SCOATEREA A6 (randurile magazinului nu pleaca cu omul: trei legaturi, trei coloane) ═══
+
+-- Un rand ramas intre timp fara autor (omul care l-a scris si-a sters contul) il primeste pe proprietarul de ACUM al
+-- magazinului: altfel coloana n-ar putea redeveni obligatorie. Nimic nu se sterge.
+update public.media_library m set user_id = b.user_id from public.businesses b where b.id = m.business_id and m.user_id is null;
+update public.product_imports i set user_id = b.user_id from public.businesses b where b.id = i.business_id and i.user_id is null;
+update public.stock_feed_sources s set user_id = b.user_id from public.businesses b where b.id = s.business_id and s.user_id is null;
+
+do $$
+begin
+  if exists (select 1 from pg_constraint where conname = 'media_library_user_id_fkey'
+              and conrelid = 'public.media_library'::regclass and confdeltype <> 'c') then
+    alter table public.media_library drop constraint media_library_user_id_fkey;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'media_library_user_id_fkey'
+                  and conrelid = 'public.media_library'::regclass) then
+    alter table public.media_library add constraint media_library_user_id_fkey
+      foreign key (user_id) references auth.users(id) on delete cascade;
+  end if;
+
+  if exists (select 1 from pg_constraint where conname = 'product_imports_user_id_fkey'
+              and conrelid = 'public.product_imports'::regclass and confdeltype <> 'c') then
+    alter table public.product_imports drop constraint product_imports_user_id_fkey;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'product_imports_user_id_fkey'
+                  and conrelid = 'public.product_imports'::regclass) then
+    alter table public.product_imports add constraint product_imports_user_id_fkey
+      foreign key (user_id) references auth.users(id) on delete cascade;
+  end if;
+
+  if exists (select 1 from pg_constraint where conname = 'stock_feed_sources_user_id_fkey'
+              and conrelid = 'public.stock_feed_sources'::regclass and confdeltype <> 'c') then
+    alter table public.stock_feed_sources drop constraint stock_feed_sources_user_id_fkey;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'stock_feed_sources_user_id_fkey'
+                  and conrelid = 'public.stock_feed_sources'::regclass) then
+    alter table public.stock_feed_sources add constraint stock_feed_sources_user_id_fkey
+      foreign key (user_id) references auth.users(id) on delete cascade;
+  end if;
+end $$;
+
+alter table public.media_library alter column user_id set not null;
+alter table public.product_imports alter column user_id set not null;
+alter table public.stock_feed_sources alter column user_id set not null;
+
+notify pgrst, 'reload schema';
 
 -- ═══ SCOATEREA A4 (echipa in interfata: trei functii) ═══
 

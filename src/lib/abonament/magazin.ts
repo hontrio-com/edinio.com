@@ -23,7 +23,15 @@ import {
  * `ABONAMENT_DE_PE_CONT=1` in mediu: toate citirile de aici se intorc la coloanele de pe cont, ca inainte de E3.
  * Exista pentru lansare (codul urca citind de pe cont, se ruleaza copierea, se compara, apoi variabila se scoate) si
  * ca iesire de urgenta dupa: coloanele de pe cont raman scrise de webhook cat timp dureaza trecerea (vezi
- * `./scriere.ts`). In starea asta un cont cu mai multe magazine le acopera pe toate cu acelasi plan, exact ca inainte.
+ * `./scriere.ts`).
+ *
+ * ⚠ CE ACOPERA PLANUL CONTULUI (01.12.2026, ziua lansarii). Coloanele de pe cont descriu UN abonament: al celui mai
+ * vechi magazin al omului. Inainte de E3 el le acoperea pe toate. De la lansare un cont poate avea magazine platite
+ * separat, cu planuri diferite (primul caz: trei magazine mutate pe un cont, basic, ultra si premium): pe acelea contul
+ * nu le poate descrie, iar citite de pe el, un magazin Ultra ar fi fost tratat ca Basic. De aceea, in starea asta:
+ *   - magazinul cel mai vechi al contului si magazinele care nu au inca un rand al lor: planul contului, ca inainte;
+ *   - un magazin care nu e cel mai vechi si are randul lui: randul lui, ca in starea obisnuita.
+ * Regula sta in `acoperireaConturilor` si o urmeaza toate citirile de mai jos.
  *
  * ═══ TREI RASPUNSURI, NU DOUA ═══
  *
@@ -48,6 +56,59 @@ async function abonamentulDePeCont(userId: string): Promise<AbonamentMagazin> {
   return { stare: "citit", ...data, stripe_subscription_id: null };
 }
 
+/** Cate identificatoare incap intr-un `.in()`: lista merge in ADRESA cererii, iar adresa are o lungime maxima. */
+const TRANSA = 200;
+
+/** Ce acopera planul fiecarui cont, in starea „de pe cont”. */
+interface AcoperireaConturilor {
+  /** Pentru fiecare cont, magazinele lui acoperite de planul CONTULUI. */
+  acoperite: Map<string, Set<string>>;
+  /** Randurile magazinelor platite separat de planul contului lor (cele neacoperite), dupa magazin. */
+  separate: Map<string, RandAbonament>;
+}
+
+/**
+ * In starea „de pe cont”: ce acopera planul fiecarui cont dat (vezi antetul), cu randurile magazinelor platite
+ * separat. `null` = magazinele nu s-au putut citi. Cu clientul de serviciu; cateva citiri, oricate conturi ar fi.
+ *
+ * ⚠ Daca RANDURILE de abonament nu se pot citi, planul contului le acopera pe toate, adica starea de dinainte de E3.
+ * Comutatorul e iesirea de urgenta tocmai pentru ziua in care tabelul abonamentelor nu e de incredere: atunci planul
+ * contului e tot ce se stie, iar „necitit” ar fi lasat magazinele cu limitele planului gratuit.
+ */
+async function acoperireaConturilor(admin: ClientBaza, conturi: readonly string[]): Promise<AcoperireaConturilor | null> {
+  const PAGINA = 1000;
+  /* Magazinele fiecarui cont, de la cel mai vechi: primul e cel pe care il descriu coloanele contului. */
+  const ale = new Map<string, string[]>();
+  for (let i = 0; i < conturi.length; i += TRANSA) {
+    const transa = conturi.slice(i, i + TRANSA);
+    for (let de = 0; ; de += PAGINA) {
+      const { data, error } = await admin
+        .from("businesses").select("id, user_id").in("user_id", transa)
+        .order("created_at", { ascending: true }).order("id", { ascending: true }).range(de, de + PAGINA - 1);
+      if (error) return null;
+      for (const m of data ?? []) ale.set(m.user_id, [...(ale.get(m.user_id) ?? []), m.id]);
+      if (!data || data.length < PAGINA) break;
+    }
+  }
+
+  /* Un rand propriu conteaza numai la magazinele care NU sunt cel mai vechi al contului lor. */
+  const deIntrebat = [...ale.values()].flatMap((magazine) => magazine.slice(1));
+  const separate = new Map<string, RandAbonament>();
+  for (let i = 0; i < deIntrebat.length; i += TRANSA) {
+    const { data, error } = await admin
+      .from("abonamente_magazin").select(`business_id, ${COLOANE_ABONAMENT}`).in("business_id", deIntrebat.slice(i, i + TRANSA));
+    /* Randurile nu se pot citi: niciun magazin nu mai e socotit „cu randul lui”, deci planul contului le acopera pe toate. */
+    if (error) { separate.clear(); break; }
+    for (const { business_id, ...a } of data ?? []) if (business_id) separate.set(business_id, a);
+  }
+
+  const acoperite = new Map<string, Set<string>>();
+  for (const cont of conturi) {
+    acoperite.set(cont, new Set((ale.get(cont) ?? []).filter((id, k) => k === 0 || !separate.has(id))));
+  }
+  return { acoperite, separate };
+}
+
 /**
  * Abonamentul unui magazin.
  *
@@ -58,10 +119,14 @@ async function abonamentulDePeCont(userId: string): Promise<AbonamentMagazin> {
  */
 export async function abonamentulMagazinului(db: ClientBaza, businessId: string): Promise<AbonamentMagazin> {
   if (abonamentulSeCitesteDePeCont()) {
-    const { data: magazin, error } = await clientulDeServiciu()
-      .from("businesses").select("user_id").eq("id", businessId).maybeSingle();
+    const admin = clientulDeServiciu();
+    const { data: magazin, error } = await admin.from("businesses").select("user_id").eq("id", businessId).maybeSingle();
     if (error || !magazin?.user_id) return ABONAMENT_NECITIT;
-    return abonamentulDePeCont(magazin.user_id);
+    const acoperire = await acoperireaConturilor(admin, [magazin.user_id]);
+    if (acoperire === null) return ABONAMENT_NECITIT;
+    /* Platit separat de planul contului: randul lui. Altfel il acopera planul contului. */
+    const separat = acoperire.separate.get(businessId);
+    return separat ? { stare: "citit", ...separat } : abonamentulDePeCont(magazin.user_id);
   }
   const { data, error } = await db
     .from("abonamente_magazin").select(COLOANE_ABONAMENT).eq("business_id", businessId).maybeSingle();
@@ -80,9 +145,6 @@ export interface AbonamenteCitite {
   necitite: boolean;
   deLa(businessId: string): AbonamentMagazin;
 }
-
-/** Cate identificatoare incap intr-un `.in()`: lista merge in ADRESA cererii, iar adresa are o lungime maxima. */
-const TRANSA = 200;
 
 /**
  * Abonamentele unei liste de magazine (pagini de admin, cronuri, liste). O citire cazuta nu se ascunde: `necitite`
@@ -109,7 +171,16 @@ export async function abonamenteleMagazinelor(db: ClientBaza, businessIds: reado
       if (error) necitite = true;
       for (const { id, ...p } of data ?? []) peCont.set(id, { stare: "citit", ...p, stripe_subscription_id: null });
     }
-    for (const [magazin, cont] of proprietari) gasite.set(magazin, peCont.get(cont) ?? ABONAMENT_NECITIT);
+    /*
+     * Magazinele platite separat de planul contului isi citesc randul (vezi `acoperireaConturilor`). Un cont cu un
+     * singur magazin printre cele cerute poate avea si altele, deci „e cel mai vechi al contului?” se afla de la baza.
+     */
+    const acoperire = necitite ? null : await acoperireaConturilor(admin, conturi);
+    if (acoperire === null) necitite = true;
+    for (const [magazin, cont] of proprietari) {
+      const separat = acoperire?.separate.get(magazin);
+      gasite.set(magazin, separat ? { stare: "citit", ...separat } : peCont.get(cont) ?? ABONAMENT_NECITIT);
+    }
   } else {
     for (let i = 0; i < iduri.length && !necitite; i += TRANSA) {
       const { data, error } = await db
@@ -163,8 +234,9 @@ export function motivInactivMagazin(
  * Cate produse are magazinul, pentru limita planului.
  *
  * Planul e al magazinului, deci si limita se numara pe magazin: al doilea magazin are abonamentul si limita lui.
- * In starea „de pe cont” se numara peste TOATE magazinele proprietarului, ca inainte de E3: acolo planul e unul
- * singur pe cont, iar numaratoarea pe magazin ar fi lasat al doilea magazin sa dubleze limita.
+ * In starea „de pe cont” se numara peste magazinele pe care le acopera planul CONTULUI (`acoperireaConturilor`), ca
+ * inainte de E3: acolo planul e unul singur, iar numaratoarea pe magazin ar fi lasat al doilea magazin sa dubleze
+ * limita. Un magazin platit separat se numara singur si acolo, fata de planul lui.
  */
 export async function numaraProduseleMagazinului(db: ClientBaza, businessId: string): Promise<number> {
   let magazine = [businessId];
@@ -172,8 +244,8 @@ export async function numaraProduseleMagazinului(db: ClientBaza, businessId: str
     const admin = clientulDeServiciu();
     const { data: magazin } = await admin.from("businesses").select("user_id").eq("id", businessId).maybeSingle();
     if (magazin?.user_id) {
-      const { data: toate } = await magazineleContului(admin, magazin.user_id, "id");
-      if (toate?.length) magazine = toate.map((m) => m.id);
+      const acoperite = (await acoperireaConturilor(admin, [magazin.user_id]))?.acoperite.get(magazin.user_id);
+      if (acoperite?.has(businessId)) magazine = [...acoperite];
     }
   }
   const { count } = await db.from("products").select("id", { count: "exact", head: true }).in("business_id", magazine);
@@ -212,9 +284,12 @@ export async function toateAbonamentele(admin: ClientBaza): Promise<AbonamentCuP
       for (const { id, ...p } of data ?? []) peCont.set(id, { ...p, stripe_subscription_id: null });
       if (!data || data.length < PAGINA) break;
     }
+    /* Magazinele platite separat de planul contului isi poarta randul lor (vezi `acoperireaConturilor`). */
+    const acoperire = await acoperireaConturilor(admin, [...new Set(magazine.values())]);
+    if (acoperire === null) throw new Error("magazinele nu s-au putut citi: nu se stie ce acopera planul fiecarui cont");
     const cuMagazin = new Set<string>();
     for (const [magazin, cont] of magazine) {
-      const a = peCont.get(cont);
+      const a = acoperire.separate.get(magazin) ?? peCont.get(cont);
       cuMagazin.add(cont);
       if (a) toate.push({ ...a, business_id: magazin, cont });
     }
@@ -254,7 +329,11 @@ export async function planurileConturilor(admin: ClientBaza): Promise<Map<string
 export async function abonamentulDeAratatAlContului(admin: ClientBaza, userId: string): Promise<RandAbonament | null> {
   if (abonamentulSeCitesteDePeCont()) {
     const { stare, ...rand } = await abonamentulDePeCont(userId);
-    return stare === "citit" ? rand : null;
+    const alContului = stare === "citit" ? rand : null;
+    /* Cu magazine platite separat de planul contului, se arata cel mai bun dintre planul contului si randurile lor. */
+    const separate = [...((await acoperireaConturilor(clientulDeServiciu(), [userId]))?.separate.values() ?? [])];
+    if (separate.length === 0) return alContului;
+    return abonamentulDeAratatPeCont([...(alContului ? [alContului] : []), ...separate]) ?? alContului;
   }
   const { data: magazine } = await magazineleContului(admin, userId, "id");
   const iduri = (magazine ?? []).map((m) => m.id);

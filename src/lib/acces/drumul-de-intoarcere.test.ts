@@ -39,9 +39,9 @@ test("cele patru migratii ale lucrarii stau in `migrations/`, in ordinea in care
   assert.deepEqual(dinDosar, MIGRATII, "o migratie a lucrarii lipseste din `migrations/`");
 });
 
-test("fisierul de intoarcere: patru sectiuni, in ordine inversa fata de migratii", () => {
+test("fisierul de intoarcere: cate o sectiune de migratie, in ordine inversa (A6 e a indreptarilor de dupa lansare)", () => {
   const sectiuni = [...INTOARCERE_BRUT.matchAll(/^-- ═══ SCOATEREA (A\d) /gm)].map((m) => m[1]);
-  assert.deepEqual(sectiuni, ["A4", "A3", "A2", "A1"]);
+  assert.deepEqual(sectiuni, ["A6", "A4", "A3", "A2", "A1"]);
   /* Spune limpede ca nu e un pas al lansarii si ce se pierde. */
   assert.match(INTOARCERE_BRUT, /NU SE RULEAZA LA LANSARE/);
   assert.match(INTOARCERE_BRUT, /CE SE PIERDE/);
@@ -122,6 +122,89 @@ test("singura strangere a lucrarii (notificarile) se desface in sectiunea ei", (
   assert.match(sectiune, /revoke update \(is_read\) on table public\.notifications from authenticated;\s*grant update on table public\.notifications to anon;\s*grant update on table public\.notifications to authenticated;/);
   /* Dupa A2 se ruleaza din nou A1, ca functia inlocuita de A2 sa revina la versiunea ei. */
   assert.match(sectiune, /se ruleaza din nou fisierul migratiei A1/);
+});
+
+/*
+ * INDREPTARILE DE DUPA LANSARE (01.12.2026, dupa prima mutare de proprietate din productie): o migratie care nu adauga
+ * nimic, doar inlocuieste corpul a doua functii ale migratiei echipei. De aceea nu e in `MIGRATII` si nu are o sectiune
+ * a ei in fisierul de intoarcere: drumul ei inapoi e chiar fisierul migratiei echipei, rulat din nou.
+ */
+const INDREPTARI = "2027-02-19-mutarea-proprietatii-pana-la-capat.sql";
+
+test("⚠ indreptarile de dupa lansare nu adauga nimic: inlocuiesc functii pe care intoarcerea le scoate deja", () => {
+  const sql = faraComentarii(citeste(`${DOSAR}/${INDREPTARI}`));
+  assert.doesNotMatch(sql, /\b(create (table|trigger|policy|index|unique index|type|view)|alter table|drop|grant|revoke)\b/,
+    "indreptarile ating numai corpul functiilor: orice altceva cere o sectiune de scoatere si repetitia intreaga");
+  const inlocuite = [...sql.matchAll(/create or replace function ([a-z_]+\.[a-z_]+)\s*\(/g)].map((m) => m[1]).sort();
+  assert.deepEqual(inlocuite, ["public.aduce_planul_contului_la_zi", "public.muta_proprietatea_magazinului"]);
+
+  const echipa = faraComentarii(citeste(`${DOSAR}/2027-02-18-echipa-in-interfata.sql`));
+  /* Antetul unei functii: nume, argumente, ce intoarce, limbajul, drepturile si calea de cautare. */
+  const antet = (text: string, functie: string) => {
+    const i = text.indexOf(`create or replace function ${functie}(`);
+    assert.notEqual(i, -1, `${functie} lipseste`);
+    return text.slice(i, text.indexOf("as $function$", i)).replace(/\s+/g, " ").trim();
+  };
+  for (const functie of inlocuite) {
+    /* `create or replace` nu poate schimba ce intoarce o functie si pastreaza drepturile numai cu aceleasi argumente. */
+    assert.equal(antet(sql, functie), antet(echipa, functie), `${functie} are alt antet decat in migratia echipei`);
+    assert.ok(INTOARCERE.includes(`drop function if exists ${functie}(`), `${functie} nu e scoasa de fisierul de intoarcere`);
+  }
+
+  /* Fisierul de intoarcere spune cum se revine doar la versiunile de dinainte, iar repetitia lor sta langa el. */
+  assert.match(INTOARCERE_BRUT, /INDREPTARILE DE DUPA LANSARE \(`migrations\/2027-02-19-mutarea-proprietatii-pana-la-capat\.sql`/);
+  assert.match(INTOARCERE_BRUT, /rulezi din nou fisierul migratiei A4/);
+  const repetitie = citeste("docs/magazine-si-roluri/intoarcere/repetitie-indreptari.mjs");
+  assert.ok(repetitie.includes(`const A5 = "${DOSAR}/${INDREPTARI}";`));
+  assert.ok(repetitie.includes(`const A4 = "${DOSAR}/2027-02-18-echipa-in-interfata.sql";`));
+  assert.match(repetitie, /npm install @electric-sql\/pglite@0\.6\.1/);
+  assert.match(repetitie, /NU atinge nicio baza adevarata/);
+});
+
+/*
+ * A DOUA MIGRATIE DE INDREPTARI (01.12.2026): randurile magazinului nu pleaca odata cu omul care le-a scris. Nu adauga
+ * nimic, dar schimba trei legaturi si trei coloane pe tabele care existau dinainte, deci intoarcerea ei nu vine de la
+ * sine odata cu celelalte: are sectiunea ei (A6) si repetitia ei.
+ */
+const RANDURILE = "2027-02-20-randurile-magazinului-nu-pleaca-cu-omul.sql";
+
+test("⚠ a doua migratie de indreptari: sectiunea A6 desface exact ce schimba ea, fara sa stearga nimic", () => {
+  const TABELE = ["media_library", "product_imports", "stock_feed_sources"];
+  const migratie = faraComentarii(citeste(`${DOSAR}/${RANDURILE}`));
+  const sectiuneBruta = INTOARCERE_BRUT.slice(INTOARCERE_BRUT.indexOf("-- ═══ SCOATEREA A6 "), INTOARCERE_BRUT.indexOf("-- ═══ SCOATEREA A4 "));
+  const sectiune = faraComentarii(sectiuneBruta);
+  assert.ok(sectiune.length > 500, "sectiunea A6 lipseste ori e goala");
+
+  for (const tabel of TABELE) {
+    const legatura = `${tabel}_user_id_fkey`;
+    /* Ce face migratia... */
+    assert.ok(migratie.includes(`alter table public.${tabel} alter column user_id drop not null;`), tabel);
+    assert.match(migratie, new RegExp(`alter table public\\.${tabel} add constraint ${legatura}\\s+foreign key \\(user_id\\) references auth\\.users\\(id\\) on delete set null;`));
+    /* ...desface sectiunea: legatura veche, apoi coloana obligatorie. */
+    assert.match(sectiune, new RegExp(`alter table public\\.${tabel} add constraint ${legatura}\\s+foreign key \\(user_id\\) references auth\\.users\\(id\\) on delete cascade;`));
+    assert.match(sectiune, new RegExp(`confdeltype <> 'c'\\) then\\s+alter table public\\.${tabel} drop constraint ${legatura};`),
+      `${tabel}: legatura se scoate numai daca nu e deja cea veche (sectiunea se poate repeta)`);
+    assert.ok(sectiune.includes(`alter table public.${tabel} alter column user_id set not null;`), tabel);
+    /* Un rand ramas fara autor il primeste pe proprietarul magazinului INAINTE ca coloana sa redevina obligatorie. */
+    const predare = new RegExp(`update public\\.${tabel} [a-z] set user_id = b\\.user_id from public\\.businesses b where b\\.id = [a-z]\\.business_id and [a-z]\\.user_id is null;`);
+    assert.match(sectiune, predare, `${tabel}: randurile fara autor nu primesc proprietarul`);
+    assert.ok(sectiune.search(predare) < sectiune.indexOf(`alter table public.${tabel} alter column user_id set not null;`));
+  }
+  assert.doesNotMatch(sectiune, /\b(delete from|drop table|drop column|truncate)\b/, "intoarcerea nu sterge nimic");
+  assert.doesNotMatch(sectiune, /on delete set null/);
+
+  /* Antetul spune ca e singura sectiune care se poate rula si singura, si ce aduce inapoi. */
+  assert.match(INTOARCERE_BRUT, /A DOUA MIGRATIE DE INDREPTARI \(`migrations\/2027-02-20-randurile-magazinului-nu-pleaca-cu-omul\.sql`/);
+  assert.match(INTOARCERE_BRUT, /E SINGURA sectiune care se poate rula\s+-- si singura/);
+  assert.match(INTOARCERE_BRUT, /stergerea contului unui om sterge din\s+-- nou din magazin/);
+
+  const repetitie = citeste("docs/magazine-si-roluri/intoarcere/repetitie-randurile-magazinului.mjs");
+  assert.ok(repetitie.includes(`const A6 = "${DOSAR}/${RANDURILE}";`));
+  assert.ok(repetitie.includes('const INTOARCERE = "docs/magazine-si-roluri/intoarcere/scoaterea-migratiilor.sql";'));
+  assert.match(repetitie, /npm install @electric-sql\/pglite@0\.6\.1/);
+  assert.match(repetitie, /NU atinge nicio baza adevarata/);
+  /* Proba de control ramane: fara ea, „randurile raman” n-ar dovedi nimic. */
+  assert.match(repetitie, /CONTROL, inaintea migratiei: cand autorii isi sterg conturile, randurile DISPAR din magazine/);
 });
 
 test("repetitia pe baza goala sta langa fisier si spune cum se ruleaza", () => {

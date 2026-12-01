@@ -90,6 +90,20 @@ test("⚠⚠ `deleteAccount` verifica echipele INAINTEA anularii abonamentelor s
   assert.match(corp, /const opresteEchipa = ceOpresteStergereaContului\(echipe\);\s*if \(opresteEchipa\) return \{ error: opresteEchipa \};/);
 });
 
+test("⚠⚠ `deleteAccount`: „nu stiu ce abonamente are omul” opreste stergerea, inainte de orice anulare", () => {
+  const cod = sursa("src/lib/actions/auth.actions.ts");
+  const inceput = cod.indexOf("export async function deleteAccount(");
+  const corp = cod.slice(inceput, cod.indexOf("\nexport async function ", inceput + 10));
+  const iLista = corp.indexOf("clientiiStripeAiContului(admin0, user.id)");
+  const iOprire = corp.indexOf("if (clientiNecititi) {");
+  const iAnulare = corp.indexOf("stripe.subscriptions.cancel(");
+  assert.ok(iLista > 0 && iOprire > iLista && iAnulare > iOprire, "lista, apoi oprirea, apoi abia anularile");
+  /* Pana la 01.12.2026 o lista care putea fi incompleta doar se scria in jurnal, iar stergerea mergea mai departe. */
+  assert.match(corp.slice(iOprire, iAnulare),
+    /return \{ error: "Nu am putut verifica abonamentele tale, deci contul nu a fost șters\. Încearcă din nou peste câteva minute\." \};/);
+  assert.doesNotMatch(corp, /if \(clientiNecititi\) console\.error/, "s-a intors la „scrie in jurnal si mergi mai departe”");
+});
+
 test("ce face baza la stergerea unui cont: locurile lui din echipe pleaca, urmele raman cu numele alaturi", () => {
   const migratie = sursa("migrations/2027-02-17-roluri-in-baza.sql");
   /* Locul din echipa pleaca odata cu contul, ca si echipa odata cu magazinul. */

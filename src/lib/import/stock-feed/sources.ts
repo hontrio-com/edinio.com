@@ -22,7 +22,12 @@ export type FeedFrequency = "hourly" | "daily";
 export interface StockFeedSource {
   id: string;
   business_id: string;
-  user_id: string;
+  /**
+   * Cine a configurat sursa. ⚠ Poate lipsi (01.12.2026): sursa e a MAGAZINULUI, iar cand omul care a configurat-o isi
+   * sterge contul, randul ramane, fara autor (`on delete set null`). Nu spune cine raspunde de magazin: dupa o mutare
+   * de proprietate ori cand a configurat-o un membru al echipei, acela e altcineva. Vezi `destinatarulVestii`.
+   */
+  user_id: string | null;
   name: string;
   url: string;
   mapping: StockFeedMapping;
@@ -128,6 +133,23 @@ export async function removeSource(client: AnyClient, id: string): Promise<{ err
 }
 
 /**
+ * Cui i se spune ca o sursa de stoc s-a oprit: PROPRIETARULUI DE ACUM al magazinului (01.12.2026).
+ *
+ * Pana acum vestea mergea la cel care a configurat sursa. Dupa o mutare de proprietate acela e fostul proprietar, iar
+ * cand a configurat-o un membru al echipei, proprietarul nu afla. Notificarea e a magazinului (are `business_id`),
+ * iar cel care raspunde de el e proprietarul. Daca magazinul nu se poate citi, ramane autorul sursei, ca pana acum;
+ * `null` = nu se stie cui (magazin necitit si sursa fara autor).
+ */
+export async function destinatarulVestii(
+  client: AnyClient,
+  source: Pick<StockFeedSource, "business_id" | "user_id">,
+): Promise<string | null> {
+  const { data, error } = await client.from("businesses").select("user_id").eq("id", source.business_id).maybeSingle();
+  if (error) return source.user_id;
+  return data?.user_id ?? source.user_id;
+}
+
+/**
  * Marcheaza rezultatul unei rulari.
  *
  * O sursa care eșueaza de prea multe ori la rand se stinge singura. O adresa
@@ -190,7 +212,7 @@ export async function markRun(
       ? `Feedul „${source.name}" a fost oprit dupa ${failures} rulari esuate. Ultimul motiv: ${result.error}`
       : result.error,
     businessId: source.business_id,
-    userId: source.user_id,
+    userId: source.user_id ?? undefined,
     severity: seStinge ? "critical" : "warning",
     details: { sourceId: source.id, url: source.url, failures },
   });
@@ -201,14 +223,19 @@ export async function markRun(
      *
      * ⚠ `notifications` NU are `link`: scris, insertul ar fi cazut cu 400. Din etapa E4 a lucrarii „magazine si
      * roluri” are `business_id`, deci notificarea apare doar in magazinul al carui feed s-a oprit.
+     *
+     * ⚠ Merge la proprietarul de ACUM al magazinului, nu la cel care a configurat sursa: `destinatarulVestii`.
      */
-    const { error: eroareNotificare } = await client.from("notifications").insert({
-      user_id: source.user_id,
-      business_id: source.business_id,
-      type: "stock_feed_disabled",
-      title: "Un feed de stoc a fost oprit",
-      message: `„${source.name}" a esuat de ${failures} ori la rand si a fost oprit. Ultimul motiv: ${result.error}`,
-    });
+    const destinatar = await destinatarulVestii(client, source);
+    const { error: eroareNotificare } = destinatar
+      ? await client.from("notifications").insert({
+          user_id: destinatar,
+          business_id: source.business_id,
+          type: "stock_feed_disabled",
+          title: "Un feed de stoc a fost oprit",
+          message: `„${source.name}" a esuat de ${failures} ori la rand si a fost oprit. Ultimul motiv: ${result.error}`,
+        })
+      : { error: { message: "nu se stie cui i se scrie: magazinul nu s-a putut citi, iar sursa nu mai are autor" } };
 
     if (eroareNotificare) {
       logError({

@@ -518,8 +518,9 @@ export async function leagaOferteleNoi(admin: Admin, businessId: string): Promis
 /**
  * Importul intreg, de la citirea catalogului pana la produsele create.
  *
- * `userId` e cerut fiindca `product_imports.user_id` e obligatoriu si duce la
- * `auth.users`: jobul trebuie sa aiba un om in spate, ca sa se vada in istoricul lui.
+ * `userId` e cel care a pornit importul si se scrie pe job (`product_imports.user_id`, care duce la `auth.users`).
+ * Jobul e al MAGAZINULUI si se vede in istoricul lui; din 01.12.2026 ramane acolo si dupa ce omul isi sterge contul
+ * (coloana se goleste), deci aici se da mereu, dar la citire poate lipsi.
  */
 export interface OptiuniImportEmag {
   /**

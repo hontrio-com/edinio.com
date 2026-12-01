@@ -222,3 +222,32 @@ export async function laAbonamentAnulat(
   if (eSuspendare) return { fel: "eroare", mesaj: eSuspendare };
   return { fel: "scris", magazine };
 }
+
+/**
+ * OMUL unui eveniment de plata: cui i se scrie (e-mailul, notificarea) si pe numele cui se pune factura.
+ *
+ * Metadatele abonamentului Stripe poarta contul care a DESCHIS plata. Abonamentul e insa al MAGAZINULUI: dupa o mutare
+ * de proprietate contul acela e fostul proprietar, iar cand plata a deschis-o un administrator din echipa, e un membru.
+ * In amandoua cazurile factura scrisa pe numele lui nu apare la proprietar (lista de facturi se citeste dupa
+ * `user_id`), iar vestea unei plati esuate ajunge la cine nu mai raspunde de magazin. Gasit pe 01.12.2026, la prima
+ * mutare de proprietate din productie.
+ *
+ *  - toate magazinele evenimentului au ACELASI proprietar: el;
+ *  - niciun magazin (o plata care inca isi asteapta magazinul), proprietari diferiti (un abonament vechi care acopera
+ *    magazine ajunse la oameni diferiti) ori o citire cazuta: contul din eveniment, ca pana acum. „Nu stiu” nu muta
+ *    vestea la altcineva.
+ */
+export async function omulEvenimentului(
+  admin: ClientBaza,
+  magazine: readonly string[],
+  contDinEveniment: string,
+): Promise<string> {
+  if (magazine.length === 0) return contDinEveniment;
+  const { data, error } = await admin.from("businesses").select("user_id").in("id", [...magazine]);
+  if (error) {
+    console.error("[abonament] proprietarii magazinelor platite nu s-au putut citi:", error.message);
+    return contDinEveniment;
+  }
+  const proprietari = new Set((data ?? []).map((m) => m.user_id).filter((id): id is string => !!id));
+  return proprietari.size === 1 ? [...proprietari][0] : contDinEveniment;
+}

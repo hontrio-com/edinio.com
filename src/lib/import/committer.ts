@@ -55,7 +55,8 @@ const STAGE_BATCH = 500; // import_rows inserted per batch
 interface JobRow {
   id: string;
   business_id: string;
-  user_id: string;
+  /** Cine a pornit importul. Poate lipsi: importul e al magazinului si ramane dupa ce omul isi sterge contul. */
+  user_id: string | null;
   source: string;
   status: string;
   options: unknown;

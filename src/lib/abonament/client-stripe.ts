@@ -50,6 +50,12 @@ export async function clientulStripeAlPlatii(db: ClientBaza, userId: string, bus
  * cont. Pentru stergerea contului, care trebuie sa opreasca TOATE abonamentele omului. Cu clientul de serviciu.
  *
  * Intoarce si `necitit`: daca o citire a cazut, lista poate fi incompleta, iar cine sterge un cont trebuie sa stie.
+ *
+ * ⚠ CLIENTUL DE PE CONT NU E NEAPARAT AL OMULUI (01.12.2026). Coloana veche de pe cont il tine minte pe clientul
+ * magazinului pe care contul il avea. Daca magazinul acela a trecut la alt om (mutarea proprietatii), abonamentul
+ * clientului il plateste acum proprietarul nou: stergerea contului vechi i l-ar fi anulat. De aceea clientul de pe
+ * cont se ia in seama doar cat nu e al unui magazin strain ori al platii in asteptare a altui cont. Unul care nu mai
+ * apare pe niciun rand ramane al omului (un abonament de dinaintea randurilor pe magazin).
  */
 export async function clientiiStripeAiContului(admin: ClientBaza, userId: string): Promise<{ clienti: string[]; necitit: boolean }> {
   const clienti = new Set<string>();
@@ -57,7 +63,7 @@ export async function clientiiStripeAiContului(admin: ClientBaza, userId: string
 
   const { data: cont, error: eCont } = await admin.from("users_profile").select("stripe_customer_id").eq("id", userId).maybeSingle();
   if (eCont) necitit = true;
-  if (cont?.stripe_customer_id) clienti.add(cont.stripe_customer_id);
+  const clientulDePeCont = cont?.stripe_customer_id ?? null;
 
   const { data: magazine, error: eMagazine } = await magazineleContului(admin, userId, "id");
   if (eMagazine) necitit = true;
@@ -72,6 +78,18 @@ export async function clientiiStripeAiContului(admin: ClientBaza, userId: string
     .from("abonamente_magazin").select("stripe_customer_id").eq("cont_in_asteptare", userId);
   if (eAsteptare) necitit = true;
   for (const r of inAsteptare ?? []) if (r.stripe_customer_id) clienti.add(r.stripe_customer_id);
+
+  if (clientulDePeCont && !clienti.has(clientulDePeCont)) {
+    const { data: randuri, error } = await admin
+      .from("abonamente_magazin").select("business_id, cont_in_asteptare").eq("stripe_customer_id", clientulDePeCont);
+    if (error) {
+      /* „Nu stiu al cui e” nu il face al omului: lista se declara incompleta, iar clientul ramane neatins. */
+      necitit = true;
+    } else {
+      const alAltcuiva = (randuri ?? []).some((r) => (r.business_id ? !iduri.includes(r.business_id) : r.cont_in_asteptare !== userId));
+      if (!alAltcuiva) clienti.add(clientulDePeCont);
+    }
+  }
 
   return { clienti: [...clienti], necitit };
 }

@@ -17,6 +17,7 @@ import {
 } from "@/lib/woot/lot";
 import { magazinulMeu } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -176,7 +177,7 @@ function coletul(r: RandComanda, produse: ProdusCotat[]): WootParcel[] {
 export async function pregatesteLotWoot(
   businessId: string, orderIds: string[],
 ): Promise<PregatireLot | { error: string }> {
-  const g = await guard("comenzi.awb", businessId);
+  const g = await guard(citire("comenzi.awb"), businessId);
   if ("error" in g) return g;
 
   const ids = [...new Set((orderIds ?? []).filter(Boolean))];

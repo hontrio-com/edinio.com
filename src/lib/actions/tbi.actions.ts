@@ -15,7 +15,7 @@ import { anuleazaCerereaTbi, ramburseazaCerereaTbi } from "@/lib/tbi/server";
 import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
 import { detaliulRambursarii } from "@/lib/echipa/detalii-jurnal";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
-import { VEDE_COMENZI_DIN_AFARA, type Cerinta } from "@/lib/acces/cerinte";
+import { citire, VEDE_COMENZI_DIN_AFARA, type Cerinta } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeuSauNimic } = poartaIntegrarii("tbi bank");
@@ -192,7 +192,7 @@ export async function verificaLegaturaTbi(
   businessId: string,
   input: Pick<TbiConfig, "sandbox" | "reseller_code" | "reseller_key" | "cheie_criptare">,
 ): Promise<VerificareTbi> {
-  const om = await magazinulOmului("integrari.administreaza", businessId);
+  const om = await magazinulOmului(citire("integrari.administreaza"), businessId);
   if (!om.ok) return { fel: "necunoscut", mesaj: om.error };
   const salvata = await configSalvata(businessId);
   if (!salvata.ok) return { fel: "necunoscut", mesaj: "Nu am putut citi configurarea salvată. Reîncearcă." };

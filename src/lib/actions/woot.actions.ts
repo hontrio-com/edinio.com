@@ -20,6 +20,7 @@ import {
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeu } = poartaIntegrarii("Woot");
@@ -168,7 +169,7 @@ export async function testWootConnection(businessId: string, config?: WootConfig
   email?: string;
   credit?: number;
 }> {
-  if (!(await checkAccess("integrari.administreaza", businessId))) return { success: false, error: "Neautorizat" };
+  if (!(await checkAccess(citire("integrari.administreaza"), businessId))) return { success: false, error: "Neautorizat" };
 
   const publicKey = await secretDinConfig(businessId, "woot_config", "public_key", config?.public_key);
   const secretKey = await secretDinConfig(businessId, "woot_config", "secret_key", config?.secret_key);
@@ -200,7 +201,7 @@ export async function getWootPrices(
   /** When set and the merchant opted into insurance, the order's product value is insured. */
   orderId?: string
 ): Promise<{ success: boolean; error?: string; prices?: WootPriceResult[]; credit?: number | null }> {
-  if (!(await checkAccess("comenzi.awb", businessId))) return { success: false, error: "Neautorizat" };
+  if (!(await checkAccess(citire("comenzi.awb"), businessId))) return { success: false, error: "Neautorizat" };
 
   const config = await loadConfig(businessId);
   if (!config?.enabled || !config.public_key || !config.secret_key) {
@@ -253,7 +254,7 @@ export async function getWootReceiverLocations(
   courierId: number,
   cityId: number
 ): Promise<{ success: boolean; error?: string; locations?: WootLocation[] }> {
-  if (!(await checkAccess("comenzi.awb", businessId))) return { success: false, error: "Neautorizat" };
+  if (!(await checkAccess(citire("comenzi.awb"), businessId))) return { success: false, error: "Neautorizat" };
 
   const config = await loadConfig(businessId);
   if (!config?.public_key || !config?.secret_key) return { success: false, error: "Woot nu este configurat" };
@@ -278,7 +279,7 @@ export async function getWootSenderLocations(
   businessId: string,
   courierId: number
 ): Promise<{ success: boolean; error?: string; locations?: WootLocation[] }> {
-  if (!(await checkAccess("comenzi.awb", businessId))) return { success: false, error: "Neautorizat" };
+  if (!(await checkAccess(citire("comenzi.awb"), businessId))) return { success: false, error: "Neautorizat" };
 
   const config = await loadConfig(businessId);
   if (!config?.public_key || !config?.secret_key) return { success: false, error: "Woot nu este configurat" };

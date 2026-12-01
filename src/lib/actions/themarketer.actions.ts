@@ -15,6 +15,7 @@ import {
 import { citesteConfig } from "@/lib/themarketer/server";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeuSauNimic } = poartaIntegrarii("theMarketer");
@@ -85,7 +86,7 @@ function cheileCerute(chei: Chei, salvata: TheMarketerConfig | null): { tracking
 
 /** „Testează conexiunea”: verifica toate cele trei chei la theMarketer, fara sa salveze nimic. */
 export async function testeazaTheMarketer(businessId: string, chei: Chei): Promise<Raspuns> {
-  const owned = await requireOwned("integrari.administreaza", businessId);
+  const owned = await requireOwned(citire("integrari.administreaza"), businessId);
   if ("error" in owned) return owned;
   const citit = await citesteSigur(businessId);
   if ("error" in citit) return citit;

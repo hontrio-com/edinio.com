@@ -34,7 +34,7 @@ import {
 } from "@/lib/smartbill";
 import { secretDinConfig } from "@/lib/integrari/secret-server";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
-import { ORICE_FAPTA_PE_COMENZI, type Cerinta } from "@/lib/acces/cerinte";
+import { citire, ORICE_FAPTA_PE_COMENZI, type Cerinta } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeu } = poartaIntegrarii("SmartBill");
@@ -799,7 +799,7 @@ export async function testSmartbillConnection(
 ): Promise<{ series: { name: string; type: string; nextNumber?: string }[]; taxes: string[] } | { error: string }> {
   const config = dinFormular
     ? await configDinFormular(businessId, dinFormular)
-    : await getConfigForBiz("integrari.administreaza", businessId);
+    : await getConfigForBiz(citire("integrari.administreaza"), businessId);
   if ("error" in config) return config;
 
   const [seriesResult, taxResult] = await Promise.all([

@@ -104,6 +104,7 @@ import { GREUTATE_REZERVA_KG } from "@/lib/shipping/awb-weight";
 import { orasulSePotriveste } from "@/lib/shipping/orasul-punctului";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /**
  * Potrivirea orasului unui punct cu ce a scris cumparatorul. Regula sta in
@@ -711,7 +712,7 @@ export async function getShippingOptions(
    * face `notFound()` altfel, fara exceptie de admin. Un administrator nici nu poate deschide
    * comanda altui comerciant, deci fluxul acela nu exista.
    */
-  const potCitiComanda = destination.comanda ? await esteProprietarulMagazinului("comenzi.editeaza", businessId) : false;
+  const potCitiComanda = destination.comanda ? await esteProprietarulMagazinului(citire("comenzi.editeaza"), businessId) : false;
   if (destination.comanda && !potCitiComanda) {
     /*
      * ⚠ NU SE OPRESTE COTAREA, SI NU SE TACE.

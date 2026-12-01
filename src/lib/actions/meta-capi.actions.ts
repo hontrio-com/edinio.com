@@ -12,6 +12,7 @@ import { trimiteLaMeta, verificaTokenul } from "@/lib/facebook/capi";
 import type { ConfigCapi } from "@/lib/orders/meta-comanda";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeuSauNimic } = poartaIntegrarii("Meta (Conversions API)");
@@ -137,7 +138,7 @@ export async function removeMetaCapi(businessId: string): Promise<Rezultat> {
  * rapoartele comerciantului. Documentatia: evenimentele cu `test_event_code` apar in Test Events.
  */
 export async function trimiteEvenimentDeTestMeta(businessId: string): Promise<{ success: true; primite: number } | { error: string }> {
-  const acces = await magazinulUtilizatorului("integrari.administreaza", businessId);
+  const acces = await magazinulUtilizatorului(citire("integrari.administreaza"), businessId);
   if ("error" in acces) return acces;
   const { marketing, capi } = await citesteSetarile(businessId);
   const pixelId = parseMetaPixelId(marketing.facebook_pixel_id);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Loader2, MailPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,7 @@ export function EchipaSetari({ businessId, date, numeMagazin }: {
   date: DateleEchipei | null;
   numeMagazin: string;
 }) {
+  const router = useRouter();
   const [inLucru, porneste] = useTransition();
   /** Randul asupra caruia se lucreaza acum: butoanele lui arata ca asteapta, restul raman apasabile dupa. */
   const [tinta, setTinta] = useState<string | null>(null);
@@ -68,7 +70,15 @@ export function EchipaSetari({ businessId, date, numeMagazin }: {
     porneste(async () => {
       const raspuns = await actiune();
       setTinta(null);
-      if ("error" in raspuns) { toast.error(raspuns.error); return; }
+      if ("error" in raspuns) {
+        toast.error(raspuns.error);
+        /*
+         * Un refuz inseamna de obicei ca lista de pe ecran e veche (alt om a ocupat locul, rolul s-a schimbat intre
+         * timp): se reimprospateaza, ca omul sa vada starea de acum, nu „0 din 1 locuri” langa „nu mai sunt locuri”.
+         */
+        router.refresh();
+        return;
+      }
       if (raspuns.avertisment) toast.warning(raspuns.avertisment, { duration: 10_000 });
       else toast.success(reusit);
       dupa?.();
@@ -279,7 +289,8 @@ export function EchipaSetari({ businessId, date, numeMagazin }: {
           {confirmare && (
             <>
               <DialogHeader>
-                <DialogTitle>{titlulConfirmarii(confirmare)}</DialogTitle>
+                {/* `pr-8`: titlul poarta un nume ori o adresa si altfel intra sub butonul de inchidere din colt. */}
+                <DialogTitle className="pr-8 leading-snug">{titlulConfirmarii(confirmare)}</DialogTitle>
                 <DialogDescription>{textulConfirmarii(confirmare, numeMagazin)}</DialogDescription>
               </DialogHeader>
               <DialogFooter>

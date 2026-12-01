@@ -252,16 +252,28 @@ export function RoluriSetari({ businessId, date }: { businessId: string | null; 
           {deSters && (
             <>
               <DialogHeader>
-                <DialogTitle>Ștergi rolul {deSters.nume}?</DialogTitle>
+                {/* `pr-8`: titlul poarta numele rolului si altfel intra sub butonul de inchidere din colt. */}
+                <DialogTitle className="pr-8 leading-snug">
+                  {deSters.membri > 0 ? `Rolul ${deSters.nume} nu se poate șterge încă` : `Ștergi rolul ${deSters.nume}?`}
+                </DialogTitle>
                 <DialogDescription>
-                  {deSters.membri > 0
-                    ? "Rolul e folosit de oameni din echipă: dă-le întâi alt rol, altfel nu se poate șterge."
-                    : "Rolul dispare din listă. Nu atinge niciun om din echipă."}
+                  {deSters.membri === 0
+                    ? "Rolul dispare din listă. Nu atinge niciun om din echipă."
+                    : deSters.membri === 1
+                      ? "Îl are un om din echipă. Dă-i întâi alt rol, din Membri, apoi îl poți șterge."
+                      : `Îl au ${deSters.membri} oameni din echipă. Dă-le întâi alt rol, din Membri, apoi îl poți șterge.`}
                 </DialogDescription>
               </DialogHeader>
               <DialogFooter>
-                <DialogClose render={<Button variant="outline" />}>Renunță</DialogClose>
-                <Button type="button" variant="destructive" onClick={() => { const r = deSters; setDeSters(null); sterge(r); }}>Șterge rolul</Button>
+                {/* Un rol folosit nu se poate sterge (serverul refuza): fereastra spune ce e de facut, nu ofera un buton fara rost. */}
+                {deSters.membri > 0 ? (
+                  <DialogClose render={<Button />}>Am înțeles</DialogClose>
+                ) : (
+                  <>
+                    <DialogClose render={<Button variant="outline" />}>Renunță</DialogClose>
+                    <Button type="button" variant="destructive" onClick={() => { const r = deSters; setDeSters(null); sterge(r); }}>Șterge rolul</Button>
+                  </>
+                )}
               </DialogFooter>
             </>
           )}

@@ -207,7 +207,9 @@ test("⚠⚠ fiecare actiune a panoului isi verifica omul si magazinul INAINTE d
     const nume = b.slice(0, b.indexOf("("));
     /* Stergerea contului cere `clienti.sterge`; restul, `clienti.editeaza`. */
     const cerinta = nume === "stergeContulClientului" ? "clienti.sterge" : "clienti.editeaza";
-    const garda = b.indexOf(`await garda("${cerinta}", businessId, contId)`);
+    /* Cautarea comenzii de legat doar ARATA comanda: aceeasi cerinta, insemnata ca citire (nu lasa urma in jurnal). */
+    const scrisa = nume === "cautaComandaDeLegat" ? `citire("${cerinta}")` : `"${cerinta}"`;
+    const garda = b.indexOf(`await garda(${scrisa}, businessId, contId)`);
     const baza = b.indexOf("createAdminClient()");
     assert.ok(garda > 0, `${nume}: fara garda`);
     assert.ok(baza > garda, `${nume}: baza inaintea garzii`);

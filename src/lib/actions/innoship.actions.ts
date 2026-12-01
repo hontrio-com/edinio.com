@@ -39,6 +39,7 @@ import type { Json } from "@/types/database.types";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeu } = poartaIntegrarii("Innoship");
@@ -156,7 +157,7 @@ export async function testInnoshipConnectionAction(
   businessId: string,
   config: InnoshipConfig,
 ): Promise<{ ok: true; curieri: CurierInnoship[] } | { ok: false; error: string }> {
-  const ctx = await proprietar("integrari.administreaza", businessId);
+  const ctx = await proprietar(citire("integrari.administreaza"), businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const cheie = await secretDinConfig(businessId, "innoship_config", "api_key", config.api_key);
@@ -183,7 +184,7 @@ export async function diagnosticInnoshipAction(
     }
   | { ok: false; error: string }
 > {
-  const ctx = await proprietar("integrari.administreaza", businessId);
+  const ctx = await proprietar(citire("integrari.administreaza"), businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const config = await configDinBaza(businessId);
@@ -300,7 +301,7 @@ export async function coteazaInnoshipAction(
   orderId: string,
   date: DateAwbInnoship,
 ): Promise<{ ok: true; oferte: OfertaInnoship[] } | { ok: false; error: string }> {
-  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
+  const ctx = await configSiComanda(citire("comenzi.awb"), businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config, order } = ctx;
 

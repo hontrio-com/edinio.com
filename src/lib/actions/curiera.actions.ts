@@ -40,6 +40,7 @@ import { normalizeazaStatus } from "@/lib/curiera/statusuri";
 import type { Json } from "@/types/database.types";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeu } = poartaIntegrarii("Curiera");
@@ -168,7 +169,7 @@ export async function testCurieraConnectionAction(
   businessId: string,
   apiKey: string,
 ): Promise<{ ok: true; proba: RezultatProbaCuriera } | { ok: false; error: string }> {
-  const ctx = await proprietar("integrari.administreaza", businessId);
+  const ctx = await proprietar(citire("integrari.administreaza"), businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const cheie = await secretDinConfig(businessId, "curiera_config", "api_key", cheiaPrimita(apiKey));

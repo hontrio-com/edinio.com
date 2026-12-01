@@ -525,7 +525,7 @@ test("⚠⚠ datele unei pagini proprii se dau doar proprietarului ei", () => {
   assert.match(actiune, /if \(!user\) return null;\s*return dateEditorPagina\(supabase, pageId, user\.id\);/);
   const date = faraComentarii("src/lib/pages/date-editor-pagina.ts");
   assert.match(date, /^import "server-only";/);
-  assert.match(date, /magazinulMeuSauNimic\(supabase, userId, page\.business_id, EDITEAZA_VITRINA, COLOANE_MAGAZIN\);\s*if \(!business\) return null;/);
+  assert.match(date, /magazinulMeuSauNimic\(supabase, userId, page\.business_id, citire\(EDITEAZA_VITRINA\), COLOANE_MAGAZIN\);\s*if \(!business\) return null;/);
 });
 
 test("⚠⚠ editorul deschide din adresa doar paginile proprii ale magazinului", () => {

@@ -156,7 +156,11 @@ test("fiecare actiune a paginilor de chat incepe cu verificarea proprietarului",
   for (const nume of actiuni) {
     const corp = s.slice(s.indexOf(`export async function ${nume}(`));
     const prima = corp.slice(corp.indexOf("{") + 1).trimStart();
-    assert.ok(prima.startsWith('const owned = await requireOwned("integrari.administreaza", businessId);'), `${nume} nu incepe cu requireOwned`);
+    /* „Verifică” doar intreaba furnizorul: aceeasi cerinta, insemnata ca citire. Salvarea si deconectarea sunt fapte. */
+    const inceput = nume === "verificaSuport"
+      ? 'const owned = await requireOwned(citire("integrari.administreaza"), businessId);'
+      : 'const owned = await requireOwned("integrari.administreaza", businessId);';
+    assert.ok(prima.startsWith(inceput), `${nume} nu incepe cu requireOwned`);
   }
   /* "use server": nimic altceva nu se exporta ca valoare. */
   assert.equal((s.match(/^export (?!async function|type )/gm) ?? []).length, 0);

@@ -20,6 +20,7 @@ import {
 } from "@/lib/import/customers/types";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /**
  * Importul de clienti dintr-un fisier.
@@ -108,7 +109,7 @@ export interface CustomerFileInfo {
 export async function analyzeCustomerFile(
   magazinCerut: string, formData: FormData,
 ): Promise<CustomerFileInfo | { error: string }> {
-  const owner = await requireOwner("clienti.editeaza", magazinCerut);
+  const owner = await requireOwner(citire("clienti.editeaza"), magazinCerut);
   if (!owner.ok) return { error: owner.error };
 
   const read = await readFile(formData);
@@ -210,7 +211,7 @@ export interface CustomerImportPreview {
 export async function previewCustomerImport(
   magazinCerut: string, formData: FormData,
 ): Promise<CustomerImportPreview | { error: string }> {
-  const owner = await requireOwner("clienti.editeaza", magazinCerut);
+  const owner = await requireOwner(citire("clienti.editeaza"), magazinCerut);
   if (!owner.ok) return { error: owner.error };
 
   try {

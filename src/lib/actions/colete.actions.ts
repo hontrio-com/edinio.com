@@ -23,6 +23,7 @@ import {
 } from "@/lib/colete";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
+import { citire } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeu, magazinulMeuSauNimic } = poartaIntegrarii("Colete Online");
@@ -125,7 +126,7 @@ export async function getCOPrices(
     // Proprietatea asupra magazinului, INAINTE de a folosi clientul cu service
     // role: fara ea, orice comerciant logat cerea cotatii pe contul Colete al
     // ALTUI magazin — ii consuma cota de API si ii vedea tarifele negociate.
-    const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId, "comenzi.awb");
+    const { data: biz } = await magazinulMeuSauNimic(supabase, user.id, businessId, citire("comenzi.awb"));
     if (!biz) return { error: "Magazin negasit" };
 
     const admin = adminClient();

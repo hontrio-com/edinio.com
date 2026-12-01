@@ -37,15 +37,19 @@ export const AJUTATOARE_CU_POARTA: Readonly<Record<string, {
   cerinta: CerintaAjutatorului;
   /** Ce trebuie sa se gaseasca in ajutator ca randul sa fie adevarat, cand cerinta nu apare scrisa in el. */
   dovada?: RegExp;
+  /** Ajutatorul trece prin poarta ca CITIRE (`citire(...)`): nu lasa urma in jurnal, orice cerinta i s-ar da. */
+  citire?: boolean;
 }>> = {
+  /* Citeste cheia salvata ca s-o FOLOSEASCA (un test, incarcarea datelor unui cont): nu schimba nimic. */
   secretDinConfig: {
     modul: "@/lib/integrari/secret-server", fisier: "src/lib/integrari/secret-server.ts",
-    cerinta: { index: 4, implicit: "integrari.administreaza" },
+    cerinta: { index: 4, implicit: "integrari.administreaza" }, citire: true,
   },
   getCachedBusinessWithSettings: { modul: "@/lib/supabase/cached-queries", fisier: "src/lib/supabase/cached-queries.ts", cerinta: { index: 1 } },
   produsePentruOferte: { modul: "@/lib/offers/produse-pentru-formular", fisier: "src/lib/offers/produse-pentru-formular.ts", cerinta: "oferte.vede" },
-  dateEditorPagina: { modul: "@/lib/pages/date-editor-pagina", fisier: "src/lib/pages/date-editor-pagina.ts", cerinta: "EDITEAZA_VITRINA" },
-  dateBlocuriMagazin: { modul: "@/lib/pages/date-editor-pagina", fisier: "src/lib/pages/date-editor-pagina.ts", cerinta: "EDITEAZA_VITRINA" },
+  /* Datele pe care le arata editorul cand se deschide o pagina ori se trece la alta: citiri. */
+  dateEditorPagina: { modul: "@/lib/pages/date-editor-pagina", fisier: "src/lib/pages/date-editor-pagina.ts", cerinta: "EDITEAZA_VITRINA", citire: true },
+  dateBlocuriMagazin: { modul: "@/lib/pages/date-editor-pagina", fisier: "src/lib/pages/date-editor-pagina.ts", cerinta: "EDITEAZA_VITRINA", citire: true },
   magazinulDeTinutMinte: { modul: "@/lib/acces/alegere", fisier: "src/lib/acces/alegere.ts", cerinta: "ORICE_MEMBRU" },
   /* Cadrul panoului: magazinele in care lucreaza omul, cu orice rol. Citeste randurile lui de membru, nu trece prin `magazinulMeu`. */
   magazineleInCareLucrez: {
@@ -58,6 +62,14 @@ export const AJUTATOARE_CU_POARTA: Readonly<Record<string, {
 
 /** O cerinta care nu e scrisa pe loc, ci socotita din ce se cere (anulare, stergere in masa, cheile continutului). */
 export const CALCULATA = "(calculata)";
+
+/**
+ * Semnul unei cerinte invelite in `citire(...)`, cat timp e purtata prin fisier ca text. La capat se desparte:
+ * `cerinte` ramane ce cere functia (fara semn), iar `citiri` si `neinsemnate` spun care treceri lasa urma in jurnal.
+ */
+const SEMN_CITIRE = "citire:";
+const insemneaza = (text: string): string => (text.startsWith(SEMN_CITIRE) ? text : SEMN_CITIRE + text);
+const faraSemn = (text: string): string => (text.startsWith(SEMN_CITIRE) ? text.slice(SEMN_CITIRE.length) : text);
 
 export type FelIntrare = "actiune" | "ruta" | "pagina";
 
@@ -77,6 +89,10 @@ export interface IntrareCod {
   linie: number;
   /** Cerintele care ajung la poarta din functia asta. Gol = nu trece prin poarta. */
   cerinte: string[];
+  /** Dintre ele, cele care ajung la poarta ca CITIRI (`citire(...)`): trecerea nu lasa urma in jurnal. */
+  citiri: string[];
+  /** Dintre ele, cele care ajung la poarta NEINSEMNATE: daca sunt de fapta, trecerea se scrie in jurnal. */
+  neinsemnate: string[];
   /** Scrierile facute cu clientul omului logat, in functie si in ajutatoarele ei din fisier. */
   scrieri: ScriereOm[];
   /** Textul functiei (al fisierului, la pagini): pentru probele care cauta in el o paza anume. */
@@ -105,6 +121,11 @@ type Functie = ts.FunctionDeclaration | ts.ArrowFunction | ts.FunctionExpression
 
 /** Textul unei cerinte scrise pe loc; `CALCULATA` pentru orice altceva decat un sir, o lista de siruri sau un nume. */
 function textulCerintei(e: ts.Expression): string {
+  /* `citire(<cerinta>)`: aceeasi cerinta, insemnata. O cerinta calculata ramane calculata. */
+  if (ts.isCallExpression(e) && ts.isIdentifier(e.expression) && e.expression.text === "citire" && e.arguments.length === 1) {
+    const dinauntru = textulCerintei(e.arguments[0]);
+    return dinauntru === CALCULATA ? CALCULATA : insemneaza(dinauntru);
+  }
   if (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)) return e.text;
   if (ts.isArrayLiteralExpression(e) && e.elements.every((x) => ts.isStringLiteral(x))) {
     return e.elements.map((x) => (x as ts.StringLiteral).text).join("|");
@@ -123,7 +144,7 @@ export function cerinteleFisierului(rel: string, text: string): IntrareCod[] {
 
   // numele locale: functiile portii, ajutatoarele din afara, clientii bazei
   const poarta = new Map<string, number>();
-  const dinAfara = new Map<string, CerintaAjutatorului>();
+  const dinAfara = new Map<string, { cerinta: CerintaAjutatorului; citire: boolean }>();
   const fabrici = new Set<string>();
   for (const st of sf.statements) {
     if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier)) continue;
@@ -134,7 +155,7 @@ export function cerinteleFisierului(rel: string, text: string): IntrareCod[] {
       if (MODULE_POARTA.has(modul) && original in POARTA) poarta.set(el.name.text, POARTA[original]);
       if (MODULE_POARTA.has(modul) && original === FABRICA_PORTII) fabrici.add(el.name.text);
       const ajutator = AJUTATOARE_CU_POARTA[original];
-      if (ajutator && ajutator.modul === modul) dinAfara.set(el.name.text, ajutator.cerinta);
+      if (ajutator && ajutator.modul === modul) dinAfara.set(el.name.text, { cerinta: ajutator.cerinta, citire: ajutator.citire === true });
     }
   }
   /*
@@ -230,18 +251,22 @@ export function cerinteleFisierului(rel: string, text: string): IntrareCod[] {
         const chemat = n.expression.text;
         if (poarta.has(chemat)) urma.cerinte.push(cerintaDin(n.arguments[poarta.get(chemat) ?? 0]));
         else if (dinAfara.has(chemat)) {
-          const c = dinAfara.get(chemat);
-          if (typeof c === "string") urma.cerinte.push({ text: c, dinParametru: false });
+          const ajutator = dinAfara.get(chemat);
+          const c = ajutator?.cerinta;
+          /* Un ajutator care trece prin poarta ca citire insemneaza orice cerinta ar primi. */
+          const cuSemn = (citita: CerintaCitita): CerintaCitita =>
+            (ajutator?.citire && !citita.dinParametru ? { ...citita, text: insemneaza(citita.text) } : citita);
+          if (typeof c === "string") urma.cerinte.push(cuSemn({ text: c, dinParametru: false }));
           else if (c) {
             const dat = n.arguments[c.index];
             /* Un argument lipsa (sau `undefined` scris) lasa ajutatorul pe cerinta lui implicita. */
             const lipseste = !dat || (ts.isIdentifier(dat) && dat.text === "undefined");
-            urma.cerinte.push(lipseste && c.implicit ? { text: c.implicit, dinParametru: false } : cerintaDin(dat));
+            urma.cerinte.push(cuSemn(lipseste && c.implicit ? { text: c.implicit, dinParametru: false } : cerintaDin(dat)));
           }
         } else if (unitati.has(chemat) && chemat !== nume) urma.chemari.push({ nume: chemat, primul: cerintaDin(n.arguments[0]) });
       }
       if ((ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) && ts.isIdentifier(n.tagName) && dinAfara.has(n.tagName.text)) {
-        const c = dinAfara.get(n.tagName.text);
+        const c = dinAfara.get(n.tagName.text)?.cerinta;
         if (typeof c === "string") urma.cerinte.push({ text: c, dinParametru: false });
       }
       // scrierile cu clientul omului: <client>.from("tabel").<comanda>(...)
@@ -298,12 +323,20 @@ export function cerinteleFisierului(rel: string, text: string): IntrareCod[] {
     return [...urma.scrieri, ...urma.chemari.flatMap((ch) => scrierileUnitatii(ch.nume, vazute))];
   };
   const unice = (l: string[]): string[] => [...new Set(l)].sort();
+  /** Cerintele adunate, despartite dupa semnul de citire. */
+  const desparte = (brute: string[]): Pick<IntrareCod, "cerinte" | "citiri" | "neinsemnate"> => ({
+    cerinte: unice(brute.map(faraSemn)),
+    citiri: unice(brute.filter((t) => t.startsWith(SEMN_CITIRE)).map(faraSemn)),
+    neinsemnate: unice(brute.filter((t) => !t.startsWith(SEMN_CITIRE))),
+  });
 
   if (ePagina) {
     const toate = [...unitati.keys()];
-    const cerinte = unice(toate.flatMap((n) => cerinteleUnitatii(n, null, new Set())));
     const vazute = new Set<string>();
-    return [{ fisier: rel, fel: "pagina", nume: "pagina", linie: 1, cerinte, scrieri: toate.flatMap((n) => scrierileUnitatii(n, vazute)), corp: text }];
+    return [{
+      fisier: rel, fel: "pagina", nume: "pagina", linie: 1, ...desparte(toate.flatMap((n) => cerinteleUnitatii(n, null, new Set()))),
+      scrieri: toate.flatMap((n) => scrierileUnitatii(n, vazute)), corp: text,
+    }];
   }
   const intrari: IntrareCod[] = [];
   for (const [nume, u] of unitati) {
@@ -311,7 +344,7 @@ export function cerinteleFisierului(rel: string, text: string): IntrareCod[] {
     if (eRuta && !/^(GET|POST|PUT|PATCH|DELETE)$/.test(nume)) continue;
     intrari.push({
       fisier: rel, fel: eRuta ? "ruta" : "actiune", nume, linie: u.linie,
-      cerinte: unice(cerinteleUnitatii(nume, null, new Set())),
+      ...desparte(cerinteleUnitatii(nume, null, new Set())),
       scrieri: scrierileUnitatii(nume, new Set()),
       corp: u.functie.getText(sf),
     });

@@ -62,7 +62,7 @@ import { liniaAdresei, stradaDestinatarului } from "@/lib/orders/adresa";
 import { punctulAltuiCurier } from "@/lib/orders/punctul-altui-curier";
 import { campuriDinConfigurare, detaliiPentruAwb, type CampCheckoutAwb } from "@/lib/orders/detalii-pentru-awb";
 import { magazinulMeu } from "@/lib/acces/magazin";
-import { cerintaStariiComenzii, type Cerinta } from "@/lib/acces/cerinte";
+import { citire, cerintaStariiComenzii, type Cerinta } from "@/lib/acces/cerinte";
 
 // Uniform result shape for every bulk operation, so the UI reports consistently.
 export interface BulkResult {
@@ -326,7 +326,7 @@ async function greutatileDinCatalog(
 export async function greutateaComenziiPentruAwb(
   businessId: string, orderId: string,
 ): Promise<{ kg: number; dinCatalog: boolean; liniiFaraGreutate: number } | { error: string }> {
-  const g = await guardBusiness("comenzi.awb", businessId);
+  const g = await guardBusiness(citire("comenzi.awb"), businessId);
   if ("error" in g) return g;
 
   const admin = createAdminClient();

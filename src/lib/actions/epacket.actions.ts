@@ -33,6 +33,7 @@ import { descriereStare, normalizeazaStatus } from "@/lib/epacket/statusuri";
 import type { Json } from "@/types/database.types";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeu } = poartaIntegrarii("e-packet");
@@ -195,7 +196,7 @@ export async function testEpacketConnectionAction(
   businessId: string,
   apiKey: string,
 ): Promise<{ ok: true; proba: RezultatProbaEpacket } | { ok: false; error: string }> {
-  const ctx = await proprietar("integrari.administreaza", businessId);
+  const ctx = await proprietar(citire("integrari.administreaza"), businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const cheie = await secretDinConfig(businessId, "epacket_config", "api_key", cheiaPrimita(apiKey));
@@ -222,7 +223,7 @@ export async function cautaLocalitatiEpacketAction(
   apiKey?: string,
 ): Promise<{ ok: true; localitati: LocalitateEpacket[] } | { ok: false; error: string }> {
   /* Cautarea se face si din fereastra de AWB, si din pagina de setari: trece cu oricare dintre cele doua. */
-  const cerinta: Cerinta = ["comenzi.awb", "integrari.administreaza"];
+  const cerinta: Cerinta = citire(["comenzi.awb", "integrari.administreaza"]);
   const ctx = await proprietar(cerinta, businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
   const q = text(cauta, 60);
@@ -246,7 +247,7 @@ export async function codPostalRidicareEpacketAction(
   localitateId: number,
   apiKey?: string,
 ): Promise<{ ok: true; cod: string | null } | { ok: false; error: string }> {
-  const ctx = await proprietar("integrari.administreaza", businessId);
+  const ctx = await proprietar(citire("integrari.administreaza"), businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
   if (!Number.isInteger(localitateId) || localitateId <= 0) return { ok: true, cod: null };
   const cheie = await secretDinConfig(businessId, "epacket_config", "api_key", cheiaPrimita(apiKey));
@@ -337,7 +338,7 @@ export async function pregatesteAwbEpacketAction(
   businessId: string,
   orderId: string,
 ): Promise<{ ok: true; pregatire: PregatireAwbEpacket } | { ok: false; error: string }> {
-  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
+  const ctx = await configSiComanda(citire("comenzi.awb"), businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config, order } = ctx;
   const addr = (order.shipping_address ?? {}) as AdresaComenzii;
@@ -383,7 +384,7 @@ export async function codPostalEpacketAction(
   orderId: string,
   localitateId: number,
 ): Promise<{ ok: true; codPostal: { cod: string; sursa: SursaCodPostal } | null } | { ok: false; error: string }> {
-  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
+  const ctx = await configSiComanda(citire("comenzi.awb"), businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   if (!Number.isInteger(localitateId) || localitateId <= 0) return { ok: true, codPostal: null };
   return { ok: true, codPostal: await codulLocalitatii(ctx.config, localitateId) };
@@ -406,7 +407,7 @@ export async function tarifeEpacketAction(
     deschidere?: boolean;
   },
 ): Promise<{ ok: true; oferte: OfertaEpacket[]; test: boolean } | { ok: false; error: string }> {
-  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
+  const ctx = await configSiComanda(citire("comenzi.awb"), businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config } = ctx;
   if (!Number.isInteger(cerere.localitateId) || cerere.localitateId <= 0) {

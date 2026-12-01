@@ -161,7 +161,7 @@ test("⚠ datele blocurilor: cerute o data, trimise in cadru la cerere si dupa f
   assert.match(e, /if \(tip === "ready"\) \{\s*trimiteDesignul\(\);\s*trimitePagina\(true\);\s*trimiteDateBlocuri\(\);\s*trimiteReluari\(\);/);
   // Pe server: doar proprietarul, din ciorna sau din designul publicat, cu aceeasi citire ca paginile proprii.
   const date = cod("src/lib/pages/date-editor-pagina.ts");
-  assert.match(date, /export async function dateBlocuriMagazin\([\s\S]*?magazinulMeuSauNimic\(supabase, userId, businessId, EDITEAZA_VITRINA, COLOANE_MAGAZIN\);/);
+  assert.match(date, /export async function dateBlocuriMagazin\([\s\S]*?magazinulMeuSauNimic\(supabase, userId, businessId, citire\(EDITEAZA_VITRINA\), COLOANE_MAGAZIN\);/);
   assert.match(date, /parseStoreDesign\(ss\?\.storefront_design_draft \?\? ss\?\.storefront_design, \{/);
   assert.equal((date.match(/incarcaDateBlocuri\(supabase, business, userId,/g) ?? []).length, 2, "o singura citire, pentru pagini si pentru continut");
   assert.match(date, /blocks: curataHtmlPentruEditor\(blocks\),/);

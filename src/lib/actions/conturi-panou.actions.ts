@@ -10,6 +10,7 @@ import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
 import { detaliulCate } from "@/lib/echipa/detalii-jurnal";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /*
  * Actiunile comerciantului pe conturile clientilor lui (Clienti > Conturi).
@@ -167,7 +168,7 @@ export async function cautaComandaDeLegat(
   contId: string,
   numar: string,
 ): Promise<{ ok: true; comanda: ComandaDeLegat | null } | { error: string }> {
-  const g = await garda("clienti.editeaza", businessId, contId);
+  const g = await garda(citire("clienti.editeaza"), businessId, contId);
   if ("error" in g) return g;
   const n = typeof numar === "string" ? numar.trim().slice(0, 40) : "";
   if (!n) return { error: "Scrie numărul comenzii." };

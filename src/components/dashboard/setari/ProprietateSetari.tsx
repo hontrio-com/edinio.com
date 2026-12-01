@@ -164,7 +164,7 @@ export function ProprietateSetari({ businessId, numeMagazin, oameni, areParola }
           {intreaba && (
             <>
               <DialogHeader>
-                <DialogTitle>{intreaba === "muta" ? `Dai magazinul ${numeMagazin} lui ${ales?.nume ?? ""}?` : `Ștergi definitiv magazinul ${numeMagazin}?`}</DialogTitle>
+                <DialogTitle className="pr-8 leading-snug">{intreaba === "muta" ? `Dai magazinul ${numeMagazin} lui ${ales?.nume ?? ""}?` : `Ștergi definitiv magazinul ${numeMagazin}?`}</DialogTitle>
                 <DialogDescription>
                   {intreaba === "muta"
                     ? "Din clipa asta el e proprietarul, iar tu ești Administrator în echipa lui. Nu se poate întoarce fără el."
@@ -223,7 +223,7 @@ export function PleacaDinEchipa({ businessId, numeMagazin, rol }: { businessId: 
       <Dialog open={intreaba} onOpenChange={setIntreaba}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Pleci din echipa magazinului {numeMagazin}?</DialogTitle>
+            <DialogTitle className="pr-8 leading-snug">Pleci din echipa magazinului {numeMagazin}?</DialogTitle>
             <DialogDescription>Nu vei mai putea intra în acest magazin. Contul tău rămâne. Te poate invita din nou proprietarul sau un administrator.</DialogDescription>
           </DialogHeader>
           <DialogFooter>

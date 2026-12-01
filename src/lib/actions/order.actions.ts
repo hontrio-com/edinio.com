@@ -106,7 +106,7 @@ import { esteMagazinDemo, MESAJ_COMENZI_OPRITE } from "@/lib/teme/gazde-demo";
 import { magazinulMeu } from "@/lib/acces/magazin";
 import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
 import { detaliulComenziiSterse } from "@/lib/echipa/detalii-jurnal";
-import { cerintaStariiComenzii } from "@/lib/acces/cerinte";
+import { citire, cerintaStariiComenzii } from "@/lib/acces/cerinte";
 
 // Base URL for building public store links used in notice.ro SMS templates ({store_url}/{url}).
 const STORE_BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://edinio.com";
@@ -2953,7 +2953,7 @@ export async function searchOrderProducts(businessId: string, query: string): Pr
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "comenzi.editeaza");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, citire("comenzi.editeaza"));
   if (!biz) return { error: "Acces interzis" };
 
   let q = supabase.from("products")
@@ -3032,7 +3032,7 @@ export async function getOrderEditContext(businessId: string, orderId?: string):
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "comenzi.editeaza");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, citire("comenzi.editeaza"));
   if (!biz) return { error: "Acces interzis" };
 
   const { data: cfg } = await supabase

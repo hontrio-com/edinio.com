@@ -37,6 +37,7 @@ import type { Json } from "@/types/database.types";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeu } = poartaIntegrarii("Poșta Română");
@@ -136,7 +137,7 @@ export async function testPostaConnectionAction(
   businessId: string,
   config: PostaConfig,
 ): Promise<RezultatProba | { fel: "eroare"; mesaj: string }> {
-  const ctx = await proprietar("integrari.administreaza", businessId);
+  const ctx = await proprietar(citire("integrari.administreaza"), businessId);
   if (!ctx.ok) return { fel: "eroare", mesaj: ctx.error };
 
   /* Parola poate veni mascata din formular: se ia cea salvata. */
@@ -174,7 +175,7 @@ export async function diagnosticPostaAction(
     }
   | { ok: false; error: string }
 > {
-  const ctx = await proprietar("integrari.administreaza", businessId);
+  const ctx = await proprietar(citire("integrari.administreaza"), businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const config = await configDinBaza(businessId);

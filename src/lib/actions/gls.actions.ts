@@ -39,6 +39,7 @@ import type { Json } from "@/types/database.types";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeu } = poartaIntegrarii("GLS");
@@ -131,7 +132,7 @@ export async function testGlsConnectionAction(
   businessId: string,
   config: GlsConfig,
 ): Promise<{ ok: true } | { error: string }> {
-  const ctx = await proprietar("integrari.administreaza", businessId);
+  const ctx = await proprietar(citire("integrari.administreaza"), businessId);
   if (!ctx.ok) return { error: ctx.error };
 
   /* Parola poate veni mascata din formular: se ia cea salvata. */

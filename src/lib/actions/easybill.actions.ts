@@ -29,7 +29,7 @@ import {
 import { acreditari, configurareaMagazinului } from "@/lib/easybill/server";
 import { sagaPermiteReemiterea } from "@/lib/saga/server";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
-import { ORICE_FAPTA_PE_COMENZI, type Cerinta } from "@/lib/acces/cerinte";
+import { citire, ORICE_FAPTA_PE_COMENZI, type Cerinta } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeuSauNimic } = poartaIntegrarii("easybill");
@@ -281,7 +281,7 @@ export async function testEasybillConfig(
   businessId: string,
   input: Pick<EasybillConfig, "username" | "password">,
 ): Promise<{ ok: true; firma: string; cui: string; anafUrl?: string } | { error: string }> {
-  const p = await proprietar("integrari.administreaza", businessId);
+  const p = await proprietar(citire("integrari.administreaza"), businessId);
   if ("error" in p) return p;
   const username = text(input.username);
   if (!username) return { error: "Completează utilizatorul API easybill." };

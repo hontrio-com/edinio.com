@@ -65,5 +65,15 @@ test("⚠⚠ `elibereazaComutatoare` nu mai exista: ar fi rescris ciorna fara co
     "aplicaTema", "areDesignDeDinainteDeTema", "discardDesignDraft", "getDesignVersion", "listDesignVersions", "publishDesign",
     "puneLaLocDesignulDeDinainte", "saveDesignDraft", "stergeDateleDemo",
   ]);
-  for (const nume of exportate) assert.match(functia(s, nume), /const owned = await loadOwnedStore\("design\.editeaza", businessId\);\s*if \("error" in owned\) return owned;/, nume);
+  /* Cele trei care doar intreaba (istoricul, o versiune, „exista ceva de pus la loc?") trec ca citiri; restul sunt fapte. */
+  const CITIRI = new Set(["areDesignDeDinainteDeTema", "getDesignVersion", "listDesignVersions"]);
+  for (const nume of exportate) {
+    assert.match(
+      functia(s, nume),
+      CITIRI.has(nume)
+        ? /const owned = await loadOwnedStore\(citire\("design\.editeaza"\), businessId\);\s*if \("error" in owned\) return owned;/
+        : /const owned = await loadOwnedStore\("design\.editeaza", businessId\);\s*if \("error" in owned\) return owned;/,
+      nume,
+    );
+  }
 });

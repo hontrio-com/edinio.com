@@ -326,7 +326,11 @@ test("un magazin are cel mult un numar de roluri proprii", async () => {
 test("stergerea unui rol: nu cat il are cineva si nu cat exista invitatii cu el", async () => {
   const s = await scenaEchipei();
   const c = ctx(s, s.proprietar);
-  refuzat(await stergeRol(c, s.rolSefDeEchipa), /folosit de un om/);
+  /* Textul se acorda cu numarul: unui om i se da alt rol („Dă-i"), mai multora li se da („Dă-le"). */
+  refuzat(await stergeRol(c, s.rolSefDeEchipa), /folosit de un om din echipă\. Dă-i alt rol/);
+  assert.equal((await schimbaRolul(c, s.om.manager, s.rolSefDeEchipa)).ok, true);
+  refuzat(await stergeRol(c, s.rolSefDeEchipa), /folosit de 2 oameni din echipă\. Dă-le alt rol/);
+  assert.equal((await schimbaRolul(c, s.om.manager, s.rol.manager)).ok, true);
   assert.equal((await schimbaRolul(c, s.om.sef, s.rol.manager)).ok, true);
   await invita(c, { email: "om@exemplu.ro", rolId: s.rolSefDeEchipa, plan: "ultra", planCitit: true }, posta().trimite);
   refuzat(await stergeRol(c, s.rolSefDeEchipa), /invitații trimise cu rolul/);

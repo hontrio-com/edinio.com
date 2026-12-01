@@ -29,6 +29,7 @@ import type { Json } from "@/types/database.types";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeu } = poartaIntegrarii("SmartShip");
@@ -141,7 +142,7 @@ export async function testSmartshipConnectionAction(
   | { ok: true; expeditori: ExpeditorSalvat[]; sold: SoldSmartship | null }
   | { ok: false; error: string }
 > {
-  const ctx = await proprietar("integrari.administreaza", businessId);
+  const ctx = await proprietar(citire("integrari.administreaza"), businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const cheie = await secretDinConfig(businessId, "smartship_config", "api_key", cheieDinFormular);
@@ -155,7 +156,7 @@ export async function testSmartshipConnectionAction(
 export async function getSmartshipSoldAction(
   businessId: string,
 ): Promise<{ ok: true; sold: SoldSmartship } | { ok: false; error: string }> {
-  const ctx = await proprietar("comenzi.awb", businessId);
+  const ctx = await proprietar(citire("comenzi.awb"), businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const config = await configDinBaza(businessId);
@@ -269,7 +270,7 @@ export async function diagnosticSmartshipAction(
     }
   | { ok: false; error: string }
 > {
-  const ctx = await proprietar("integrari.administreaza", businessId);
+  const ctx = await proprietar(citire("integrari.administreaza"), businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const config = await configDinBaza(businessId);
@@ -420,7 +421,7 @@ export async function coteazaSmartshipAction(
   orderId: string,
   date: DateAwbSmartship,
 ): Promise<{ ok: true; oferte: OfertaAratata[]; greutateFacturata: number | null } | { ok: false; error: string }> {
-  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
+  const ctx = await configSiComanda(citire("comenzi.awb"), businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config, order } = ctx;
 
@@ -857,7 +858,7 @@ export async function getSmartshipPickupSlotsAction(
   businessId: string,
   orderId: string,
 ): Promise<{ ok: true; optiuni: RidicareFedex[] } | { ok: false; error: string }> {
-  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
+  const ctx = await configSiComanda(citire("comenzi.awb"), businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config, order } = ctx;
 

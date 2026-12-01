@@ -14,6 +14,7 @@ import {
 import { costEstimatEurocenti, estimeazaMesaj, MAX_PARTI, textDeTrimis } from "@/lib/sms/mesaj";
 import { magazinulMeu } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /*
   ═══════════════════════════════════════════════════════════════════════════
@@ -476,7 +477,7 @@ export async function deleteSmsTemplate(
 export async function getSmsoWebhookUrl(
   businessId: string,
 ): Promise<{ url: string } | { error: string }> {
-  const p = await proprietar("integrari.administreaza", businessId);
+  const p = await proprietar(citire("integrari.administreaza"), businessId);
   if ("error" in p) return p;
   /* ⚠ ACELASI loc de compunere ca la trimitere. Vezi `adresaWebhookSmso`. */
   const url = adresaWebhookSmso(businessId);

@@ -14,6 +14,7 @@ import {
 } from "@/lib/notice";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeu } = poartaIntegrarii("notice.ro");
@@ -128,7 +129,7 @@ export async function testNoticeConnection(
 ): Promise<{ ok: true; templateCount: number } | { ok: false; error: string }> {
   const { user } = await requireUser();
   if (!user) return { ok: false, error: "Neautorizat" };
-  const tokenReal = await tokenulNotice("integrari.administreaza", businessId, token);
+  const tokenReal = await tokenulNotice(citire("integrari.administreaza"), businessId, token);
   if (!tokenReal) return { ok: false, error: "Introdu tokenul API." };
   return testNoticeToken(tokenReal);
 }

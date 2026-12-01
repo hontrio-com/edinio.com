@@ -382,7 +382,9 @@ export async function stergeRol(ctx: Context, rolId: unknown): Promise<Rezultat>
   if (eMembri || eInvitati) return refuz(INCEARCA);
   if ((cuRol ?? []).length > 0) {
     const n = (cuRol ?? []).length;
-    return refuz(`Rolul e folosit de ${n === 1 ? "un om" : `${n} oameni`} din echipă. Dă-le alt rol înainte să-l ștergi.`);
+    return refuz(n === 1
+      ? "Rolul e folosit de un om din echipă. Dă-i alt rol înainte să-l ștergi."
+      : `Rolul e folosit de ${n} oameni din echipă. Dă-le alt rol înainte să-l ștergi.`);
   }
   if ((invitati ?? []).length > 0) return refuz("Există invitații trimise cu rolul acesta. Retrage-le înainte să-l ștergi.");
 

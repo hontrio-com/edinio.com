@@ -43,6 +43,7 @@ import type { Json } from "@/types/database.types";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeu } = poartaIntegrarii("Pall-Ex");
@@ -155,7 +156,7 @@ export async function testPallexConnectionAction(
   businessId: string,
   config: PallExConfig,
 ): Promise<{ ok: true; statusuri: StatusAratat[] } | { error: string }> {
-  const ctx = await proprietar("integrari.administreaza", businessId);
+  const ctx = await proprietar(citire("integrari.administreaza"), businessId);
   if (!ctx.ok) return { error: ctx.error };
 
   if (!config.username?.trim()) return { error: "Completeaza utilizatorul ClientPlus." };

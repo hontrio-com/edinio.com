@@ -28,6 +28,7 @@ import {
 import { planulMagazinului } from "@/lib/abonament/magazin";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const SAMPLE_SIZE = 5;
@@ -150,7 +151,7 @@ export async function previewMapping(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const businessId = await getOwnedBusinessId("produse.import", magazinCerut, supabase, user.id);
+  const businessId = await getOwnedBusinessId(citire("produse.import"), magazinCerut, supabase, user.id);
   if (!businessId) return { error: "Magazin negasit" };
 
   const admin = createAdminClient();
@@ -295,7 +296,7 @@ export async function getImportStatus(
     .eq("id", importId)
     .single();
   if (!job) return { error: "Import negasit" };
-  const { data: magazin } = await magazinulMeuSauNimic(supabase, user.id, job.business_id, "produse.import");
+  const { data: magazin } = await magazinulMeuSauNimic(supabase, user.id, job.business_id, citire("produse.import"));
   if (!magazin) return { error: "Import negasit" };
 
   return {

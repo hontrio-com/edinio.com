@@ -29,7 +29,7 @@ import {
   bucla, confirmaStocul, consumaComenzileDinUmbra, opresteBucla, pornesteBucla, stareaBuclei, type StareBuclaPanou,
 } from "@/lib/easysales/bucla";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
-import { SCHIMBA_LISTARI, VEDE_COMENZI_DIN_AFARA, VEDE_LISTARI, type Cerinta } from "@/lib/acces/cerinte";
+import { citire, SCHIMBA_LISTARI, VEDE_COMENZI_DIN_AFARA, VEDE_LISTARI, type Cerinta } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeuSauNimic } = poartaIntegrarii("easySales");
@@ -109,7 +109,7 @@ export async function conecteazaEasySales(businessId: string, alegere: AlegereWe
 
 /** „Testeaza conexiunea": fara emitere de token si fara nicio scriere (`depozitFaraScriere`). */
 export async function testeazaConexiuneaEasySales(businessId: string): Promise<RaportSanatate | { error: string }> {
-  const g = await garda("integrari.administreaza", businessId);
+  const g = await garda(citire("integrari.administreaza"), businessId);
   if ("error" in g) return g;
   const admin = createAdminClient();
   const dep = depozitDinSupabase(admin);

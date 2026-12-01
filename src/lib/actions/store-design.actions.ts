@@ -41,6 +41,7 @@ import type { DesignContext, StoreDesign } from "@/lib/storefront/design/types";
 import type { Json } from "@/types/database.types";
 import { magazinulMeu } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /**
  * Salvarea si publicarea designului de magazin.
@@ -422,7 +423,7 @@ export async function discardDesignDraft(businessId: string): Promise<ActionResu
 export async function listDesignVersions(
   businessId: string,
 ): Promise<{ versiuni: VersiuneInLista[]; publicatLa: string | null } | { error: string }> {
-  const owned = await loadOwnedStore("design.editeaza", businessId);
+  const owned = await loadOwnedStore(citire("design.editeaza"), businessId);
   if ("error" in owned) return owned;
 
   const supabase = await createClient();
@@ -466,7 +467,7 @@ export async function getDesignVersion(
   businessId: string,
   idVersiune: string,
 ): Promise<{ design: unknown; continut: unknown; la: string } | { error: string }> {
-  const owned = await loadOwnedStore("design.editeaza", businessId);
+  const owned = await loadOwnedStore(citire("design.editeaza"), businessId);
   if ("error" in owned) return owned;
   if (!esteUuid(idVersiune)) return { error: "Versiunea nu mai există." };
 
@@ -844,7 +845,7 @@ export async function puneLaLocDesignulDeDinainte(businessId: string): Promise<A
 export async function areDesignDeDinainteDeTema(
   businessId: string,
 ): Promise<{ exista: boolean; demoInainte?: string | null; temaDupa?: string | null } | { error: string }> {
-  const owned = await loadOwnedStore("design.editeaza", businessId);
+  const owned = await loadOwnedStore(citire("design.editeaza"), businessId);
   if ("error" in owned) return owned;
   const v = await designulDeDinainteDeTema(owned);
   if (v && "error" in v) {

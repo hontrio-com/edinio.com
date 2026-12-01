@@ -18,6 +18,7 @@ import {
 } from "@/lib/import/stock-feed/types";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /**
  * Sursele de feed citite automat.
@@ -92,7 +93,7 @@ function validUrl(raw: string): boolean {
 }
 
 export async function listStockFeedSources(magazinCerut: string): Promise<StockFeedSource[] | { error: string }> {
-  const owner = await requireOwner("produse.stoc", magazinCerut);
+  const owner = await requireOwner(citire("produse.stoc"), magazinCerut);
   if (!owner.ok) return { error: owner.error };
   try {
     return await listSources(owner.admin, owner.businessId);
@@ -127,7 +128,7 @@ export interface ProbeResult {
  * accepta si XLSX: formatul se recunoaste din continut.
  */
 export async function probeStockFeedUrl(magazinCerut: string, url: string): Promise<ProbeResult | { error: string }> {
-  const owner = await requireOwner("produse.stoc", magazinCerut);
+  const owner = await requireOwner(citire("produse.stoc"), magazinCerut);
   if (!owner.ok) return { error: owner.error };
   if (!validUrl(url)) return { error: "Adresa trebuie sa fie https (http nu e acceptat)" };
 

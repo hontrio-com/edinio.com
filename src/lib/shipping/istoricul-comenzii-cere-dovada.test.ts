@@ -52,7 +52,7 @@ test("⚠⚠ ramura `comanda` chiar e pazita de dovada", () => {
    * mai sus ar fi verde si citirea ar ramane deschisa.
    */
   const s = sursa(COTARE);
-  assert.match(s, /const potCitiComanda = destination\.comanda \? await esteProprietarulMagazinului\("comenzi\.editeaza", businessId\) : false;/,
+  assert.match(s, /const potCitiComanda = destination\.comanda \? await esteProprietarulMagazinului\(citire\("comenzi\.editeaza"\), businessId\) : false;/,
     "dovada nu se mai cere inaintea ramurii");
   assert.match(s, /if \(destination\.comanda && potCitiComanda\) \{/,
     "citirea comenzii nu mai depinde de dovada");

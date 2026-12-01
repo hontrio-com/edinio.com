@@ -22,6 +22,7 @@ import type { Json } from "@/types/database.types";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeu } = poartaIntegrarii("Packeta");
@@ -135,7 +136,7 @@ async function configDinBaza(businessId: string): Promise<PacketaConfig | null> 
 export async function testPacketaConnectionAction(
   businessId: string,
 ): Promise<{ ok: boolean; api_key: boolean; api_password: boolean; mesaj: string } | { error: string }> {
-  const p = await proprietar("integrari.administreaza", businessId);
+  const p = await proprietar(citire("integrari.administreaza"), businessId);
   if (!p.ok) return { error: p.error };
 
   const config = await configDinBaza(businessId);

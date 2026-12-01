@@ -13,6 +13,7 @@ import type { GoogleAnalyticsConfig } from "@/lib/google-analytics/types";
 import { logError } from "@/lib/error-logger";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeu } = poartaIntegrarii("Google Analytics");
@@ -191,7 +192,7 @@ export async function listGaProperties(businessId: string): Promise<{ groups: Ga
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
-  if (!(await ownedBusiness("integrari.administreaza", supabase, businessId, user.id))) return { error: "Magazin negasit" };
+  if (!(await ownedBusiness(citire("integrari.administreaza"), supabase, businessId, user.id))) return { error: "Magazin negasit" };
 
   const config = await loadConfig(businessId);
   if (!config.refresh_token) return { error: "Conecteaza-te mai intai cu Google." };

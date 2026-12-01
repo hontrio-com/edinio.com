@@ -26,6 +26,7 @@ import {
 } from "@/lib/import/stock-feed/types";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /**
  * Feedul de actualizare a stocurilor.
@@ -232,7 +233,7 @@ export async function previewStockFeed(
   mapping: StockFeedMapping,
   options: StockFeedOptions,
 ): Promise<StockFeedPreview | { error: string }> {
-  const ctx = await loadOwnedJob("produse.stoc", magazinCerut, importId);
+  const ctx = await loadOwnedJob(citire("produse.stoc"), magazinCerut, importId);
   if (!ctx.ok) return { error: ctx.error };
   const { admin, businessId, job } = ctx;
 

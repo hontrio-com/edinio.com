@@ -187,9 +187,10 @@ test("⚠⚠ 14.11.2026: versiunea de pus la loc se alege intr-un SINGUR loc, cu
   assert.match(h, /if \(!ales \|\| !v\) return \{ error:/);
   // Chemata numai de buton si de intrebarea paginii „Teme”, cu magazinul verificat.
   assert.deepEqual([...s.matchAll(/designulDeDinainteDeTema\((\w+)\)/g)].map((m) => m[1]), ["owned", "owned"]);
-  for (const nume of ["puneLaLocDesignulDeDinainte", "areDesignDeDinainteDeTema"]) {
+  /* Butonul („Pune la loc") e o fapta; intrebarea paginii „Teme" e o citire, chemata la fiecare deschidere a ei. */
+  for (const [nume, cerinta] of [["puneLaLocDesignulDeDinainte", "\"design.editeaza\""], ["areDesignDeDinainteDeTema", "citire(\"design.editeaza\")"]]) {
     const f = functia(s, nume);
-    const owned = f.indexOf("const owned = await loadOwnedStore(\"design.editeaza\", businessId);");
+    const owned = f.indexOf(`const owned = await loadOwnedStore(${cerinta}, businessId);`);
     assert.ok(owned > 0 && f.indexOf("await designulDeDinainteDeTema(owned)") > owned, nume);
   }
   // Fereastra numeste tema dinaintea careia revine designul (`temaDupa`), din aceeasi alegere.
@@ -219,7 +220,9 @@ test("17.4: pagina „Teme”: magazinul LUI, Istoricul intrebat prin actiunea e
   assert.match(c, /disabled=\{lucreaza \|\| areCiorna\} onClick=\{puneLaLoc\}/, "cu o ciorna nepublicata, „Pune la loc” asteapta");
   assert.match(cod("src/lib/navigatie-panou.ts"), /\{ href: "\/dashboard\/editor\/teme", label: "Teme", cerinta: "design\.editeaza" \},/);
   const a = functia(cod("src/lib/actions/store-design.actions.ts"), "areDesignDeDinainteDeTema");
-  assert.ok(a.indexOf("loadOwnedStore(\"design.editeaza\", businessId)") > 0 && a.indexOf("loadOwnedStore(\"design.editeaza\", businessId)") < a.indexOf("designulDeDinainteDeTema(owned)"));
+  /* Ca CITIRE: pagina o cheama la fiecare deschidere, iar deschiderea unei pagini nu se scrie in jurnalul magazinului. */
+  const poarta = a.indexOf("loadOwnedStore(citire(\"design.editeaza\"), businessId)");
+  assert.ok(poarta > 0 && poarta < a.indexOf("designulDeDinainteDeTema(owned)"));
   assert.match(a, /return \{ error: "Nu am putut citi Istoricul\." \};/);
   // 14.11.2026: caseta si fereastra spun de dinaintea carei teme revine designul (peste temele doar incercate).
   assert.match(p, /laLocTemaDupa=\{inainte && !\("error" in inainte\) \? inainte\.temaDupa \?\? null : null\}/);

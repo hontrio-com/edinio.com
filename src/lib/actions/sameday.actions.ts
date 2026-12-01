@@ -26,6 +26,7 @@ import { adresaDupaEmitereSameday, type LockerAles } from "@/lib/sameday/punctul
 import { destinatarulLaPunct } from "@/lib/shipping/punctul-de-pe-comanda";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeu } = poartaIntegrarii("Sameday");
@@ -119,7 +120,7 @@ export async function loadSamedayAccountAction(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Sesiunea a expirat. Autentifica-te din nou." };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "integrari.administreaza");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, citire("integrari.administreaza"));
   if (!biz) return { error: "Business negasit" };
 
   try {
@@ -434,7 +435,7 @@ export async function optiuniSamedayAction(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Neautorizat" };
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, "comenzi.awb");
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, citire("comenzi.awb"));
   if (!biz) return { error: "Acces interzis" };
 
   const { data: settings } = await createAdminClient()

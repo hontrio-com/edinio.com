@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CAMPURI_SECRETE } from "@/lib/integrari/secrete";
 import { magazinulMeu } from "@/lib/acces/magazin";
-import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire, type Cerinta } from "@/lib/acces/cerinte";
 
 /**
  * Valoarea reala a unui camp secret, pentru actiunile pornite din formular.
@@ -69,7 +69,13 @@ export async function secretDinConfig(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return "";
 
-  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, cerinta);
+  /*
+   * Ca CITIRE (`citire`): aici se ia cheia salvata ca s-o foloseasca cel care a chemat, nu se schimba nimic. Urma din
+   * jurnal o lasa fapta lui (salvarea setarilor, rambursarea), nu citirea cheii; altfel fiecare „Testeaza conexiunea"
+   * si fiecare pagina care isi incarca singura datele contului (Oblio) scria „Conecteaza integrari si le schimba
+   * cheile", fara numele integrarii.
+   */
+  const { data: biz } = await magazinulMeu(supabase, user.id, businessId, citire(cerinta));
   if (!biz) return "";
 
   // Abia AICI, cu proprietarul dovedit: credentiala din formular are intaietate.

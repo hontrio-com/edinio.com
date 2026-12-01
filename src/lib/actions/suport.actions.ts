@@ -13,6 +13,7 @@ import { citesteSuportDinBaza } from "@/lib/suport/server";
 import { verificaIdentificatorul } from "@/lib/suport/verifica";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeuSauNimic } = poartaIntegrarii("Chat în magazin");
@@ -136,7 +137,7 @@ export async function verificaSuport(
   furnizor: string,
   intrare: Pick<IntrareSuport, "lipit" | "regiune">,
 ): Promise<RaspunsSuport> {
-  const owned = await requireOwned("integrari.administreaza", businessId);
+  const owned = await requireOwned(citire("integrari.administreaza"), businessId);
   if ("error" in owned) return owned;
   if (!esteFurnizor(furnizor)) return { error: "Furnizor necunoscut." };
   const citit = await citesteSigur(businessId);

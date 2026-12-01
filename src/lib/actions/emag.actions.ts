@@ -87,7 +87,7 @@ import { dimensiuniPropuse, numarDeColete, type LinieColet, type PropunereDimens
 import { enqueueEmagPretMany, enqueueEmagStocMany, enqueueEmagSyncMany, publicaPeEmagStrict } from "@/lib/emag/queue";
 import { refuzaContFolositDeAltMagazin } from "@/lib/integrari/cont-marketplace-unic";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
-import { SCHIMBA_LISTARI, VEDE_COMENZI_DIN_AFARA, VEDE_LISTARI, type Cerinta } from "@/lib/acces/cerinte";
+import { citire, SCHIMBA_LISTARI, VEDE_COMENZI_DIN_AFARA, VEDE_LISTARI, type Cerinta } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeu } = poartaIntegrarii("eMAG");
@@ -1165,7 +1165,7 @@ export async function potrivesteTimpPregatire(
   businessId: string,
   zileDorite: number,
 ): Promise<{ valoare: number | null } | { error: string }> {
-  const c = await contextPentruCitire("integrari.administreaza", businessId);
+  const c = await contextPentruCitire(citire("integrari.administreaza"), businessId);
   if ("error" in c) return c;
   const valori = await aduTimpiPregatire(c.auth);
   if ("error" in valori) return valori;
@@ -2585,7 +2585,7 @@ export async function pregatireAwbEmag(
   businessId: string,
   orderId: string,
 ): Promise<PregatireAwbEmag | { error: string }> {
-  const g = await guard("comenzi.awb", businessId);
+  const g = await guard(citire("comenzi.awb"), businessId);
   if ("error" in g) return { error: g.error };
 
   const admin = createAdminClient();
@@ -2670,7 +2670,7 @@ export async function pregatireAwbEmag(
     };
   }
 
-  const c = await contextPentruCitire("comenzi.awb", businessId);
+  const c = await contextPentruCitire(citire("comenzi.awb"), businessId);
   if ("error" in c) return c;
 
   const conturi = await citesteConturiCurier(c.auth);

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
+import { citire } from "@/lib/acces/cerinte";
 
 // Download a CSV of the rows that failed or were skipped during an import.
 // Auth + ownership are enforced by RLS (owner-only SELECT on product_import_rows).
@@ -26,7 +27,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { data: job } = await supabase.from("product_imports").select("id, file_name, business_id").eq("id", id).single();
   if (!job) return NextResponse.json({ error: "Import negasit" }, { status: 404 });
   /* Magazinul importului trece si prin poarta: raportul e al celui care are voie sa importe produse in el. */
-  const { data: magazin } = await magazinulMeuSauNimic(supabase, user.id, job.business_id, "produse.import");
+  const { data: magazin } = await magazinulMeuSauNimic(supabase, user.id, job.business_id, citire("produse.import"));
   if (!magazin) return NextResponse.json({ error: "Import negasit" }, { status: 404 });
 
   const { data: rows } = await supabase

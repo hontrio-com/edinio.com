@@ -35,6 +35,7 @@ import { stradaDestinatarului, type AdresaLivrare } from "@/lib/orders/adresa";
 import { punctulAltuiCurier } from "@/lib/orders/punctul-altui-curier";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeu } = poartaIntegrarii("eColet");
@@ -220,7 +221,7 @@ export async function testEcoletConnectionAction(
   businessId: string,
   config: EcoletConfig,
 ): Promise<{ ok: true; servicii: ServiciuAratat[] } | { error: string }> {
-  const ctx = await proprietar("integrari.administreaza", businessId);
+  const ctx = await proprietar(citire("integrari.administreaza"), businessId);
   if (!ctx.ok) return { error: ctx.error };
 
   /* Tokenul poate veni mascat din formular: se ia cel salvat. */
@@ -321,7 +322,7 @@ export async function coteazaEcoletAction(
   orderId: string,
   date: { oras: string; judet: string; greutateKg: number; ramburs?: number },
 ): Promise<{ oferte: OfertaAratata[] } | { error: string }> {
-  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
+  const ctx = await configSiComanda(citire("comenzi.awb"), businessId, orderId);
   if ("error" in ctx) return { error: ctx.error as string };
   const { config, order } = ctx;
 

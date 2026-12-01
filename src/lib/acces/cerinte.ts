@@ -55,8 +55,42 @@ export function areVoie(calitate: Calitate | null | undefined, cerinta: Cerinta)
  * O lista e fapta numai daca niciuna dintre permisiunile ei nu e de vedere.
  */
 export function eFapta(cerinta: Cerinta): boolean {
+  if (eCitire(cerinta)) return false;
   const cerute = permisiunileCerintei(cerinta);
   return cerute.length > 0 && cerute.every((p) => !p.endsWith(".vede"));
+}
+
+/*
+ * O CITIRE care cere o permisiune de fapta.
+ *
+ * Unele citiri sunt ale celui care face fapta, nu ale oricui vede modulul: istoricul designului il deschide cine
+ * editeaza designul, preturile curierilor din fereastra de AWB le cere cine emite AWB-uri, cheia salvata a unei
+ * integrari o foloseste cine o administreaza. Permisiunea ceruta ramane cea de fapta; lipseste doar urma din jurnal,
+ * fiindca jurnalul magazinului scrie ce SCHIMBA ceva (PLAN.md, 5.7).
+ *
+ * Fara semnul acesta, simpla deschidere a paginii de teme scria in jurnal „Editează designul și temele”, iar a paginii
+ * SMSO sau Oblio, „Conectează integrări și le schimbă cheile” (vazut in browser, la proba cap-coada din 01.12.2026).
+ *
+ * Semnul sta pe LISTA intoarsa, ca proprietate cu cheie de simbol, deci trece neschimbat prin ajutatoarele care doar
+ * dau cerinta mai departe. O lista copiata il pierde, iar atunci urma se scrie: greseala cade in partea sigura.
+ * `Symbol.for` da acelasi simbol in orice copie a modulului.
+ *
+ * ⚠ Ce se insemneaza cu `citire` sta scris in `citirile-nu-lasa-urma.test.ts`: o functie care schimba ceva nu are ce
+ * cauta acolo.
+ */
+const SEMN_CITIRE = Symbol.for("edinio.acces.citire");
+
+/** Aceeasi cerinta, insemnata ca citire: poarta verifica la fel, jurnalul nu scrie nimic. */
+export function citire(cerinta: Cerinta): Cerinta {
+  if (cerinta === DOAR_PROPRIETARUL || cerinta === ORICE_MEMBRU) return cerinta;
+  const lista: Permisiune[] = typeof cerinta === "string" ? [cerinta] : [...cerinta];
+  Object.defineProperty(lista, SEMN_CITIRE, { value: true });
+  return Object.freeze(lista);
+}
+
+/** E cerinta insemnata ca citire, cu `citire(...)`? */
+export function eCitire(cerinta: Cerinta): boolean {
+  return typeof cerinta === "object" && (cerinta as unknown as Record<symbol, unknown>)[SEMN_CITIRE] === true;
 }
 
 /**

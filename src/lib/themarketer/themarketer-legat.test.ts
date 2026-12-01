@@ -107,7 +107,14 @@ test("fiecare actiune a paginii incepe cu verificarea proprietarului", () => {
   for (const nume of exporturi) {
     const corp = s.slice(s.indexOf(`export async function ${nume}(`));
     const prima = corp.slice(corp.indexOf("{") + 1, corp.indexOf("\n  if (\"error\" in owned)"));
-    assert.match(prima, /const owned = await requireOwned\("integrari\.administreaza", businessId\);/, nume);
+    /* „Testează" doar intreaba furnizorul: aceeasi cerinta, insemnata ca citire (fara urma in jurnal). */
+    assert.match(
+      prima,
+      nume === "testeazaTheMarketer"
+        ? /const owned = await requireOwned\(citire\("integrari\.administreaza"\), businessId\);/
+        : /const owned = await requireOwned\("integrari\.administreaza", businessId\);/,
+      nume,
+    );
   }
   /* "use server" expune orice export: nimic altceva in afara de actiuni. */
   assert.deepEqual([...s.matchAll(/^export (?!async function|type)/gm)].length, 0);

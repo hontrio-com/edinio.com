@@ -26,6 +26,7 @@ import type { Json } from "@/types/database.types";
 import { poartaAwbPropriu } from "@/lib/orders/poarta-awb";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeu } = poartaIntegrarii("UPS");
@@ -160,7 +161,7 @@ export async function testUpsConnectionAction(
   businessId: string,
   config: Partial<UpsConfig>,
 ): Promise<{ ok: true; proba: ProbaUps } | { ok: false; error: string }> {
-  const ctx = await proprietar("integrari.administreaza", businessId);
+  const ctx = await proprietar(citire("integrari.administreaza"), businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   /* Secretul din formular bate pe cel salvat: omul tocmai l-a lipit si vrea sa-l probeze. */
@@ -320,7 +321,7 @@ export async function coteazaUpsAction(
   orderId: string,
   date: DateAwbUps,
 ): Promise<{ ok: true } & RezultatCotare | { ok: false; error: string }> {
-  const ctx = await configSiComanda("comenzi.awb", businessId, orderId);
+  const ctx = await configSiComanda(citire("comenzi.awb"), businessId, orderId);
   if ("error" in ctx) return { ok: false, error: ctx.error as string };
   const { config } = ctx;
 
@@ -360,7 +361,7 @@ export async function getUpsPuncteAction(
   businessId: string,
   cautare: { oras: string; judet?: string; codPostal?: string },
 ): Promise<{ ok: true; puncte: PunctUps[] } | { ok: false; error: string }> {
-  const ctx = await proprietar("comenzi.awb", businessId);
+  const ctx = await proprietar(citire("comenzi.awb"), businessId);
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
   const config = await configDinBaza(businessId);

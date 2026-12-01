@@ -18,6 +18,7 @@ import {
 import { motivOprireLot } from "@/lib/saga/reguli";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeuSauNimic } = poartaIntegrarii("SAGA");
@@ -191,7 +192,7 @@ export async function testSagaConfig(
   }
   if (!salvata) {
     /* Fara cheie salvata, sau omul nu e proprietarul (`secretDinConfig` intoarce gol in ambele). */
-    const p = await proprietar("integrari.administreaza", businessId);
+    const p = await proprietar(citire("integrari.administreaza"), businessId);
     if ("error" in p) return p;
     return { error: "Completează cheia de acces SAGA și apasă „Salvează”: salvarea face și proba." };
   }

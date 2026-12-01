@@ -139,7 +139,15 @@ export async function dateleEchipei(
   ]);
   if (membriR.error || invitatiiR.error || !roluri) return null;
 
-  const membriBruti = membriR.data ?? [];
+  /*
+   * Ordinea oamenilor nu are voie sa se schimbe dupa o apasare: dupa clipa intrarii in echipa, iar la aceeasi clipa
+   * (oameni adusi deodata) dupa cont. Cu un singur criteriu, baza ii intorcea pe cei de la aceeasi clipa cum ii avea
+   * la indemana, iar omul caruia tocmai i s-a schimbat rolul sarea la coada listei (vazut in browser, 01.12.2026).
+   */
+  const membriBruti = [...(membriR.data ?? [])].sort((a, b) => {
+    if (a.created_at !== b.created_at) return a.created_at < b.created_at ? -1 : 1;
+    return a.user_id < b.user_id ? -1 : a.user_id > b.user_id ? 1 : 0;
+  });
   const conturi = [magazin.user_id, ...membriBruti.map((m) => m.user_id)];
   const [profileR, adrese] = await Promise.all([
     admin.from("users_profile").select("id, full_name").in("id", conturi),

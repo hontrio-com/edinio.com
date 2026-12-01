@@ -11,6 +11,7 @@ import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
 import { detaliulCategorieiSterse } from "@/lib/echipa/detalii-jurnal";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire } from "@/lib/acces/cerinte";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -507,7 +508,7 @@ export async function descriereAutomataCategorie(magazinCerut: string, id: strin
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const businessId = await getBusinessId("produse.editeaza", magazinCerut, supabase, user.id);
+  const businessId = await getBusinessId(citire("produse.editeaza"), magazinCerut, supabase, user.id);
   if (!businessId) return null;
   if (typeof id !== "string" || !id) return null;
 

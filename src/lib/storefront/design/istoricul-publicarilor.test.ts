@@ -90,7 +90,8 @@ test("⚠ clientul de serviciu abia dupa verificarea proprietarului", () => {
   const s = sursa();
   for (const nume of ["listDesignVersions", "getDesignVersion"]) {
     const f = functia(s, nume);
-    const owned = f.indexOf("const owned = await loadOwnedStore(\"design.editeaza\", businessId);\n  if (\"error\" in owned) return owned;");
+    /* Istoricul se CITESTE: cerinta e a celui care editeaza designul, insemnata ca citire (fara urma in jurnal). */
+    const owned = f.indexOf("const owned = await loadOwnedStore(citire(\"design.editeaza\"), businessId);\n  if (\"error\" in owned) return owned;");
     assert.ok(owned > 0 && owned < f.indexOf("createAdminClient()"), nume);
   }
   // Nu e exportata (nu e un capat public) si o cheama numai `publishDesign`, dupa `loadOwnedStore`.

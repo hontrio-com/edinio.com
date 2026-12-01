@@ -12041,6 +12041,14 @@ create table if not exists privat.esafe_20261123_trepte_inainte (
   quantity_tiers jsonb,
   updated_at timestamp with time zone);
 
+create table if not exists privat.esafe_20261126_variante_inainte (
+  id uuid,
+  sku text,
+  variants jsonb,
+  stock_quantity integer,
+  updated_at timestamp with time zone,
+  copiat_la timestamp with time zone);
+
 create table if not exists privat.ritm_extern (
   cheie text not null,
   fereastra_ms bigint not null,
@@ -15641,6 +15649,7 @@ CREATE TRIGGER users_profile_blocheaza_escaladare BEFORE UPDATE ON public.users_
 
 -- ── RLS ───────────────────────────────────────────────────
 alter table privat.esafe_20261123_categorii_inainte enable row level security;
+alter table privat.esafe_20261126_variante_inainte enable row level security;
 alter table privat.saga_apel_in_curs enable row level security;
 alter table privat.store_settings enable row level security;
 alter table public.abandoned_carts enable row level security;

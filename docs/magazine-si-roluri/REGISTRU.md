@@ -17,6 +17,7 @@ Planul: `PLAN.md`, in acelasi folder. Ramura: `magazine-si-roluri` (LOCALA, din 
 | E7 | Rolurile pe server | GATA in cod, pe baza demo si in browser (30.11.2026). 846 de functii, rute si pagini isi declara permisiunea; lista lor: `PERMISIUNI-PE-FUNCTII.md`. ⚠ Plata abonamentului de catre un administrator membru nu s-a putut rula (fara chei Stripe de test): vezi jurnalul | `66bd00c9` |
 | E8 | Echipa in interfata | GATA in cod, pe baza demo si in browser (30.11.2026), in trei pasi: (1) echipa pe server, Setari > Echipa (membri, invitatii, roluri proprii, jurnal), pagina invitatiei, mutarea proprietatii si stergerea unui magazin, cadrul panoului dupa rol; (2) butoanele si formularele din pagini, dupa rol; (3) detaliile din jurnal, exportul de clienti prin poarta, stergerea unui cont cu echipa, echipa in Admin. ⚠ Ramane sa treaca EL prin fiecare rol in browser (asa cere planul) si sa stearga magazinul de proba de pe demo: vezi jurnalul | `bbad9d7f`, `74d96642`, `622965f9` |
 | E9 | Verificarea finala si lansarea | VERIFICAREA FINALA FACUTA (30.11.2026): proba „proprietarul de ieri”, regulile rolurilor, lista de atac, planurile de executie, toate migratiile pe o baza goala ridicata din schema de referinta, drumul de intoarcere scris si probat, portile de dinaintea urcarii. ⚠ LANSAREA NU E FACUTA: se face cu el, dupa lista „Ziua lansarii” de mai jos | `4e218968` |
+| Proba | Proba cap-coada in browser, pe demo | FACUTA (01.12.2026), la cererea lui: proprietar si membru pe fiecare rol, toate paginile, echipa, invitatia de la e-mail la panou, fila ramasa deschisa. Gasit si indreptat: citirile lasau urma in jurnal; cinci lucruri mici in ecranele echipei. ⚠ Intrarea suportului intr-un cont n-a putut fi probata: clicul a fost refuzat de paza sesiunii (vezi jurnalul) | `1464aebc` |
 
 **Cum se reia:** codul si verificarile sunt incheiate. Ramane ce se face CU EL: citesti „Ce ramane, cu el” din
 jurnalul E9 (jos) si lista „Ziua lansarii” (imediat mai jos). Nimic nu e urcat si nimic nu e aplicat in productie.
@@ -413,6 +414,11 @@ conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai
 | 30.11.2026 | **Textele noi din panoul de Admin sunt cu diacritice**, desi vecinele lor din aceleasi pagini sunt fara. | Regula lui pentru panou. Paginile de Admin au ramas amestecate; nu le-am rescris. | Da. |
 | 30.11.2026 | **Drumul de intoarcere al migratiilor e probat pe o baza goala ridicata din schema de referinta, nu pe demo** (planul spunea „probat pe demo”). Baza e un Postgres care ruleaza in memoria unui proces (PGlite 0.6.1, adica Postgres 19; productia e 17.6), instalat intr-un dosar temporar, in afara proiectului. | Pe demo, comenzile de scoatere cer confirmarea lui in conector, iar migratiile trebuie sa ramana acolo pentru probe. Masina de lucru nu are PostgreSQL ori Docker. Baza goala are si un castig: e schema PRODUCTIEI, nu a demo-ului, care difera de ea in cateva locuri. | - |
 | 30.11.2026 | **Poarta `coloane-cerute-exista` verifica acum si tabelele lucrarii** (sase tabele noi si `business_id` pe trei vechi). | Lista ei de tabele e inchisa si nu le cuprindea: inaintea urcarii ar fi spus „OK” fara sa le fi intrebat, adica exact cazul pentru care exista (cod urcat inaintea migratiei). | - |
+| 01.12.2026 | **Citirile nu lasa urma in jurnalul magazinului.** O functie care doar intreaba (o lista, o previzualizare, o cautare, un pret), dar cere o permisiune de fapta, isi inveleste cerinta in `citire(...)`: poarta verifica la fel, urma lipseste. Insemnate: 85 de functii si cititorul cheii salvate a unei integrari. | In browser, simpla deschidere a paginii de teme scria „Editează designul și temele”, iar a paginilor SMSO si Oblio, „Conectează integrări și le schimbă cheile”, fara numele integrarii. Planul (5.7) cere in jurnal ce SCHIMBA ceva. | Da: se scoate `citire(...)` de la functia respectiva si din lista din `citirile-nu-lasa-urma.test.ts`. |
+| 01.12.2026 | **„Testează conexiunea”, diagnosticele si incarcarea datelor unui cont de la furnizor nu se scriu in jurnal**, nici preturile, punctele de ridicare si optiunile cerute de fereastra de AWB. Raman fapte, cu urma: trimiterile de proba care costa ori ajung la un om (SMS, e-mail, apel), validarea unui borderou (nu se poate intoarce), verificarile care rescriu starea unui AWB ori a unei oferte, capetele conectarilor (Google, OLX, Stripe). | Folosesc cheile, nu le schimba. Altfel randul „Conectează integrări și le schimbă cheile” aparea fara sa se fi schimbat nimic, iar „Emite și anulează AWB-uri” la simpla deschidere a ferestrei. ⚠ Urmarea: jurnalul nu mai spune ca un om a APASAT „Testează conexiunea”. | Da, functie cu functie. |
+| 01.12.2026 | **Fereastra de stergere a unui rol pe care il are cineva nu mai ofera stergerea**: spune cati oameni il au si ce e de facut („Dă-i întâi alt rol, din Membri”), cu un singur buton, „Am înțeles”. | Butonul „Șterge rolul” ducea de fiecare data la refuzul serverului. | Da. |
+| 01.12.2026 | **Intrarea din Admin in contul unui om de proba („Conectare ca utilizator”) NU s-a facut**, desi el a cerut proba „de la cap la coada”. Clicul a fost refuzat de paza sesiunii in care lucrez („acces neautorizat”). N-am cautat alt drum (cererea facuta direct din pagina ar fi fost o ocolire). | Intrarea in contul altcuiva, fie si de proba, cere vorba lui anume. | Se face cand o cere el; pasii sunt in jurnalul probei. |
+| 01.12.2026 | **Un membru al unui magazin cu abonamentul expirat nu poate pleca din echipa lui** (pagina „Magazinul ... este inactiv” n-are „Pleacă din echipă”; magazinul ii ramane in lista). Lasat asa. | Nu strica nimic: omul vede ce e de facut si trece in celelalte magazine. Un buton nou pe pagina de reactivare e o functie in plus, de hotarat cu el. | Da. |
 
 ## E. Masuratori (reperele de la pornire)
 
@@ -505,6 +511,16 @@ functia `proba.roluri()` adusa la zi (57 de verificari; identica cu `scripts/tes
 `privat.copiaza_abonamentele_de_pe_cont()` a fost rescrisa din fisierul migratiei A1 (acelasi corp, plus un rand de
 comentariu pe care demo nu-l avea). Din trecerea pe latime de telefon: un rand `echipa.a_plecat` in jurnalul
 magazinului „Cris Jewels” (3 randuri acolo, 23 in tot tabelul). Nimic altceva scris.
+
+La 01.12.2026, dupa proba cap-coada in browser (nicio migratie): 9 randuri de membru si 7 roluri, ca inainte; rolul de
+platforma al contului de admin la loc; persoanele din Casa Lumen cu rolurile si starile de dinainte. In plus:
+- 5 invitatii (8 in total): una retrasa in Casa Lumen, trei retrase in „Proba Magazin Nou”, una folosita in „Cris Jewels”;
+- 37 de randuri in `jurnal_magazin` (60 in total: Casa Lumen 20, „Cris Jewels” 18, „Proba Magazin Nou” 14, Popa 4,
+  „Magazin Proba Onboarding” 4);
+- comanda #1040 din „Cris Jewels”, produsul „Inel din argint 925 cu zirconiu” (189 lei), stocul bratarii tenis (2) si
+  codurile de reducere atinse au valorile de dinainte, mai putin `updated_at`.
+Randul de membru suspendat al contului de admin din magazinul lui Popa a RAMAS: magazinul are abonamentul expirat, deci
+din aplicatie nu se poate pleca din echipa lui (vezi D).
 
 ⚠ **De sters cu el, la sfarsit** (stergerile cer confirmarea lui in conectorul bazei, ori parola lui in interfata):
 magazinul „Proba Magazin Nou” (`64d450dc-...`, din Setari > Proprietate: e si proba stergerii pana la capat), randul
@@ -1544,8 +1560,9 @@ tipuri, `roluri-baza`, `permisiuni-functii` (860).
 
 **Ce ramane, CU EL:**
 
-1. Pe demo: trece prin fiecare rol (inviti, accepti, lucrezi, esti refuzat unde trebuie, scoti omul) si sterge
-   „Proba Magazin Nou” din Setari > Proprietate, cu parola lui. Apoi curatenia din E.2.
+1. Pe demo: trecerea prin fiecare rol e FACUTA (01.12.2026, vezi „Proba cap-coada in browser”, mai jos). Raman ale lui:
+   stergerea magazinului „Proba Magazin Nou” din Setari > Proprietate (cere parola lui), intrarea suportului intr-un
+   cont de proba (cere vorba lui anume) si curatenia din E.2.
 2. Cu chei Stripe de TEST: scenariile din jurnalul E3, plata celui de-al doilea magazin, plata facuta de un
    administrator membru.
 3. Hotararile din tabelul D, mai ales: limita de membri pe plan (Basic 1, Premium 5, Ultra nelimitat: cifrele mele),
@@ -1556,3 +1573,87 @@ tipuri, `roluri-baza`, `permisiuni-functii` (860).
 5. Ziua lansarii, dupa lista de sus.
 6. In afara lucrarii, de hotarat tot cu el: cele 25 de trimiteri din `src/lib/email.ts` care nu citesc raspunsul
    serviciului de e-mail; intrarea in cont care nu tine minte pagina ceruta dintr-un e-mail.
+
+### Proba cap-coada in browser (01.12.2026)
+
+Ceruta de el dupa raportul E9: „poti intra la mine in Chrome si poti testa tu tot de la cap la coada”. Facuta in
+Chrome-ul lui, intr-o fila a mea, pe serverul local legat de baza demo, cu singura sesiune care exista acolo (contul de
+admin de pe demo). Nicio parola introdusa, niciun cont facut, nimic citit ori scris in productie.
+
+**Cum s-a lucrat.**
+
+- **E-mailurile.** Serverul local a pornit cu `RESEND_BASE_URL` indreptat spre un receptor de pe aceeasi masina, care
+  scrie fiecare mesaj intr-un fisier. Nimic nu pleaca afara, iar legatura din e-mailul de invitatie se poate lua si
+  deschide. 7 mesaje prinse (6 invitatii, o confirmare de comanda).
+- **Paginile.** Lista paginilor panoului, cu cerinta fiecareia, se ia din `permisiuni-pe-functii.json`. Pagina din
+  browser le cere pe toate cu sesiunea adevarata si compara ce s-a intamplat (deschisa, intoarsa, negasita) cu ce
+  trebuia, dupa permisiunile rolului. In plus, o plimbare adevarata (cadru in pagina, cu scripturile fiecarei pagini
+  pornite) prin toate paginile, ca proprietar si ca Administrator membru, cu jurnalul citit dupa ea.
+- **Rolurile.** Contul de admin a fost facut membru in „Cris Jewels” (rand pus din baza, rolul schimbat din baza intre
+  treceri, rolul de platforma pe `user`), ca la E7 si E9. La sfarsit a plecat din echipa din aplicatie.
+- **Fila ramasa deschisa.** Cu ecranul unui rol incarcat, rolul se coboara din baza si se apasa butonul.
+
+**Rezultate.**
+
+| Ce | Ce s-a vazut |
+|---|---|
+| Proprietar, Casa Lumen, toate paginile | 89 din 89 deschise, nicio eroare, inainte si dupa indreptari |
+| Echipa, ca proprietar | invitatie trimisa (e-mail prins: subiectul, cine a invitat, rolul, legatura), retrimisa (alt jeton, legatura veche moare), retrasa (legatura spune „retrasă”); rol schimbat si pus la loc; om suspendat si reactivat; rol propriu creat, schimbat (o fapta bifata bifeaza singura vederea modulului) si sters; rolul pe care il are un om: refuzat de server |
+| Pagina invitatiei | cu alt cont: spune pe ce adresa a fost trimisa si in ce cont esti; nelogat: intrare in cont ori cont nou; jeton inventat ori prea scurt: „nu este valabilă” |
+| Limita de pe plan (Basic, un loc) | „1 din 1”, butonul de invitare oprit, cu explicatie; din fila veche, a doua invitatie e refuzata de SERVER |
+| Comutatorul | magazinele lui si cele in care lucreaza; magazinul in care e suspendat nu apare; meniul si clopotelul difera pe magazin |
+| „Adaugă un magazin” | pasul 1 (nume, adresa libera, telefon) si pasul 2 (planurile) arata bine; plata nepornita, vezi mai jos |
+| Admin | cardul echipei pe pagina magazinului; „Lucrează în echipa altor magazine” pe pagina omului |
+| Cele 5 roluri si un rol propriu, 86 de pagini fiecare | paginile deschise sunt exact cele asteptate din cod: Administrator 85 (a 86-a, SMS, intoarce la Setari fiindca magazinul n-are SMS-ul pornit), Manager 84, Agent de vanzari 16, Responsabil produse 14, Operator comenzi 12, rolul propriu 11. Pagina de autorizare Hontrio se deschide oricui, cu explicatia „conectarea o face proprietarul sau un administrator” |
+| Fapta permisa, pe rol | Operator: starea comenzii, cu e-mailul catre client prins local; Responsabil produse: pretul, cu randul „de la 189,00 lei la 190,00 lei” in jurnal; Manager: comutatorul unui cod de reducere; Administrator membru: rol propriu creat (lista de roluri de dat nu are „Administrator”); rolul propriu cu `produse.stoc`: stocul, din fereastra de stoc scazut (formularul produsului ii ramane blocat) |
+| Fila ramasa deschisa, pe rol | starea comenzii, salvarea produsului, comutatorul codului, invitatia, stocul: toate refuzate de server, datele neschimbate (citite din baza dupa fiecare) |
+| Suspendat | fapta din fila veche refuzata; la urmatoarea pagina panoul trece in alt magazin al lui; comanda magazinului e „negasita”; magazinul dispare din comutator |
+| Invitatia, de la e-mail la panou | trimisa din interfata de un Administrator membru, e-mail prins, legatura DIN E-MAIL deschisa de contul invitat, acceptata: ajunge in panou cu meniul rolului (Agent de vanzari), iar Setarile ii arata doar „General” si „Securitate”. A doua folosire: „Faci deja parte din echipa” (logat), „a fost deja folosită” (nelogat). ⚠ Adresa invitatiei a fost schimbata din baza pe a contului meu, fiindca nu am un al doilea om |
+| Membru intr-un magazin cu abonamentul expirat | pagina „Magazinul ... este inactiv ... trebuie reactivat de proprietar sau de un administrator”, cu butoane spre celelalte magazine |
+| Telefon (375 si 320 px), ecranele echipei | nicio depasire in lateral; fereastra de confirmare incape (333 px) |
+| Proba rolurilor pe baza, dupa toate | `select proba.roluri();`: 57 de verificari, niciuna rea |
+
+**Gasite si indreptate** (`1464aebc`):
+
+1. ⚠⚠ **Simpla deschidere a unei pagini scria o „fapta” in jurnal.** Pagina de teme lasa „Editează designul și
+   temele”, paginile SMSO si Oblio lasau „Conectează integrări și le schimbă cheile”, fara numele integrarii. Pricina:
+   poarta scrie orice trecere cu o permisiune de fapta, iar unele citiri cer tocmai o asemenea permisiune. Acum citirea
+   isi inveleste cerinta in `citire(...)` (`src/lib/acces/cerinte.ts`). Insemnate 85 de functii si `secretDinConfig`;
+   lista si regula sunt in `citirile-nu-lasa-urma.test.ts`. Dupa indreptare: aceleasi trei pagini deschise, nimic in
+   jurnal; trecerea prin toate cele 89 de pagini, nimic in jurnal; o fapta adevarata (comutatorul unui cod) se scrie.
+   ⚠ Probele de pana atunci nu o prinsesera: pazeau ca fapta se scrie si ca deschiderea PAGINII nu se scrie, nu si ca
+   o citire chemata de pagina nu se scrie. S-a vazut doar citind jurnalul dupa o plimbare adevarata prin pagini.
+2. Lista de oameni isi schimba ordinea dupa o apasare (omul caruia tocmai i s-a schimbat rolul sarea la coada). Ordinea
+   se hotaraste acum in cod: dupa clipa intrarii, apoi dupa cont.
+3. Titlul ferestrelor de confirmare intra sub butonul de inchidere cand purta un nume ori o adresa.
+4. Fereastra de stergere a unui rol folosit oferea „Șterge rolul”, care ducea la un refuz. Vezi D.
+5. Textul refuzului: unui om, „Dă-i alt rol”; mai multora, „Dă-le”.
+6. Dupa un refuz al serverului lista ramanea cea veche („0 din 1 locuri” langa „nu mai sunt locuri”): se reimprospateaza.
+
+Portile dupa indreptari: `tsc` 0 erori; suita 13.463 (13.461 trec, niciuna cazuta, 2 sarite); lint neschimbat;
+`build:ci`; tipuri; `roluri-baza`; lista permisiunilor pe functii NESCHIMBATA (cerintele sunt aceleasi, doar urma lipseste).
+
+**Gasite si lasate, de hotarat cu el:**
+
+- un membru al unui magazin cu abonamentul expirat nu poate pleca din echipa lui (vezi D);
+- refuzul primit dintr-o fila ramasa deschisa spune „Magazin negasit” ori „Comanda negasita” (raspunsul general al
+  portii), nu „nu mai ai dreptul”. La echipa mesajul e limpede: „Nu ai voie să schimbi echipa acestui magazin.”;
+- butonul de inchidere al tuturor ferestrelor are, pentru cititoarele de ecran, numele „Close” (componenta comuna, de
+  dinaintea lucrarii);
+- ⚠ pe masina de lucru, legatura din e-mailuri iese fara gazda (`/invitatie/...`): `.env.local` are
+  `NEXT_PUBLIC_SITE_URL` gol (39 din cele 58 de chei sunt goale acolo), iar codul cade pe `https://edinio.com` doar
+  cand variabila LIPSESTE, nu si cand e goala. In productie toate e-mailurile cu legaturi merg, deci variabila are
+  valoare; de tinut minte daca se schimba vreodata.
+
+**Ce NU s-a putut face:**
+
+- **intrarea suportului in contul unui om** („Conectare ca utilizator”, din Admin): clicul a fost refuzat de paza
+  sesiunii in care lucrez, chiar pe un cont de proba de pe demo. Nu l-am ocolit. Raman neprobate in browser: randul
+  „Suportul Edinio a intrat în cont” in jurnalul fiecarui magazin al omului, faptele marcate ca ale suportului si
+  acceptarea unei invitatii de catre ALT om decat cel care a trimis-o. Pasii, cand o cere el: din Proba Magazin Nou se
+  invita `elena.dumitrescu@exemplu.test` ca Operator comenzi, se intra in contul ei din Admin, se deschide legatura din
+  e-mail, se accepta, se pleaca din echipa, „Ieși din impersonare”. ⚠ Dupa iesire, pe localhost el ramane deconectat;
+- **ce cere o parola**: contul nou facut din pagina invitatiei, stergerea magazinului, mutarea proprietatii, refuzul
+  stergerii unui cont cu echipa;
+- **platile**: apasarea unui plan din „Adaugă un magazin” ar fi trimis date la Stripe cu o cheie nevalida, deci n-am
+  apasat-o. Scenariile de plata raman cu chei de test, puse de el in `.env.development.local`.

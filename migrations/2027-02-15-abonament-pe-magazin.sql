@@ -1,8 +1,7 @@
 -- Abonamentul pe MAGAZIN (etapa E3 din docs/magazine-si-roluri/PLAN.md) - 30.11.2026.
 --
--- ⚠ IN ASTEPTARE: aplicata DOAR pe baza DEMO (`krycmubsiojipwslxrka`). In productie intra la lansarea lucrarii,
--- impreuna cu codul (vezi docs/magazine-si-roluri/REGISTRU.md, tabelul A). Pana atunci sta aici, nu in `migrations/`
--- (acolo intra numai ce e aplicat in productie).
+-- APLICATA in productie pe 01.12.2026, la lansarea lucrarii (docs/magazine-si-roluri/REGISTRU.md, „Lansarea”). Pana
+-- atunci a stat in `docs/magazine-si-roluri/migratii/`, aplicata doar pe baza demo (`krycmubsiojipwslxrka`).
 --
 -- ADITIVA: un tabel nou, un declansator pe `businesses` (dupa INSERT) si patru functii. Nu schimba nicio coloana si
 -- nicio regula existenta. Codul vechi nu o atinge si nu e atins de ea: coloanele de abonament de pe `users_profile`

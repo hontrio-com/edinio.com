@@ -19,18 +19,24 @@ const RADACINA = path.resolve(import.meta.dirname, "../../..");
 const citeste = (rel: string) => readFileSync(path.join(RADACINA, rel), "utf8").replace(/\r\n/g, "\n");
 const faraComentarii = (sql: string) => sql.replace(/^\s*--.*$/gm, "");
 
-const DOSAR = "docs/magazine-si-roluri/migratii";
-const MIGRATII = readdirSync(path.join(RADACINA, DOSAR)).filter((f) => f.endsWith(".sql")).sort();
+/*
+ * Din 01.12.2026 (lansarea lucrarii) migratiile sunt aplicate in productie si stau in `migrations/`, langa toate
+ * celelalte. Pana atunci au stat singure in `docs/magazine-si-roluri/migratii/` si se numarau din dosar; acum se
+ * numesc pe nume.
+ */
+const DOSAR = "migrations";
+const MIGRATII = [
+  "2027-02-15-abonament-pe-magazin.sql",
+  "2027-02-16-date-pe-magazin.sql",
+  "2027-02-17-roluri-in-baza.sql",
+  "2027-02-18-echipa-in-interfata.sql",
+];
 const INTOARCERE_BRUT = citeste("docs/magazine-si-roluri/intoarcere/scoaterea-migratiilor.sql");
 const INTOARCERE = faraComentarii(INTOARCERE_BRUT);
 
-test("cele patru migratii ale lucrarii, in ordinea in care se ruleaza", () => {
-  assert.deepEqual(MIGRATII, [
-    "2027-02-15-abonament-pe-magazin.sql",
-    "2027-02-16-date-pe-magazin.sql",
-    "2027-02-17-roluri-in-baza.sql",
-    "2027-02-18-echipa-in-interfata.sql",
-  ], "o migratie noua a lucrarii isi cere sectiunea in fisierul de intoarcere si in repetitie");
+test("cele patru migratii ale lucrarii stau in `migrations/`, in ordinea in care s-au rulat", () => {
+  const dinDosar = readdirSync(path.join(RADACINA, DOSAR)).filter((f) => MIGRATII.includes(f)).sort();
+  assert.deepEqual(dinDosar, MIGRATII, "o migratie a lucrarii lipseste din `migrations/`");
 });
 
 test("fisierul de intoarcere: patru sectiuni, in ordine inversa fata de migratii", () => {

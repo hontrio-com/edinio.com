@@ -27,6 +27,11 @@
 // (`..._not_null`) apar „doar aici”. Nulitatea fiecarei coloane e deja in amprenta coloanei.
 //
 // DE RULAT DIN NOU inaintea lansarii, daca `migrations/000-schema-baseline.sql` s-a regenerat intre timp.
+//
+// ⚠ DUPA LANSARE (01.12.2026): migratiile sunt aplicate in productie si stau in `migrations/`, iar schema de referinta
+// le cuprinde deja. Rulata peste schema de azi, repetitia nu mai pleaca de la „baza dinaintea lucrarii”: pasul 1 nu
+// mai are ce adauga, iar pasul 3 compara cu o schema care are deja lucrarea in ea. Ca sa repeti drumul de intoarcere,
+// porneste de la schema de referinta dinaintea lansarii (`git show ffe46b32:migrations/000-schema-baseline.sql`).
 import fs from "node:fs";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
@@ -44,10 +49,10 @@ if (!radacina || !fisierAmprente) {
 const citeste = (rel) => fs.readFileSync(path.join(radacina, rel), "utf8").replace(/\r\n/g, "\n");
 
 const MIGRATII = [
-  ["A1", "docs/magazine-si-roluri/migratii/2027-02-15-abonament-pe-magazin.sql"],
-  ["A2", "docs/magazine-si-roluri/migratii/2027-02-16-date-pe-magazin.sql"],
-  ["A3", "docs/magazine-si-roluri/migratii/2027-02-17-roluri-in-baza.sql"],
-  ["A4", "docs/magazine-si-roluri/migratii/2027-02-18-echipa-in-interfata.sql"],
+  ["A1", "migrations/2027-02-15-abonament-pe-magazin.sql"],
+  ["A2", "migrations/2027-02-16-date-pe-magazin.sql"],
+  ["A3", "migrations/2027-02-17-roluri-in-baza.sql"],
+  ["A4", "migrations/2027-02-18-echipa-in-interfata.sql"],
 ];
 const INTOARCERE = "docs/magazine-si-roluri/intoarcere/scoaterea-migratiilor.sql";
 

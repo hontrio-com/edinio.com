@@ -178,7 +178,7 @@ test("⚠ din browser, pe o notificare se scrie DOAR `is_read`: asa cere codul s
     .sort();
   assert.deepEqual(scrieriDinBrowser, ["src/app/api/stripe/webhook/route.ts", "src/lib/actions/notification.actions.ts"]);
 
-  const migratie = readFileSync(path.join(RADACINA, "docs/magazine-si-roluri/migratii/2027-02-16-date-pe-magazin.sql"), "utf8");
+  const migratie = readFileSync(path.join(RADACINA, "migrations/2027-02-16-date-pe-magazin.sql"), "utf8");
   assert.match(
     migratie,
     /revoke update on table public\.notifications from anon;\s*revoke update on table public\.notifications from authenticated;\s*grant update \(is_read\) on table public\.notifications to authenticated;/,

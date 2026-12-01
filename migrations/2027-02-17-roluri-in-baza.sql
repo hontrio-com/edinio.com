@@ -1,7 +1,7 @@
 -- Rolurile in baza (etapa E6 din docs/magazine-si-roluri/PLAN.md) - 30.11.2026.
 --
--- ⚠ IN ASTEPTARE: aplicata DOAR pe baza DEMO (`krycmubsiojipwslxrka`). In productie intra la lansarea lucrarii,
--- dupa `2027-02-16-date-pe-magazin.sql` (vezi docs/magazine-si-roluri/REGISTRU.md, tabelul A).
+-- APLICATA in productie pe 01.12.2026, la lansarea lucrarii, dupa `2027-02-16-date-pe-magazin.sql`
+-- (docs/magazine-si-roluri/REGISTRU.md, „Lansarea”). Pana atunci a stat in `docs/magazine-si-roluri/migratii/`.
 --
 -- Un om poate lucra intr-un magazin care nu e al lui, printr-un ROL (o multime de permisiuni `modul.fapta`). Aici
 -- apar: rolurile, membrii, invitatiile, jurnalul magazinului si regulile de acces pentru membri.

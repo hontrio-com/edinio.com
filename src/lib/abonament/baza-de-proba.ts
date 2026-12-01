@@ -7,7 +7,7 @@ import { celMaiBunAbonament } from "./forma";
 /*
  * Baza de proba a abonamentului: cele trei tabele pe care le atinge (`abonamente_magazin`, `businesses`,
  * `users_profile`) si cele doua ale echipei (`roluri_magazin`, `membri_magazin`), in memorie, cu regulile din migratia etapei E3
- * (docs/magazine-si-roluri/migratii/2027-02-15-abonament-pe-magazin.sql).
+ * (migrations/2027-02-15-abonament-pe-magazin.sql).
  *
  * ⚠ Regulile de aici sunt COPII ale celor din baza: un rand e al unui magazin sau in asteptare; un magazin are cel
  * mult un rand; o plata facuta inaintea magazinului are un singur rand, pentru totdeauna; magazinul nou ia randul
@@ -84,7 +84,7 @@ export function bazaAbonamente(): BazaInMemorie {
   });
 
   /*
-   * Echipa (etapa E6, docs/magazine-si-roluri/migratii/2027-02-17-roluri-in-baza.sql). Poarta (`lib/acces/magazin`)
+   * Echipa (etapa E6, migrations/2027-02-17-roluri-in-baza.sql). Poarta (`lib/acces/magazin`)
    * citeste randul omului din `membri_magazin` impreuna cu rolul lui cand magazinul nu e al contului, deci tabelele
    * trebuie sa existe si in probele in care nu e niciun membru.
    */

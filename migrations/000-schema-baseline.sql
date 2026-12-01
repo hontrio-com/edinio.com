@@ -29,12 +29,29 @@ create sequence if not exists public.easysales_id_seq;
 create sequence if not exists public.emag_family_id_seq;
 create sequence if not exists public.emag_offers_emag_id_seq;
 create sequence if not exists public.email_marketing_coada_id_seq;
+create sequence if not exists public.jurnal_magazin_id_seq;
 create sequence if not exists public.order_number_seq;
 create sequence if not exists public.recenzii_produse_id_seq;
 create sequence if not exists public.sms_campaign_destinatari_id_seq;
 create sequence if not exists public.tbi_cereri_id_seq;
 
 -- ── FUNCTII ───────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION privat.abonament_nascut_in_asteptare()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  if tg_op = 'INSERT' then
+    new.nascut_in_asteptare := (new.cont_in_asteptare is not null);
+  else
+    new.nascut_in_asteptare := old.nascut_in_asteptare;
+  end if;
+  return new;
+end;
+$function$
+;
+
 CREATE OR REPLACE FUNCTION privat.cheie_integrari()
  RETURNS text
  LANGUAGE sql
@@ -42,6 +59,38 @@ CREATE OR REPLACE FUNCTION privat.cheie_integrari()
  SET search_path TO 'vault', 'pg_temp'
 AS $function$
   select decrypted_secret from vault.decrypted_secrets where name = 'integrari_enc_key' limit 1;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION privat.compara_abonamentele()
+ RETURNS TABLE(magazin uuid, cont uuid, camp text, pe_cont text, pe_magazin text, sursa text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  with perechi as (
+    select b.id as magazin, b.user_id as cont, a.sursa,
+           p.plan as c_plan, a.plan as m_plan,
+           p.plan_interval as c_interval, a.plan_interval as m_interval,
+           p.plan_expires_at as c_expira, a.plan_expires_at as m_expira,
+           p.payment_failed_at as c_neplata, a.payment_failed_at as m_neplata,
+           p.stripe_customer_id as c_client, a.stripe_customer_id as m_client,
+           (a.id is not null) as are_rand
+      from public.businesses b
+      join public.users_profile p on p.id = b.user_id
+      left join public.abonamente_magazin a on a.business_id = b.id
+  )
+  select x.magazin, x.cont, 'rand'::text, 'are plan pe cont'::text, 'fara rand'::text, null::text from perechi x where not x.are_rand
+  union all
+  select x.magazin, x.cont, 'plan', x.c_plan, x.m_plan, x.sursa from perechi x where x.are_rand and x.c_plan is distinct from x.m_plan
+  union all
+  select x.magazin, x.cont, 'plan_interval', x.c_interval, x.m_interval, x.sursa from perechi x where x.are_rand and x.c_interval is distinct from x.m_interval
+  union all
+  select x.magazin, x.cont, 'plan_expires_at', x.c_expira::text, x.m_expira::text, x.sursa from perechi x where x.are_rand and x.c_expira is distinct from x.m_expira
+  union all
+  select x.magazin, x.cont, 'payment_failed_at', x.c_neplata::text, x.m_neplata::text, x.sursa from perechi x where x.are_rand and x.c_neplata is distinct from x.m_neplata
+  union all
+  select x.magazin, x.cont, 'stripe_customer_id', (x.c_client is not null)::text, (x.m_client is not null)::text, x.sursa from perechi x where x.are_rand and x.c_client is distinct from x.m_client;
 $function$
 ;
 
@@ -362,6 +411,70 @@ AS $function$
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION privat.copiaza_abonamentele_de_pe_cont()
+ RETURNS TABLE(magazine_noi integer, magazine_reimprospatate integer, asteptari_noi integer, asteptari_reimprospatate integer)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_noi integer;
+  v_reimp integer;
+  v_ast integer;
+  v_ast_reimp integer;
+begin
+  insert into public.abonamente_magazin
+    (business_id, plan, plan_interval, plan_expires_at, payment_failed_at, stripe_customer_id, sursa)
+  select b.id, p.plan, p.plan_interval, p.plan_expires_at, p.payment_failed_at, p.stripe_customer_id, 'copiat'
+    from public.businesses b
+    join public.users_profile p on p.id = b.user_id
+   where not exists (select 1 from public.abonamente_magazin a where a.business_id = b.id);
+  get diagnostics v_noi = row_count;
+
+  update public.abonamente_magazin a
+     set plan = p.plan,
+         plan_interval = p.plan_interval,
+         plan_expires_at = p.plan_expires_at,
+         payment_failed_at = p.payment_failed_at,
+         stripe_customer_id = p.stripe_customer_id
+    from public.businesses b
+    join public.users_profile p on p.id = b.user_id
+   where a.business_id = b.id
+     and a.sursa = 'copiat'
+     and (a.plan, a.plan_interval, a.plan_expires_at, a.payment_failed_at, a.stripe_customer_id)
+         is distinct from
+         (p.plan, p.plan_interval, p.plan_expires_at, p.payment_failed_at, p.stripe_customer_id);
+  get diagnostics v_reimp = row_count;
+  -- Randurile abia inserate sunt deja la zi, deci nu intra in numaratoarea de mai sus.
+
+  insert into public.abonamente_magazin
+    (cont_in_asteptare, plan, plan_interval, plan_expires_at, payment_failed_at, stripe_customer_id, sursa)
+  select p.id, p.plan, p.plan_interval, p.plan_expires_at, p.payment_failed_at, p.stripe_customer_id, 'copiat'
+    from public.users_profile p
+   where (p.plan <> 'free' or p.stripe_customer_id is not null)
+     and not exists (select 1 from public.businesses b where b.user_id = p.id)
+     and not exists (select 1 from public.abonamente_magazin a where a.cont_in_asteptare = p.id);
+  get diagnostics v_ast = row_count;
+
+  update public.abonamente_magazin a
+     set plan = p.plan,
+         plan_interval = p.plan_interval,
+         plan_expires_at = p.plan_expires_at,
+         payment_failed_at = p.payment_failed_at,
+         stripe_customer_id = p.stripe_customer_id
+    from public.users_profile p
+   where a.cont_in_asteptare = p.id
+     and a.sursa = 'copiat'
+     and (a.plan, a.plan_interval, a.plan_expires_at, a.payment_failed_at, a.stripe_customer_id)
+         is distinct from
+         (p.plan, p.plan_interval, p.plan_expires_at, p.payment_failed_at, p.stripe_customer_id);
+  get diagnostics v_ast_reimp = row_count;
+
+  return query select v_noi, v_reimp, v_ast, v_ast_reimp;
+end;
+$function$
+;
+
 CREATE OR REPLACE FUNCTION privat.cripteaza(p_val text)
  RETURNS text
  LANGUAGE plpgsql
@@ -457,6 +570,69 @@ begin
 end $function$
 ;
 
+CREATE OR REPLACE FUNCTION privat.magazinele_in_care_sunt_membru()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select m.business_id
+    from public.membri_magazin m
+   where m.user_id = (select auth.uid())
+     and m.stare = 'activ'
+$function$
+;
+
+CREATE OR REPLACE FUNCTION privat.magazinele_mele(p_permisiuni text[])
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select b.id from public.businesses b where b.user_id = (select auth.uid())
+  union
+  select privat.magazinele_membrului(p_permisiuni)
+$function$
+;
+
+CREATE OR REPLACE FUNCTION privat.magazinele_membrului(p_permisiuni text[])
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select m.business_id
+    from public.membri_magazin m
+    join public.roluri_magazin r on r.id = m.rol_id
+   where m.user_id = (select auth.uid())
+     and m.stare = 'activ'
+     and (r.business_id is null or r.business_id = m.business_id)
+     and r.permisiuni && p_permisiuni
+$function$
+;
+
+CREATE OR REPLACE FUNCTION privat.membru_valid()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+declare
+  v_proprietar uuid;
+  v_magazin_rol uuid;
+begin
+  select b.user_id into v_proprietar from public.businesses b where b.id = new.business_id;
+  if v_proprietar = new.user_id then
+    raise exception 'proprietarul magazinului nu poate fi si membru al lui' using errcode = '23514';
+  end if;
+  select r.business_id into v_magazin_rol from public.roluri_magazin r where r.id = new.rol_id;
+  if v_magazin_rol is not null and v_magazin_rol <> new.business_id then
+    raise exception 'rolul e al altui magazin' using errcode = '23514';
+  end if;
+  return new;
+end
+$function$
+;
+
 CREATE OR REPLACE FUNCTION privat.pazeste_secretele(vechi jsonb, nou jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -517,6 +693,110 @@ end
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION privat.permisiuni_cunoscute()
+ RETURNS text[]
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO ''
+AS $function$
+  select array['panou.vede', 'comenzi.vede', 'comenzi.creeaza', 'comenzi.editeaza', 'comenzi.anuleaza', 'comenzi.awb', 'comenzi.facturi', 'comenzi.exporta', 'retururi.vede', 'retururi.gestioneaza', 'decontari.vede', 'clienti.vede', 'clienti.editeaza', 'clienti.exporta', 'clienti.sterge', 'produse.vede', 'produse.editeaza', 'produse.sterge', 'produse.import', 'produse.stoc', 'discounturi.vede', 'discounturi.editeaza', 'oferte.vede', 'oferte.editeaza', 'statistici.vede', 'cosuri.vede', 'cosuri.recupereaza', 'sms.vede', 'sms.trimite', 'integrari.vede', 'integrari.administreaza', 'design.editeaza', 'media.vede', 'media.incarca', 'media.sterge', 'pagini.editeaza', 'formulare.editeaza', 'mesaje.vede', 'mesaje.raspunde', 'setari.magazin.vede', 'setari.magazin.editeaza', 'setari.vanzare.vede', 'setari.vanzare.editeaza', 'setari.clienti.vede', 'setari.clienti.editeaza', 'setari.legal.vede', 'setari.legal.editeaza', 'abonament.vede', 'abonament.administreaza', 'echipa.vede', 'echipa.administreaza', 'jurnal.vede', 'suport.vede', 'suport.scrie']::text[]
+$function$
+;
+
+CREATE OR REPLACE FUNCTION privat.pune_magazinul_pe_datele_contului()
+ RETURNS TABLE(notificari integer, facturi integer, emailuri integer, stari integer)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_notificari integer;
+  v_facturi integer;
+  v_emailuri integer;
+  v_stari integer;
+begin
+  with unul as (
+    select b.user_id, (array_agg(b.id))[1] as business_id, min(b.created_at) as creat
+      from public.businesses b group by b.user_id having count(*) = 1
+  )
+  update public.notifications n set business_id = u.business_id
+    from unul u
+   where n.user_id = u.user_id and n.business_id is null and n.type <> 'broadcast';
+  get diagnostics v_notificari = row_count;
+
+  with unul as (
+    select b.user_id, (array_agg(b.id))[1] as business_id
+      from public.businesses b group by b.user_id having count(*) = 1
+  )
+  update public.invoices i set business_id = u.business_id
+    from unul u
+   where i.user_id = u.user_id and i.business_id is null;
+  get diagnostics v_facturi = row_count;
+
+  with unul as (
+    select b.user_id, (array_agg(b.id))[1] as business_id, min(b.created_at) as creat
+      from public.businesses b group by b.user_id having count(*) = 1
+  )
+  update public.email_automations e set business_id = u.business_id
+    from unul u
+   where e.user_id = u.user_id and e.business_id is null and e.sent_at >= u.creat;
+  get diagnostics v_emailuri = row_count;
+
+  insert into public.stare_membru (user_id, business_id, comenzi_vazute_la)
+  select b.user_id, b.id, p.orders_seen_at
+    from public.businesses b
+    join public.users_profile p on p.id = b.user_id
+   where p.orders_seen_at is not null
+  on conflict (user_id, business_id) do nothing;
+  get diagnostics v_stari = row_count;
+
+  return query select v_notificari, v_facturi, v_emailuri, v_stari;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION privat.pune_regula(p_tabel regclass, p_nume text, p_comanda text, p_expresie text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+declare
+  v_comanda text := lower(p_comanda);
+  v_conditii text;
+begin
+  if v_comanda not in ('select', 'insert', 'update', 'delete') then
+    raise exception 'comanda necunoscuta pentru o regula de acces: %', p_comanda;
+  end if;
+  v_conditii := case v_comanda
+    when 'insert' then format('with check (%s)', p_expresie)
+    when 'update' then format('using (%s) with check (%s)', p_expresie, p_expresie)
+    else format('using (%s)', p_expresie)
+  end;
+  if exists (select 1 from pg_catalog.pg_policy p where p.polrelid = p_tabel and p.polname = p_nume) then
+    execute format('alter policy %I on %s %s', p_nume, p_tabel, v_conditii);
+  else
+    execute format('create policy %I on %s as permissive for %s to authenticated %s', p_nume, p_tabel, v_comanda, v_conditii);
+  end if;
+end
+$function$
+;
+
+CREATE OR REPLACE FUNCTION privat.pune_regula_membri(p_tabel regclass, p_comanda text, p_expresie text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+begin
+  perform privat.pune_regula(p_tabel, case lower(p_comanda)
+    when 'select' then 'membri_citesc'
+    when 'insert' then 'membri_adauga'
+    when 'update' then 'membri_modifica'
+    when 'delete' then 'membri_sterg'
+  end, p_comanda, p_expresie);
+end
+$function$
+;
+
 CREATE OR REPLACE FUNCTION privat.reconstruieste_store_settings()
  RETURNS void
  LANGUAGE plpgsql
@@ -566,6 +846,184 @@ begin
     end $c$;
   $f$, lista);
 end $function$
+;
+
+CREATE OR REPLACE FUNCTION privat.revendica_abonamentul_in_asteptare()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_rand uuid;
+begin
+  select a.id into v_rand
+    from public.abonamente_magazin a
+   where a.cont_in_asteptare = new.user_id
+     and a.business_id is null
+   order by (a.plan <> 'free' and a.plan_expires_at is not null and a.plan_expires_at > now()) desc,
+            a.plan_expires_at desc nulls last,
+            a.created_at
+   limit 1
+     for update skip locked;
+
+  if v_rand is not null then
+    update public.abonamente_magazin
+       set business_id = new.id,
+           cont_in_asteptare = null
+     where id = v_rand;
+
+    update public.invoices
+       set business_id = new.id
+     where user_id = new.user_id
+       and business_id is null
+       and plan <> 'domain';
+  end if;
+  return null;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION privat.rol_cu_permisiuni_cunoscute()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+begin
+  if not (new.permisiuni <@ privat.permisiuni_cunoscute()) then
+    raise exception 'rolul poarta o permisiune necunoscuta' using errcode = '23514';
+  end if;
+  return new;
+end
+$function$
+;
+
+CREATE OR REPLACE FUNCTION privat.setari_pazeste_coloanele()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+declare
+  v_coloana text;
+  v_cerute text[];
+begin
+  if current_user <> 'authenticated' then
+    return new;
+  end if;
+  if exists (select 1 from public.businesses b where b.id = old.business_id and b.user_id = (select auth.uid())) then
+    return new;
+  end if;
+  for v_coloana in
+    select n.key
+      from jsonb_each(to_jsonb(new)) n
+     where n.value is distinct from (to_jsonb(old) -> n.key)
+  loop
+    v_cerute := privat.setari_permisiunile_coloanei(v_coloana);
+    if v_cerute is null then
+      continue;
+    end if;
+    if not exists (select 1 from privat.magazinele_membrului(v_cerute) m(id) where m.id = old.business_id) then
+      raise exception 'rolul tau nu are voie sa schimbe „%” din setarile magazinului', v_coloana using errcode = '42501';
+    end if;
+  end loop;
+  return new;
+end
+$function$
+;
+
+CREATE OR REPLACE FUNCTION privat.setari_permisiunile_coloanei(p_coloana text)
+ RETURNS text[]
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO ''
+AS $function$
+  select case p_coloana
+    when 'updated_at' then null::text[]
+    when 'abandoned_cart_automation' then array['cosuri.recupereaza']
+    when 'abandoned_cart_enabled' then array['cosuri.recupereaza']
+    when 'aboutyou_config' then array['integrari.administreaza']
+    when 'brevo_config' then array['integrari.administreaza']
+    when 'card_discount_config' then array['setari.vanzare.editeaza']
+    when 'cargus_config' then array['integrari.administreaza']
+    when 'cod_discount_config' then array['setari.vanzare.editeaza']
+    when 'cod_fee_config' then array['setari.vanzare.editeaza']
+    when 'colete_config' then array['integrari.administreaza']
+    when 'cont_client_config' then array['setari.clienti.editeaza']
+    when 'cookie_banner_config' then array['setari.legal.editeaza']
+    when 'curiera_config' then array['integrari.administreaza']
+    when 'currency' then array['setari.vanzare.editeaza']
+    when 'default_shipping_cost' then array['setari.vanzare.editeaza']
+    when 'dhl_config' then array['integrari.administreaza']
+    when 'dpd_config' then array['integrari.administreaza']
+    when 'easybill_config' then array['integrari.administreaza']
+    when 'easysales_config' then array['integrari.administreaza']
+    when 'ecolet_config' then array['integrari.administreaza']
+    when 'emag_config' then array['integrari.administreaza']
+    when 'email_config' then array['integrari.administreaza']
+    when 'epacket_config' then array['integrari.administreaza']
+    when 'facebook_feeds' then array['integrari.administreaza']
+    when 'factureaza_config' then array['integrari.administreaza']
+    when 'facturis_config' then array['integrari.administreaza']
+    when 'fan_courier_config' then array['integrari.administreaza']
+    when 'fedex_config' then array['integrari.administreaza']
+    when 'fgo_config' then array['integrari.administreaza']
+    when 'free_shipping_threshold' then array['setari.vanzare.editeaza']
+    when 'gls_config' then array['integrari.administreaza']
+    when 'google_analytics_config' then array['integrari.administreaza']
+    when 'google_merchant_config' then array['integrari.administreaza']
+    when 'gpsr_config' then array['setari.legal.editeaza']
+    when 'innoship_config' then array['integrari.administreaza']
+    when 'ipay_config' then array['integrari.administreaza']
+    when 'klarna_config' then array['integrari.administreaza']
+    when 'klaviyo_config' then array['integrari.administreaza']
+    when 'mailchimp_config' then array['integrari.administreaza']
+    when 'marketing_config' then array['integrari.administreaza']
+    when 'meta_capi_config' then array['integrari.administreaza']
+    when 'min_order_amount' then array['setari.vanzare.editeaza']
+    when 'netopia_config' then array['integrari.administreaza']
+    when 'notice_config' then array['integrari.administreaza']
+    when 'notifications_config' then array['setari.magazin.editeaza']
+    when 'oblio_config' then array['integrari.administreaza']
+    when 'olx_config' then array['integrari.administreaza']
+    when 'order_number_format' then array['setari.magazin.editeaza']
+    when 'packeta_config' then array['integrari.administreaza']
+    when 'page_content' then array['design.editeaza', 'pagini.editeaza', 'setari.magazin.editeaza', 'setari.vanzare.editeaza', 'setari.legal.editeaza', 'setari.clienti.editeaza', 'comenzi.editeaza', 'comenzi.exporta', 'integrari.administreaza']
+    when 'pallex_config' then array['integrari.administreaza']
+    when 'payment_methods' then array['setari.vanzare.editeaza']
+    when 'pepita_config' then array['integrari.administreaza']
+    when 'posta_config' then array['integrari.administreaza']
+    when 'prices_include_vat' then array['setari.vanzare.editeaza']
+    when 'returns_config' then array['setari.vanzare.editeaza']
+    when 'revolut_config' then array['integrari.administreaza']
+    when 'saga_config' then array['integrari.administreaza']
+    when 'sameday_config' then array['integrari.administreaza']
+    when 'shipo_config' then array['integrari.administreaza']
+    when 'shipping_classes' then array['setari.vanzare.editeaza']
+    when 'shipping_enabled' then array['setari.vanzare.editeaza']
+    when 'shipping_rules' then array['setari.vanzare.editeaza']
+    when 'shipping_zones' then array['setari.vanzare.editeaza']
+    when 'show_vat_breakdown' then array['setari.vanzare.editeaza']
+    when 'show_vat_label' then array['setari.vanzare.editeaza']
+    when 'smartbill_config' then array['integrari.administreaza']
+    when 'smartship_config' then array['integrari.administreaza']
+    when 'smso_config' then array['integrari.administreaza']
+    when 'store_policies' then array['setari.legal.editeaza']
+    when 'storefront_design' then array['design.editeaza']
+    when 'storefront_design_draft' then array['design.editeaza']
+    when 'storefront_design_pub_at' then array['design.editeaza']
+    when 'stripe_config' then array['integrari.administreaza']
+    when 'suport_config' then array['integrari.administreaza']
+    when 'tbi_config' then array['integrari.administreaza']
+    when 'themarketer_config' then array['integrari.administreaza']
+    when 'tiktok_capi_config' then array['integrari.administreaza']
+    when 'trendyol_config' then array['integrari.administreaza']
+    when 'ups_config' then array['integrari.administreaza']
+    when 'vat_enabled' then array['setari.vanzare.editeaza']
+    when 'vat_rate' then array['setari.vanzare.editeaza']
+    when 'woot_config' then array['integrari.administreaza']
+    else '{}'::text[]
+  end
+$function$
 ;
 
 CREATE OR REPLACE FUNCTION privat.store_settings_del()
@@ -1213,6 +1671,65 @@ end;
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.accepta_invitatia_in_echipa(p_amprenta text, p_cont uuid, p_email text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  i public.invitatii_magazin%rowtype;
+  v_proprietar uuid;
+  v_rol text;
+  v_nume text;
+begin
+  if p_amprenta is null or p_cont is null then
+    return jsonb_build_object('stare', 'negasita');
+  end if;
+
+  select * into i from public.invitatii_magazin where amprenta_jeton = p_amprenta for update;
+  if not found then return jsonb_build_object('stare', 'negasita'); end if;
+  if i.revocata_la is not null then return jsonb_build_object('stare', 'revocata'); end if;
+  if i.acceptata_la is not null then
+    if i.acceptata_de = p_cont then
+      return jsonb_build_object('stare', 'acceptata', 'magazin', i.business_id);
+    end if;
+    return jsonb_build_object('stare', 'folosita');
+  end if;
+  if i.expira_la <= now() then return jsonb_build_object('stare', 'expirata'); end if;
+  if lower(btrim(coalesce(p_email, ''))) <> i.email then
+    return jsonb_build_object('stare', 'alta_adresa');
+  end if;
+
+  select b.user_id into v_proprietar from public.businesses b where b.id = i.business_id;
+  if not found then return jsonb_build_object('stare', 'negasita'); end if;
+  if v_proprietar = p_cont then return jsonb_build_object('stare', 'proprietar', 'magazin', i.business_id); end if;
+
+  if exists (select 1 from public.membri_magazin m where m.business_id = i.business_id and m.user_id = p_cont) then
+    update public.invitatii_magazin set acceptata_la = now(), acceptata_de = p_cont where id = i.id;
+    return jsonb_build_object('stare', 'deja_membru', 'magazin', i.business_id);
+  end if;
+
+  insert into public.membri_magazin (business_id, user_id, rol_id, stare, invitat_de)
+  values (i.business_id, p_cont, i.rol_id, 'activ', i.invitat_de);
+
+  update public.invitatii_magazin set acceptata_la = now(), acceptata_de = p_cont where id = i.id;
+
+  -- Un om primit intr-o echipa nu trece prin pasii de deschidere a unui magazin: fara semnul acesta, intrarea in cont
+  -- l-ar trimite acolo in loc de panoul in care a fost invitat.
+  update public.users_profile u set onboarding_completed = true where u.id = p_cont and not u.onboarding_completed;
+
+  select coalesce(r.cheie, r.nume) into v_rol from public.roluri_magazin r where r.id = i.rol_id;
+  select coalesce(u.full_name, '') into v_nume from public.users_profile u where u.id = p_cont;
+  insert into public.jurnal_magazin (business_id, user_id, nume_om, actiune, tinta_tip, tinta_id, detalii)
+  values (i.business_id, p_cont, coalesce(v_nume, ''), 'echipa.invitatie_acceptata', 'membru', p_cont::text,
+          jsonb_build_object('rol', v_rol, 'email', i.email));
+
+  return jsonb_build_object('stare', 'acceptata', 'magazin', i.business_id);
+end
+$function$
+;
+
 CREATE OR REPLACE FUNCTION public.adauga_stoc_rezervat(p_order_id uuid, p_produse jsonb, p_variante jsonb)
  RETURNS void
  LANGUAGE plpgsql
@@ -1232,6 +1749,53 @@ begin
            'variante', coalesce(v_rez->'variante', '[]'::jsonb) || coalesce(p_variante, '[]'::jsonb))
    where id = p_order_id;
 end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.aduce_planul_contului_la_zi(p_cont uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_magazin uuid;
+  a record;
+begin
+  if p_cont is null then return; end if;
+
+  select b.id into v_magazin
+    from public.businesses b
+   where b.user_id = p_cont
+   order by b.created_at asc, b.id asc
+   limit 1;
+
+  if v_magazin is not null then
+    select m.plan, m.plan_interval, m.plan_expires_at, m.payment_failed_at, m.stripe_customer_id into a
+      from public.abonamente_magazin m
+     where m.business_id = v_magazin;
+    if not found then return; end if;
+  else
+    select m.plan, m.plan_interval, m.plan_expires_at, m.payment_failed_at, m.stripe_customer_id into a
+      from public.abonamente_magazin m
+     where m.cont_in_asteptare = p_cont and m.business_id is null
+     order by m.created_at desc
+     limit 1;
+    if not found then
+      update public.users_profile u
+         set plan = 'free', plan_interval = null, plan_expires_at = now(), payment_failed_at = null
+       where u.id = p_cont
+         and (u.plan is distinct from 'free' or u.plan_expires_at is null or u.plan_expires_at > now()
+              or u.payment_failed_at is not null);
+      return;
+    end if;
+  end if;
+
+  update public.users_profile u
+     set plan = a.plan, plan_interval = a.plan_interval, plan_expires_at = a.plan_expires_at,
+         payment_failed_at = a.payment_failed_at, stripe_customer_id = a.stripe_customer_id
+   where u.id = p_cont;
+end
 $function$
 ;
 
@@ -2800,7 +3364,7 @@ declare
 begin
   if not exists (
     select 1 from public.businesses b
-     where b.id = p_business and (b.is_published or b.user_id = auth.uid())
+     where b.id = p_business and (b.is_published or b.user_id = auth.uid() or b.id in (select privat.magazinele_in_care_sunt_membru()))
   ) then
     return jsonb_build_object('randuri', '[]'::jsonb, 'vocabular', 0, 'prea_larg', false, 'cuvant_scurt', false);
   end if;
@@ -2920,7 +3484,7 @@ declare
 begin
   if not exists (
     select 1 from public.businesses b
-     where b.id = p_business and (b.is_published or b.user_id = auth.uid())
+     where b.id = p_business and (b.is_published or b.user_id = auth.uid() or b.id in (select privat.magazinele_in_care_sunt_membru()))
   ) then
     return jsonb_build_object('randuri', '[]'::jsonb, 'total', 0);
   end if;
@@ -3004,7 +3568,7 @@ declare
 begin
   if not exists (
     select 1 from public.businesses b
-     where b.id = p_business and (b.is_published or b.user_id = auth.uid())
+     where b.id = p_business and (b.is_published or b.user_id = auth.uid() or b.id in (select privat.magazinele_in_care_sunt_membru()))
   ) then
     return jsonb_build_object('featured', '[]'::jsonb, 'sectiuni', '{}'::jsonb);
   end if;
@@ -5319,6 +5883,7 @@ begin
   if not (
     coalesce((select auth.role()), '') = 'service_role'
     or exists (select 1 from public.businesses b where b.id = bid and b.user_id = (select auth.uid()))
+    or bid in (select privat.magazinele_membrului(array['clienti.sterge']))
   ) then
     raise exception 'magazinul nu e al celui care cere anonimizarea' using errcode = '42501';
   end if;
@@ -8958,6 +9523,72 @@ end;
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.muta_proprietatea_magazinului(p_magazin uuid, p_de_la uuid, p_catre uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_proprietar uuid;
+  v_administrator uuid;
+  v_nume_vechi text;
+  v_nume_nou text;
+begin
+  if p_magazin is null or p_de_la is null or p_catre is null then
+    return jsonb_build_object('stare', 'nu_e_proprietar');
+  end if;
+  if p_de_la = p_catre then return jsonb_build_object('stare', 'acelasi_om'); end if;
+
+  select b.user_id into v_proprietar from public.businesses b where b.id = p_magazin for update;
+  if not found or v_proprietar <> p_de_la then return jsonb_build_object('stare', 'nu_e_proprietar'); end if;
+
+  if not exists (
+    select 1 from public.membri_magazin m
+     where m.business_id = p_magazin and m.user_id = p_catre and m.stare = 'activ'
+  ) then
+    return jsonb_build_object('stare', 'nu_e_membru_activ');
+  end if;
+
+  select r.id into v_administrator from public.roluri_magazin r where r.business_id is null and r.cheie = 'administrator';
+  if not found then return jsonb_build_object('stare', 'fara_rol_de_administrator'); end if;
+
+  -- Cei doi isi schimba locurile. Intai magazinul isi schimba proprietarul; apoi randul de membru al NOULUI
+  -- proprietar devine randul FOSTULUI proprietar, cu rolul de Administrator. Ordinea conteaza: declansatorul echipei
+  -- refuza un rand de membru al proprietarului, deci randul nu poate purta numele fostului proprietar cat timp
+  -- magazinul e inca al lui.
+  update public.businesses b set user_id = p_catre where b.id = p_magazin;
+  update public.membri_magazin m
+     set user_id = p_de_la, rol_id = v_administrator, stare = 'activ', invitat_de = p_catre, created_at = now()
+   where m.business_id = p_magazin and m.user_id = p_catre;
+
+  update public.notifications n set user_id = p_catre where n.business_id = p_magazin and n.user_id = p_de_la;
+  update public.invoices f set user_id = p_catre where f.business_id = p_magazin and f.user_id = p_de_la;
+  update public.domains d set user_id = p_catre where d.business_id = p_magazin and d.user_id = p_de_la;
+  update public.domain_orders o set user_id = p_catre where o.business_id = p_magazin and o.user_id = p_de_la;
+  -- Urma e-mailurilor: unica pe (cont, cheie). Un rand care s-ar ciocni cu unul al noului proprietar ramane pe loc.
+  update public.email_automations e set user_id = p_catre
+   where e.business_id = p_magazin and e.user_id = p_de_la
+     and not exists (
+       select 1 from public.email_automations x where x.user_id = p_catre and x.email_key = e.email_key
+     );
+
+  update public.users_profile u set onboarding_completed = true where u.id = p_catre and not u.onboarding_completed;
+
+  perform public.aduce_planul_contului_la_zi(p_de_la);
+  perform public.aduce_planul_contului_la_zi(p_catre);
+
+  select coalesce(u.full_name, '') into v_nume_vechi from public.users_profile u where u.id = p_de_la;
+  select coalesce(u.full_name, '') into v_nume_nou from public.users_profile u where u.id = p_catre;
+  insert into public.jurnal_magazin (business_id, user_id, nume_om, actiune, tinta_tip, tinta_id, detalii)
+  values (p_magazin, p_de_la, coalesce(v_nume_vechi, ''), 'magazin.proprietate_mutata', 'membru', p_catre::text,
+          jsonb_build_object('rol', 'proprietar', 'catre', coalesce(v_nume_nou, '')));
+
+  return jsonb_build_object('stare', 'mutata');
+end
+$function$
+;
+
 CREATE OR REPLACE FUNCTION public.next_order_number(p_business_id uuid)
  RETURNS integer
  LANGUAGE plpgsql
@@ -12387,6 +13018,21 @@ create table if not exists public.abandoned_carts (
   last_recovery_at timestamp with time zone,
   ignorat_la timestamp with time zone);
 
+create table if not exists public.abonamente_magazin (
+  id uuid default gen_random_uuid() not null,
+  business_id uuid,
+  cont_in_asteptare uuid,
+  plan text default 'free'::text not null,
+  plan_interval text,
+  plan_expires_at timestamp with time zone,
+  payment_failed_at timestamp with time zone,
+  stripe_customer_id text,
+  stripe_subscription_id text,
+  sursa text default 'copiat'::text not null,
+  nascut_in_asteptare boolean default false not null,
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null);
+
 create table if not exists public.aboutyou_batches (
   id uuid default gen_random_uuid() not null,
   business_id uuid not null,
@@ -13311,7 +13957,8 @@ create table if not exists public.email_automations (
   id uuid default gen_random_uuid() not null,
   user_id uuid not null,
   email_key text not null,
-  sent_at timestamp with time zone default now() not null);
+  sent_at timestamp with time zone default now() not null,
+  business_id uuid);
 
 create table if not exists public.email_marketing_coada (
   id bigint generated always as identity not null,
@@ -13438,6 +14085,19 @@ create table if not exists public.intentii_publicare (
   ultima_eroare text,
   updated_at timestamp with time zone default now() not null);
 
+create table if not exists public.invitatii_magazin (
+  id uuid default gen_random_uuid() not null,
+  business_id uuid not null,
+  email text not null,
+  rol_id uuid not null,
+  amprenta_jeton text not null,
+  invitat_de uuid,
+  expira_la timestamp with time zone not null,
+  acceptata_la timestamp with time zone,
+  acceptata_de uuid,
+  revocata_la timestamp with time zone,
+  created_at timestamp with time zone default now() not null);
+
 create table if not exists public.invoices (
   id uuid default gen_random_uuid() not null,
   user_id uuid not null,
@@ -13449,7 +14109,21 @@ create table if not exists public.invoices (
   stripe_invoice_id text,
   status text default 'issued'::text not null,
   created_at timestamp with time zone default now() not null,
-  smartbill_error text);
+  smartbill_error text,
+  business_id uuid);
+
+create table if not exists public.jurnal_magazin (
+  id bigint generated always as identity not null,
+  business_id uuid not null,
+  user_id uuid,
+  nume_om text default ''::text not null,
+  ca_suport boolean default false not null,
+  actiune text not null,
+  tinta_tip text,
+  tinta_id text,
+  detalii jsonb,
+  adresa_ip text,
+  created_at timestamp with time zone default now() not null);
 
 create table if not exists public.mailchimp_suppressions (
   id uuid default gen_random_uuid() not null,
@@ -13477,6 +14151,15 @@ create table if not exists public.media_library (
   caption text,
   description text,
   tags text[] default '{}'::text[] not null,
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null);
+
+create table if not exists public.membri_magazin (
+  business_id uuid not null,
+  user_id uuid not null,
+  rol_id uuid not null,
+  stare text default 'activ'::text not null,
+  invitat_de uuid,
   created_at timestamp with time zone default now() not null,
   updated_at timestamp with time zone default now() not null);
 
@@ -13530,7 +14213,8 @@ create table if not exists public.notifications (
   message text not null,
   type text default 'broadcast'::text not null,
   is_read boolean default false not null,
-  created_at timestamp with time zone default now() not null);
+  created_at timestamp with time zone default now() not null,
+  business_id uuid);
 
 create table if not exists public.offers (
   id uuid default gen_random_uuid() not null,
@@ -14075,6 +14759,16 @@ create table if not exists public.return_requests (
   created_at timestamp with time zone default now() not null,
   updated_at timestamp with time zone default now() not null);
 
+create table if not exists public.roluri_magazin (
+  id uuid default gen_random_uuid() not null,
+  business_id uuid,
+  cheie text,
+  nume text not null,
+  descriere text default ''::text not null,
+  permisiuni text[] default '{}'::text[] not null,
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null);
+
 create table if not exists public.saga_exporturi (
   id uuid default gen_random_uuid() not null,
   business_id uuid not null,
@@ -14153,6 +14847,15 @@ create table if not exists public.sms_templates (
   name text not null,
   message text not null,
   created_at timestamp with time zone default now() not null);
+
+create table if not exists public.stare_membru (
+  user_id uuid not null,
+  business_id uuid not null,
+  comenzi_vazute_la timestamp with time zone,
+  folosit_la timestamp with time zone,
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null,
+  notificari_vazute_la timestamp with time zone);
 
 create table if not exists public.stock_feed_sources (
   id uuid default gen_random_uuid() not null,
@@ -14546,6 +15249,7 @@ alter table privat.ritm_extern add constraint ritm_extern_pkey PRIMARY KEY (chei
 alter table privat.saga_apel_in_curs add constraint saga_apel_in_curs_pkey PRIMARY KEY (business_id);
 alter table privat.store_settings add constraint store_settings_pkey PRIMARY KEY (id);
 alter table public.abandoned_carts add constraint abandoned_carts_pkey PRIMARY KEY (id);
+alter table public.abonamente_magazin add constraint abonamente_magazin_pkey PRIMARY KEY (id);
 alter table public.aboutyou_batches add constraint aboutyou_batches_pkey PRIMARY KEY (id);
 alter table public.aboutyou_bulk_jobs add constraint aboutyou_bulk_jobs_pkey PRIMARY KEY (id);
 alter table public.aboutyou_ceas_stare add constraint aboutyou_ceas_stare_pkey PRIMARY KEY (business_id, style_key);
@@ -14625,9 +15329,12 @@ alter table public.hontrio_coduri add constraint hontrio_coduri_pkey PRIMARY KEY
 alter table public.hontrio_conexiuni add constraint hontrio_conexiuni_pkey PRIMARY KEY (id);
 alter table public.indexnow_trimise add constraint indexnow_trimise_pkey PRIMARY KEY (url);
 alter table public.intentii_publicare add constraint intentii_publicare_pkey PRIMARY KEY (id);
+alter table public.invitatii_magazin add constraint invitatii_magazin_pkey PRIMARY KEY (id);
 alter table public.invoices add constraint invoices_pkey PRIMARY KEY (id);
+alter table public.jurnal_magazin add constraint jurnal_magazin_pkey PRIMARY KEY (id);
 alter table public.mailchimp_suppressions add constraint mailchimp_suppressions_pkey PRIMARY KEY (id);
 alter table public.media_library add constraint media_library_pkey PRIMARY KEY (id);
+alter table public.membri_magazin add constraint membri_magazin_pkey PRIMARY KEY (business_id, user_id);
 alter table public.meta_comenzi_raportate add constraint meta_comenzi_raportate_pkey PRIMARY KEY (order_id);
 alter table public.netopia_stari add constraint netopia_stari_pkey PRIMARY KEY (order_id);
 alter table public.notice_inbox add constraint notice_inbox_pkey PRIMARY KEY (id);
@@ -14654,12 +15361,14 @@ alter table public.recenzii_produse add constraint recenzii_produse_pkey PRIMARY
 alter table public.recovery_optout add constraint recovery_optout_pkey PRIMARY KEY (id);
 alter table public.recovery_sends add constraint recovery_sends_pkey PRIMARY KEY (id);
 alter table public.return_requests add constraint return_requests_pkey PRIMARY KEY (id);
+alter table public.roluri_magazin add constraint roluri_magazin_pkey PRIMARY KEY (id);
 alter table public.saga_exporturi add constraint saga_exporturi_pkey PRIMARY KEY (id);
 alter table public.site_analytics add constraint site_analytics_pkey PRIMARY KEY (id);
 alter table public.sms_campaign_destinatari add constraint sms_campaign_destinatari_pkey PRIMARY KEY (id);
 alter table public.sms_campaigns add constraint sms_campaigns_pkey PRIMARY KEY (id);
 alter table public.sms_optout add constraint sms_optout_pkey PRIMARY KEY (id);
 alter table public.sms_templates add constraint sms_templates_pkey PRIMARY KEY (id);
+alter table public.stare_membru add constraint stare_membru_pkey PRIMARY KEY (user_id, business_id);
 alter table public.stock_feed_sources add constraint stock_feed_sources_pkey PRIMARY KEY (id);
 alter table public.storefront_design_versions add constraint storefront_design_versions_pkey PRIMARY KEY (id);
 alter table public.stripe_events add constraint stripe_events_pkey PRIMARY KEY (event_id);
@@ -14682,6 +15391,7 @@ alter table privat.cont_cumparator add constraint cont_cumparator_id_business_id
 alter table privat.cont_dispozitiv add constraint cont_dispozitiv_jeton_hash_key UNIQUE (jeton_hash);
 alter table privat.cont_sesiune add constraint cont_sesiune_jeton_hash_key UNIQUE (jeton_hash);
 alter table privat.store_settings add constraint store_settings_business_id_key UNIQUE (business_id);
+alter table public.abonamente_magazin add constraint abonamente_magazin_business_id_key UNIQUE (business_id);
 alter table public.aboutyou_listari_scoase add constraint aboutyou_listari_scoase_business_id_style_key_key UNIQUE (business_id, style_key);
 alter table public.aboutyou_listings add constraint aboutyou_listings_business_id_style_key_key UNIQUE (business_id, style_key);
 alter table public.aboutyou_orders add constraint aboutyou_orders_business_id_aboutyou_order_number_key UNIQUE (business_id, aboutyou_order_number);
@@ -14756,6 +15466,10 @@ alter table privat.cont_cumparator add constraint cont_cumparator_telefon_forma 
 alter table privat.cont_instiintare add constraint cont_instiintare_canal_check CHECK ((canal = ANY (ARRAY['email'::text, 'sms'::text])));
 alter table privat.cont_poza add constraint cont_poza_imagine_check CHECK (((octet_length(imagine) >= 1) AND (octet_length(imagine) <= 200000)));
 alter table privat.cont_sesiune add constraint cont_sesiune_motiv_incheiere_check CHECK ((motiv_incheiere = ANY (ARRAY['iesire'::text, 'rotire'::text, 'refolosire'::text, 'epoca'::text, 'expirare'::text, 'inactivitate'::text, 'stingere'::text, 'stergere'::text])));
+alter table public.abonamente_magazin add constraint abonamente_magazin_al_cui_check CHECK (((business_id IS NULL) <> (cont_in_asteptare IS NULL)));
+alter table public.abonamente_magazin add constraint abonamente_magazin_plan_check CHECK ((plan = ANY (ARRAY['free'::text, 'basic'::text, 'premium'::text, 'ultra'::text])));
+alter table public.abonamente_magazin add constraint abonamente_magazin_plan_interval_check CHECK (((plan_interval IS NULL) OR (plan_interval = ANY (ARRAY['monthly'::text, 'annual'::text]))));
+alter table public.abonamente_magazin add constraint abonamente_magazin_sursa_check CHECK ((sursa = ANY (ARRAY['copiat'::text, 'stripe'::text, 'admin'::text])));
 alter table public.aboutyou_batches add constraint aboutyou_batches_kind_check CHECK ((kind = ANY (ARRAY['product'::text, 'stock'::text, 'stock_removal'::text, 'price'::text, 'status'::text, 'removal'::text, 'ship'::text, 'cancel'::text, 'return'::text])));
 alter table public.aboutyou_bulk_jobs add constraint aboutyou_bulk_jobs_op_check CHECK ((op = ANY (ARRAY['upsert'::text, 'price'::text, 'publish'::text])));
 alter table public.aboutyou_bulk_jobs add constraint aboutyou_bulk_jobs_status_check CHECK ((status = ANY (ARRAY['deschis'::text, 'gata'::text, 'oprit'::text])));
@@ -14804,6 +15518,9 @@ alter table public.hontrio_conexiuni add constraint hontrio_conexiuni_motiv_revo
 alter table public.hontrio_conexiuni add constraint hontrio_conexiuni_revocare_cu_motiv CHECK (((revocat_la IS NULL) = (motiv_revocare IS NULL)));
 alter table public.intentii_publicare add constraint intentii_publicare_marketplace_check CHECK ((marketplace = ANY (ARRAY['trendyol'::text, 'emag'::text, 'aboutyou'::text])));
 alter table public.intentii_publicare add constraint intentii_publicare_sursa_check CHECK ((sursa = ANY (ARRAY['auto_publish'::text, 'import'::text, 'manual'::text])));
+alter table public.invitatii_magazin add constraint invitatii_magazin_email_curat CHECK (((email = lower(btrim(email))) AND (email <> ''::text)));
+alter table public.invitatii_magazin add constraint invitatii_magazin_o_singura_incheiere CHECK (((acceptata_la IS NULL) OR (revocata_la IS NULL)));
+alter table public.membri_magazin add constraint membri_magazin_stare_cunoscuta CHECK ((stare = ANY (ARRAY['activ'::text, 'suspendat'::text])));
 alter table public.olx_adverts add constraint olx_adverts_dezactivat_de_check CHECK (((dezactivat_de IS NULL) OR (dezactivat_de = ANY (ARRAY['om'::text, 'stoc'::text, 'produs-inactiv'::text, 'inainte-de-stergere'::text]))));
 alter table public.olx_sync_queue add constraint olx_sync_queue_op_check CHECK ((op = ANY (ARRAY['upsert'::text, 'delete'::text, 'deactivate'::text, 'activate'::text])));
 alter table public.operatii_externe add constraint operatii_externe_fel_check CHECK ((fel = ANY (ARRAY['awb'::text, 'anulare_awb'::text, 'ridicare'::text, 'factura'::text, 'proforma'::text, 'storno'::text, 'anulare_document'::text, 'plata'::text, 'incasare'::text, 'rambursare'::text, 'publicare'::text, 'retragere'::text, 'expediere'::text, 'export'::text, 'proba'::text])));
@@ -14825,6 +15542,8 @@ alter table public.recenzii_produse add constraint recenzii_produse_sursa_check 
 alter table public.recovery_optout add constraint recovery_optout_are_un_contact CHECK (((email IS NOT NULL) OR (phone IS NOT NULL)));
 alter table public.recovery_sends add constraint recovery_sends_canal_check CHECK ((canal = ANY (ARRAY['email'::text, 'sms'::text])));
 alter table public.recovery_sends add constraint recovery_sends_sursa_check CHECK ((sursa = ANY (ARRAY['manual'::text, 'automatizare'::text])));
+alter table public.roluri_magazin add constraint roluri_magazin_nume_nevid CHECK ((btrim(nume) <> ''::text));
+alter table public.roluri_magazin add constraint roluri_magazin_sistem_sau_propriu CHECK (((business_id IS NULL) = (cheie IS NOT NULL)));
 alter table public.saga_exporturi add constraint saga_exporturi_casa_check CHECK ((casa = ANY (ARRAY['smartbill'::text, 'oblio'::text, 'fgo'::text, 'facturis'::text, 'factureaza'::text, 'easybill'::text])));
 alter table public.saga_exporturi add constraint saga_exporturi_cheie_check CHECK (((char_length(cheie) >= 1) AND (char_length(cheie) <= 200)));
 alter table public.saga_exporturi add constraint saga_exporturi_fisier_check CHECK (((fisier IS NULL) OR (char_length(fisier) <= 200)));
@@ -14873,6 +15592,8 @@ alter table privat.saga_apel_in_curs add constraint saga_apel_in_curs_business_i
 alter table privat.store_settings add constraint store_settings_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.abandoned_carts add constraint abandoned_carts_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.abandoned_carts add constraint abandoned_carts_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL;
+alter table public.abonamente_magazin add constraint abonamente_magazin_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.abonamente_magazin add constraint abonamente_magazin_cont_in_asteptare_fkey FOREIGN KEY (cont_in_asteptare) REFERENCES auth.users(id) ON DELETE CASCADE;
 alter table public.aboutyou_batches add constraint aboutyou_batches_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.aboutyou_listings add constraint aboutyou_listings_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.aboutyou_listings add constraint aboutyou_listings_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL;
@@ -14953,6 +15674,7 @@ alter table public.emag_rma add constraint emag_rma_business_id_fkey FOREIGN KEY
 alter table public.emag_rma add constraint emag_rma_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL;
 alter table public.emag_sync_queue add constraint emag_sync_queue_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.emag_sync_queue add constraint emag_sync_queue_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL;
+alter table public.email_automations add constraint email_automations_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.email_automations add constraint email_automations_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 alter table public.email_marketing_coada add constraint email_marketing_coada_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.email_marketing_coada add constraint email_marketing_coada_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE;
@@ -14973,10 +15695,20 @@ alter table public.hontrio_conexiuni add constraint hontrio_conexiuni_aprobat_de
 alter table public.hontrio_conexiuni add constraint hontrio_conexiuni_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.intentii_publicare add constraint intentii_publicare_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.intentii_publicare add constraint intentii_publicare_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE;
+alter table public.invitatii_magazin add constraint invitatii_magazin_acceptata_de_fkey FOREIGN KEY (acceptata_de) REFERENCES auth.users(id) ON DELETE SET NULL;
+alter table public.invitatii_magazin add constraint invitatii_magazin_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.invitatii_magazin add constraint invitatii_magazin_invitat_de_fkey FOREIGN KEY (invitat_de) REFERENCES auth.users(id) ON DELETE SET NULL;
+alter table public.invitatii_magazin add constraint invitatii_magazin_rol_id_fkey FOREIGN KEY (rol_id) REFERENCES roluri_magazin(id) ON DELETE CASCADE;
+alter table public.invoices add constraint invoices_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE SET NULL;
 alter table public.invoices add constraint invoices_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public.jurnal_magazin add constraint jurnal_magazin_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.mailchimp_suppressions add constraint mailchimp_suppressions_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.media_library add constraint media_library_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.media_library add constraint media_library_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public.membri_magazin add constraint membri_magazin_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.membri_magazin add constraint membri_magazin_invitat_de_fkey FOREIGN KEY (invitat_de) REFERENCES auth.users(id) ON DELETE SET NULL;
+alter table public.membri_magazin add constraint membri_magazin_rol_id_fkey FOREIGN KEY (rol_id) REFERENCES roluri_magazin(id) ON DELETE RESTRICT;
+alter table public.membri_magazin add constraint membri_magazin_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 alter table public.meta_comenzi_raportate add constraint meta_comenzi_raportate_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.meta_comenzi_raportate add constraint meta_comenzi_raportate_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE;
 alter table public.netopia_stari add constraint netopia_stari_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE;
@@ -14985,6 +15717,7 @@ alter table public.notice_inbox add constraint notice_inbox_order_id_fkey FOREIG
 alter table public.notice_sms_log add constraint notice_sms_log_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.notice_sms_log add constraint notice_sms_log_campaign_id_fkey FOREIGN KEY (campaign_id) REFERENCES sms_campaigns(id) ON DELETE SET NULL;
 alter table public.notice_sms_log add constraint notice_sms_log_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL;
+alter table public.notifications add constraint notifications_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.notifications add constraint notifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 alter table public.offers add constraint offers_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.olx_adverts add constraint olx_adverts_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
@@ -15023,6 +15756,7 @@ alter table public.recovery_sends add constraint recovery_sends_cart_id_fkey FOR
 alter table public.recovery_sends add constraint recovery_sends_comanda_id_fkey FOREIGN KEY (comanda_id) REFERENCES orders(id) ON DELETE SET NULL;
 alter table public.return_requests add constraint return_requests_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.return_requests add constraint return_requests_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL;
+alter table public.roluri_magazin add constraint roluri_magazin_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.saga_exporturi add constraint saga_exporturi_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.saga_exporturi add constraint saga_exporturi_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL;
 alter table public.site_analytics add constraint site_analytics_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
@@ -15031,6 +15765,8 @@ alter table public.sms_campaign_destinatari add constraint sms_campaign_destinat
 alter table public.sms_campaigns add constraint sms_campaigns_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.sms_optout add constraint sms_optout_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.sms_templates add constraint sms_templates_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.stare_membru add constraint stare_membru_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.stare_membru add constraint stare_membru_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 alter table public.stock_feed_sources add constraint stock_feed_sources_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.stock_feed_sources add constraint stock_feed_sources_last_import_id_fkey FOREIGN KEY (last_import_id) REFERENCES product_imports(id) ON DELETE SET NULL;
 alter table public.stock_feed_sources add constraint stock_feed_sources_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
@@ -15172,6 +15908,10 @@ CREATE UNIQUE INDEX abandoned_carts_business_session_uidx ON public.abandoned_ca
 CREATE INDEX abandoned_carts_business_status_activity_idx ON public.abandoned_carts USING btree (business_id, status, last_activity_at DESC);
 CREATE INDEX abandoned_carts_neignorate_idx ON public.abandoned_carts USING btree (business_id, status, last_activity_at DESC) WHERE (ignorat_la IS NULL);
 CREATE INDEX abandoned_carts_order_id_idx ON public.abandoned_carts USING btree (order_id) WHERE (order_id IS NOT NULL);
+CREATE INDEX abonamente_magazin_abonament_stripe_idx ON public.abonamente_magazin USING btree (stripe_subscription_id) WHERE (stripe_subscription_id IS NOT NULL);
+CREATE INDEX abonamente_magazin_client_stripe_idx ON public.abonamente_magazin USING btree (stripe_customer_id) WHERE (stripe_customer_id IS NOT NULL);
+CREATE INDEX abonamente_magazin_cont_in_asteptare_idx ON public.abonamente_magazin USING btree (cont_in_asteptare) WHERE (cont_in_asteptare IS NOT NULL);
+CREATE UNIQUE INDEX abonamente_magazin_o_plata_un_magazin_key ON public.abonamente_magazin USING btree (stripe_subscription_id) WHERE (nascut_in_asteptare AND (stripe_subscription_id IS NOT NULL));
 CREATE INDEX aboutyou_batches_deschise_idx ON public.aboutyou_batches USING btree (business_id, submitted_at) WHERE (status = ANY (ARRAY['pending'::text, 'processing'::text, 'retry'::text]));
 CREATE INDEX aboutyou_batches_generatie_idx ON public.aboutyou_batches USING btree (business_id, kind, generatie) WHERE (generatie IS NOT NULL);
 CREATE UNIQUE INDEX aboutyou_batches_intent_uidx ON public.aboutyou_batches USING btree (business_id, intent_id) WHERE (intent_id IS NOT NULL);
@@ -15286,6 +16026,7 @@ CREATE INDEX emag_sync_queue_created_idx ON public.emag_sync_queue USING btree (
 CREATE INDEX emag_sync_queue_ordine_idx ON public.emag_sync_queue USING btree (prioritate, created_at);
 CREATE INDEX emag_sync_queue_product_idx ON public.emag_sync_queue USING btree (product_id);
 CREATE INDEX emag_sync_queue_revendicat_idx ON public.emag_sync_queue USING btree (revendicat_pana, created_at);
+CREATE INDEX email_automations_magazin_idx ON public.email_automations USING btree (business_id) WHERE (business_id IS NOT NULL);
 CREATE INDEX email_marketing_coada_comanda_idx ON public.email_marketing_coada USING btree (order_id, furnizor, id);
 CREATE INDEX email_marketing_coada_scadente_idx ON public.email_marketing_coada USING btree (next_retry_at) WHERE ((trimis_la IS NULL) AND (abandonat_la IS NULL));
 CREATE INDEX fedex_etichete_business_idx ON public.fedex_etichete USING btree (business_id, creat_la DESC);
@@ -15380,10 +16121,21 @@ CREATE INDEX idx_trendyol_variants_product ON public.trendyol_variants USING btr
 CREATE INDEX indexnow_trimise_lastmod_idx ON public.indexnow_trimise USING btree (lastmod);
 CREATE INDEX intentii_publicare_nerezolvate_idx ON public.intentii_publicare USING btree (marketplace, business_id, cerut_la) WHERE (rezolvat_la IS NULL);
 CREATE INDEX intentii_publicare_product_id_idx ON public.intentii_publicare USING btree (product_id);
+CREATE INDEX invitatii_magazin_acceptata_de_idx ON public.invitatii_magazin USING btree (acceptata_de) WHERE (acceptata_de IS NOT NULL);
+CREATE UNIQUE INDEX invitatii_magazin_deschisa_key ON public.invitatii_magazin USING btree (business_id, email) WHERE ((acceptata_la IS NULL) AND (revocata_la IS NULL));
+CREATE INDEX invitatii_magazin_invitat_de_idx ON public.invitatii_magazin USING btree (invitat_de) WHERE (invitat_de IS NOT NULL);
+CREATE UNIQUE INDEX invitatii_magazin_jeton_key ON public.invitatii_magazin USING btree (amprenta_jeton);
+CREATE INDEX invitatii_magazin_rol_idx ON public.invitatii_magazin USING btree (rol_id);
+CREATE INDEX invoices_magazin_idx ON public.invoices USING btree (business_id) WHERE (business_id IS NOT NULL);
+CREATE INDEX jurnal_magazin_magazin_idx ON public.jurnal_magazin USING btree (business_id, created_at DESC);
+CREATE INDEX jurnal_magazin_om_idx ON public.jurnal_magazin USING btree (business_id, user_id, created_at DESC) WHERE (user_id IS NOT NULL);
 CREATE INDEX mailchimp_suppressions_business_email_idx ON public.mailchimp_suppressions USING btree (business_id, email);
 CREATE INDEX media_library_business_created_idx ON public.media_library USING btree (business_id, created_at DESC);
 CREATE UNIQUE INDEX media_library_business_key_uidx ON public.media_library USING btree (business_id, r2_key);
 CREATE INDEX media_library_business_type_idx ON public.media_library USING btree (business_id, type);
+CREATE INDEX membri_magazin_invitat_de_idx ON public.membri_magazin USING btree (invitat_de) WHERE (invitat_de IS NOT NULL);
+CREATE INDEX membri_magazin_om_idx ON public.membri_magazin USING btree (user_id, business_id);
+CREATE INDEX membri_magazin_rol_idx ON public.membri_magazin USING btree (rol_id);
 CREATE INDEX meta_comenzi_raportate_business_idx ON public.meta_comenzi_raportate USING btree (business_id);
 CREATE INDEX notice_inbox_business_idx ON public.notice_inbox USING btree (business_id, received_at DESC);
 CREATE UNIQUE INDEX notice_inbox_furnizor_unic_idx ON public.notice_inbox USING btree (business_id, provider_id);
@@ -15394,6 +16146,7 @@ CREATE INDEX notice_sms_log_livrare_idx ON public.notice_sms_log USING btree (bu
 CREATE INDEX notice_sms_log_order_id_idx ON public.notice_sms_log USING btree (order_id) WHERE (order_id IS NOT NULL);
 CREATE INDEX notice_sms_log_provider_id_idx ON public.notice_sms_log USING btree (provider_id) WHERE (provider_id IS NOT NULL);
 CREATE INDEX notice_sms_log_smso_de_verificat ON public.notice_sms_log USING btree (verificat_la NULLS FIRST, created_at) WHERE ((provider = 'smso'::text) AND (delivery_status = 'sent'::text) AND (provider_id IS NOT NULL));
+CREATE INDEX notifications_magazin_idx ON public.notifications USING btree (user_id, business_id, created_at DESC);
 CREATE INDEX offers_business_active_idx ON public.offers USING btree (business_id, is_active);
 CREATE INDEX offers_business_type_idx ON public.offers USING btree (business_id, type);
 CREATE INDEX olx_adverts_conflict_idx ON public.olx_adverts USING btree (business_id) WHERE (conflict_la IS NOT NULL);
@@ -15464,6 +16217,8 @@ CREATE INDEX return_requests_business_created_idx ON public.return_requests USIN
 CREATE INDEX return_requests_business_unread_idx ON public.return_requests USING btree (business_id, is_read);
 CREATE INDEX return_requests_order_id_idx ON public.return_requests USING btree (order_id) WHERE (order_id IS NOT NULL);
 CREATE INDEX return_requests_order_idx ON public.return_requests USING btree (order_id);
+CREATE UNIQUE INDEX roluri_magazin_cheie_key ON public.roluri_magazin USING btree (cheie) WHERE (business_id IS NULL);
+CREATE UNIQUE INDEX roluri_magazin_nume_key ON public.roluri_magazin USING btree (business_id, lower(btrim(nume))) WHERE (business_id IS NOT NULL);
 CREATE INDEX saga_exporturi_cheie_idx ON public.saga_exporturi USING btree (business_id, cheie, creat_la DESC);
 CREATE INDEX saga_exporturi_comanda_idx ON public.saga_exporturi USING btree (business_id, order_id, creat_la DESC);
 CREATE INDEX saga_exporturi_creat_la_idx ON public.saga_exporturi USING btree (creat_la);
@@ -15475,6 +16230,7 @@ CREATE INDEX site_analytics_vizitator ON public.site_analytics USING btree (busi
 CREATE INDEX sms_campaign_destinatari_lot ON public.sms_campaign_destinatari USING btree (campaign_id, stare, id);
 CREATE UNIQUE INDEX sms_campaigns_cheie_unica ON public.sms_campaigns USING btree (business_id, cheie) WHERE (cheie IS NOT NULL);
 CREATE INDEX sms_optout_cautare_idx ON public.sms_optout USING btree (business_id, phone);
+CREATE INDEX stare_membru_magazin_idx ON public.stare_membru USING btree (business_id);
 CREATE INDEX stock_feed_sources_business_idx ON public.stock_feed_sources USING btree (business_id);
 CREATE INDEX stock_feed_sources_due_idx ON public.stock_feed_sources USING btree (enabled, last_run_at NULLS FIRST);
 CREATE INDEX storefront_design_versions_business_idx ON public.storefront_design_versions USING btree (business_id, created_at DESC);
@@ -15597,7 +16353,10 @@ create or replace view public.store_settings with (security_invoker = true) as
 
 -- ── DECLANSATOARE ─────────────────────────────────────────
 CREATE TRIGGER cont_goleste_profilul BEFORE UPDATE OF sters_la ON privat.cont_cumparator FOR EACH ROW EXECUTE FUNCTION privat.cont_goleste_profilul();
+CREATE TRIGGER paza_coloanelor_membri BEFORE UPDATE ON privat.store_settings FOR EACH ROW EXECUTE FUNCTION privat.setari_pazeste_coloanele();
 CREATE TRIGGER set_store_settings_updated_at BEFORE UPDATE ON privat.store_settings FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER abonamente_magazin_nascut_in_asteptare BEFORE INSERT OR UPDATE ON public.abonamente_magazin FOR EACH ROW EXECUTE FUNCTION privat.abonament_nascut_in_asteptare();
+CREATE TRIGGER set_abonamente_magazin_updated_at BEFORE UPDATE ON public.abonamente_magazin FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER aboutyou_marcheaza_listarea AFTER UPDATE OF brand_id, category_id, color_id, attributes, material_composition, country_of_origin, hs_code ON public.aboutyou_listings FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION aboutyou_marcheaza_listarea();
 CREATE TRIGGER trg_aboutyou_marcheaza_aprobarea BEFORE INSERT OR UPDATE ON public.aboutyou_listings FOR EACH ROW EXECUTE FUNCTION aboutyou_marcheaza_aprobarea();
 CREATE TRIGGER trg_generatie BEFORE UPDATE ON public.aboutyou_sync_queue FOR EACH ROW EXECUTE FUNCTION trg_generatia_cozii();
@@ -15608,6 +16367,7 @@ CREATE TRIGGER blog_posts_continut BEFORE UPDATE ON public.blog_posts FOR EACH R
 CREATE TRIGGER blog_posts_o_singura_vitrina BEFORE INSERT OR UPDATE OF is_featured, status, published_at ON public.blog_posts FOR EACH ROW EXECUTE FUNCTION blog_o_singura_vitrina();
 CREATE TRIGGER blog_posts_touch BEFORE UPDATE ON public.blog_posts FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER businesses_blocheaza_domeniu_platforma BEFORE INSERT OR UPDATE OF custom_domain ON public.businesses FOR EACH ROW EXECUTE FUNCTION blocheaza_domeniu_platforma();
+CREATE TRIGGER businesses_revendica_abonamentul AFTER INSERT ON public.businesses FOR EACH ROW EXECUTE FUNCTION privat.revendica_abonamentul_in_asteptare();
 CREATE TRIGGER set_businesses_updated_at BEFORE UPDATE ON public.businesses FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER catalog_produs_cuvinte AFTER INSERT OR DELETE OR UPDATE ON public.catalog_produs FOR EACH ROW EXECUTE FUNCTION trg_catalog_cuvinte_murdar();
 CREATE TRIGGER catalog_produs_rezumat AFTER INSERT OR DELETE OR UPDATE ON public.catalog_produs FOR EACH ROW EXECUTE FUNCTION trg_catalog_rezumat_murdar();
@@ -15623,6 +16383,8 @@ CREATE TRIGGER set_emag_orders_updated_at BEFORE UPDATE ON public.emag_orders FO
 CREATE TRIGGER set_emag_rma_updated_at BEFORE UPDATE ON public.emag_rma FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER trg_generatie BEFORE UPDATE ON public.emag_sync_queue FOR EACH ROW EXECUTE FUNCTION trg_generatia_cozii();
 CREATE TRIGGER trg_generatie BEFORE UPDATE ON public.gmc_sync_queue FOR EACH ROW EXECUTE FUNCTION trg_generatia_cozii();
+CREATE TRIGGER membri_magazin_valid BEFORE INSERT OR UPDATE ON public.membri_magazin FOR EACH ROW EXECUTE FUNCTION privat.membru_valid();
+CREATE TRIGGER set_membri_magazin_updated_at BEFORE UPDATE ON public.membri_magazin FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER trg_generatie BEFORE UPDATE ON public.olx_sync_queue FOR EACH ROW EXECUTE FUNCTION trg_generatia_cozii();
 CREATE TRIGGER easysales_marcheaza_comanda AFTER INSERT OR UPDATE OF status, payment_status ON public.orders FOR EACH ROW EXECUTE FUNCTION easysales_marcheaza_comanda();
 CREATE TRIGGER easysales_stampileaza_comanda BEFORE INSERT ON public.orders FOR EACH ROW EXECUTE FUNCTION easysales_stampileaza_comanda();
@@ -15636,6 +16398,9 @@ CREATE TRIGGER products_catalog_proiectie AFTER INSERT OR DELETE OR UPDATE OF na
 CREATE TRIGGER products_repretuieste_pachetele AFTER UPDATE OF price ON public.products FOR EACH ROW WHEN (((NOT COALESCE(new.is_bundle, false)) AND (new.price IS DISTINCT FROM old.price))) EXECUTE FUNCTION trg_repretuieste_pachetele();
 CREATE TRIGGER products_sync_variant_stock BEFORE INSERT OR UPDATE ON public.products FOR EACH ROW EXECUTE FUNCTION sync_product_stock_from_variants();
 CREATE TRIGGER set_products_updated_at BEFORE UPDATE ON public.products FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER roluri_magazin_permisiuni_cunoscute BEFORE INSERT OR UPDATE ON public.roluri_magazin FOR EACH ROW EXECUTE FUNCTION privat.rol_cu_permisiuni_cunoscute();
+CREATE TRIGGER set_roluri_magazin_updated_at BEFORE UPDATE ON public.roluri_magazin FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER set_stare_membru_updated_at BEFORE UPDATE ON public.stare_membru FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER stock_feed_sources_touch BEFORE UPDATE ON public.stock_feed_sources FOR EACH ROW EXECUTE FUNCTION touch_stock_feed_sources();
 CREATE TRIGGER store_settings_del INSTEAD OF DELETE ON public.store_settings FOR EACH ROW EXECUTE FUNCTION privat.store_settings_del();
 CREATE TRIGGER store_settings_ins INSTEAD OF INSERT ON public.store_settings FOR EACH ROW EXECUTE FUNCTION privat.store_settings_ins();
@@ -15653,6 +16418,7 @@ alter table privat.esafe_20261126_variante_inainte enable row level security;
 alter table privat.saga_apel_in_curs enable row level security;
 alter table privat.store_settings enable row level security;
 alter table public.abandoned_carts enable row level security;
+alter table public.abonamente_magazin enable row level security;
 alter table public.aboutyou_batches enable row level security;
 alter table public.aboutyou_bulk_jobs enable row level security;
 alter table public.aboutyou_ceas_stare enable row level security;
@@ -15732,9 +16498,12 @@ alter table public.hontrio_coduri enable row level security;
 alter table public.hontrio_conexiuni enable row level security;
 alter table public.indexnow_trimise enable row level security;
 alter table public.intentii_publicare enable row level security;
+alter table public.invitatii_magazin enable row level security;
 alter table public.invoices enable row level security;
+alter table public.jurnal_magazin enable row level security;
 alter table public.mailchimp_suppressions enable row level security;
 alter table public.media_library enable row level security;
+alter table public.membri_magazin enable row level security;
 alter table public.meta_comenzi_raportate enable row level security;
 alter table public.netopia_stari enable row level security;
 alter table public.notice_inbox enable row level security;
@@ -15761,12 +16530,14 @@ alter table public.recenzii_produse enable row level security;
 alter table public.recovery_optout enable row level security;
 alter table public.recovery_sends enable row level security;
 alter table public.return_requests enable row level security;
+alter table public.roluri_magazin enable row level security;
 alter table public.saga_exporturi enable row level security;
 alter table public.site_analytics enable row level security;
 alter table public.sms_campaign_destinatari enable row level security;
 alter table public.sms_campaigns enable row level security;
 alter table public.sms_optout enable row level security;
 alter table public.sms_templates enable row level security;
+alter table public.stare_membru enable row level security;
 alter table public.stock_feed_sources enable row level security;
 alter table public.storefront_design_versions enable row level security;
 alter table public.stripe_events enable row level security;
@@ -15801,6 +16572,11 @@ alter table public.zz_backup_preturi_vetdepo_hrana_caini_20260903 enable row lev
 create policy "Owners can manage store settings" on privat.store_settings as PERMISSIVE for ALL to public using ((EXISTS ( SELECT 1
    FROM businesses b
   WHERE ((b.id = store_settings.business_id) AND (b.user_id = auth.uid())))));
+create policy membri_citesc on privat.store_settings as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_in_care_sunt_membru() AS magazinele_in_care_sunt_membru)));
+create policy membri_modifica on privat.store_settings as PERMISSIVE for UPDATE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['comenzi.editeaza'::text, 'comenzi.exporta'::text, 'cosuri.recupereaza'::text, 'design.editeaza'::text, 'integrari.administreaza'::text, 'pagini.editeaza'::text, 'setari.clienti.editeaza'::text, 'setari.legal.editeaza'::text, 'setari.magazin.editeaza'::text, 'setari.vanzare.editeaza'::text]) AS magazinele_membrului))) with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['comenzi.editeaza'::text, 'comenzi.exporta'::text, 'cosuri.recupereaza'::text, 'design.editeaza'::text, 'integrari.administreaza'::text, 'pagini.editeaza'::text, 'setari.clienti.editeaza'::text, 'setari.legal.editeaza'::text, 'setari.magazin.editeaza'::text, 'setari.vanzare.editeaza'::text]) AS magazinele_membrului)));
+create policy membri_citesc on public.abandoned_carts as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['cosuri.vede'::text]) AS magazinele_membrului)));
+create policy membri_modifica on public.abandoned_carts as PERMISSIVE for UPDATE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['cosuri.recupereaza'::text]) AS magazinele_membrului))) with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['cosuri.recupereaza'::text]) AS magazinele_membrului)));
+create policy membri_sterg on public.abandoned_carts as PERMISSIVE for DELETE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['cosuri.recupereaza'::text]) AS magazinele_membrului)));
 create policy owner_delete_abandoned_carts on public.abandoned_carts as PERMISSIVE for DELETE to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
@@ -15810,51 +16586,70 @@ create policy owner_select_abandoned_carts on public.abandoned_carts as PERMISSI
 create policy owner_update_abandoned_carts on public.abandoned_carts as PERMISSIVE for UPDATE to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_citesc on public.abonamente_magazin as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_in_care_sunt_membru() AS magazinele_in_care_sunt_membru)));
+create policy proprietarul_isi_vede_abonamentul on public.abonamente_magazin as PERMISSIVE for SELECT to authenticated using (((cont_in_asteptare = auth.uid()) OR (business_id IN ( SELECT b.id
+   FROM businesses b
+  WHERE (b.user_id = auth.uid())))));
+create policy membri_citesc on public.aboutyou_batches as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_aboutyou_batches on public.aboutyou_batches as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.aboutyou_bulk_jobs as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_aboutyou_bulk_jobs on public.aboutyou_bulk_jobs as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.aboutyou_ceas_stare as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_aboutyou_ceas_stare on public.aboutyou_ceas_stare as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.aboutyou_intentii as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_aboutyou_intentii on public.aboutyou_intentii as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.aboutyou_listari_scoase as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_aboutyou_listari_scoase on public.aboutyou_listari_scoase as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.aboutyou_listings as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'produse.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_aboutyou_listings on public.aboutyou_listings as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.aboutyou_orders as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_aboutyou_orders on public.aboutyou_orders as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.aboutyou_retururi as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_aboutyou_retururi on public.aboutyou_retururi as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.aboutyou_sku_istoric as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_aboutyou_sku_istoric on public.aboutyou_sku_istoric as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.aboutyou_sync_queue as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_aboutyou_sync_queue on public.aboutyou_sync_queue as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.aboutyou_variants as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'produse.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_aboutyou_variants on public.aboutyou_variants as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.aboutyou_veghe as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_aboutyou_veghe on public.aboutyou_veghe as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.aboutyou_webhook_inbox as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_aboutyou_webhook_inbox on public.aboutyou_webhook_inbox as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
 create policy "Proprietarii isi vad sesiunile stranse" on public.analitice_zilnic as PERMISSIVE for SELECT to public using ((EXISTS ( SELECT 1
    FROM businesses b
   WHERE ((b.id = analitice_zilnic.business_id) AND (b.user_id = auth.uid())))));
+create policy membri_citesc on public.analitice_zilnic as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['statistici.vede'::text]) AS magazinele_membrului)));
 create policy "Proprietarii isi vad sursele stranse" on public.analitice_zilnic_sursa as PERMISSIVE for SELECT to public using ((EXISTS ( SELECT 1
    FROM businesses b
   WHERE ((b.id = analitice_zilnic_sursa.business_id) AND (b.user_id = auth.uid())))));
+create policy membri_citesc on public.analitice_zilnic_sursa as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['statistici.vede'::text]) AS magazinele_membrului)));
 create policy "Admins manage announcements" on public.announcements as PERMISSIVE for ALL to authenticated using (is_admin()) with check (is_admin());
 create policy "Read published announcements" on public.announcements as PERMISSIVE for SELECT to authenticated using (((is_published = true) OR is_admin()));
 create policy blog_authors_public_read on public.blog_authors as PERMISSIVE for SELECT to anon, authenticated using ((EXISTS ( SELECT 1
@@ -15885,20 +16680,30 @@ create policy "Owners manage own brands" on public.brands as PERMISSIVE for ALL 
   WHERE (b.user_id = ( SELECT auth.uid() AS uid))))) with check ((business_id IN ( SELECT b.id
    FROM businesses b
   WHERE (b.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_adauga on public.brands as PERMISSIVE for INSERT to authenticated with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['produse.editeaza'::text]) AS magazinele_membrului)));
+create policy membri_citesc on public.brands as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['produse.vede'::text]) AS magazinele_membrului)));
 create policy "Owners read own brevo suppressions" on public.brevo_suppressions as PERMISSIVE for SELECT to public using ((EXISTS ( SELECT 1
    FROM businesses b
   WHERE ((b.id = brevo_suppressions.business_id) AND (b.user_id = auth.uid())))));
+create policy membri_citesc on public.brevo_suppressions as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy "Proprietarii isi vad statisticile stranse" on public.business_daily_stats as PERMISSIVE for SELECT to public using ((EXISTS ( SELECT 1
    FROM businesses b
   WHERE ((b.id = business_daily_stats.business_id) AND (b.user_id = auth.uid())))));
+create policy membri_citesc on public.business_daily_stats as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['statistici.vede'::text]) AS magazinele_membrului)));
 create policy "Owners can manage own businesses" on public.businesses as PERMISSIVE for ALL to public using ((auth.uid() = user_id));
 create policy "Public can view published businesses" on public.businesses as PERMISSIVE for SELECT to public using ((is_published = true));
+create policy membri_citesc on public.businesses as PERMISSIVE for SELECT to authenticated using ((id IN ( SELECT privat.magazinele_in_care_sunt_membru() AS magazinele_in_care_sunt_membru)));
 create policy "Public read categories of published businesses" on public.categories as PERMISSIVE for SELECT to public using ((EXISTS ( SELECT 1
    FROM businesses b
   WHERE ((b.id = categories.business_id) AND (b.is_published = true)))));
 create policy "Users manage own categories" on public.categories as PERMISSIVE for ALL to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_adauga on public.categories as PERMISSIVE for INSERT to authenticated with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['produse.editeaza'::text]) AS magazinele_membrului)));
+create policy membri_citesc on public.categories as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['produse.vede'::text]) AS magazinele_membrului)));
+create policy membri_modifica on public.categories as PERMISSIVE for UPDATE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['produse.editeaza'::text]) AS magazinele_membrului))) with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['produse.editeaza'::text]) AS magazinele_membrului)));
+create policy membri_sterg on public.categories as PERMISSIVE for DELETE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['produse.sterge'::text]) AS magazinele_membrului)));
+create policy membri_citesc on public.courier_settlements as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['decontari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_courier_settlements on public.courier_settlements as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
@@ -15911,9 +16716,20 @@ create policy "Owners can manage own pages" on public.custom_pages as PERMISSIVE
 create policy "Public can view published pages of published businesses" on public.custom_pages as PERMISSIVE for SELECT to public using (((is_published = true) AND (EXISTS ( SELECT 1
    FROM businesses b
   WHERE ((b.id = custom_pages.business_id) AND (b.is_published = true))))));
+create policy membri_adauga on public.custom_pages as PERMISSIVE for INSERT to authenticated with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['pagini.editeaza'::text]) AS magazinele_membrului)));
+create policy membri_citesc on public.custom_pages as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['pagini.editeaza'::text, 'design.editeaza'::text]) AS magazinele_membrului)));
+create policy membri_modifica on public.custom_pages as PERMISSIVE for UPDATE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['pagini.editeaza'::text]) AS magazinele_membrului))) with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['pagini.editeaza'::text]) AS magazinele_membrului)));
+create policy membri_sterg on public.custom_pages as PERMISSIVE for DELETE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['pagini.editeaza'::text]) AS magazinele_membrului)));
+create policy membri_citesc on public.customer_imports as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['clienti.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_customer_imports on public.customer_imports as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_adauga on public.customer_segment_members as PERMISSIVE for INSERT to authenticated with check ((segment_id IN ( SELECT p.id
+   FROM customer_segments p
+  WHERE (p.business_id IN ( SELECT privat.magazinele_membrului(ARRAY['clienti.editeaza'::text]) AS magazinele_membrului)))));
+create policy membri_citesc on public.customer_segment_members as PERMISSIVE for SELECT to authenticated using ((segment_id IN ( SELECT p.id
+   FROM customer_segments p
+  WHERE (p.business_id IN ( SELECT privat.magazinele_membrului(ARRAY['clienti.vede'::text]) AS magazinele_membrului)))));
 create policy owner_all_customer_segment_members on public.customer_segment_members as PERMISSIVE for ALL to public using ((segment_id IN ( SELECT s.id
    FROM (customer_segments s
      JOIN businesses b ON ((b.id = s.business_id)))
@@ -15921,6 +16737,9 @@ create policy owner_all_customer_segment_members on public.customer_segment_memb
    FROM (customer_segments s
      JOIN businesses b ON ((b.id = s.business_id)))
   WHERE (b.user_id = auth.uid()))));
+create policy membri_adauga on public.customer_segments as PERMISSIVE for INSERT to authenticated with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['clienti.editeaza'::text]) AS magazinele_membrului)));
+create policy membri_citesc on public.customer_segments as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['clienti.vede'::text]) AS magazinele_membrului)));
+create policy membri_sterg on public.customer_segments as PERMISSIVE for DELETE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['clienti.editeaza'::text]) AS magazinele_membrului)));
 create policy owner_all_customer_segments on public.customer_segments as PERMISSIVE for ALL to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid())))) with check ((business_id IN ( SELECT businesses.id
@@ -15938,58 +16757,79 @@ create policy customers_select_own on public.customers as PERMISSIVE for SELECT 
 create policy customers_update_own on public.customers as PERMISSIVE for UPDATE to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_citesc on public.customers as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['clienti.vede'::text]) AS magazinele_membrului)));
 create policy discount_customer_uses_ale_magazinului on public.discount_customer_uses as PERMISSIVE for SELECT to authenticated using ((EXISTS ( SELECT 1
    FROM businesses b
   WHERE ((b.id = discount_customer_uses.business_id) AND (b.user_id = ( SELECT auth.uid() AS uid))))));
+create policy membri_citesc on public.discount_customer_uses as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['discounturi.vede'::text]) AS magazinele_membrului)));
 create policy discounts_owner_all on public.discounts as PERMISSIVE for ALL to authenticated using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid())))) with check ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_adauga on public.discounts as PERMISSIVE for INSERT to authenticated with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['discounturi.editeaza'::text]) AS magazinele_membrului)));
+create policy membri_citesc on public.discounts as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['discounturi.vede'::text]) AS magazinele_membrului)));
+create policy membri_modifica on public.discounts as PERMISSIVE for UPDATE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['discounturi.editeaza'::text]) AS magazinele_membrului))) with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['discounturi.editeaza'::text]) AS magazinele_membrului)));
+create policy membri_sterg on public.discounts as PERMISSIVE for DELETE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['discounturi.editeaza'::text]) AS magazinele_membrului)));
 create policy "Users can view own domain orders" on public.domain_orders as PERMISSIVE for SELECT to public using ((auth.uid() = user_id));
 create policy "Users manage own domains" on public.domains as PERMISSIVE for ALL to public using ((auth.uid() = user_id)) with check ((auth.uid() = user_id));
+create policy membri_citesc on public.easysales_caracteristici as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_easysales_caracteristici on public.easysales_caracteristici as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.easysales_categorii as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_easysales_categorii on public.easysales_categorii as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.easysales_comenzi as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_easysales_comenzi on public.easysales_comenzi as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.easysales_joburi as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_easysales_joburi on public.easysales_joburi as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.easysales_produse as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'produse.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_easysales_produse on public.easysales_produse as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.easysales_request_log as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_easysales_request_log on public.easysales_request_log as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.easysales_sync_queue as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_easysales_sync_queue on public.easysales_sync_queue as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.easysales_webhook_inbox as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_easysales_webhook_inbox on public.easysales_webhook_inbox as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.emag_awb as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_emag_awb on public.emag_awb as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.emag_nomenclatoare as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_emag_nomenclatoare on public.emag_nomenclatoare as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_citesc on public.emag_offers as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'produse.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_emag_offers on public.emag_offers as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.emag_orders as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_emag_orders on public.emag_orders as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.emag_request_log as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_emag_request_log on public.emag_request_log as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.emag_rma as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_emag_rma on public.emag_rma as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.emag_sync_queue as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_emag_sync_queue on public.emag_sync_queue as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
@@ -16000,32 +16840,55 @@ create policy "Owners manage own forms" on public.forms as PERMISSIVE for ALL to
   WHERE ((b.id = forms.business_id) AND (b.user_id = auth.uid()))))) with check ((EXISTS ( SELECT 1
    FROM businesses b
   WHERE ((b.id = forms.business_id) AND (b.user_id = auth.uid())))));
+create policy membri_adauga on public.forms as PERMISSIVE for INSERT to authenticated with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['formulare.editeaza'::text]) AS magazinele_membrului)));
+create policy membri_citesc on public.forms as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['formulare.editeaza'::text, 'pagini.editeaza'::text, 'design.editeaza'::text, 'mesaje.vede'::text]) AS magazinele_membrului)));
+create policy membri_modifica on public.forms as PERMISSIVE for UPDATE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['formulare.editeaza'::text]) AS magazinele_membrului))) with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['formulare.editeaza'::text]) AS magazinele_membrului)));
+create policy membri_sterg on public.forms as PERMISSIVE for DELETE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['formulare.editeaza'::text]) AS magazinele_membrului)));
+create policy membri_citesc on public.gmc_products as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'produse.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_gmc_products on public.gmc_products as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_citesc on public.gmc_sync_queue as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_gmc_sync_queue on public.gmc_sync_queue as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_citesc on public.intentii_publicare as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_intentii_publicare on public.intentii_publicare as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy invitatiile_se_citesc on public.invitatii_magazin as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_mele(ARRAY['echipa.vede'::text]) AS magazinele_mele)));
 create policy "Users can view own invoices" on public.invoices as PERMISSIVE for SELECT to authenticated using ((auth.uid() = user_id));
+create policy membri_citesc on public.invoices as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['abonament.vede'::text]) AS magazinele_membrului)));
+create policy jurnalul_se_citeste on public.jurnal_magazin as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_mele(ARRAY['jurnal.vede'::text]) AS magazinele_mele)));
 create policy "Owners read own mailchimp suppressions" on public.mailchimp_suppressions as PERMISSIVE for SELECT to public using ((EXISTS ( SELECT 1
    FROM businesses b
   WHERE ((b.id = mailchimp_suppressions.business_id) AND (b.user_id = auth.uid())))));
+create policy membri_citesc on public.mailchimp_suppressions as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
+create policy membri_adauga on public.media_library as PERMISSIVE for INSERT to authenticated with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['media.incarca'::text, 'produse.editeaza'::text, 'design.editeaza'::text, 'pagini.editeaza'::text, 'formulare.editeaza'::text, 'setari.magazin.editeaza'::text]) AS magazinele_membrului)));
+create policy membri_citesc on public.media_library as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['media.vede'::text]) AS magazinele_membrului)));
+create policy membri_modifica on public.media_library as PERMISSIVE for UPDATE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['media.incarca'::text]) AS magazinele_membrului))) with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['media.incarca'::text]) AS magazinele_membrului)));
+create policy membri_sterg on public.media_library as PERMISSIVE for DELETE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['media.sterge'::text]) AS magazinele_membrului)));
 create policy owner_all_media_library on public.media_library as PERMISSIVE for ALL to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid())))) with check ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy echipa_se_citeste on public.membri_magazin as PERMISSIVE for SELECT to authenticated using (((user_id = ( SELECT auth.uid() AS uid)) OR (business_id IN ( SELECT privat.magazinele_mele(ARRAY['echipa.vede'::text]) AS magazinele_mele))));
 create policy "Owner manages notice_inbox" on public.notice_inbox as PERMISSIVE for ALL to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_citesc on public.notice_inbox as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['sms.vede'::text]) AS magazinele_membrului)));
 create policy "Owner reads notice_sms_log" on public.notice_sms_log as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_citesc on public.notice_sms_log as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['sms.vede'::text]) AS magazinele_membrului)));
 create policy "Users can read own notifications" on public.notifications as PERMISSIVE for SELECT to public using ((auth.uid() = user_id));
 create policy "Users can update own notifications" on public.notifications as PERMISSIVE for UPDATE to public using ((auth.uid() = user_id)) with check ((auth.uid() = user_id));
+create policy membri_citesc on public.notifications as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['panou.vede'::text]) AS magazinele_membrului)));
+create policy membri_adauga on public.offers as PERMISSIVE for INSERT to authenticated with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['oferte.editeaza'::text]) AS magazinele_membrului)));
+create policy membri_citesc on public.offers as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['oferte.vede'::text]) AS magazinele_membrului)));
+create policy membri_modifica on public.offers as PERMISSIVE for UPDATE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['oferte.editeaza'::text]) AS magazinele_membrului))) with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['oferte.editeaza'::text]) AS magazinele_membrului)));
+create policy membri_sterg on public.offers as PERMISSIVE for DELETE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['oferte.editeaza'::text]) AS magazinele_membrului)));
 create policy owner_delete_offers on public.offers as PERMISSIVE for DELETE to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
@@ -16038,18 +16901,23 @@ create policy owner_select_offers on public.offers as PERMISSIVE for SELECT to p
 create policy owner_update_offers on public.offers as PERMISSIVE for UPDATE to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_citesc on public.olx_adverts as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'produse.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_olx_adverts on public.olx_adverts as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_citesc on public.olx_statistici_zilnice as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_olx_statistici on public.olx_statistici_zilnice as PERMISSIVE for SELECT to authenticated using ((EXISTS ( SELECT 1
    FROM businesses b
   WHERE ((b.id = olx_statistici_zilnice.business_id) AND (b.user_id = auth.uid())))));
+create policy membri_citesc on public.olx_sync_queue as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_olx_sync_queue on public.olx_sync_queue as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
 create policy "Owners can view and update orders" on public.orders as PERMISSIVE for ALL to public using ((EXISTS ( SELECT 1
    FROM businesses b
   WHERE ((b.id = orders.business_id) AND (b.user_id = auth.uid())))));
+create policy membri_citesc on public.orders as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['comenzi.vede'::text]) AS magazinele_membrului)));
+create policy membri_modifica on public.orders as PERMISSIVE for UPDATE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['comenzi.editeaza'::text, 'comenzi.anuleaza'::text, 'comenzi.awb'::text, 'comenzi.facturi'::text]) AS magazinele_membrului))) with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['comenzi.editeaza'::text, 'comenzi.anuleaza'::text, 'comenzi.awb'::text, 'comenzi.facturi'::text]) AS magazinele_membrului)));
 create policy "Admins manage all submissions" on public.page_form_submissions as PERMISSIVE for ALL to public using (is_admin()) with check (is_admin());
 create policy "Owners can read own submissions" on public.page_form_submissions as PERMISSIVE for SELECT to public using ((EXISTS ( SELECT 1
    FROM businesses b
@@ -16057,33 +16925,49 @@ create policy "Owners can read own submissions" on public.page_form_submissions 
 create policy "Owners can update own submissions" on public.page_form_submissions as PERMISSIVE for UPDATE to public using ((EXISTS ( SELECT 1
    FROM businesses b
   WHERE ((b.id = page_form_submissions.business_id) AND (b.user_id = auth.uid())))));
+create policy membri_citesc on public.page_form_submissions as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['mesaje.vede'::text]) AS magazinele_membrului)));
+create policy membri_modifica on public.page_form_submissions as PERMISSIVE for UPDATE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['mesaje.raspunde'::text]) AS magazinele_membrului))) with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['mesaje.raspunde'::text]) AS magazinele_membrului)));
+create policy membri_citesc on public.pepita_articole as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'produse.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_pepita_articole on public.pepita_articole as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.pepita_comenzi as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_pepita_comenzi on public.pepita_comenzi as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.pepita_listari as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'produse.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_pepita_listari on public.pepita_listari as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
 create policy "Owners read own import rows" on public.product_import_rows as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_citesc on public.product_import_rows as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['produse.import'::text]) AS magazinele_membrului)));
 create policy "Owners read own imports" on public.product_imports as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_citesc on public.product_imports as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['produse.import'::text]) AS magazinele_membrului)));
 create policy "Owners can manage products" on public.products as PERMISSIVE for ALL to public using ((EXISTS ( SELECT 1
    FROM businesses b
   WHERE ((b.id = products.business_id) AND (b.user_id = auth.uid())))));
 create policy "Public can view active products of published businesses" on public.products as PERMISSIVE for SELECT to public using (((is_active = true) AND (EXISTS ( SELECT 1
    FROM businesses b
   WHERE ((b.id = products.business_id) AND (b.is_published = true))))));
+create policy membri_adauga on public.products as PERMISSIVE for INSERT to authenticated with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['produse.editeaza'::text, 'produse.import'::text]) AS magazinele_membrului)));
+create policy membri_citesc on public.products as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['produse.vede'::text]) AS magazinele_membrului)));
+create policy membri_modifica on public.products as PERMISSIVE for UPDATE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['produse.editeaza'::text, 'produse.stoc'::text, 'produse.import'::text, 'produse.sterge'::text]) AS magazinele_membrului))) with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['produse.editeaza'::text, 'produse.stoc'::text, 'produse.import'::text, 'produse.sterge'::text]) AS magazinele_membrului)));
+create policy membri_sterg on public.products as PERMISSIVE for DELETE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['produse.sterge'::text]) AS magazinele_membrului)));
+create policy membri_citesc on public.recovery_optout as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['cosuri.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_recovery_optout on public.recovery_optout as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_citesc on public.recovery_sends as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['cosuri.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_recovery_sends on public.recovery_sends as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_citesc on public.return_requests as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['retururi.vede'::text]) AS magazinele_membrului)));
+create policy membri_modifica on public.return_requests as PERMISSIVE for UPDATE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['retururi.gestioneaza'::text]) AS magazinele_membrului))) with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['retururi.gestioneaza'::text]) AS magazinele_membrului)));
+create policy membri_sterg on public.return_requests as PERMISSIVE for DELETE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['retururi.gestioneaza'::text]) AS magazinele_membrului)));
 create policy owner_delete_return_requests on public.return_requests as PERMISSIVE for DELETE to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
@@ -16093,26 +16977,39 @@ create policy owner_select_return_requests on public.return_requests as PERMISSI
 create policy owner_update_return_requests on public.return_requests as PERMISSIVE for UPDATE to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy rolurile_se_citesc on public.roluri_magazin as PERMISSIVE for SELECT to authenticated using (((business_id IS NULL) OR (business_id IN ( SELECT b.id
+   FROM businesses b
+  WHERE (b.user_id = ( SELECT auth.uid() AS uid)))) OR (business_id IN ( SELECT privat.magazinele_in_care_sunt_membru() AS magazinele_in_care_sunt_membru))));
+create policy membri_citesc on public.saga_exporturi as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_saga_exporturi on public.saga_exporturi as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
 create policy "Owners can view own analytics" on public.site_analytics as PERMISSIVE for SELECT to public using ((EXISTS ( SELECT 1
    FROM businesses b
   WHERE ((b.id = site_analytics.business_id) AND (b.user_id = auth.uid())))));
+create policy membri_citesc on public.site_analytics as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['statistici.vede'::text]) AS magazinele_membrului)));
 create policy "Owner reads sms_campaign_destinatari" on public.sms_campaign_destinatari as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_citesc on public.sms_campaign_destinatari as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['sms.vede'::text]) AS magazinele_membrului)));
 create policy "Owner reads sms_campaigns" on public.sms_campaigns as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_citesc on public.sms_campaigns as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['sms.vede'::text]) AS magazinele_membrului)));
 create policy "Owner reads sms_optout" on public.sms_optout as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_citesc on public.sms_optout as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['sms.vede'::text]) AS magazinele_membrului)));
 create policy "Owners manage sms_templates" on public.sms_templates as PERMISSIVE for ALL to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid())))) with check ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_adauga on public.sms_templates as PERMISSIVE for INSERT to authenticated with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['sms.trimite'::text]) AS magazinele_membrului)));
+create policy membri_citesc on public.sms_templates as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['sms.vede'::text]) AS magazinele_membrului)));
+create policy membri_sterg on public.sms_templates as PERMISSIVE for DELETE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['sms.trimite'::text]) AS magazinele_membrului)));
+create policy omul_isi_vede_starea on public.stare_membru as PERMISSIVE for SELECT to authenticated using ((user_id = auth.uid()));
+create policy membri_citesc on public.stock_feed_sources as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['produse.stoc'::text]) AS magazinele_membrului)));
 create policy stock_feed_sources_delete_own on public.stock_feed_sources as PERMISSIVE for DELETE to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
@@ -16136,27 +17033,35 @@ create policy admins_delete_tickets on public.support_tickets as PERMISSIVE for 
 create policy users_insert_tickets on public.support_tickets as PERMISSIVE for INSERT to public with check ((auth.uid() = user_id));
 create policy users_select_own_tickets on public.support_tickets as PERMISSIVE for SELECT to public using ((auth.uid() = user_id));
 create policy users_update_own_tickets on public.support_tickets as PERMISSIVE for UPDATE to public using ((auth.uid() = user_id));
+create policy membri_citesc on public.tbi_cereri as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_tbi_cereri on public.tbi_cereri as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.trendyol_batches as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_trendyol_batches on public.trendyol_batches as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.trendyol_claim_items as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_trendyol_claim_items on public.trendyol_claim_items as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.trendyol_claims as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_trendyol_claims on public.trendyol_claims as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.trendyol_listings as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'produse.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_trendyol_listings on public.trendyol_listings as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.trendyol_orders as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_trendyol_orders on public.trendyol_orders as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.trendyol_sync_queue as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_trendyol_sync_queue on public.trendyol_sync_queue as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.trendyol_variants as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'produse.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_trendyol_variants on public.trendyol_variants as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
@@ -16254,6 +17159,14 @@ grant SELECT on table public.abandoned_carts to service_role;
 grant TRIGGER on table public.abandoned_carts to service_role;
 grant TRUNCATE on table public.abandoned_carts to service_role;
 grant UPDATE on table public.abandoned_carts to service_role;
+grant SELECT on table public.abonamente_magazin to authenticated;
+grant DELETE on table public.abonamente_magazin to service_role;
+grant INSERT on table public.abonamente_magazin to service_role;
+grant REFERENCES on table public.abonamente_magazin to service_role;
+grant SELECT on table public.abonamente_magazin to service_role;
+grant TRIGGER on table public.abonamente_magazin to service_role;
+grant TRUNCATE on table public.abonamente_magazin to service_role;
+grant UPDATE on table public.abonamente_magazin to service_role;
 grant DELETE on table public.aboutyou_batches to anon;
 grant INSERT on table public.aboutyou_batches to anon;
 grant REFERENCES on table public.aboutyou_batches to anon;
@@ -17562,6 +18475,14 @@ grant SELECT on table public.intentii_publicare to service_role;
 grant TRIGGER on table public.intentii_publicare to service_role;
 grant TRUNCATE on table public.intentii_publicare to service_role;
 grant UPDATE on table public.intentii_publicare to service_role;
+grant SELECT on table public.invitatii_magazin to authenticated;
+grant DELETE on table public.invitatii_magazin to service_role;
+grant INSERT on table public.invitatii_magazin to service_role;
+grant REFERENCES on table public.invitatii_magazin to service_role;
+grant SELECT on table public.invitatii_magazin to service_role;
+grant TRIGGER on table public.invitatii_magazin to service_role;
+grant TRUNCATE on table public.invitatii_magazin to service_role;
+grant UPDATE on table public.invitatii_magazin to service_role;
 grant DELETE on table public.invoices to anon;
 grant INSERT on table public.invoices to anon;
 grant REFERENCES on table public.invoices to anon;
@@ -17582,6 +18503,14 @@ grant SELECT on table public.invoices to service_role;
 grant TRIGGER on table public.invoices to service_role;
 grant TRUNCATE on table public.invoices to service_role;
 grant UPDATE on table public.invoices to service_role;
+grant SELECT on table public.jurnal_magazin to authenticated;
+grant DELETE on table public.jurnal_magazin to service_role;
+grant INSERT on table public.jurnal_magazin to service_role;
+grant REFERENCES on table public.jurnal_magazin to service_role;
+grant SELECT on table public.jurnal_magazin to service_role;
+grant TRIGGER on table public.jurnal_magazin to service_role;
+grant TRUNCATE on table public.jurnal_magazin to service_role;
+grant UPDATE on table public.jurnal_magazin to service_role;
 grant DELETE on table public.mailchimp_suppressions to anon;
 grant INSERT on table public.mailchimp_suppressions to anon;
 grant REFERENCES on table public.mailchimp_suppressions to anon;
@@ -17623,6 +18552,14 @@ grant SELECT on table public.media_library to service_role;
 grant TRIGGER on table public.media_library to service_role;
 grant TRUNCATE on table public.media_library to service_role;
 grant UPDATE on table public.media_library to service_role;
+grant SELECT on table public.membri_magazin to authenticated;
+grant DELETE on table public.membri_magazin to service_role;
+grant INSERT on table public.membri_magazin to service_role;
+grant REFERENCES on table public.membri_magazin to service_role;
+grant SELECT on table public.membri_magazin to service_role;
+grant TRIGGER on table public.membri_magazin to service_role;
+grant TRUNCATE on table public.membri_magazin to service_role;
+grant UPDATE on table public.membri_magazin to service_role;
 grant DELETE on table public.meta_comenzi_raportate to anon;
 grant INSERT on table public.meta_comenzi_raportate to anon;
 grant REFERENCES on table public.meta_comenzi_raportate to anon;
@@ -17698,14 +18635,12 @@ grant INSERT on table public.notifications to anon;
 grant REFERENCES on table public.notifications to anon;
 grant TRIGGER on table public.notifications to anon;
 grant TRUNCATE on table public.notifications to anon;
-grant UPDATE on table public.notifications to anon;
 grant DELETE on table public.notifications to authenticated;
 grant INSERT on table public.notifications to authenticated;
 grant REFERENCES on table public.notifications to authenticated;
 grant SELECT on table public.notifications to authenticated;
 grant TRIGGER on table public.notifications to authenticated;
 grant TRUNCATE on table public.notifications to authenticated;
-grant UPDATE on table public.notifications to authenticated;
 grant DELETE on table public.notifications to service_role;
 grant INSERT on table public.notifications to service_role;
 grant REFERENCES on table public.notifications to service_role;
@@ -18091,6 +19026,14 @@ grant SELECT on table public.return_requests to service_role;
 grant TRIGGER on table public.return_requests to service_role;
 grant TRUNCATE on table public.return_requests to service_role;
 grant UPDATE on table public.return_requests to service_role;
+grant SELECT on table public.roluri_magazin to authenticated;
+grant DELETE on table public.roluri_magazin to service_role;
+grant INSERT on table public.roluri_magazin to service_role;
+grant REFERENCES on table public.roluri_magazin to service_role;
+grant SELECT on table public.roluri_magazin to service_role;
+grant TRIGGER on table public.roluri_magazin to service_role;
+grant TRUNCATE on table public.roluri_magazin to service_role;
+grant UPDATE on table public.roluri_magazin to service_role;
 grant SELECT on table public.saga_exporturi to authenticated;
 grant DELETE on table public.saga_exporturi to service_role;
 grant INSERT on table public.saga_exporturi to service_role;
@@ -18187,6 +19130,14 @@ grant SELECT on table public.sms_templates to service_role;
 grant TRIGGER on table public.sms_templates to service_role;
 grant TRUNCATE on table public.sms_templates to service_role;
 grant UPDATE on table public.sms_templates to service_role;
+grant SELECT on table public.stare_membru to authenticated;
+grant DELETE on table public.stare_membru to service_role;
+grant INSERT on table public.stare_membru to service_role;
+grant REFERENCES on table public.stare_membru to service_role;
+grant SELECT on table public.stare_membru to service_role;
+grant TRIGGER on table public.stare_membru to service_role;
+grant TRUNCATE on table public.stare_membru to service_role;
+grant UPDATE on table public.stare_membru to service_role;
 grant DELETE on table public.stock_feed_sources to anon;
 grant INSERT on table public.stock_feed_sources to anon;
 grant REFERENCES on table public.stock_feed_sources to anon;
@@ -18673,6 +19624,7 @@ grant SELECT (website) on table public.businesses to anon;
 grant UPDATE (website) on table public.businesses to authenticated;
 grant SELECT (whatsapp) on table public.businesses to anon;
 grant UPDATE (whatsapp) on table public.businesses to authenticated;
+grant UPDATE (is_read) on table public.notifications to authenticated;
 grant SELECT (adresa_cerere) on table public.tbi_cereri to authenticated;
 grant SELECT (anulare_ceruta_la) on table public.tbi_cereri to authenticated;
 grant SELECT (business_id) on table public.tbi_cereri to authenticated;
@@ -18716,6 +19668,8 @@ grant UPDATE (updated_at) on table public.users_profile to authenticated;
 
 -- ── GRANTURI PE FUNCTII ───────────────────────────────────
 grant execute on function privat.cheie_integrari() to service_role;
+grant execute on function privat.compara_abonamentele() to service_role;
+grant execute on function privat.copiaza_abonamentele_de_pe_cont() to service_role;
 grant execute on function privat.cripteaza(p_val text) to service_role;
 grant execute on function privat.cripteaza_config(p_cfg jsonb, p_cai text[]) to anon;
 grant execute on function privat.cripteaza_config(p_cfg jsonb, p_cai text[]) to authenticated;
@@ -18727,7 +19681,20 @@ grant execute on function privat.decripteaza(p_val text) to service_role;
 grant execute on function privat.decripteaza_config(p_cfg jsonb, p_cai text[]) to anon;
 grant execute on function privat.decripteaza_config(p_cfg jsonb, p_cai text[]) to authenticated;
 grant execute on function privat.decripteaza_config(p_cfg jsonb, p_cai text[]) to service_role;
+grant execute on function privat.magazinele_in_care_sunt_membru() to authenticated;
+grant execute on function privat.magazinele_in_care_sunt_membru() to service_role;
+grant execute on function privat.magazinele_mele(p_permisiuni text[]) to authenticated;
+grant execute on function privat.magazinele_mele(p_permisiuni text[]) to service_role;
+grant execute on function privat.magazinele_membrului(p_permisiuni text[]) to authenticated;
+grant execute on function privat.magazinele_membrului(p_permisiuni text[]) to service_role;
 grant execute on function privat.pazeste_secretele(vechi jsonb, nou jsonb) to service_role;
+grant execute on function privat.permisiuni_cunoscute() to authenticated;
+grant execute on function privat.permisiuni_cunoscute() to service_role;
+grant execute on function privat.pune_magazinul_pe_datele_contului() to service_role;
+grant execute on function privat.setari_pazeste_coloanele() to authenticated;
+grant execute on function privat.setari_pazeste_coloanele() to service_role;
+grant execute on function privat.setari_permisiunile_coloanei(p_coloana text) to authenticated;
+grant execute on function privat.setari_permisiunile_coloanei(p_coloana text) to service_role;
 grant execute on function privat.sursa_anonimizata(p jsonb) to authenticated;
 grant execute on function privat.sursa_anonimizata(p jsonb) to service_role;
 grant execute on function public.aboutyou_ceas_pentru_listare(p_business_id uuid, p_style_key text, p_listare_id uuid, p_dorit text) to service_role;
@@ -18743,7 +19710,9 @@ grant execute on function public.aboutyou_marcheaza_varianta() to service_role;
 grant execute on function public.aboutyou_repune_stoc_retur(p_business_id uuid, p_retur_id uuid) to service_role;
 grant execute on function public.aboutyou_salveaza_listarea(p_business_id uuid, p_style_key text, p_product_id uuid, p_campuri jsonb, p_randuri jsonb, p_listare_asteptata uuid) to service_role;
 grant execute on function public.aboutyou_salveaza_variante(p_business_id uuid, p_listing_id uuid, p_randuri jsonb) to service_role;
+grant execute on function public.accepta_invitatia_in_echipa(p_amprenta text, p_cont uuid, p_email text) to service_role;
 grant execute on function public.adauga_stoc_rezervat(p_order_id uuid, p_produse jsonb, p_variante jsonb) to service_role;
+grant execute on function public.aduce_planul_contului_la_zi(p_cont uuid) to service_role;
 grant execute on function public.agregeaza_analitice(p_zile integer) to service_role;
 grant execute on function public.ajusteaza_stoc_comanda_marketplace(p_order_id uuid, p_business_id uuid, p_produse jsonb, p_variante jsonb) to service_role;
 grant execute on function public.analitice_sarea_zilei() to service_role;
@@ -18992,6 +19961,7 @@ grant execute on function public.is_blog_editor() to service_role;
 grant execute on function public.jsonb_merge_config(p_business_id uuid, p_column text, p_patch jsonb) to service_role;
 grant execute on function public.marcheaza_operatie_anulata(p_business_id uuid, p_cheie text) to service_role;
 grant execute on function public.mark_payout_complete(p_user_id uuid, p_amount integer) to service_role;
+grant execute on function public.muta_proprietatea_magazinului(p_magazin uuid, p_de_la uuid, p_catre uuid) to service_role;
 grant execute on function public.next_order_number(p_business_id uuid) to service_role;
 grant execute on function public.normalize_phone(raw text) to anon;
 grant execute on function public.normalize_phone(raw text) to authenticated;
@@ -19149,7 +20119,9 @@ grant execute on function public.vezi_ritm_extern(p_cheie text, p_fereastra_ms i
 -- ── REVOCARI DE LA PUBLIC ─────────────────────────────────
 -- Postgres da EXECUTE lui PUBLIC din oficiu la orice functie noua.
 -- Fara randurile astea, un restore redeschide tot ce s-a inchis.
+revoke execute on function privat.abonament_nascut_in_asteptare() from public;
 revoke execute on function privat.cheie_integrari() from public;
+revoke execute on function privat.compara_abonamentele() from public;
 revoke execute on function privat.cont_awburile_comenzii(p_order uuid) from public;
 revoke execute on function privat.cont_defalcarea_liniei(p_linie jsonb) from public;
 revoke execute on function privat.cont_documentul_comenzii(o anyelement) from public;
@@ -19162,10 +20134,23 @@ revoke execute on function privat.cont_normalizeaza(p_fel text, p_valoare text) 
 revoke execute on function privat.cont_personalizarea_liniei(p_linie jsonb) from public;
 revoke execute on function privat.cont_potrivire_destinatar(p_tipar text, p_nume text, p_telefon text, p_awburi text) from public;
 revoke execute on function privat.cont_reguli_sesiune() from public;
+revoke execute on function privat.copiaza_abonamentele_de_pe_cont() from public;
 revoke execute on function privat.cripteaza(p_val text) from public;
 revoke execute on function privat.cripteaza_rand(p_rand jsonb) from public;
 revoke execute on function privat.decripteaza(p_val text) from public;
+revoke execute on function privat.magazinele_in_care_sunt_membru() from public;
+revoke execute on function privat.magazinele_mele(p_permisiuni text[]) from public;
+revoke execute on function privat.magazinele_membrului(p_permisiuni text[]) from public;
+revoke execute on function privat.membru_valid() from public;
 revoke execute on function privat.pazeste_secretele(vechi jsonb, nou jsonb) from public;
+revoke execute on function privat.permisiuni_cunoscute() from public;
+revoke execute on function privat.pune_magazinul_pe_datele_contului() from public;
+revoke execute on function privat.pune_regula(p_tabel regclass, p_nume text, p_comanda text, p_expresie text) from public;
+revoke execute on function privat.pune_regula_membri(p_tabel regclass, p_comanda text, p_expresie text) from public;
+revoke execute on function privat.revendica_abonamentul_in_asteptare() from public;
+revoke execute on function privat.rol_cu_permisiuni_cunoscute() from public;
+revoke execute on function privat.setari_pazeste_coloanele() from public;
+revoke execute on function privat.setari_permisiunile_coloanei(p_coloana text) from public;
 revoke execute on function privat.sursa_anonimizata(p jsonb) from public;
 revoke execute on function public.aboutyou_ceas_pentru_listare(p_business_id uuid, p_style_key text, p_listare_id uuid, p_dorit text) from public;
 revoke execute on function public.aboutyou_ceas_pentru_reasertare(p_business_id uuid, p_style_key text, p_generatie_asteptata integer) from public;
@@ -19180,7 +20165,9 @@ revoke execute on function public.aboutyou_marcheaza_varianta() from public;
 revoke execute on function public.aboutyou_repune_stoc_retur(p_business_id uuid, p_retur_id uuid) from public;
 revoke execute on function public.aboutyou_salveaza_listarea(p_business_id uuid, p_style_key text, p_product_id uuid, p_campuri jsonb, p_randuri jsonb, p_listare_asteptata uuid) from public;
 revoke execute on function public.aboutyou_salveaza_variante(p_business_id uuid, p_listing_id uuid, p_randuri jsonb) from public;
+revoke execute on function public.accepta_invitatia_in_echipa(p_amprenta text, p_cont uuid, p_email text) from public;
 revoke execute on function public.adauga_stoc_rezervat(p_order_id uuid, p_produse jsonb, p_variante jsonb) from public;
+revoke execute on function public.aduce_planul_contului_la_zi(p_cont uuid) from public;
 revoke execute on function public.agregeaza_analitice(p_zile integer) from public;
 revoke execute on function public.ajusteaza_stoc_comanda_marketplace(p_order_id uuid, p_business_id uuid, p_produse jsonb, p_variante jsonb) from public;
 revoke execute on function public.analitice_sarea_zilei() from public;
@@ -19357,6 +20344,7 @@ revoke execute on function public.is_blog_editor() from public;
 revoke execute on function public.jsonb_merge_config(p_business_id uuid, p_column text, p_patch jsonb) from public;
 revoke execute on function public.marcheaza_operatie_anulata(p_business_id uuid, p_cheie text) from public;
 revoke execute on function public.mark_payout_complete(p_user_id uuid, p_amount integer) from public;
+revoke execute on function public.muta_proprietatea_magazinului(p_magazin uuid, p_de_la uuid, p_catre uuid) from public;
 revoke execute on function public.next_order_number(p_business_id uuid) from public;
 revoke execute on function public.numar_produse_si_comenzi() from public;
 revoke execute on function public.numar_produse_sub_prag(p_business uuid, p_prag integer) from public;

@@ -1,7 +1,7 @@
 -- Datele tinute pe CONT trec pe MAGAZIN (etapa E4 din docs/magazine-si-roluri/PLAN.md) - 30.11.2026.
 --
--- ⚠ IN ASTEPTARE: aplicata DOAR pe baza DEMO (`krycmubsiojipwslxrka`). In productie intra la lansarea lucrarii,
--- dupa `2027-02-15-abonament-pe-magazin.sql` si INAINTEA codului (vezi docs/magazine-si-roluri/REGISTRU.md, tabelul A).
+-- APLICATA in productie pe 01.12.2026, la lansarea lucrarii, dupa `2027-02-15-abonament-pe-magazin.sql` si INAINTEA
+-- codului (docs/magazine-si-roluri/REGISTRU.md, „Lansarea”). Pana atunci a stat in `docs/magazine-si-roluri/migratii/`.
 --
 -- Notificarile din clopotel, facturile abonamentului, e-mailurile automate si „comenzi vazute” erau ale contului.
 -- Cu doua magazine pe un cont, notificarile si facturile unuia apareau si in celalalt. Aici primesc magazinul.

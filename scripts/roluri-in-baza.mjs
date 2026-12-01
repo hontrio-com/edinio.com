@@ -22,7 +22,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const RAD = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const MIGRATIE = path.join(RAD, "docs/magazine-si-roluri/migratii/2027-02-17-roluri-in-baza.sql");
+export const MIGRATIE = path.join(RAD, "migrations/2027-02-17-roluri-in-baza.sql");
 
 const { puneGeneratul, sqlGenerat } = await import("../src/lib/acces/roluri-sql.ts");
 

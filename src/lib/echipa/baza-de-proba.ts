@@ -5,7 +5,7 @@ import type { Calitate } from "@/lib/acces/cerinte";
 import type { CititorDeAdrese } from "./date";
 
 /*
- * Baza de proba a ECHIPEI: tabelele din migratia rolurilor (docs/magazine-si-roluri/migratii/2027-02-17-roluri-in-baza.sql),
+ * Baza de proba a ECHIPEI: tabelele din migratia rolurilor (migrations/2027-02-17-roluri-in-baza.sql),
  * in memorie, cu regulile lor care conteaza pentru faptele echipei.
  *
  * ⚠ Regulile de aici sunt COPII ale celor din baza: o singura invitatie deschisa pe adresa intr-un magazin, amprenta

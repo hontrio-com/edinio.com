@@ -65,11 +65,10 @@ const IN_ASTEPTARE = [
   // Chatul de suport (2027-02-10) a intrat in productie pe 24.11.2026, la fel: mutat in `migrations/`,
   // cuprins de baseline.
   //
-  // „Un cont, mai multe magazine + echipa si roluri”, etapa E4: `business_id` pe `notifications`, `invoices` si
-  // `email_automations`. Aplicata doar pe demo; intra in productie la lansarea lucrarii
-  // (docs/magazine-si-roluri/REGISTRU.md, tabelul A). Tabelele NOI ale lucrarii nu se trec aici: verificatorul
-  // numara fantome doar in tabelele pe care schema de referinta le are deja.
-  "docs/magazine-si-roluri/migratii/2027-02-16-date-pe-magazin.sql",
+  //
+  // „Un cont, mai multe magazine + echipa si roluri” (2027-02-15 ... 2027-02-18, cu `business_id` pe `notifications`,
+  // `invoices` si `email_automations`) a intrat in productie pe 01.12.2026, la lansarea lucrarii: mutate in
+  // `migrations/`, cuprinse de baseline.
 ];
 
 /** `tabela.coloana` pentru fiecare `alter table ... add column` din migratiile in asteptare. */

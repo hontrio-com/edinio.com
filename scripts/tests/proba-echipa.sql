@@ -1,6 +1,6 @@
 -- Proba pe baza a functiilor echipei (etapa E8 din docs/magazine-si-roluri/PLAN.md):
 --   public.accepta_invitatia_in_echipa, public.muta_proprietatea_magazinului, public.aduce_planul_contului_la_zi
---   (migratia `docs/magazine-si-roluri/migratii/2027-02-18-echipa-in-interfata.sql`).
+--   (migratia `migrations/2027-02-18-echipa-in-interfata.sql`).
 --
 -- UNDE SE RULEAZA: numai pe baza de PROBA (ramura Supabase demo), din conectorul bazei, ca `postgres`. Foloseste
 -- persoanele si magazinele de acolo (Casa Lumen, contul ei de proprietar, administratorul Andrei, omul fara magazin).

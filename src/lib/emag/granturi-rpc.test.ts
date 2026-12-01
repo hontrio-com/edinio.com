@@ -98,6 +98,22 @@ const PUBLICE_DINADINS: Record<string, string> = {
   cripteaza_rand: "chemata din declansatoarele vederii `store_settings`, care ruleaza sub rolul apelantului",
 };
 
+/**
+ * Functiile `security definer` deschise dinadins DOAR omului logat (`authenticated`), cu schema in nume, si de ce.
+ * PUBLIC si `anon` raman inchise si pentru ele: proba de mai jos le verifica pe fiecare.
+ *
+ * Sunt cele trei ale echipei unui magazin (lucrarea „magazine si roluri”, in productie din 01.12.2026). Le cheama
+ * regulile de acces: cele 120 de reguli `membri_*` si regulile tabelelor echipei. O regula RLS ruleaza sub rolul celui
+ * care intreaba, deci functia trebuie sa poata fi chemata de el (acelasi motiv ca la `is_admin`). Sunt `security
+ * definer` fiindca citesc `membri_magazin` si `roluri_magazin`, ale caror reguli le cheama la randul lor. Nu primesc
+ * niciun cont ca argument: raspund numai despre cel care intreaba (`auth.uid()`), cu magazinele in care e membru activ.
+ */
+const DOAR_OMULUI_LOGAT: Record<string, string> = {
+  "privat.magazinele_membrului": "chemata din regulile RLS ale membrilor: magazinele in care cel care intreaba are una dintre permisiunile cerute",
+  "privat.magazinele_in_care_sunt_membru": "chemata din regulile RLS de cadru (magazin, setari, abonament): magazinele in care cel care intreaba e membru activ",
+  "privat.magazinele_mele": "chemata din regulile RLS ale echipei: magazinele celui care intreaba, ca proprietar ori ca membru cu permisiunea ceruta",
+};
+
 const NL = String.fromCharCode(10);
 
 /** Numele functiilor din baseline acordate lui `anon` sau `authenticated`. */
@@ -318,6 +334,8 @@ test("nicio functie `security definer` nu ramane deschisa lui anon sau authentic
     if (!m) continue;
     if (!secdef.has(m[2])) continue;              /* fara `security definer` nu ocoleste RLS */
     if (m[2] in PUBLICE_DINADINS) continue;
+    /* Deschise dinadins DOAR omului logat (`anon` ramane o gaura si pentru ele): vezi lista, cu motivul fiecareia. */
+    if (m[3] === "authenticated" && `${m[1]}.${m[2]}` in DOAR_OMULUI_LOGAT) continue;
     deschise.push(`${m[2]} -> ${m[3]}`);
   }
 
@@ -337,4 +355,16 @@ test("si lista celor lasate dinadins deschise e chiar cea masurata", () => {
   const secdef = new Set(functiiSecurityDefiner(baseline).map((n) => n.split(".")[1]));
   const moarte = Object.keys(PUBLICE_DINADINS).filter((n) => !secdef.has(n));
   assert.deepEqual(moarte, [], "intrari ramase in lista celor publice dinadins, fara functie in spate");
+
+  /* La fel pentru cele deschise doar omului logat: fiecare e inca `security definer` si inca are grantul lui. */
+  const cuSchema = new Set(functiiSecurityDefiner(baseline));
+  const moarteLogat = Object.keys(DOAR_OMULUI_LOGAT)
+    .filter((n) => !cuSchema.has(n) || !baseline.includes(`grant execute on function ${n}(`));
+  assert.deepEqual(moarteLogat, [], "intrari ramase in lista celor deschise omului logat, fara functie ori fara grant in spate");
+  /* Si niciuna nu e deschisa mai larg decat spune lista: PUBLIC revocat, `anon` fara grant. */
+  for (const n of Object.keys(DOAR_OMULUI_LOGAT)) {
+    assert.ok(baseline.includes(`revoke execute on function ${n}(`), `${n}: fara revocare de la PUBLIC`);
+    const catreAnon = baseline.split(NL).some((l) => l.startsWith(`grant execute on function ${n}(`) && l.endsWith(" to anon;"));
+    assert.equal(catreAnon, false, `${n}: deschisa si vizitatorului nelogat`);
+  }
 });

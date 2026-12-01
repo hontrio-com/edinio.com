@@ -29,7 +29,7 @@ import { INTEROGARE_AMPRENTE, amprenteRoluri } from "./roluri-amprente";
 const RADACINA = process.cwd();
 const citeste = (cale: string) => readFileSync(path.join(RADACINA, cale), "utf8").replace(/\r\n/g, "\n");
 const BASELINE = "migrations/000-schema-baseline.sql";
-const MIGRATIE = "docs/magazine-si-roluri/migratii/2027-02-17-roluri-in-baza.sql";
+const MIGRATIE = "migrations/2027-02-17-roluri-in-baza.sql";
 
 // ───────────────────────────── permisiunile ─────────────────────────────
 
@@ -151,8 +151,21 @@ function reguliDinBaseline(): RegulaDinBaseline[] {
 /** Regulile „randul e al unui magazin al meu”: pomenesc `businesses` si pe cel care intreaba. */
 const deProprietar = (r: RegulaDinBaseline) => /\bbusinesses\b/.test(r.corp) && /auth\.uid\(\)/.test(r.corp);
 
+/*
+ * Din 01.12.2026 (lansarea lucrarii) schema de referinta cuprinde si ce a adus lucrarea: cele sase tabele ale ei si
+ * regulile `membri_*` puse pe tabelele de dinainte. Probele de mai jos vorbesc despre regulile PROPRIETARULUI, cele
+ * de dinaintea lucrarii, deci le citesc fara acestea. Regulile membrilor au proba lor, mai jos.
+ */
+const TABELE_ALE_LUCRARII = new Set([
+  "abonamente_magazin", "stare_membru", "roluri_magazin", "membri_magazin", "invitatii_magazin", "jurnal_magazin",
+]);
+const REGULI_ALE_MEMBRILOR = new Set(["membri_citesc", "membri_adauga", "membri_modifica", "membri_sterg"]);
+const eALucrarii = (r: RegulaDinBaseline) =>
+  (r.schema === "public" && TABELE_ALE_LUCRARII.has(r.tabel)) || REGULI_ALE_MEMBRILOR.has(r.nume.replace(/"/g, ""));
+const reguliDeDinainte = () => reguliDinBaseline().filter((r) => !eALucrarii(r));
+
 test("⚠⚠ fiecare tabel cu regula de proprietar are permisiunile lui pentru membri (si niciun tabel inventat)", () => {
-  const reguli = reguliDinBaseline();
+  const reguli = reguliDeDinainte();
   assert.ok(reguli.length >= 128, `am citit doar ${reguli.length} reguli din schema de referinta`);
   const cuProprietar = new Set(reguli.filter(deProprietar).map((r) => `${r.schema}.${r.tabel}`));
   assert.equal(cuProprietar.size, 82, "tabele cu regula de proprietar in schema de referinta");
@@ -368,8 +381,47 @@ test("⚠⚠ migratia e aditiva: nu scoate si nu schimba nicio regula a propriet
   /* Numele regulilor puse: cele patru ale membrilor si cele patru ale tabelelor noi. Niciun nume de regula veche. */
   const nume = new Set([...faraComentarii.matchAll(/privat\.pune_regula\('[a-z_.]+', '([a-z_]+)'/g)].map((m) => m[1]));
   assert.deepEqual([...nume].sort(), ["echipa_se_citeste", "invitatiile_se_citesc", "jurnalul_se_citeste", "rolurile_se_citesc"]);
-  const vechi = new Set(reguliDinBaseline().map((r) => r.nume.replace(/"/g, "")));
+  /*
+   * „Vechi” = regulile de dinaintea lucrarii. Din 01.12.2026 schema de referinta le are si pe ale lucrarii, deci ele
+   * se dau la o parte inainte de comparatie: altfel fiecare nume s-ar gasi pe sine.
+   */
+  const vechi = new Set(reguliDeDinainte().map((r) => r.nume.replace(/"/g, "")));
   for (const n of [...nume, "membri_citesc", "membri_adauga", "membri_modifica", "membri_sterg"]) assert.ok(!vechi.has(n), `${n} e numele unei reguli care exista deja`);
+  /* Iar pe tabelele de dinainte, lucrarea a pus NUMAI reguli cu cele patru nume ale membrilor. */
+  const aleLucrariiPeTabeleVechi = reguliDinBaseline()
+    .filter((r) => eALucrarii(r) && !(r.schema === "public" && TABELE_ALE_LUCRARII.has(r.tabel)))
+    .map((r) => r.nume);
+  assert.deepEqual([...new Set(aleLucrariiPeTabeleVechi)].sort(), ["membri_adauga", "membri_citesc", "membri_modifica", "membri_sterg"]);
+});
+
+test("⚠⚠ schema de referinta (adica productia) poarta regulile membrilor exact cum le scrie codul", () => {
+  /*
+   * Din 01.12.2026 regulile membrilor sunt in productie, iar schema de referinta E productia (o tine la zi jobul
+   * „schema din Git = productie”). Aici se citesc din ea in forma canonica a amprentei: tabel, comanda si permisiunile
+   * din expresie (`*` = orice membru activ). O regula schimbata de mana in productie, ori matricea schimbata in cod
+   * fara migratia ei, face proba sa cada cu randul in fata.
+   */
+  const text = citeste(BASELINE);
+  const numeDupaComanda: Record<string, string> = {
+    select: "membri_citesc", insert: "membri_adauga", update: "membri_modifica", delete: "membri_sterg",
+  };
+  const dinSchema: string[] = [];
+  for (const m of text.matchAll(/^create policy (membri_[a-z]+) on (\w+)\.(\w+) as PERMISSIVE for (\w+) to ([^\n]*?) (?:using|with check) ([\s\S]*?);\n/gm)) {
+    const [, nume, schema, tabel, comandaBrut, roluri, corp] = m;
+    const comanda = comandaBrut.toLowerCase();
+    assert.equal(nume, numeDupaComanda[comanda], `${schema}.${tabel}: ${nume} pe ${comanda}`);
+    assert.equal(roluri, "authenticated", `${schema}.${tabel}.${nume}: regula membrilor e doar pentru omul logat`);
+    if (comanda === "update") {
+      const [citire, scriere] = corp.split(" with check ");
+      assert.equal(citire, scriere, `${schema}.${tabel}.${nume}: randul schimbat trebuie sa ramana sub aceeasi conditie`);
+    }
+    const permisiuni = [...new Set([...corp.matchAll(/'([a-z.]+)'::text/g)].map((p) => p[1]))].sort();
+    dinSchema.push(`${schema}.${tabel}|${comanda}|${corp.includes("magazinele_in_care_sunt_membru") ? "*" : permisiuni.join(",")}`);
+  }
+  const dinCod = reguliMembri()
+    .map((r) => `${r.tabel}|${r.comanda}|${r.permisiuni === null ? "*" : [...r.permisiuni].sort().join(",")}`);
+  assert.equal(dinSchema.length, 120, "regulile membrilor din schema de referinta");
+  assert.deepEqual(dinSchema.sort(), dinCod.sort());
 });
 
 test("⚠⚠ nicio functie cu drepturi depline din migratie nu ramane deschisa tuturor", () => {

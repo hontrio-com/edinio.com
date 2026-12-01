@@ -1,5 +1,8 @@
 -- Echipa in interfata (etapa E8 din docs/magazine-si-roluri/PLAN.md) - 30.11.2026.
 --
+-- APLICATA in productie pe 01.12.2026, la lansarea lucrarii (docs/magazine-si-roluri/REGISTRU.md, „Lansarea”). Pana
+-- atunci a stat in `docs/magazine-si-roluri/migratii/`.
+--
 -- Doua fapte care ating mai multe tabele si trebuie sa fie „totul sau nimic”: acceptarea unei invitatii in echipa si
 -- mutarea proprietatii unui magazin. Codul le cheama cu cheia de serviciu, DUPA ce a verificat omul (sesiunea,
 -- parola, jetonul din e-mail). Din browser nu se pot chema: dreptul de executie il are doar rolul de serviciu.

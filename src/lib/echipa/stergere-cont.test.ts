@@ -91,7 +91,7 @@ test("⚠⚠ `deleteAccount` verifica echipele INAINTEA anularii abonamentelor s
 });
 
 test("ce face baza la stergerea unui cont: locurile lui din echipe pleaca, urmele raman cu numele alaturi", () => {
-  const migratie = sursa("docs/magazine-si-roluri/migratii/2027-02-17-roluri-in-baza.sql");
+  const migratie = sursa("migrations/2027-02-17-roluri-in-baza.sql");
   /* Locul din echipa pleaca odata cu contul, ca si echipa odata cu magazinul. */
   assert.match(migratie, /business_id uuid not null references public\.businesses\(id\) on delete cascade,\s*user_id uuid not null references auth\.users\(id\) on delete cascade,/);
   /* Cine a invitat si cine a acceptat raman goale, invitatia ramane. */

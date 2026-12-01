@@ -1,7 +1,8 @@
 # Registrul lucrarii „un cont, mai multe magazine + echipa si roluri”
 
 Tot ce productia NU are inca si tot ce s-a hotarat pe drum. Se scrie in clipa schimbarii, nu la final.
-Planul: `PLAN.md`, in acelasi folder. Ramura: `magazine-si-roluri` (LOCALA, din `main` la `92f10bbb`).
+Planul: `PLAN.md`, in acelasi folder. Ramura `magazine-si-roluri` a fost unita in `main` si urcata pe 01.12.2026
+(`2f0bbabb`): **LUCRAREA E IN PRODUCTIE.** Ce s-a facut in ziua aceea: „Lansarea (01.12.2026)”, la sfarsitul jurnalului.
 
 ## Starea pe etape
 
@@ -19,8 +20,12 @@ Planul: `PLAN.md`, in acelasi folder. Ramura: `magazine-si-roluri` (LOCALA, din 
 | E9 | Verificarea finala si lansarea | VERIFICAREA FINALA FACUTA (30.11.2026): proba „proprietarul de ieri”, regulile rolurilor, lista de atac, planurile de executie, toate migratiile pe o baza goala ridicata din schema de referinta, drumul de intoarcere scris si probat, portile de dinaintea urcarii. ⚠ LANSAREA NU E FACUTA: se face cu el, dupa lista „Ziua lansarii” de mai jos | `4e218968` |
 | Proba | Proba cap-coada in browser, pe demo | FACUTA (01.12.2026), la cererea lui: proprietar si membru pe fiecare rol, toate paginile, echipa, invitatia de la e-mail la panou, fila ramasa deschisa. Gasit si indreptat: citirile lasau urma in jurnal; cinci lucruri mici in ecranele echipei. ⚠ Intrarea suportului intr-un cont n-a putut fi probata: clicul a fost refuzat de paza sesiunii (vezi jurnalul) | `1464aebc` |
 
-**Cum se reia:** codul si verificarile sunt incheiate. Ramane ce se face CU EL: citesti „Ce ramane, cu el” din
-jurnalul E9 (jos) si lista „Ziua lansarii” (imediat mai jos). Nimic nu e urcat si nimic nu e aplicat in productie.
+| Lansare | Migratiile in productie, codul pe `main`, verificarile de dupa | FACUTA (01.12.2026): A1-A4 aplicate si comparate obiect cu obiect cu repetitia, abonamentele copiate (zero diferente), simularea e-mailurilor 0, prima rulare adevarata a cronului lor cu un singur e-mail (cel asteptat), toate paginile panoului deschise in productie, CI verde. Fara `ABONAMENT_DE_PE_CONT` (vezi jurnalul). `MAGAZINE_MULTIPLE=toti` pus de el in aceeasi zi, la o jumatate de ora dupa lansare: „Adaugă un magazin” e deschis tuturor | `2f0bbabb` |
+
+**Cum se reia:** lucrarea e in productie, cu „Adaugă un magazin” deschis tuturor (`MAGAZINE_MULTIPLE=toti`, pus de el).
+De urmarit: primul magazin deschis asa si prima plata prin Stripe. Ramane, la cuvantul lui: prima invitatie adevarata
+(pasul 16 din lista de mai jos), strangerea (17), inchiderea bazei demo (18) si ce scrie la „Ce ramane, cu el” in
+jurnalul E9 si la sfarsitul sectiunii „Lansarea (01.12.2026)”.
 
 ## Reguli date de proprietar pentru lucrarea asta (29.11.2026)
 
@@ -31,6 +36,10 @@ jurnalul E9 (jos) si lista „Ziua lansarii” (imediat mai jos). Nimic nu e urc
 - Fara agenti, direct in chat (regula lui veche).
 
 ## Ziua lansarii: pasii, in ordine, intr-o singura fereastra
+
+**FACUTA pe 01.12.2026, pana la pasul 14.** Ce s-a urmat si unde s-a abatut de la lista scrie in „Lansarea
+(01.12.2026)”, la sfarsitul jurnalului. Pasul 15 l-a facut el in aceeasi zi, direct cu `toti` (fara treapta „doar
+contul lui”). Pasii 16-18 raman, la cuvantul lui.
 
 Lista asta le leaga pe cele de pe etape (mai jos), care raman de citit pentru „de ce”. Totul se face cu el de fata.
 Verificata la E9 (30.11.2026): fiecare interogare numita aici a fost rulata pe demo ori pe baza goala.
@@ -239,20 +248,21 @@ pagina unui utilizator (acesta doar la conturile care lucreaza undeva).
 
 | nr | fisier | ce face | demo | productie |
 |---|---|---|---|---|
-| A1 | `docs/magazine-si-roluri/migratii/2027-02-15-abonament-pe-magazin.sql` | Tabelul `abonamente_magazin` (citeste doar proprietarul, din browser nu se scrie), declansatorul prin care magazinul nou isi ia abonamentul platit care il astepta, unicitatea „o plata, un magazin”, functiile de copiere si de comparatie. ADITIVA: nu atinge nimic din ce exista. | aplicata 30.11.2026 | la lansare |
-| A2 | `docs/magazine-si-roluri/migratii/2027-02-16-date-pe-magazin.sql` | `business_id` pe `notifications`, `invoices` si `email_automations` (toate pot ramane goale: gol = al contului); tabelul `stare_membru` (om, magazin: cand a vazut ultima oara comenzile noi; il citeste doar omul, scrie serverul); magazinul nou isi ia, odata cu abonamentul care il astepta, si facturile de abonament emise inaintea lui; functia de completare. ADITIVA, cu o singura strangere: din browser, pe `notifications` se mai poate scrie doar `is_read`. Se aplica INAINTEA codului. | aplicata 30.11.2026 (fara randurile `drop`) | la lansare |
-| A3 | `docs/magazine-si-roluri/migratii/2027-02-17-roluri-in-baza.sql` | Rolurile in baza: tabelele `roluri_magazin`, `membri_magazin`, `invitatii_magazin`, `jurnal_magazin` (nu se scriu din browser), functiile `privat.magazinele_membrului`, `magazinele_in_care_sunt_membru`, `magazinele_mele`, cele 5 roluri de sistem, 120 de reguli de acces pentru MEMBRI puse alaturi de cele ale proprietarului (care nu se ating), paza coloanelor din setari pentru scrierile membrilor, `stare_membru.notificari_vazute_la`, iar cele patru functii cu drepturi depline care isi verifica singure proprietarul primesc si membrii. ADITIVA. Bucata dintre marcajele „GENERAT” vine din cod (`npm run roluri-baza`). | aplicata 30.11.2026, intreaga (nu are nicio comanda de scoatere); amprentele din baza egale cu cele din cod | la lansare |
+| A1 | `migrations/2027-02-15-abonament-pe-magazin.sql` | Tabelul `abonamente_magazin` (citeste doar proprietarul, din browser nu se scrie), declansatorul prin care magazinul nou isi ia abonamentul platit care il astepta, unicitatea „o plata, un magazin”, functiile de copiere si de comparatie. ADITIVA: nu atinge nimic din ce exista. | aplicata 30.11.2026 | aplicata 01.12.2026 |
+| A2 | `migrations/2027-02-16-date-pe-magazin.sql` | `business_id` pe `notifications`, `invoices` si `email_automations` (toate pot ramane goale: gol = al contului); tabelul `stare_membru` (om, magazin: cand a vazut ultima oara comenzile noi; il citeste doar omul, scrie serverul); magazinul nou isi ia, odata cu abonamentul care il astepta, si facturile de abonament emise inaintea lui; functia de completare. ADITIVA, cu o singura strangere: din browser, pe `notifications` se mai poate scrie doar `is_read`. Se aplica INAINTEA codului. | aplicata 30.11.2026 (fara randurile `drop`) | aplicata 01.12.2026 |
+| A3 | `migrations/2027-02-17-roluri-in-baza.sql` | Rolurile in baza: tabelele `roluri_magazin`, `membri_magazin`, `invitatii_magazin`, `jurnal_magazin` (nu se scriu din browser), functiile `privat.magazinele_membrului`, `magazinele_in_care_sunt_membru`, `magazinele_mele`, cele 5 roluri de sistem, 120 de reguli de acces pentru MEMBRI puse alaturi de cele ale proprietarului (care nu se ating), paza coloanelor din setari pentru scrierile membrilor, `stare_membru.notificari_vazute_la`, iar cele patru functii cu drepturi depline care isi verifica singure proprietarul primesc si membrii. ADITIVA. Bucata dintre marcajele „GENERAT” vine din cod (`npm run roluri-baza`). | aplicata 30.11.2026, intreaga (nu are nicio comanda de scoatere); amprentele din baza egale cu cele din cod | aplicata 01.12.2026 |
 
-| A4 | `docs/magazine-si-roluri/migratii/2027-02-18-echipa-in-interfata.sql` | Trei functii, chemate doar cu cheia de serviciu: acceptarea unei invitatii (verifica invitatia, face omul membru, o marcheaza folosita si scrie in jurnal, intr-o singura tranzactie), mutarea proprietatii (cei doi isi schimba locurile; notificarile, facturile, domeniile si urma e-mailurilor magazinului merg cu el) si aducerea la zi a coloanelor de plan de pe cont. ADITIVA: doar functii. | aplicata 30.11.2026 | la lansare |
+| A4 | `migrations/2027-02-18-echipa-in-interfata.sql` | Trei functii, chemate doar cu cheia de serviciu: acceptarea unei invitatii (verifica invitatia, face omul membru, o marcheaza folosita si scrie in jurnal, intr-o singura tranzactie), mutarea proprietatii (cei doi isi schimba locurile; notificarile, facturile, domeniile si urma e-mailurilor magazinului merg cu el) si aducerea la zi a coloanelor de plan de pe cont. ADITIVA: doar functii. | aplicata 30.11.2026 | aplicata 01.12.2026 |
 
-La lansare fisierul se muta in `migrations/`, iar schema de referinta se regenereaza in acelasi comit.
+La lansare (01.12.2026) fisierele s-au mutat in `migrations/`, iar schema de referinta s-a regenerat in acelasi comit
+(`2f0bbabb`).
 
 **Drumul de intoarcere** al celor patru: `docs/magazine-si-roluri/intoarcere/scoaterea-migratiilor.sql` (patru
 sectiuni, in ordine inversa; ce se pierde scrie in antet). Probat la E9 pe o baza ridicata din schema de referinta,
 cu `repetitie-pe-baza-goala.mjs` de langa el. NU e un pas al lansarii.
 
 Dupa migratie, o data: `select * from privat.copiaza_abonamentele_de_pe_cont();` (vezi pasii de mai sus), apoi
-`select * from privat.pune_magazinul_pe_datele_contului();` (A2).
+`select * from privat.pune_magazinul_pe_datele_contului();` (A2). Rulate amandoua pe 01.12.2026, inainte de urcare.
 
 Ramase pe baza DEMO, de prisos si fara urmari (pleaca odata cu ea; scoaterea lor cere confirmarea omului in
 conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai veche) si indecsii
@@ -262,8 +272,8 @@ conector): indexul `abonamente_magazin_asteptare_abonament_key` (A1, o forma mai
 
 | cheie | de ce | pusa in Vercel |
 |---|---|---|
-| `ABONAMENT_DE_PE_CONT` | Cu valoarea `1`, toate citirile de abonament se intorc la coloanele de pe cont, ca inainte de E3. Se pune INAINTE de push si se scoate dupa copiere si comparatie; se poate pune la loc oricand, ca iesire de urgenta. Fara ea (starea obisnuita): abonamentul se citeste de pe magazin. | nu inca: la lansare, inainte de push |
-| `MAGAZINE_MULTIPLE` | Cine vede „Adauga un magazin” si are voie sa deschida inca un magazin. Lipsa sau goala: nimeni. Id-uri de cont despartite prin virgula: doar acele conturi. `toti`: oricine. Comutatorul de magazin NU depinde de ea (il vede oricine are deja doua magazine). | nu inca: DUPA lansare, intai cu id-ul contului lui (vezi pasii E5) |
+| `ABONAMENT_DE_PE_CONT` | Cu valoarea `1`, toate citirile de abonament se intorc la coloanele de pe cont, ca inainte de E3. Se pune INAINTE de push si se scoate dupa copiere si comparatie; se poate pune la loc oricand, ca iesire de urgenta. Fara ea (starea obisnuita): abonamentul se citeste de pe magazin. | NU s-a pus (lansat 01.12.2026 fara ea: copierea s-a facut inaintea urcarii). Ramane iesirea de urgenta |
+| `MAGAZINE_MULTIPLE` | Cine vede „Adauga un magazin” si are voie sa deschida inca un magazin. Lipsa sau goala: nimeni. Id-uri de cont despartite prin virgula: doar acele conturi. `toti`: oricine. Comutatorul de magazin NU depinde de ea (il vede oricine are deja doua magazine). | DA, `toti`, pusa de el pe 01.12.2026 (republicare incheiata la 13:46 UTC), la o jumatate de ora dupa lansare |
 
 ## C. Ce se verifica dupa push
 
@@ -1657,3 +1667,163 @@ Portile dupa indreptari: `tsc` 0 erori; suita 13.463 (13.461 trec, niciuna cazut
   stergerii unui cont cu echipa;
 - **platile**: apasarea unui plan din „Adaugă un magazin” ar fi trimis date la Stripe cu o cheie nevalida, deci n-am
   apasat-o. Scenariile de plata raman cu chei de test, puse de el in `.env.development.local`.
+
+### Lansarea (01.12.2026)
+
+**Ce a cerut el, cu vorbele lui:** „Da push la absolut tot, inclusiv la ce facusem noi inainte de a ne apuca dee
+asta.”, apoi, la intrebarea cu variante despre lucrarea asta, „Lansează acum (Recomandat)” (i s-a spus in intrebare ca
+platile prin Stripe adevarat n-au fost probate cu versiunea noua). Pentru simularea e-mailurilor, tot la o intrebare cu
+variante: „Da, rulează simularea (Recomandat)”.
+
+**Inainte de fereastra:** cele doua comituri mai vechi de pe `main` (bara de jos de pe telefon, pagina noua de Setari)
+si schema de referinta cu tabelul de rezerva eSAFE din 26.11 au fost urcate separat (`f868e175..ffe46b32`), cu portile
+lor. `main` a fost adus in ramura (`753033da`). Pe productie, codului ramurii ii lipseau exact cele 51 de coloane ale
+lucrarii.
+
+**Ordinea urmata, cu ce s-a masurat la fiecare pas** (toate scrierile in productie prin conectorul Supabase, confirmate
+de el in fereastra conectorului):
+
+1. **Tratarea evenimentelor Stripe, recitita fata de cea live.** Aceleasi patru evenimente, aceleasi campuri citite din
+   Stripe. Randul platit se gaseste in ordinea: magazinul din metadate, abonamentul cunoscut, plata pentru un magazin
+   nou, CLIENTUL Stripe (copiat de pe cont, deci abonamentele de azi isi gasesc randul), contul. Scrie pe magazin si
+   oglindeste pe cont. Nimic care sa opreasca lansarea.
+2. **Starea de pornire:** 181 de magazine, 152 de conturi cu magazin (unul singur cu mai multe: 30), 30 de conturi cu
+   plan platit, niciun tabel al lucrarii, niciun magazin cu adresa `invitatie`, nicio interogare lunga.
+3. **A1** (`abonament_pe_magazin` in istoricul Supabase). Fiecare migratie a primit in fata `set local lock_timeout =
+   '8s'`, ca o blocare sa opreasca migratia, nu magazinele. Dupa: 13 coloane, RLS pornit, o regula (doar citire).
+4. **A2** (`date_pe_magazin`). Inainte: codul live scrie din sesiunea omului, pe notificari, doar `is_read`
+   (`markNotificationsRead`), deci strangerea nu-l atinge; tabelele au 270, 95 si 1.156 de randuri. Dupa: omul logat
+   mai are UPDATE doar pe `is_read`.
+5. **A3**, in doua bucati: `roluri_in_baza_1_tabele_si_functii` (tabele, functii, rolurile de sistem; nu atinge
+   tabelele de dinainte) si `roluri_in_baza_2_reguli_pentru_membri` (cele 120 de reguli, declansatoarele, cele patru
+   functii completate). Saltul de rand scris in fisier ca sir cu bara inversa a fost trimis ca `chr(10)`: aceeasi
+   valoare, fara bara inversa pe drum. Dupa: cele patru amprente sunt cele din cod, 120 de reguli `membri_*`, niciun
+   membru, drepturile functiilor de catalog pastrate.
+6. **Planul de executie, inainte si dupa A3**, ca proprietar logat, pe cel mai mare tabel (`product_import_rows`, 7,2
+   milioane de randuri): aceeasi cautare pe index dupa import; regula membrilor apare ca al doilea filtru (`hashed
+   SubPlan`), socotit o data pe interogare; 21 ms inainte, 14 ms dupa; aceleasi 6.176 de randuri. Regulile de azi ale
+   proprietarului erau deja filtre, nu conditii de index, deci felul cautarii nu s-a schimbat.
+7. **A4** (`echipa_in_interfata`): trei functii, chemate doar de rolul de serviciu.
+8. **Comparatia cu repetitia pe baza goala.** Inventarul productiei (4.303 obiecte) fata de ce au construit fisierele
+   la repetitie: 60 de coloane, 18 functii (corp si drepturi), 9 declansatoare, 27 de indecsi, 33 de constrangeri, 126
+   de reguli si drepturile pe 6 tabele sunt identice; la fel cele 4 functii schimbate si drepturile pe `notifications`.
+   Singurele „lipsuri” sunt cele 35 de randuri `_not_null`, care exista doar in Postgres 18+ (motorul repetitiei).
+9. **Copierea abonamentelor, INAINTE de urcare** (in plus fata de lista): 181 de magazine si o plata in asteptare;
+   `privat.compara_abonamentele()` intoarce zero randuri; pe planuri, magazinele arata ca si conturile lor (123 fara
+   abonament, 24 Basic, 2 Premium, 32 Ultra; 47 platite si neexpirate in ambele socoteli).
+10. **Simularea e-mailurilor automate.** Cronul ruleaza din ora in ora, iar secretul de cron nu e pe masina lui, deci
+    pasul „`?simulare=1` pe productie” nu se putea face. In loc: acelasi miez (`ruleazaEmailurileAutomate`, cu
+    `doarSimuleaza`), rulat local cu codul nou pe datele productiei, printr-un client care refuza orice cerere ce nu e
+    citire si cu un expeditor care arunca daca e chemat. 208 conturi, **0 e-mailuri**, si inainte, si dupa completare.
+11. **`privat.pune_magazinul_pe_datele_contului()`, tot inainte de urcare:** 270 de notificari, 95 de facturi, 978 de
+    urme de e-mail, 4 stari (exact cifrele previzualizarii). 12 urme de dinaintea magazinului si cele ale conturilor
+    fara magazin au ramas ale contului.
+12. **Coloanele cerute de cod:** 531 din 531 exista in productie.
+13. **Depozitul:** migratiile mutate in `migrations/`, schema de referinta regenerata (181 de tabele, 256 de reguli,
+    335 de functii), intr-un singur comit (`2f0bbabb`). Trei probe citeau schema de referinta ca pe „baza dinaintea
+    lucrarii” si au cazut la prima rulare; aduse la zi fara sa fie slabite (vezi mai jos). Porti pe arborele final:
+    `tsc` 0; 13.464 de probe, 13.462 trec, 0 cad, 2 sarite; lint neschimbat; `build:ci` 0; tipurile bazei fara
+    fantome si fara migratii in asteptare; rolurile din baza la zi; lista permisiunilor pe functii la zi (860).
+14. **Urcarea:** `main` avansat direct la ramura si urcat (`ffe46b32..2f0bbabb`), la 13:17 UTC. Chiar inainte: zero
+    diferente de abonament, toate magazinele cu randul lor, 4 erori in jurnal in ultima ora (13 in ora dinainte).
+
+**Abateri de la lista „Ziua lansarii”, si de ce:**
+
+- **fara intrerupatorul `ABONAMENT_DE_PE_CONT`.** Lista cerea variabila pusa in Vercel inainte de urcare. Copierea si
+  comparatia s-au facut inainte de urcare, deci tabelul era plin si egal cu conturile din prima clipa, iar citirea din
+  tabel e chiar drumul probat cap-coada in browser pe demo (citirea „de pe cont” are doar probe de cod). Variabila
+  ramane iesirea de urgenta: pusa in Vercel si urmata de o republicare, intoarce citirile la cont;
+- **simularea e-mailurilor**, facuta local, nu prin ruta (vezi 10);
+- **completarea datelor inaintea codului**, nu dupa: migratia spune ca se poate in ambele feluri, iar asa clopotelul
+  si facturile aveau magazinul din prima clipa a codului nou.
+
+**Probele aduse la zi** (schema de referinta cuprinde de azi si lucrarea):
+
+- `permisiuni.test.ts`: regulile proprietarului se citesc fara cele ale lucrarii (`reguliDeDinainte`); proba noua
+  „schema de referinta poarta regulile membrilor exact cum le scrie codul” (120 de reguli, doar pentru omul logat,
+  aceeasi conditie la citire si la scriere, aceleasi permisiuni pe fiecare tabel). Cum schema de referinta e tinuta
+  egala cu productia de jobul din CI, proba tine de acum loc de interogarea de amprente rulata de mana;
+- `granturi-rpc.test.ts`: cele trei functii de membru (`privat.magazinele_*`) sunt `security definer` si deschise
+  omului logat fiindca le cheama regulile de acces. Au lista lor cu motive (`DOAR_OMULUI_LOGAT`); pentru PUBLIC si
+  pentru vizitatorul nelogat proba le cere inchise;
+- `drumul-de-intoarcere.test.ts`, `verifica-tipuri-db.mjs`, `roluri-in-baza.mjs` si repetitia citesc migratiile din
+  `migrations/`.
+
+**Dupa publicare** (Vercel a incheiat publicarea la 13:20 UTC; semnalul de pe comit: „Deployment has completed”):
+
+- **vitrinele, din afara, fara cont**, fotografiate inainte si dupa: trei magazine platite se deschid, doua cu planul
+  expirat arata tot „momentan indisponibil”, doua nepublicate raspund la fel; aceleasi coduri si acelasi fel de pagina
+  (marimile difera cu cativa octeti, cat identificatorul constructiei);
+- **simularea e-mailurilor, a treia oara, pe versiunea publicata:** 208 conturi, 0 e-mailuri;
+- **baza:** `privat.compara_abonamentele()` zero randuri; toate cele 181 de magazine au randul lor; 0 membri, 0
+  invitatii, 0 randuri in jurnalul magazinelor; nicio eroare noua in jurnalul de erori de la urcare;
+- **panoul din productie, cu sesiunea lui din Chrome, doar in citire** (contul de admin, un magazin, plan gratuit
+  expirat din 08.06.2026; banda „Perioada de testare a expirat” e starea contului, la fel pe cont si pe magazin):
+  toate cele 89 de pagini ale panoului raspund, 83 se deschid direct si 6 sunt redirectarile de proiect
+  (`/alt-magazin` fara magazin ales, `/editor/design`, `/editor/sectiuni`, `/store`, `/sms` fara furnizor de SMS si
+  `/magazin-nou`, care trimitea in panou cat timp `MAGAZINE_MULTIPLE` lipsea); niciun „Acces interzis”, nicio eroare.
+  Setarile au sectiunile noi: Membri („lucrezi singur”, cu nota ca planul nu include o echipa), Roluri (cele cinci
+  roluri Edinio), Jurnal (gol), Proprietate; Plan si Facturare arata starea contului. Cardul magazinului din capul
+  meniului e fara lista (un singur magazin);
+- **Admin:** toate cele 21 de pagini se deschid; pe prima pagina, cifrele pe planuri sunt cele de dinainte (25 Basic,
+  2 Premium, 3 Ultra, 178 fara abonament: aceleasi 30 de conturi platitoare);
+- **CI pe `2f0bbabb`:** toate cele patru joburi verzi: „schema se aplica pe o baza goala” (schema noua, cu lucrarea in
+  ea, se ridica pe un Postgres 17 curat), „schema din Git = productie”, „tipurile DB nu raman in urma schemei” si
+  „tipuri · teste · build”.
+
+**Ce NU s-a facut in productie, dinadins** (ar fi fost scrieri in contul lui ori al altcuiva): nicio salvare din
+panou (o setare, un produs, „Marchează ca citite”), nicio invitatie, nicio plata. Ce le acopera: aceleasi fapte facute
+in browser pe demo cu acelasi cod si aceleasi migratii, plus, in productie, drepturile citite din baza (omul logat are
+UPDATE doar pe `is_read` la notificari; proprietarul trece de paza coloanelor din setari).
+
+**„Adaugă un magazin”, deschis tuturor in aceeasi zi.** I-am recomandat treapta din lista (intai doar contul lui, cu o
+plata de proba, apoi `toti`). A hotarat altfel, cu vorbele lui: „Vreau sa pun din prima pentru toti pentru ca ma anunta
+ei daca e sa fie cecva probleme”. A pus `MAGAZINE_MULTIPLE=toti` in Vercel (Production) si a republicat; publicarea s-a
+incheiat la 13:46 UTC. Verificat dupa, cu sesiunea lui, doar in citire: `/dashboard/magazin-nou` se deschide la pasul 1
+din 2 (datele magazinului, apoi planul), iar lista din capul meniului are „Adaugă un magazin”. N-am completat nimic.
+Dupa republicare: vitrinele din afara la fel, zero diferente de abonament, nicio eroare legata de lansare. ⚠ Plata
+celui de-al doilea magazin prin Stripe adevarat ramane NEPROBATA: primul comerciant care o face e proba ei.
+
+**Prima rulare adevarata a cronului de e-mailuri pe versiunea noua: 14:00 UTC, dupa republicare.** Citita la 14:08 UTC
+din baza si din jurnalul de cereri al Supabase (jurnalul de rulare din Vercel n-a putut fi citit: conectorul lui nu era
+autentificat in sesiune):
+
+- rularea a mers pana la capat, in jumatate de secunda (14:00:20), cu cele opt cereri ale miezului raspunse bine:
+  urmele (doua pagini), conturile, magazinele, `abonamente_magazin` (tabelul nou, deci codul nou),
+  `numar_produse_si_comenzi`, O singura scriere in `email_automations`, apoi comenzile din ultimele doua ore, care sunt
+  ultima citire a rularii;
+- **un singur e-mail revendicat:** `onboarding_stuck_24h`, al contului (cheia simpla, fara magazin), pentru un om
+  inscris pe 30.11 la 13:51 UTC, oprit la alegerea planului, fara magazin. La simularea de la 13:20 avea 23,5 ore de
+  la inscriere, deci simularea l-a socotit corect cu zero; la 14:00 trecuse de 24. E singura lui urma;
+- nicio urma noua nu repeta una veche (acelasi om, aceeasi cheie fara coada de magazin, acelasi magazin ori niciunul);
+- pentru masura, urmele din ultimele 14 zile: 7 pe 18.11, 1 pe 23.11, 2 pe 29.11, 2 pe 01.12 (cea de la 11:00 UTC pe
+  codul vechi, cea de la 14:00 pe cel nou). Deci un e-mail intr-o rulare e in ritmul obisnuit, nu un val;
+- jurnalul de erori: nimic de la 14:00, nimic despre e-mailuri de la urcare, niciun `abonament.plataFaraTinta`.
+
+⚠ Ce NU se vede din baza: daca furnizorul de e-mail a si primit mesajul. Urma se scrie INAINTEA trimiterii, iar un
+refuz ajunge doar in jurnalul de rulare din Vercel.
+
+Tot la 14:08 UTC: `privat.compara_abonamentele()` zero randuri; 181 de magazine, toate cu randul lor (182 de randuri,
+toate `sursa = 'copiat'`, unul in asteptare pe cont); niciun magazin nou de la publicare, deci nimeni n-a folosit inca
+„Adaugă un magazin”; 0 membri, 0 invitatii, 0 randuri in jurnalul magazinelor.
+
+**Ce ramane, la cuvantul lui:**
+
+1. de urmarit primul magazin deschis cu „Adaugă un magazin”: randul lui din `abonamente_magazin` (`nascut_in_asteptare`,
+   `sursa = 'stripe'`, `stripe_subscription_id`), factura cu magazinul pe ea, cardul lui in lista din capul meniului;
+   in jurnalul de erori sa nu apara `abonament.plataFaraTinta`. O plata fara magazin nu se pierde: randul platit
+   asteapta pe cont, iar pagina cere doar datele magazinului;
+2. prima invitatie adevarata intr-o echipa (pasul 16). Echipa e deschisa de la lansare magazinelor cu plan (Basic 1
+   om, Premium 5, Ultra fara limita), deci un comerciant poate invita pe cineva chiar de azi;
+3. de urmarit, fara sa fie de facut ceva: prima plata ori reinnoire Stripe de dupa lansare (randul magazinului trece pe
+   `sursa = 'stripe'` si primeste `stripe_subscription_id`, contul are aceeasi data; in jurnalul de erori nu apare
+   `abonament.plataFaraTinta`). Cea mai apropiata expirare de abonament: 02.12.2026, 17:37 UTC. 32 din cele 47 de
+   randuri platite n-au client Stripe (planuri puse din Admin);
+4. iesirile de urgenta, in ordinea in care dor mai putin: `ABONAMENT_DE_PE_CONT=1` in Vercel si o republicare
+   (citirile de plan se intorc la cont); intoarcerea publicarii din Vercel la cea de dinainte (schema noua ramane, codul
+   vechi merge cu ea; ⚠ daca intre timp cronul nou a trimis e-mailuri, INTAI se ruleaza instructiunea din lista E4
+   care aduce urmele cu `#` la cheia veche, altfel codul vechi le-ar trimite inca o data); frana regulilor membrilor
+   (`privat.pune_regula_membri` cu `false`); abia la urma `intoarcere/scoaterea-migratiilor.sql`;
+5. ramase de la proba din browser: intrarea suportului intr-un cont (neprobata), ce cere parola, scenariile Stripe cu
+   chei de test, hotararile din tabelul D (limitele de membri pe plan, citirile fara urma in jurnal, membrul unui
+   magazin inactiv care nu poate pleca din echipa), strangerea (pasul 17) si inchiderea bazei demo (pasul 18).

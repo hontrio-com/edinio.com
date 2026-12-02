@@ -17,7 +17,7 @@ import {
   GRAFICUL DE VANZARI din panoul principal
   ═══════════════════════════════════════════════════════════════════════════
 
-  Trei masuri, sase perioade, filtru pe canal si comparatie cu perioada
+  Trei masuri, sapte perioade, filtru pe canal si comparatie cu perioada
   precedenta. Toate vin dintr-o singura functie din baza, `vanzari_panou`, care
   intoarce amandoua seriile deodata.
 

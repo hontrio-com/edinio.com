@@ -17,7 +17,7 @@
 
 import { MARKETPLACE_ORIGINI } from "@/lib/orders/origin";
 
-export type FelPerioada = "7z" | "30z" | "90z" | "luna" | "an" | "custom";
+export type FelPerioada = "azi" | "7z" | "30z" | "90z" | "luna" | "an" | "custom";
 export type Masura = "vanzari" | "comenzi" | "medie";
 export type Granulatie = "zi" | "saptamana" | "luna";
 
@@ -40,7 +40,13 @@ export type DateVanzari = {
   total_anterior: { vanzari: number; comenzi: number };
 };
 
+/*
+  ⚠ „azi” NU cere nimic nou in baza: `fereastra_vanzari` il stie de la inceput (il foloseste pagina de Statistici), cu
+  ziua de ieri ca perioada precedenta. O perioada adaugata aici fara pereche in SQL ar cadea tacut pe „ultimele 7
+  zile” (ramura `else` a functiei); proba din `vanzari.test.ts` citeste functia din schema de referinta.
+*/
 export const PERIOADE: { fel: FelPerioada; eticheta: string }[] = [
+  { fel: "azi", eticheta: "Astăzi" },
   { fel: "7z", eticheta: "Ultimele 7 zile" },
   { fel: "30z", eticheta: "Ultimele 30 de zile" },
   { fel: "90z", eticheta: "Ultimele 90 de zile" },
@@ -139,6 +145,8 @@ export function crestere(acum: number, inainte: number): number | null {
 export function etichetaComparatie(fel: FelPerioada, d: DateVanzari): string {
   const zile = numaraZile(d.interval);
   switch (fel) {
+    case "azi":
+      return "astăzi vs. ieri";
     case "luna":
       return "luna aceasta vs. aceleasi zile din luna trecuta";
     case "an":
@@ -165,6 +173,8 @@ export function intervalScris(i: Interval): string {
   const acelasiAn = a.getFullYear() === b.getFullYear();
   const format = (d: Date, cuAn: boolean) =>
     d.toLocaleDateString("ro-RO", { day: "numeric", month: "short", ...(cuAn ? { year: "numeric" } : {}) });
+  /* O singura zi („Astazi”, ori o perioada personalizata de o zi) se scrie o data, nu „1 dec. - 1 dec. 2026”. */
+  if (i.de_la === i.pana_la) return format(b, true);
   return `${format(a, !acelasiAn)} - ${format(b, true)}`;
 }
 

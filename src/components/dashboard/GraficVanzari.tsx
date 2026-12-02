@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Area, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { formatPrice } from "@/lib/utils/format";
 import {
@@ -87,10 +87,24 @@ export function GraficVanzari({
      s-ar suprapune intr-o dunga neagra. */
   const saritura = Math.max(0, Math.ceil(puncte.length / 7) - 1);
 
+  /*
+    ⚠ O SINGURA BUCATA NU ARE CE LINIE SA TRAGA. „Astazi” (ori o perioada personalizata de o zi) vine cu un singur
+    punct, iar o suprafata cu un singur punct nu deseneaza nimic: graficul ramanea gol, cu cifra mare deasupra lui.
+    Atunci se deseneaza bare: ziua aleasa si, la comparatie, ziua precedenta langa ea.
+  */
+  const oSinguraBucata = puncte.length === 1;
+
   return (
     <div className="h-56 w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={puncte} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+        <ComposedChart
+          data={puncte}
+          margin={{ top: 4, right: 4, left: 0, bottom: 0 }}
+          /* La o singura bucata, banda ei e cat tot graficul: fara margini, cele doua bare ar sta la un sfert si la
+             trei sferturi din latime, fara nicio legatura intre ele. */
+          barCategoryGap={oSinguraBucata ? "36%" : undefined}
+          barGap={10}
+        >
           <defs>
             <linearGradient id="umbraVanzari" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor="var(--color-primary, #008215)" stopOpacity={0.18} />
@@ -124,8 +138,33 @@ export function GraficVanzari({
             content={<Varf bani={bani} granulatie={date.granulatie} />}
             cursor={{ stroke: "var(--color-border, #e5e7eb)", strokeWidth: 1 }}
           />
+          {/*
+            ⚠ Bara zilei precedente e MEREU in arbore, doar ascunsa cand comparatia e stinsa. Montata abia la
+            aprindere, s-ar fi asezat DUPA bara zilei alese (masurat in browser: verdele in stanga, griul in dreapta),
+            iar la o pagina deschisa cu comparatia aprinsa, invers. Asa, ziua precedenta e mereu in stanga.
+          */}
+          {oSinguraBucata && (
+            <Bar
+              dataKey="inainte"
+              hide={!comparatie}
+              fill="var(--color-muted-foreground, #9ca3af)"
+              fillOpacity={0.45}
+              maxBarSize={64}
+              radius={[6, 6, 0, 0]}
+              isAnimationActive={false}
+            />
+          )}
+          {oSinguraBucata && (
+            <Bar
+              dataKey="acum"
+              fill="var(--color-primary, #008215)"
+              maxBarSize={64}
+              radius={[6, 6, 0, 0]}
+              isAnimationActive={false}
+            />
+          )}
           {/* Perioada precedenta se deseneaza PRIMA, ca sa ramana in spate. */}
-          {comparatie && (
+          {!oSinguraBucata && comparatie && (
             <Line
               type="monotone"
               dataKey="inainte"
@@ -138,14 +177,16 @@ export function GraficVanzari({
               isAnimationActive={false}
             />
           )}
-          <Area
-            type="monotone"
-            dataKey="acum"
-            stroke="var(--color-primary, #008215)"
-            strokeWidth={2}
-            fill="url(#umbraVanzari)"
-            isAnimationActive={false}
-          />
+          {!oSinguraBucata && (
+            <Area
+              type="monotone"
+              dataKey="acum"
+              stroke="var(--color-primary, #008215)"
+              strokeWidth={2}
+              fill="url(#umbraVanzari)"
+              isAnimationActive={false}
+            />
+          )}
         </ComposedChart>
       </ResponsiveContainer>
     </div>

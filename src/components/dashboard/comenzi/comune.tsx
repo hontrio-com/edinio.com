@@ -35,7 +35,7 @@ import { pluralRo } from "@/lib/utils/format";
 import {
   ATINGERE, BUTON_CONTUR, BUTON_PERICOL_PLIN, BUTON_PLIN, ButonSigla, INEL, PunctStare, type MarimeSigla,
 } from "@/components/dashboard/atomi-panou";
-import { BUTON_FILTRU, MeniuLaCerere, type Navigare } from "@/components/dashboard/liste/navigare";
+import { BUTON_ANTET, BUTON_FILTRU, MeniuLaCerere, undeSeDeschide, type Navigare } from "@/components/dashboard/liste/navigare";
 import { dataScurta, SiglaMica, TeancPoze } from "@/components/dashboard/liste/piese";
 import { useActiuni, useLot } from "./actiuni";
 import { STARI_COMANDA, type ComandaLista, type SursaFiltru } from "./date";
@@ -58,9 +58,6 @@ interface Lista {
 
 const ContextLista = createContext<Lista | null>(null);
 
-/** Tot ce are deja rostul lui la clic: nu deschide comanda. */
-const CU_ROSTUL_LUI = "a, button, input, select, textarea, label, [role='menu'], [role='menuitem'], [role='dialog'], [role='listbox']";
-
 /**
  * Comanda se deschide la clic oriunde pe randul ei, si in spatiul alb (cerut de proprietar,
  * 24.11.2026). Nu si cand clicul a cazut pe un buton, pe o bifa sau intr-un meniu, nici cand
@@ -76,12 +73,9 @@ export function ListaProvider({ filtre, children }: { filtre: FiltreComenzi; chi
       adresa,
       mergiLaComanda: (id) => router.push(adresa(id)),
       deschide(e, id) {
-        if (e.defaultPrevented) return;
-        if (e.type === "auxclick" && e.button !== 1) return;
-        if ((e.target as HTMLElement).closest(CU_ROSTUL_LUI)) return;
-        if (window.getSelection()?.toString()) return;
-        if (e.metaKey || e.ctrlKey || e.button === 1) window.open(adresa(id), "_blank", "noopener");
-        else router.push(adresa(id));
+        const unde = undeSeDeschide(e);
+        if (unde === "fila-noua") window.open(adresa(id), "_blank", "noopener");
+        else if (unde === "aici") router.push(adresa(id));
       },
     };
   }, [qs, router]);
@@ -249,8 +243,6 @@ export function SubtitluComenzi({ total, inAsteptare }: { total: number; inAstep
     </p>
   );
 }
-
-const BUTON_ANTET = `inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-white px-3 text-[13px] font-medium text-foreground ring-1 ring-black/10 transition hover:ring-black/25 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9 ${INEL}`;
 
 /** Din ce asezare se vede lista. Alegerea ramane tinuta minte, si la urmatoarea intrare din meniu. */
 export function ComutatorAsezare({ asezare }: { asezare: FiltreComenzi["asezare"] }) {

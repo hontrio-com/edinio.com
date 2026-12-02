@@ -1,15 +1,16 @@
 "use client";
 
 /*
-  Piesele comune ale listelor din panou: Comenzi, Retururi, Decontări.
+  Piesele comune ale listelor din panou: Comenzi, Retururi, Decontări, Produse.
 
-  Aceeasi reteta la toate trei: filtrele (cautare, perioada, fila aleasa, pagina) stau in ADRESA,
+  Aceeasi reteta la toate: filtrele (cautare, perioada, fila aleasa, pagina) stau in ADRESA,
   filtrarea si paginarea le face serverul in SQL, iar lista vine gata. De aici: navigarea prin
   filtre, campul de cautare, filtrul de perioada, randul de filtre, filele subliniate, comutatorul
   in segmente, paginarea, lista goala si meniul care se monteaza abia la prima apasare.
 
   Au pornit in prototipul paginii de Comenzi (24.11.2026) si au fost mutate aici cand cele trei
-  liste au intrat in paginile adevarate (25.11.2026).
+  liste au intrat in paginile adevarate (25.11.2026). Produsele au venit pe 02.12.2026: ele nu au
+  perioada, de aceea cautarea si pagina (`FiltreCautare`) stau despartite de ea (`FiltreDeBaza`).
 */
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
@@ -23,18 +24,23 @@ import { pluralRo } from "@/lib/utils/format";
 import { ziuaDeAzi } from "@/lib/zi-romaneasca";
 import type { TonEticheta } from "@/components/ui/eticheta-stare";
 import { INEL, PunctStare } from "@/components/dashboard/atomi-panou";
+import { deTrimis, laRaspuns, stareaDeInceput } from "./cautare";
 
 /* ── Navigarea prin filtre ────────────────────────────────────────────────── */
 
-/** Ce filtre are orice lista din panou: cautare, perioada, pagina. Fiecare lista le adauga pe ale ei. */
-export interface FiltreDeBaza {
+/** Ce are orice lista din panou: cautarea si pagina. Fiecare lista isi adauga filtrele ei. */
+export interface FiltreCautare {
   q: string;
-  deLa: string;
-  panaLa: string;
   page: number;
 }
 
-export interface Navigare<F extends FiltreDeBaza = FiltreDeBaza> {
+/** Listele cu timp (Comenzi, Retururi, Decontări) au si perioada. Produsele nu. */
+export interface FiltreDeBaza extends FiltreCautare {
+  deLa: string;
+  panaLa: string;
+}
+
+export interface Navigare<F extends FiltreCautare = FiltreDeBaza> {
   filtre: F;
   /** Duce la aceeasi pagina cu filtrele schimbate. Lista vine de pe server, gata filtrata. */
   mergiLa: (urmator: Partial<F>, optiuni?: { inlocuieste?: boolean }) => void;
@@ -47,7 +53,7 @@ export interface Navigare<F extends FiltreDeBaza = FiltreDeBaza> {
  *   fiecare desenare), altfel `mergiLa` s-ar schimba la fiecare desenare si cautarea si-ar
  *   reporni ceasul la orice redesenare.
  */
-export function useNavigare<F extends FiltreDeBaza>(filtre: F, adresa: (cale: string, filtre: F) => string): Navigare<F> {
+export function useNavigare<F extends FiltreCautare>(filtre: F, adresa: (cale: string, filtre: F) => string): Navigare<F> {
   const router = useRouter();
   const cale = usePathname();
   const [inAsteptare, porneste] = useTransition();
@@ -65,36 +71,32 @@ export function useNavigare<F extends FiltreDeBaza>(filtre: F, adresa: (cale: st
  * Cautarea: se scrie in camp, pleaca in adresa dupa o clipa de liniste, iar filtrarea o face
  * serverul, in SQL, pe toate comenzile, nu doar pe cele de pe ecran.
  */
-export function useCautareServer({ filtre, mergiLa }: Navigare) {
-  const [text, setText] = useState(filtre.q);
-  const [vazut, setVazut] = useState(filtre.q);
-  const [trimis, setTrimis] = useState(filtre.q);
+export function useCautareServer({ filtre, mergiLa }: Navigare<FiltreCautare>) {
+  const [stare, setStare] = useState(() => stareaDeInceput(filtre.q));
   /*
     Adresa s-a schimbat din alta parte (Inapoi, „Șterge filtrele")? Campul o urmeaza. Daca e
     chiar raspunsul la ce am trimis noi, campul NU se atinge: omul poate ca a mai scris o
-    litera intre timp, si ar pierde-o.
+    litera intre timp, si ar pierde-o. Regulile stau in `cautare.ts`, unde sunt probate.
   */
-  if (filtre.q !== vazut) {
-    setVazut(filtre.q);
-    if (filtre.q !== trimis) {
-      setText(filtre.q);
-      setTrimis(filtre.q);
-    }
-  }
+  const dupaAdresa = laRaspuns(stare, filtre.q);
+  if (dupaAdresa !== stare) setStare(dupaAdresa);
+  /* ⚠ Fara spatiile de la capete: un spatiu scris la sfarsit nu e o cautare noua (vezi nota din `cautare.ts`). */
+  const deDus = deTrimis(dupaAdresa.text, filtre.q);
   useEffect(() => {
-    if (text === filtre.q) return;
+    if (deDus === null) return;
     const t = setTimeout(() => {
-      setTrimis(text);
-      mergiLa({ q: text, page: 1 }, { inlocuieste: true });
+      setStare((s) => ({ ...s, trimis: deDus }));
+      mergiLa({ q: deDus, page: 1 }, { inlocuieste: true });
     }, 400);
     return () => clearTimeout(t);
-  }, [text, filtre.q, mergiLa]);
-  return { text, setText };
+  }, [deDus, mergiLa]);
+  const setText = useCallback((text: string) => setStare((s) => ({ ...s, text })), []);
+  return { text: dupaAdresa.text, setText };
 }
 
 /* Textul din camp e scurt dinadins: la 16 px pe telefon, unul mai lung iesea taiat („…sau telefo"). */
 export function CampCautare({ nav, loc = "Caută număr, client, telefon", fond = "alb", className }: {
-  nav: Navigare;
+  nav: Navigare<FiltreCautare>;
   loc?: string;
   /** „alb" pe fundalul paginii, „gri" inauntrul unui panou alb. */
   fond?: "alb" | "gri";
@@ -127,7 +129,31 @@ export function CampCautare({ nav, loc = "Caută număr, client, telefon", fond 
   );
 }
 
+/* ── Deschiderea unui rand la clic ────────────────────────────────────────── */
+
+/** Tot ce are deja rostul lui la clic: nu deschide randul. */
+const CU_ROSTUL_LUI = "a, button, input, select, textarea, label, [role='menu'], [role='menuitem'], [role='dialog'], [role='listbox'], [role='option']";
+
+/**
+ * Ce face un clic cazut pe un rand sau pe o fisa: nimic, deschide aici, sau deschide in fila noua.
+ *
+ * Randul se deschide la clic oriunde pe el, si in spatiul alb (cerut de proprietar, 24.11.2026).
+ * Nu si cand clicul a cazut pe un buton, pe o bifa sau intr-un meniu, nici cand omul tocmai a
+ * selectat un text cu mausul ca sa-l copieze. Cu Ctrl, cu Cmd sau cu rotita, se deschide in fila
+ * noua, ca orice legatura. De pus pe `onClick` si pe `onAuxClick`.
+ */
+export function undeSeDeschide(e: React.MouseEvent): "nicaieri" | "aici" | "fila-noua" {
+  if (e.defaultPrevented) return "nicaieri";
+  if (e.type === "auxclick" && e.button !== 1) return "nicaieri";
+  if ((e.target as HTMLElement).closest(CU_ROSTUL_LUI)) return "nicaieri";
+  if (window.getSelection()?.toString()) return "nicaieri";
+  return e.metaKey || e.ctrlKey || e.button === 1 ? "fila-noua" : "aici";
+}
+
 /* ── Butonul unui filtru ──────────────────────────────────────────────────── */
+
+/** Butoanele din dreapta antetului unei liste (export, import, asezare): albe, cu inel fin; 40 px sub `lg`, cat cere degetul. */
+export const BUTON_ANTET = `inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-white px-3 text-[13px] font-medium text-foreground ring-1 ring-black/10 transition hover:ring-black/25 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9 ${INEL}`;
 
 /** Cum arata butonul unui filtru din rand (perioada, sursa): alb, cu inel fin, lat cat locul lui. */
 export const BUTON_FILTRU = `inline-flex h-10 w-full items-center gap-1.5 rounded-lg bg-white px-3 text-[13px] text-foreground ring-1 ring-black/10 transition hover:ring-black/25 lg:h-9 ${INEL}`;
@@ -228,12 +254,8 @@ export function FiltruPerioada({ nav, className }: { nav: Navigare; className?: 
 /** Locul unui filtru in rand: pe telefon doua filtre impart randul in jumatati egale. */
 export const LOC_FILTRU = "min-w-0 flex-1 basis-[40%] sm:flex-none sm:basis-auto";
 
-/**
- * Un singur rand de filtre: cautarea, apoi filtrele listei (date ca fii), apoi perioada. Pe
- * telefon cautarea ia un rand intreg, iar filtrele il impart pe al doilea.
- */
-export function RandFiltre({ nav, cuFiltre, laGolire, locCautare, children, className }: {
-  nav: Navigare;
+interface RandDeFiltre<F extends FiltreCautare> {
+  nav: Navigare<F>;
   /** E pus vreun filtru? Atunci apare „Șterge filtrele". */
   cuFiltre: boolean;
   laGolire: () => void;
@@ -242,13 +264,19 @@ export function RandFiltre({ nav, cuFiltre, laGolire, locCautare, children, clas
   /** Filtrele proprii listei, de pilda sursa comenzilor. Fiecare cu clasa `LOC_FILTRU`. */
   children?: React.ReactNode;
   className?: string;
-}) {
+}
+
+/**
+ * Randul de filtre al unei liste FARA perioada (Produse): cautarea, apoi filtrele listei (date
+ * ca fii), apoi „Șterge filtrele". Pe telefon cautarea ia un rand intreg, iar filtrele il impart
+ * pe al doilea.
+ */
+export function RandCautare({ nav, cuFiltre, laGolire, locCautare, children, className }: RandDeFiltre<FiltreCautare>) {
   return (
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
       <CampCautare nav={nav} loc={locCautare} className="w-full sm:w-auto sm:min-w-[240px] sm:max-w-md sm:flex-1" />
       {/* Baza de 40%: filtrele umplu randul, iar „Șterge filtrele" coboara pe al lui, nu le inghesuie. */}
       {children}
-      <FiltruPerioada nav={nav} className={LOC_FILTRU} />
       {cuFiltre && (
         <button
           type="button"
@@ -259,6 +287,19 @@ export function RandFiltre({ nav, cuFiltre, laGolire, locCautare, children, clas
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * Un singur rand de filtre: cautarea, apoi filtrele listei (date ca fii), apoi perioada. Acelasi
+ * rand ca `RandCautare`, cu perioada pusa dupa filtrele listei.
+ */
+export function RandFiltre({ nav, children, ...restul }: RandDeFiltre<FiltreDeBaza>) {
+  return (
+    <RandCautare nav={nav} {...restul}>
+      {children}
+      <FiltruPerioada nav={nav} className={LOC_FILTRU} />
+    </RandCautare>
   );
 }
 

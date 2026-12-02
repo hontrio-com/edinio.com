@@ -1,7 +1,9 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { aplicaFiltreProduse, subarboreUnNivel, FARA_CATEGORIE } from "./produse-filtre";
-import type { FiltreProduse } from "./produse-filtre";
+import {
+  adresaProduselor, aplicaFiltreProduse, areFiltreProduse, citesteFiltreProduse, coadaFiltrelorProduse, FARA_BRAND, FARA_CATEGORIE,
+  FILTRE_PRODUSE_GOALE, subarboreUnNivel,
+} from "./produse-filtre";
 
 /*
  * Un filtru care intoarce alta multime decat scrie pe el nu da nicio eroare:
@@ -19,9 +21,7 @@ function interogareFalsa() {
   return { q, apeluri };
 }
 
-const FILTRE_GOALE: FiltreProduse = {
-  cautare: "", categorie: "", stare: "all", stoc: "all", pagina: 1, sort: "",
-} as unknown as FiltreProduse;
+const FILTRE_GOALE = FILTRE_PRODUSE_GOALE;
 
 const CATEGORII = [
   { id: "c1", name: "Scule", parent_id: null },
@@ -88,4 +88,52 @@ test("pachetele nu apar niciodata in lista de produse", () => {
   const { q, apeluri } = interogareFalsa();
   aplicaFiltreProduse(q as never, FILTRE_GOALE, CATEGORII);
   assert.ok(apeluri.some((a) => a.metoda === "eq" && a.args[0] === "is_bundle" && a.args[1] === false));
+});
+
+/* ── Filtrele din adresa                                          (02.12.2026) ── */
+
+test("filtrele se citesc din adresa, iar o valoare necunoscuta cade pe implicit", () => {
+  assert.deepEqual(citesteFiltreProduse({}), FILTRE_PRODUSE_GOALE);
+  assert.deepEqual(
+    citesteFiltreProduse({ search: " veioza opal ", cat: "Iluminat", stare: "inactive", stoc: "out", brand: "Hellwerk", page: "3" }),
+    { q: "veioza opal", categorie: "Iluminat", stare: "inactive", stoc: "out", brand: "Hellwerk", page: 3 },
+  );
+  for (const rau of ["Active", "sterse", "all;drop", ""]) assert.equal(citesteFiltreProduse({ stare: rau }).stare, "all", rau);
+  for (const rau of ["In", "epuizat", ""]) assert.equal(citesteFiltreProduse({ stoc: rau }).stoc, "all", rau);
+  for (const rau of ["0", "-2", "abc", ""]) assert.equal(citesteFiltreProduse({ page: rau }).page, 1, rau);
+  /* O cheie data de doua ori in adresa vine ca lista: se ia prima. */
+  assert.equal(citesteFiltreProduse({ cat: ["Scule", "Gradina"] }).categorie, "Scule");
+});
+
+test("⚠ adresa unei stari a filtrelor se citeste inapoi la fel, cu BRAND cu tot, iar implicitul nu se scrie", () => {
+  /*
+   * Erau doua copii ale scrierii in adresa (navigarea si legatura de editare), iar a doua uitase
+   * brandul: cine filtrase dupa brand se intorcea din editare intr-o lista nefiltrata.
+   */
+  assert.equal(adresaProduselor("/dashboard/products", FILTRE_PRODUSE_GOALE), "/dashboard/products");
+  const f = { q: "veioza opal", categorie: "Iluminat", stare: "active" as const, stoc: "in" as const, brand: "Casa Lumen", page: 2 };
+  const adresa = adresaProduselor("/dashboard/products", f);
+  assert.equal(adresa, "/dashboard/products?search=veioza+opal&cat=Iluminat&stare=active&stoc=in&brand=Casa+Lumen&page=2");
+  assert.deepEqual(citesteFiltreProduse(Object.fromEntries(new URLSearchParams(adresa.split("?")[1]))), f);
+  /* Semnele „fara categorie” si „fara brand” trec si ele prin adresa neschimbate. */
+  const semne = { ...FILTRE_PRODUSE_GOALE, categorie: FARA_CATEGORIE, brand: FARA_BRAND };
+  assert.deepEqual(citesteFiltreProduse(Object.fromEntries(new URLSearchParams(coadaFiltrelorProduse(semne)))), semne);
+});
+
+test("pagina nu e filtru: singura, nu aprinde „Șterge filtrele”", () => {
+  assert.equal(areFiltreProduse(FILTRE_PRODUSE_GOALE), false);
+  assert.equal(areFiltreProduse({ ...FILTRE_PRODUSE_GOALE, page: 4 }), false);
+  assert.equal(areFiltreProduse({ ...FILTRE_PRODUSE_GOALE, q: "   " }), false);
+  for (const unul of [{ q: "a" }, { categorie: "Scule" }, { brand: "Armaf" }, { stare: "inactive" as const }, { stoc: "out" as const }]) {
+    assert.equal(areFiltreProduse({ ...FILTRE_PRODUSE_GOALE, ...unul }), true, JSON.stringify(unul));
+  }
+});
+
+test("cautarea ajunge in interogare pe nume, categorie si SKU, cu semnele de filtru scoase", () => {
+  const { q, apeluri } = interogareFalsa();
+  aplicaFiltreProduse(q as never, { ...FILTRE_GOALE, q: "ve(i)oza, 50%" }, CATEGORII);
+  const or = apeluri.find((a) => a.metoda === "or");
+  assert.ok(or, "cautarea nu a ajuns in interogare");
+  /* Virgula si parantezele ar rupe filtrul `or` al PostgREST; procentul scris de om se cauta ca procent. */
+  assert.equal(or.args[0], String.raw`name.ilike.%ve i oza  50\%%,category.ilike.%ve i oza  50\%%,sku.ilike.%ve i oza  50\%%`);
 });

@@ -1466,7 +1466,7 @@ Sunt trei migrații, cu data reală în nume (ultimele două, `2026-10-07-*`, o 
 | acțiunile de conectare eMAG, Trendyol, About You, callback-ul OLX, `activeazaPepita` | poarta de exclusivitate (§4.9) | E2 |
 | `src/lib/actions/permalinkuri.actions.ts` (`salveazaPermalinkurile` :27), `src/app/api/domains/connect/route.ts` (scrie `custom_domain` la conectare și la deconectare) | adresa magazinului se schimbă fără să atingă `products`, deci declanșatorul nu pornește. Aceste drumuri pun în coadă conținutul tuturor articolelor; altfel `url` și `parent_url` rămân vechi la easySales. Lista completă a drumurilor care schimbă adresa se face înainte de E3 | E3 |
 | `src/components/dashboard/OrderDetailClient.tsx`, `OrdersClient.tsx`, `orders/page.tsx` | panoul easySales pe comandă și butoanele stinse cu motiv; eticheta și filtrul în listă. Ancorele din `OrderDetailClient.tsx`: steagurile pe marketplace și logica de stare (:520-539: `isTrendyol`, `isEmag`, `cineTine`, `tinutaDeEi`, `memento`), factura (:2199-2201: `renderSmartbill`, `renderOblio`, `renderFgo`) și alegerea panoului de expediere (:2206-2209). `cineTine` vine din `marketplaceCareTineComanda` (:531), deci comenzile ștampilate cer și `procesataInEasySales` | E2 |
-| `src/components/dashboard/ProductsClient.tsx`, `ProductForm.tsx` | starea pe produs (confirmat, blocat cu motiv, SKU-ul trimis) | E3 |
+| `src/components/dashboard/produse/ListaProduse.tsx`, `ProductForm.tsx` | starea pe produs (confirmat, blocat cu motiv, SKU-ul trimis) | E3 |
 | hubul, antetul, catalogul public, siglele, ajutorul | §7.6 | E1, lansare |
 | `vercel.json`, `docs/README.md`, `docs/redesign/REGISTRU.md`, `src/types/database.types.ts` | cronul, documentul, migrațiile, tipurile (aditiv) | toate |
 

@@ -161,9 +161,10 @@ export function FapteMarketplaceSchelet() {
  * Pozele produselor care sunt pe marketplace acum. Imaginea concreta a integrarii: comerciantul isi
  * vede chiar marfa acolo, nu o ilustratie.
  *
- * ⚠ 56 × 56, ca miniaturile din lista de produse (`ProductsClient`). Pozele trec prin taietorul de la
+ * ⚠ 56 × 56: Next cere pentru ea aceleasi doua latimi (64 si 128) ca pentru miniaturile listelor din
+ * panou (`PozaProdus`, in lista de produse si in cea de comenzi). Pozele trec prin taietorul de la
  * marginea Cloudflare, care se plateste pe fiecare LATIME noua (vezi `images` din `next.config.ts`):
- * aceeasi marime ca acolo nu cere nicio transformare in plus.
+ * aceleasi latimi ca acolo nu cer nicio transformare in plus.
  */
 export function VitrinaMarketplace({ titlu, poze, rest, legatura }: {
   titlu: string;

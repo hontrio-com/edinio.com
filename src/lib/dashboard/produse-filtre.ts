@@ -18,16 +18,24 @@ import type { PostgrestFilterBuilder } from "@supabase/postgrest-js";
  */
 
 export interface FiltreProduse {
-  cautare: string;
+  /**
+   * Textul cautat: nume, categorie, SKU. In adresa e `?search=`.
+   *
+   * `q` si `page`, ca la celelalte liste din panou (Comenzi, Retururi, Decontari): cautarea si paginarea
+   * comune (`components/dashboard/liste/navigare`) lucreaza pe numele astea.
+   */
+  q: string;
   categorie: string;
   stare: "all" | "active" | "inactive";
   stoc: "all" | "in" | "out";
   /** Brandul exact (din `page_sections.google.brand`), `FARA_BRAND`, sau gol pentru toate. */
   brand: string;
-  pagina: number;
+  page: number;
 }
 
 export const PRODUSE_PE_PAGINA = 25;
+
+export const FILTRE_PRODUSE_GOALE: FiltreProduse = { q: "", categorie: "", stare: "all", stoc: "all", brand: "", page: 1 };
 
 function unul(v: string | string[] | undefined): string {
   return (Array.isArray(v) ? v[0] : v) ?? "";
@@ -38,13 +46,43 @@ export function citesteFiltreProduse(sp: Record<string, string | string[] | unde
   const stoc = unul(sp.stoc);
   const pagina = parseInt(unul(sp.page), 10);
   return {
-    cautare: unul(sp.search).slice(0, 100),
+    /* Fara spatiile de la capete: „lumanare ” si „lumanare” sunt aceeasi cautare, deci si aceeasi adresa. */
+    q: unul(sp.search).trim().slice(0, 100),
     categorie: unul(sp.cat).slice(0, 200),
     stare: stare === "active" || stare === "inactive" ? stare : "all",
     stoc: stoc === "in" || stoc === "out" ? stoc : "all",
     brand: unul(sp.brand).slice(0, 120),
-    pagina: Number.isFinite(pagina) && pagina > 0 ? pagina : 1,
+    page: Number.isFinite(pagina) && pagina > 0 ? pagina : 1,
   };
+}
+
+/**
+ * Filtrele, scrise ca interogare de adresa (fara `?`). Ce e pe implicit nu se scrie.
+ *
+ * ⚠ UN SINGUR LOC. Pana pe 02.12.2026 erau doua copii in lista (una pentru navigare, una pentru legatura de
+ * editare), iar a doua uitase brandul: cine filtrase dupa brand se intorcea din editare intr-o lista nefiltrata.
+ * Tot de aici isi ia cheile si pagina de editare, cand reface adresa listei (`intoarcereLaLista`).
+ */
+export function coadaFiltrelorProduse(f: FiltreProduse): string {
+  const p = new URLSearchParams();
+  if (f.q.trim()) p.set("search", f.q.trim());
+  if (f.categorie) p.set("cat", f.categorie);
+  if (f.stare !== "all") p.set("stare", f.stare);
+  if (f.stoc !== "all") p.set("stoc", f.stoc);
+  if (f.brand) p.set("brand", f.brand);
+  if (f.page > 1) p.set("page", String(f.page));
+  return p.toString();
+}
+
+/** Adresa listei pentru o stare a filtrelor. */
+export function adresaProduselor(cale: string, f: FiltreProduse): string {
+  const coada = coadaFiltrelorProduse(f);
+  return coada ? `${cale}?${coada}` : cale;
+}
+
+/** Adevarat cand e pus vreun filtru (pagina nu e filtru). */
+export function areFiltreProduse(f: FiltreProduse): boolean {
+  return f.q.trim() !== "" || f.categorie !== "" || f.brand !== "" || f.stare !== "all" || f.stoc !== "all";
 }
 
 /**
@@ -99,7 +137,7 @@ export function aplicaFiltreProduse(
   // Pachetele au pagina lor; lista de produse nu le-a aratat niciodata.
   let out = q.eq("is_bundle", false);
 
-  const termen = orSafeTerm(filtre.cautare);
+  const termen = orSafeTerm(filtre.q);
   if (termen) {
     out = out.or(`name.ilike.%${termen}%,category.ilike.%${termen}%,sku.ilike.%${termen}%`);
   }

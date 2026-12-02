@@ -173,7 +173,7 @@ test("rutele raspund la fiecare fel: strain 404 sau 400, nenumit 400, eroare 500
 
 test("paginile isi trimit magazinul catre rute", () => {
   const citeste = (cale: string) => readFileSync(path.join(RADACINA, cale), "utf8");
-  assert.match(citeste("src/components/dashboard/ProductsClient.tsx"), /fetch\(`\/api\/products\/export\?magazin=\$\{encodeURIComponent\(businessId\)\}`\)/);
+  assert.match(citeste("src/components/dashboard/produse/ListaProduse.tsx"), /fetch\(`\/api\/products\/export\?magazin=\$\{encodeURIComponent\(idMagazin\)\}`\)/);
   const facturare = citeste("src/components/dashboard/BillingSection.tsx");
   assert.equal(facturare.split("body: JSON.stringify({ business_id: businessId })").length - 1, 2, "portalul si reluarea platii");
   assert.match(citeste("src/components/dashboard/PaymentPastDueBanner.tsx"), /body: JSON\.stringify\(\{ business_id: businessId \}\)/);

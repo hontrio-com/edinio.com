@@ -1,25 +1,29 @@
+/*
+  Scheletul paginii de Produse, cat se afla magazinul si planul lui. Aceleasi locuri ca pagina
+  adevarata (antet, file, rand de filtre, lista), ca nimic sa nu sara cand vin datele. Pana pe
+  02.12.2026 desena o grila de carduri mari, forma pe care pagina n-o mai avea de mult.
+*/
 export default function Loading() {
   return (
-    <div className="p-6 max-w-6xl mx-auto animate-pulse">
-      <div className="flex items-center justify-between mb-6">
+    <div className="animate-pulse p-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
-          <div className="h-6 w-28 bg-muted rounded-lg" />
-          <div className="h-4 w-44 bg-muted rounded-lg" />
+          <div className="h-6 w-24 rounded-lg bg-muted" />
+          <div className="h-4 w-56 rounded-lg bg-muted" />
         </div>
-        <div className="h-9 w-36 bg-muted rounded-xl" />
+        <div className="h-10 w-full rounded-lg bg-muted sm:w-80 lg:h-9" />
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} className="bg-muted rounded-xl overflow-hidden">
-            <div className="h-48 bg-muted-foreground/10" />
-            <div className="p-4 space-y-2">
-              <div className="h-4 w-3/4 bg-muted-foreground/10 rounded" />
-              <div className="h-4 w-1/2 bg-muted-foreground/10 rounded" />
-              <div className="h-8 w-full bg-muted-foreground/10 rounded-lg mt-3" />
-            </div>
-          </div>
+      <div className="mt-5 flex gap-6 border-b border-border pb-2.5">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="h-5 w-20 rounded bg-muted" />
         ))}
       </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <div className="h-10 w-full rounded-lg bg-muted sm:w-80 lg:h-9" />
+        <div className="h-10 w-28 rounded-lg bg-muted lg:h-9" />
+        <div className="h-10 w-28 rounded-lg bg-muted lg:h-9" />
+      </div>
+      <div className="mt-3 h-[560px] rounded-xl bg-muted" />
     </div>
   );
 }

@@ -7,11 +7,12 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { storeBaseUrl } from "@/lib/seo";
 import { permalinkuriDin } from "@/lib/storefront/permalinkuri";
 import { magazinulCurent } from "@/lib/acces/magazin-curent";
+import { adresaProduselor, citesteFiltreProduse } from "@/lib/dashboard/produse-filtre";
 
 interface Props {
   params: Promise<{ productId: string }>;
   /** Filtrele listei din care a venit omul. Vezi `intoarcereLaLista`. */
-  searchParams: Promise<{ page?: string; search?: string; cat?: string; stare?: string; stoc?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 /**
@@ -21,19 +22,13 @@ interface Props {
  * NEFILTRATA, la aceeasi pagina dar cu alte produse — iar daca lista lui filtrata avea o singura
  * pagina, se intorcea chiar la inceputul catalogului.
  *
- * ⚠ Se citesc numai cheile pe care le stie lista. Orice altceva din adresa nu se duce mai departe:
- * ce nu intelegem n-avem ce cara.
+ * ⚠ Cheile se citesc si se scriu cu functiile LISTEI (`produse-filtre.ts`), nu cu o a doua lista de
+ * chei tinuta aici: copia de aici uitase brandul, deci cine filtrase dupa brand se intorcea intr-o
+ * lista nefiltrata (02.12.2026). Orice altceva din adresa nu se duce mai departe: ce nu intelege
+ * lista n-avem ce cara.
  */
-function intoarcereLaLista(sp: { page?: string; search?: string; cat?: string; stare?: string; stoc?: string }): string {
-  const p = new URLSearchParams();
-  if (sp.search?.trim()) p.set("search", sp.search.trim().slice(0, 100));
-  if (sp.cat?.trim()) p.set("cat", sp.cat.trim().slice(0, 200));
-  if (sp.stare === "active" || sp.stare === "inactive") p.set("stare", sp.stare);
-  if (sp.stoc === "in" || sp.stoc === "out") p.set("stoc", sp.stoc);
-  const pagina = Number(sp.page);
-  if (Number.isFinite(pagina) && pagina > 1) p.set("page", String(Math.floor(pagina)));
-  const qs = p.toString();
-  return qs ? `/dashboard/products?${qs}` : "/dashboard/products";
+function intoarcereLaLista(sp: Record<string, string | string[] | undefined>): string {
+  return adresaProduselor("/dashboard/products", citesteFiltreProduse(sp));
 }
 
 export default async function EditProductPage({ params, searchParams }: Props) {

@@ -56,6 +56,8 @@ const INVENTORY_BIZ = 4;
 const PACE_MS = 350;
 // Re-poll window overlap so a status change straddling two runs is never missed.
 const ORDERS_OVERLAP_MS = 5 * 60 * 1000;
+/** Cat timp au, intr-o trecere, vitrinele din alte tari ale TUTUROR magazinelor (recuperarea unei vitrine noi). */
+const BUGET_VITRINE_STRAINE_MS = 45_000;
 /*
  * Ce statusuri fac un magazin sa merite o trecere de reconciliere.
  *
@@ -576,6 +578,12 @@ export async function GET(req: NextRequest) {
 
 
   let ingested = 0;
+  /*
+   * ⚠ UN SINGUR TERMEN PE TOATA TRECEREA pentru vitrinele din alte tari. O vitrina abia pornita are de recitit o
+   * luna; cu termen pe magazin, opt magazine in recuperare deodata ar fi trecut de limita functiei. Vitrina de
+   * origine nu are termen: citeste ca pana acum. Vezi `pollPackagesToateVitrinele`.
+   */
+  const termenVitrineStraine = Date.now() + BUGET_VITRINE_STRAINE_MS;
   for (const businessId of alegeInRotatie(sellerIds, ORDERS_BIZ)) {
     const ctx = await ctxFor(businessId);
     if (!ctx) continue;
@@ -597,7 +605,7 @@ export async function GET(req: NextRequest) {
     }
     const runStart = Date.now();
     // Si vitrinele de destinatie, cand magazinul s-a extins prin Cross Country.
-    const r = await pollPackagesToateVitrinele(admin, ctx, marcaje);
+    const r = await pollPackagesToateVitrinele(admin, ctx, marcaje, { termenStraineMs: termenVitrineStraine });
     ingested += r.ingested;
     /*
      * Regula sta in `marcajUrmator`, nu aici, fiindca are trei capcane si toate

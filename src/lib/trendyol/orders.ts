@@ -19,6 +19,9 @@ import { getOrders, isTrendyolError } from "./client";
 import { edinioStatusForTrendyol } from "./webhooks";
 import type { TrendyolShipmentPackage, TrendyolStoreFront } from "./types";
 import { tranzitieComandaMarketplace } from "@/lib/orders/tranzitie-marketplace";
+import { dataDeScris, indreptareaDatei } from "./data-comenzii";
+import { vitrinaDeDestinatie } from "./vitrina-comenzii";
+import { patchTrendyolConfig } from "./config";
 // Regula marcajului e comuna cu About You, deci sta in `lib/marketplace`.
 export { marcajUrmator } from "@/lib/marketplace/marcaj";
 
@@ -137,9 +140,72 @@ async function consumaStoculComenzii(
  * Prinsa mai adanc, fiecare citire ar fi trebuit sa stie singura ce sa faca; neprinsa deloc,
  * o pana pe UN pachet ar fi rupt pagina intreaga.
  */
+/**
+ * Porneste citirea unei vitrine din alta tara, la primul pachet vazut de acolo.
+ *
+ * De ce si cum se afla tara: `vitrina-comenzii.ts`. Lista (`cross_country_storefronts`) e citita de
+ * `pollPackagesToateVitrinele` si de retururi; pana acum nu o scria nimeni, deci comenzile din strainatate veneau doar
+ * prin notificari, iar cele vechi abia la livrare, cu data zilei in care le vedeam.
+ *
+ * ⚠ NU ARUNCA si nu schimba verdictul pachetului: e o notita, iar pachetul a intrat deja. Scrierea pierduta se reface
+ * singura la urmatorul pachet din acea tara.
+ *
+ * ⚠ Doua cereri deodata pot scrie fiecare lista ei (imbinarea inlocuieste cheia intreaga), deci una dintre vitrine
+ * poate lipsi pana la urmatorul ei pachet. Nu se pierde nimic: marcajul vitrinei nu exista inca, iar citirea ei
+ * porneste cu o luna in urma.
+ */
+async function noteazaVitrinaDeDestinatie(admin: Db, ctx: TrendyolSyncContext, pkg: TrendyolShipmentPackage): Promise<void> {
+  try {
+    const origine = (ctx.auth.storefront ?? "RO") as TrendyolStoreFront;
+    const vitrina = vitrinaDeDestinatie(pkg, origine);
+    if (!vitrina) return;
+    const stiute = Array.isArray(ctx.config.cross_country_storefronts) ? ctx.config.cross_country_storefronts : [];
+    if (stiute.includes(vitrina)) return;
+    const noi = [...stiute, vitrina];
+    const scris = await patchTrendyolConfig(admin as never, ctx.businessId, { cross_country_storefronts: noi });
+    if (!scris) return;
+    /* Aceeasi rulare mai vede pachete din aceeasi tara: fara asta, fiecare ar mai scrie o data. */
+    ctx.config.cross_country_storefronts = noi;
+    await logError({
+      action: "trendyol/comenzi",
+      message: `comenzi din alta tara (${vitrina}): de acum se citesc si de pe vitrina aceea`,
+      details: { vitrina, vitrine: noi, shipmentPackageId: pkg?.shipmentPackageId ?? null },
+      businessId: ctx.businessId, severity: "info",
+    });
+  } catch (e) {
+    console.error("[trendyol/comenzi] vitrina de destinatie nu s-a putut nota:", e instanceof Error ? e.message : e);
+  }
+}
+
+/**
+ * Indreapta data unei comenzi DEJA scrise, cand a fost scrisa mult dupa ce a fost pusa.
+ *
+ * Se cheama la fiecare revedere a pachetului, deci comenzile intrate „cu data de azi” inainte de reparatie se
+ * indreapta singure cand vitrina lor e recitita. O singura instructiune, cu garda in ea: atinge randul numai daca
+ * `created_at` e peste prag, deci a doua oara nu mai gaseste nimic de scris.
+ *
+ * ⚠ NU schimba verdictul pachetului: o indreptare cazuta se reia la revederea urmatoare.
+ */
+async function indreaptaDataComenzii(admin: Db, ctx: TrendyolSyncContext, orderId: string, pkg: TrendyolShipmentPackage): Promise<void> {
+  const i = indreptareaDatei(pkg);
+  if (!i) return;
+  const { error } = await admin.from("orders")
+    .update({ created_at: i.data } as never)
+    .eq("id", orderId).eq("business_id", ctx.businessId)
+    .gt("created_at", i.scrisaDupa);
+  if (error) {
+    await logError({
+      action: "trendyol/comenzi", message: `data comenzii nu s-a putut indrepta: ${error.message}`,
+      details: { orderId }, businessId: ctx.businessId, severity: "warning",
+    });
+  }
+}
+
 export async function ingestPackage(admin: Db, ctx: TrendyolSyncContext, pkg: TrendyolShipmentPackage): Promise<"created" | "updated" | "skipped" | "failed"> {
   try {
-    return await ingestPackageCitit(admin, ctx, pkg);
+    const verdict = await ingestPackageCitit(admin, ctx, pkg);
+    if (verdict === "created" || verdict === "updated") await noteazaVitrinaDeDestinatie(admin, ctx, pkg);
+    return verdict;
   } catch (e) {
     if (e instanceof EroareCitireBaza) {
       await logError({
@@ -400,6 +466,8 @@ async function ingestPackageCitit(admin: Db, ctx: TrendyolSyncContext, pkg: Tren
      * singur canal.
      */
       await impingeStoculPeCeleLalteCanale(ctx.businessId, [...qtyByProduct.keys()], "trendyol");
+      /* Comanda scrisa candva cu data intrarii, nu cu a ei: se indreapta la revedere. Vezi `data-comenzii.ts`. */
+      await indreaptaDataComenzii(admin, ctx, ex.order_id, pkg);
     }
     /*
      * Marcajul de ordine se aseaza ABIA ACUM, cand toti pasii au trecut.
@@ -484,9 +552,18 @@ async function ingestPackageCitit(admin: Db, ctx: TrendyolSyncContext, pkg: Tren
     return "updated";
   }
 
+  /*
+   * ═══ ⚠ DATA COMENZII E A LOR, NU CLIPA IN CARE AM VAZUT-O NOI (01.12.2026) ═══
+   *
+   * `null` pentru o comanda vazuta la timp: ramane clipa scrierii, ca pana acum. O comanda vazuta cu intarziere
+   * (la conectare, dupa o intrerupere, ori venita doar prin notificarea de livrare) isi primeste data adevarata,
+   * altfel apare drept „comanda de azi” si umfla ziua in care a intrat. Vezi `data-comenzii.ts`.
+   */
+  const dataLor = dataDeScris(pkg);
   const { data: created, error } = await admin.from("orders").insert({
     business_id: ctx.businessId,
     order_number: `TY-${packageId}`,
+    ...(dataLor ? { created_at: dataLor } : {}),
     customer_name: cust.name,
     customer_phone: cust.phone,
     customer_email: cust.email,
@@ -573,6 +650,7 @@ async function ingestPackageCitit(admin: Db, ctx: TrendyolSyncContext, pkg: Tren
     }
     orderId = (found as { id: string }).id;
     isNew = false;
+    await indreaptaDataComenzii(admin, ctx, orderId, pkg);
   } else {
     orderId = (created as { id: string }).id;
   }
@@ -686,12 +764,34 @@ export interface RezultatPeVitrina {
   fereastraSfarsitMs?: number;
 }
 
+/**
+ * Cat timp au, intr-o trecere, vitrinele din alte tari ale unui magazin, cand apelantul nu da un termen al lui.
+ *
+ * ⚠ O vitrina abia pornita are de recitit o luna de comenzi. Fara termen, o singura trecere ar fi putut dura cat
+ * limita functiei, iar marcajele se scriu abia DUPA citire: oprita de platforma la jumatate, ar fi luat-o de la capat
+ * la fiecare minut. Cu termen, citirea se opreste singura, isi muta marcajul pana unde a ajuns si continua data
+ * viitoare (aceeasi regula ca la plafonul de pagini).
+ */
+const BUGET_VITRINE_STRAINE_MS = 45_000;
+
+export interface OptiuniVitrine {
+  /** Pana cand au voie vitrinele din alte tari sa citeasca. Il da ruta, ca sa fie UNUL pe toata trecerea. */
+  termenStraineMs?: number;
+  /** Pentru probe. */
+  acum?: () => number;
+  citeste?: typeof pollPackages;
+}
+
 export async function pollPackagesToateVitrinele(
   admin: Db, ctx: TrendyolSyncContext, marcaje: Partial<Record<TrendyolStoreFront, number>>,
+  optiuni: OptiuniVitrine = {},
 ): Promise<{ ingested: number; peVitrina: RezultatPeVitrina[] }> {
+  const acum = optiuni.acum ?? Date.now;
+  const citeste = optiuni.citeste ?? pollPackages;
   const origine = (ctx.auth.storefront ?? "RO") as TrendyolStoreFront;
   const destinatii = (ctx.config.cross_country_storefronts ?? []).filter((v) => v && v !== origine);
   const vitrine: TrendyolStoreFront[] = [origine, ...destinatii];
+  let termenStraine = optiuni.termenStraineMs ?? null;
 
   /*
    * ⚠ MARCAJ PE FIECARE VITRINA, NU UNUL COMUN.
@@ -707,10 +807,27 @@ export async function pollPackagesToateVitrinele(
   const peVitrina: RezultatPeVitrina[] = [];
   let ingested = 0;
   for (const vitrina of vitrine) {
-    const ctxVitrina = vitrina === origine
+    const eOrigine = vitrina === origine;
+    const ctxVitrina = eOrigine
       ? ctx
       : { ...ctx, auth: { ...ctx.auth, storefront: vitrina } };
-    const r = await pollPackages(admin, ctxVitrina, marcaje[vitrina]);
+    /* Vitrina de origine citeste ca pana acum, fara termen. Termenul celorlalte porneste dupa ea. */
+    if (!eOrigine) {
+      termenStraine ??= acum() + BUGET_VITRINE_STRAINE_MS;
+      /* Fara timp ramas, vitrina NU apare in rezultat: marcajul ei ramane cum era si se reia data viitoare. */
+      if (acum() >= termenStraine) continue;
+    }
+    /*
+     * ⚠ O VITRINA STRAINA FARA MARCAJ PORNESTE CU O LUNA IN URMA, nu cu doua saptamani.
+     *
+     * E abia pornita (vezi `noteazaVitrinaDeDestinatie`), deci tot ce a vandut acolo pana azi nu s-a citit
+     * niciodata. O luna e cat mai au ei datele; de acolo merge fereastra cu fereastra, pana ajunge din urma.
+     * Doua minute de marja, ca `fereastraComenzi` sa nu vada cererea drept „mai veche decat tin ei datele”.
+     */
+    const deUnde = marcaje[vitrina] ?? (eOrigine ? undefined : acum() - ORIZONT_DATE + 2 * 60_000);
+    const r = eOrigine
+      ? await citeste(admin, ctxVitrina, deUnde)
+      : await citeste(admin, ctxVitrina, deUnde, { termenMs: termenStraine as number, acum });
     ingested += r.ingested;
     peVitrina.push({
       vitrina, ingested: r.ingested, ok: r.ok,
@@ -725,10 +842,19 @@ export async function pollPackages(
   deps?: {
     aduPagina?: AducePagina;
     ingereaza?: (pkg: TrendyolShipmentPackage) => Promise<"created" | "updated" | "skipped" | "failed">;
+    /**
+     * Pana cand are voie citirea sa dureze. Dupa el se opreste intre doua pachete, cu `ok = false` si cu cursorul pe
+     * ultimul pachet dus la capat: apelantul muta marcajul pana acolo, iar trecerea urmatoare continua.
+     */
+    termenMs?: number;
+    acum?: () => number;
   },
 ): Promise<{ ingested: number; ok: boolean; cursorMs?: number; fereastraSfarsitMs?: number }> {
   let ingested = 0;
   let ok = true;
+  const acum = deps?.acum ?? Date.now;
+  const termenDepasit = () => deps?.termenMs != null && acum() >= deps.termenMs;
+  let opritDeTermen = false;
   /*
    * ═══ CURSORUL: ULTIMA COMANDA CHIAR DUSA LA CAPAT ═══
    *
@@ -773,6 +899,7 @@ export async function pollPackages(
   const MAX_PAGINI = 5;
   let maiSuntPagini = false;
   for (let page = 0; page < MAX_PAGINI; page++) {
+    if (termenDepasit()) { ok = false; opritDeTermen = true; break; }
     /*
      * ⚠ „ASC", NU „DESC", SI DE ASTA ATARNA TOT CURSORUL.
      *
@@ -795,6 +922,8 @@ export async function pollPackages(
     const content = pagina.content;
     if (content.length === 0) break;
     for (const pkg of content) {
+      /* Intre doua pachete, niciodata in mijlocul unuia: ce a inceput se duce la capat. */
+      if (termenDepasit()) { ok = false; opritDeTermen = true; break; }
       const r = deps?.ingereaza ? await deps.ingereaza(pkg) : await ingestPackage(admin, ctx, pkg);
       if (r === "created") ingested++;
       // Un pachet nereusit opreste avansarea marcajului pentru TOATA fereastra:
@@ -818,6 +947,7 @@ export async function pollPackages(
         if (Number.isFinite(t) && t > 0) cursorMs = cursorMs == null ? t : Math.max(cursorMs, t);
       }
     }
+    if (opritDeTermen) break;
     const totalPages = Number(pagina.totalPages ?? 1);
     if (page + 1 >= totalPages) break;
     if (page + 1 >= MAX_PAGINI) maiSuntPagini = totalPages > MAX_PAGINI;

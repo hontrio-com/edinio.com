@@ -623,6 +623,18 @@ export interface TrendyolShipmentPackage {
    */
   totalSgrFee?: number;
   currencyCode?: string;
+  /**
+   * Tara in care se afla clientul si din care a comandat („musterinin bulundugu, siparis verdigi ulke”).
+   *
+   * ⚠ NU e totuna cu tara din adresa de livrare: o comanda din strainatate poate veni cu adresa depozitului lor din
+   * Romania. De aici se afla vitrina de destinatie; vezi `vitrina-comenzii.ts`.
+   */
+  orderCountryCode?: string;
+  /**
+   * Istoricul starilor pachetului. `createdDate` e epoca obisnuita, spre deosebire de `orderDate`, care vine cu
+   * trei ore peste; prima intrare e clipa in care s-a nascut pachetul. Vezi `data-comenzii.ts`.
+   */
+  packageHistories?: { createdDate?: number; status?: string }[];
   lines: TrendyolOrderLine[];
   [k: string]: unknown;
 }

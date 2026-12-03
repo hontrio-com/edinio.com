@@ -32,6 +32,18 @@ export interface PaginaCautata {
   total: number;
 }
 
+/**
+ * Pagina gasita de cautare, plus jetoanele de fateta ale TUTUROR produselor gasite.
+ *
+ * Bara de filtre a unei cautari trebuie sa numere produsele gasite, nu magazinul (vezi
+ * `fatete-context.ts`). Motorul le are oricum pe toate in mana inainte de feliere, deci
+ * numaratoarea nu mai costa niciun drum la baza. Sunt doar jetoanele, in ordinea
+ * rezultatelor, nu randurile: lista nu pleaca nicaieri, se numara si se arunca.
+ */
+export interface PaginaGasita extends PaginaCautata {
+  jetoaneGasite: (string[] | null)[];
+}
+
 interface RaspunsRpc {
   randuri: RandProiectie[];
   /** Cate cuvinte are magazinul in vocabular. Zero = neindexat inca. */
@@ -100,9 +112,16 @@ export async function cautaPeServer(args: {
   offset: number;
   /** Pentru mesajele de log; nu intra in interogare. */
   slug?: string;
-}): Promise<PaginaCautata | null> {
+  /**
+   * La ce foloseste raspunsul, tot pentru jurnal. `"filtre"` = a doua intrebare a unei pagini
+   * de cautare cu filtre bifate (`cautareaFaraBife`, din `fatete-context.ts`): daca nu poate
+   * raspunde, pagina NU cade pe calea veche, doar isi numara filtrele mai sarac.
+   */
+  rost?: "pagina" | "filtre";
+}): Promise<PaginaGasita | null> {
   const cuvinte = tokenize(args.q);
   if (cuvinte.length === 0) return null;
+  const urmare = args.rost === "filtre" ? "filtrele se numara pe produsele gasite" : "cad pe calea veche";
 
   /*
    * Cuvintele scrise LIPIT din bucati scurte („s3”, „pw3”) pleaca si ca grupuri.
@@ -134,7 +153,7 @@ export async function cautaPeServer(args: {
 
   const r = data as RaspunsRpc;
   if (r.vocabular === 0) {
-    console.warn(`[cautare] ${args.slug ?? args.businessId} n-are vocabular; cad pe calea veche`);
+    console.warn(`[cautare] ${args.slug ?? args.businessId} n-are vocabular; ${urmare}`);
     return null;
   }
   if (r.prea_larg) {
@@ -151,7 +170,7 @@ export async function cautaPeServer(args: {
      * `cuvant_scurt`.
      */
     if (cuvinte.some((c) => c.length >= CUVANT_LUNG)) {
-      console.warn(`[cautare] „${args.q}" da prea multi candidati pe ${args.slug ?? args.businessId}; cad pe calea veche`);
+      console.warn(`[cautare] „${args.q}" da prea multi candidati pe ${args.slug ?? args.businessId}; ${urmare}`);
     }
     return null;
   }
@@ -184,7 +203,7 @@ export function ordoneazaSiFeliaza(
   sortare: CheieSortare,
   limit: number,
   offset: number,
-): PaginaCautata | null {
+): PaginaGasita | null {
   /*
    * Randul brut SI produsul, in pereche.
    *
@@ -212,6 +231,8 @@ export function ordoneazaSiFeliaza(
   return {
     randuri: potrivite.slice(deLa, deLa + limit).map((x) => x.rand),
     total: potrivite.length,
+    // Ale TUTUROR produselor gasite, nu ale feliei: din ele isi numara pagina filtrele.
+    jetoaneGasite: potrivite.map((x) => x.rand.fatete ?? null),
   };
 }
 

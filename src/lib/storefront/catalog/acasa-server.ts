@@ -3,7 +3,6 @@ import { numeSubarbore, type CategorieArbore } from "@/lib/storefront/catalog/su
 import { dinProiectie, proiectieDb, type RandProiectie } from "@/lib/storefront/catalog/din-proiectie";
 import { cautaPeServer, sortareLaCautare, type PaginaCautata } from "@/lib/storefront/catalog/cauta-server";
 import type { StorefrontProduct } from "@/lib/storefront/product.types";
-import type { Fateta } from "@/lib/storefront/catalog/facets";
 import { hartaOrdine, type Asezare } from "@/lib/storefront/asezare";
 import type { StoreDesign } from "@/lib/storefront/design/types";
 
@@ -27,7 +26,6 @@ interface Rezumat {
   price_min: number;
   price_max: number;
   categorii: string[];
-  fatete: { jetoane?: string[]; fatete?: Fateta[] };
 }
 
 export interface RezultatAcasa {

@@ -3487,6 +3487,90 @@ AS $function$
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.catalog_fatete(p_business uuid, p_filtre jsonb)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$
+  with f as materialized (
+    select
+      case when jsonb_typeof(p_filtre->'categorii') = 'array'
+           then (select array_agg(x #>> '{}') from jsonb_array_elements(p_filtre->'categorii') x)
+      end as categorii,
+      public.categorii_ascunse(p_business) as ascunse,
+      nullif(p_filtre->>'pretMin', '')::numeric as pmin,
+      nullif(p_filtre->>'pretMax', '')::numeric as pmax,
+      coalesce((p_filtre->>'reduceri')::boolean, false) as reduceri,
+      coalesce((p_filtre->>'stoc')::boolean, false) as stoc,
+      coalesce((p_filtre->>'faraImagini')::boolean, false) as fara_img,
+      coalesce((p_filtre->>'faraStocAscuns')::boolean, false) as fara_stoc
+  ),
+  -- Grupurile bifate: SAU inauntru, SI intre ele, ca in `catalog_pagina`. Un grup gol nu e un grup.
+  grupuri as materialized (
+    select g.ord::int as idx,
+           array(select x #>> '{}' from jsonb_array_elements(g.val) x) as jetoane
+      from jsonb_array_elements(
+             case when jsonb_typeof(p_filtre->'fatete') = 'array' then p_filtre->'fatete' else '[]'::jsonb end
+           ) with ordinality g(val, ord)
+     where jsonb_typeof(g.val) = 'array' and jsonb_array_length(g.val) > 0
+  ),
+  -- Vocabularul magazinului, pentru aceleasi comutatoare, ca OBIECT (vezi antetul: cautare binara).
+  vocabular as materialized (
+    select coalesce(jsonb_object_agg(x.j, true), '{}'::jsonb) as o
+      from public.catalog_rezumat r
+      cross join f
+      cross join lateral jsonb_array_elements_text(
+             case when jsonb_typeof(r.fatete->'jetoane') = 'array' then r.fatete->'jetoane' else '[]'::jsonb end
+           ) x(j)
+     where r.business_id = p_business
+       and r.fara_imagini = f.fara_img
+       and r.fara_stoc_ascuns = f.fara_stoc
+  ),
+  -- Produsele din context, fiecare cu grupurile bifate pe care NU le are. Cele carora le lipsesc doua
+  -- sau mai multe nu mai ajung nicaieri, deci pleaca de aici.
+  baza as materialized (
+    select c.product_id, c.fatete, p.picate
+      from public.catalog_produs c
+      cross join f
+      cross join lateral (
+        select array_agg(g.idx) as picate from grupuri g where not (c.fatete && g.jetoane)
+      ) p
+     where c.business_id = p_business
+       and (not f.fara_img  or c.are_imagine)
+       and (not f.fara_stoc or not c.fara_stoc)
+       and (c.category is null or c.category <> all (f.ascunse))
+       and (f.categorii is null or c.category = any(f.categorii))
+       and (f.pmin is null or c.price_min >= f.pmin)
+       and (f.pmax is null or c.price_min <= f.pmax)
+       and (not f.reduceri or (c.compare_at_price is not null and c.compare_at_price > c.price_min))
+       and (not f.stoc or not c.fara_stoc)
+       and (p.picate is null or cardinality(p.picate) = 1)
+  ),
+  -- Produsul caruia ii lipseste un singur grup conteaza numai la jetoanele fatetei acelui grup: cheia
+  -- ei e partea dinaintea separatorului (caracterul 1) din jetoanele grupului.
+  cu_prefix as materialized (
+    select b.product_id, b.fatete,
+           case when b.picate is null then null
+                else (select split_part(g.jetoane[1], chr(1), 1) || chr(1) from grupuri g where g.idx = b.picate[1])
+           end as prefix
+      from baza b
+  ),
+  -- Aceeasi pereche scrisa de doua ori la un produs se numara o data.
+  perechi as (
+    select distinct b.product_id, t.j
+      from cu_prefix b
+      cross join lateral unnest(b.fatete) t(j)
+     where (b.prefix is null or starts_with(t.j, b.prefix))
+       and jsonb_exists((select v.o from vocabular v), t.j)
+  ),
+  numarate as (
+    select p.j, count(*) as cate from perechi p group by p.j
+  )
+  select coalesce((select jsonb_object_agg(n.j, n.cate) from numarate n), '{}'::jsonb);
+$function$
+;
+
 CREATE OR REPLACE FUNCTION public.catalog_pagina(p_business uuid, p_filtre jsonb, p_limit integer, p_offset integer)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -19823,6 +19907,7 @@ grant execute on function public.catalog_cauta(p_business uuid, p_cuvinte text[]
 grant execute on function public.catalog_cauta(p_business uuid, p_cuvinte text[], p_filtre jsonb, p_plafon integer) to authenticated;
 grant execute on function public.catalog_cauta(p_business uuid, p_cuvinte text[], p_filtre jsonb, p_plafon integer) to service_role;
 grant execute on function public.catalog_fara_stoc(p_id uuid) to service_role;
+grant execute on function public.catalog_fatete(p_business uuid, p_filtre jsonb) to service_role;
 grant execute on function public.catalog_pagina(p_business uuid, p_filtre jsonb, p_limit integer, p_offset integer) to anon;
 grant execute on function public.catalog_pagina(p_business uuid, p_filtre jsonb, p_limit integer, p_offset integer) to authenticated;
 grant execute on function public.catalog_pagina(p_business uuid, p_filtre jsonb, p_limit integer, p_offset integer) to service_role;
@@ -20255,6 +20340,7 @@ revoke execute on function public.catalog_bucati_cod(p_cuvinte text[]) from publ
 revoke execute on function public.catalog_candidati(p_business uuid, p_cuvinte text[], p_filtre jsonb) from public;
 revoke execute on function public.catalog_cauta(p_business uuid, p_cuvinte text[], p_filtre jsonb, p_plafon integer) from public;
 revoke execute on function public.catalog_fara_stoc(p_id uuid) from public;
+revoke execute on function public.catalog_fatete(p_business uuid, p_filtre jsonb) from public;
 revoke execute on function public.catalog_pagina(p_business uuid, p_filtre jsonb, p_limit integer, p_offset integer) from public;
 revoke execute on function public.catalog_randuri(p_business uuid, p_spec jsonb) from public;
 revoke execute on function public.catalog_reface_cuvinte(p_business uuid) from public;

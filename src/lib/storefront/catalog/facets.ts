@@ -53,8 +53,16 @@ export interface Fateta {
 
 /** Ce se trimite in browser: dictionarul de jetoane si fatetele cu numaratori. */
 export interface IndexFatete {
-  /** Jetoanele unice: `cheie` + separator + `valoare`. Produsele poarta indici. */
+  /**
+   * VOCABULARUL: jetoanele (`cheie` + separator + `valoare`) tuturor valorilor care sunt filtre,
+   * nu doar ale celor patruzeci aratate pe tot magazinul. Produsele poarta indici in el.
+   *
+   * Pentru fiecare fateta, intai valorile din `fatete` (in ordinea lor), apoi restul valorilor ei
+   * cu cel putin doua produse. Din el isi ia fiecare pagina valorile (`fateteInContext`), si tot
+   * el spune ce valori din adresa sunt filtre adevarate (`citesteFiltreDinAdresa`).
+   */
   jetoane: string[];
+  /** Fatetele magazinului intreg, fiecare cu cele mai frecvente valori ale ei. */
   fatete: Fateta[];
   /** Indicii jetoanelor fiecarui produs, dupa id. Nu se serializeaza ca atare. */
   perProdus: Map<string, number[]>;
@@ -65,13 +73,29 @@ const MIN_PRODUSE_PER_VALOARE = 2;
 /** Cu o singura valoare ramasa, fateta n-are ce alege. */
 const MIN_VALORI_PER_FATETA = 2;
 /**
- * Cate valori se trimit in browser per fateta.
+ * Cate valori se ARATA per fateta.
  *
- * La un magazin real, etichetele au 459 de valori distincte. Toate in payload ar
- * insemna o lista prin care nimeni nu deruleaza si octeti degeaba; se pastreaza
- * cele mai frecvente, care sunt si cele cautate.
+ * La un magazin real, etichetele au 459 de valori distincte. Toate pe ecran ar
+ * insemna o lista prin care nimeni nu deruleaza; se arata cele mai frecvente, care
+ * sunt si cele cautate.
+ *
+ * ⚠ Cele mai frecvente DE PE PAGINA, nu din magazin (04.12.2026). Pana atunci plafonul
+ * taia si vocabularul: o valoare din afara primelor patruzeci ale magazinului nu se mai
+ * putea bifa nicaieri. Masurat pe magazinul cel mai mare: 265 de culori cu cel putin doua
+ * produse, 40 oferite; pe categoriile lui, in medie 41% din culorile categoriei, iar doua
+ * categorii nu aveau niciuna dintre culorile lor. Acum pragul taie doar ce se arata, iar
+ * vocabularul are plafonul lui, mai jos.
  */
 const MAX_VALORI_PER_FATETA = 40;
+/**
+ * Cate valori ale unei fatete intra in vocabular (si deci pot fi bifate pe vreo pagina).
+ *
+ * Plafonul exista pentru marimea vocabularului, care calatoreste: sta in rezumatul magazinului,
+ * citit la fiecare pagina de catalog, si pleaca in browser la magazinele care isi filtreaza
+ * catalogul acolo. Masurat pe platforma la 04.12.2026: cea mai lunga fateta are 289 de valori
+ * cu cel putin doua produse, iar numai trei magazine din 92 trec de patruzeci.
+ */
+const MAX_VOCABULAR_PER_FATETA = 400;
 /**
  * Peste atat, valoarea nu mai e un atribut, ci o propozitie.
  *
@@ -261,6 +285,11 @@ export function construiesteFateteDinJetoane(
   })));
 }
 
+/** Ordinea valorilor unei fatete: cele cu mai multe produse sus, la egalitate dupa nume. */
+function dupaCateApoiNume(a: ValoareFateta, b: ValoareFateta): number {
+  return b.cate - a.cate || a.valoare.localeCompare(b.valoare, "ro", { numeric: true });
+}
+
 function agregaFatete(randuri: { id: string; perechi: PerecheBruta[] }[]): IndexFatete {
   // Un produs poate repeta aceeasi pereche (doua specificatii cu acelasi nume);
   // se numara o singura data, altfel „cate" ar minti.
@@ -291,12 +320,18 @@ function agregaFatete(randuri: { id: string; perechi: PerecheBruta[] }[]): Index
   }
 
   const fatete: Fateta[] = [];
+  // Valorile de dincolo de cele aratate pe tot magazinul: raman filtre, pentru paginile pe care
+  // ajung printre cele mai frecvente (o categorie, un brand, o cautare).
+  const restulValorilor = new Map<string, ValoareFateta[]>();
   for (const [cheie, valori] of peCheie) {
     if (valori.length < MIN_VALORI_PER_FATETA) continue;
     const m = meta.get(cheie);
     if (!m) continue;
-    valori.sort((a, b) => b.cate - a.cate || a.valoare.localeCompare(b.valoare, "ro", { numeric: true }));
+    valori.sort(dupaCateApoiNume);
     fatete.push({ cheie, eticheta: m.eticheta, grup: m.grup, valori: valori.slice(0, MAX_VALORI_PER_FATETA) });
+    if (valori.length > MAX_VALORI_PER_FATETA) {
+      restulValorilor.set(cheie, valori.slice(MAX_VALORI_PER_FATETA, MAX_VOCABULAR_PER_FATETA));
+    }
   }
 
   // Atributele intai, specificatiile la urma; in interiorul grupului, fatetele
@@ -313,10 +348,14 @@ function agregaFatete(randuri: { id: string; perechi: PerecheBruta[] }[]): Index
   // Dictionarul contine DOAR jetoanele supravietuitoare: restul n-ar fi
   // niciodata cerute, iar la 1221 de produse fiecare jeton in plus se inmulteste
   // cu numarul de produse care il poarta.
+  //
+  // „Supravietuitoare” = valorile cu cel putin doua produse ale fatetelor ramase, TOATE: si cele
+  // de dincolo de primele patruzeci, pe care le arata paginile unde sunt frecvente. Valorile
+  // unui singur produs si fatetele cazute (ori sterse ca dubluri) raman pe dinafara.
   const indexJeton = new Map<string, number>();
   const jetoane: string[] = [];
   for (const f of raman) {
-    for (const v of f.valori) {
+    for (const v of [...f.valori, ...(restulValorilor.get(f.cheie) ?? [])]) {
       const j = jeton(f.cheie, v.valoare);
       indexJeton.set(j, jetoane.length);
       jetoane.push(j);
@@ -392,4 +431,216 @@ export function trecefiltrele(indiciProdus: number[] | undefined, selectie: Map<
 /** Cate filtre are bifate vizitatorul, pentru insigna de pe butonul de filtre. */
 export function numaraSelectia(selectie: SelectieFatete): number {
   return Object.values(selectie).reduce((s, v) => s + v.length, 0);
+}
+
+// ---------------------------------------------------------------------------
+// Fatetele in CONTEXTUL paginii
+// ---------------------------------------------------------------------------
+
+/*
+ * ⚠⚠ 04.12.2026, raportat de proprietarul unui magazin mare: pe pagina unei categorii cu 17 produse,
+ * filtrul „Varianta” oferea „1.5 m (2)”; bifat, pagina raspundea „Niciun produs gasit”.
+ *
+ * Fatetele si numaratorile lor descriau TOT magazinul (rezumatul, respectiv tot catalogul din browser)
+ * si se aratau neschimbate pe orice categorie, pe orice brand, la orice cautare si dupa orice bifa.
+ * Cele doua produse cu „1.5 m” stateau in alta categorie. Deci bara de filtre promitea produse pe care
+ * pagina nu le avea: orice valoare din afara contextului era o fundatura.
+ *
+ * Regula de acum: o valoare se arata numai daca, bifata, mai lasa produse pe pagina, iar numarul de
+ * langa ea e numarul acela. „Contextul” e tot ce a ales deja vizitatorul: categoria (cu subcategoriile
+ * ei), brandul paginii, cautarea, pretul, stocul, reducerile si CELELALTE fatete bifate.
+ *
+ * ⚠ CELELALTE, nu toate. Inauntrul unei fatete valorile se aduna (SAU): cu „Negru” bifat, „Rosu” mai
+ * poate fi bifat si el. Deci numaratoarea unei fatete NU tine seama de bifele din ea insasi, doar de
+ * ale celorlalte; altfel, la prima culoare bifata, toate celelalte culori ar fi disparut.
+ *
+ * CE E FILTRU ramane hotarat pe tot magazinul (pragurile de mai sus: o valoare cu un singur produs
+ * in TOT magazinul e un identificator, nu un filtru; o fateta cu o singura valoare n-are ce alege).
+ * Asta e vocabularul (`IndexFatete.jetoane`). CE SE ARATA se hotaraste pe pagina: din vocabular,
+ * valorile care au produse aici, cele mai frecvente de aici.
+ *
+ * Trei locuri fac aceeasi socoteala, fiecare pe ce are la indemana:
+ *   - baza, cu `catalog_fatete`, pentru paginile care primesc doar o felie de produse;
+ *   - serverul, cu `numaraJetoaneInContext`, peste produsele gasite de cautare;
+ *   - browserul, tot cu ea, la magazinele care isi filtreaza catalogul acolo.
+ * Proba `fatetele-paginii.test.ts` le tine la un loc.
+ */
+
+/** Un grup bifat: cheia fatetei si jetoanele valorilor bifate (SAU intre ele). */
+export interface GrupBifat<T> {
+  cheie: string;
+  jetoane: ReadonlySet<T>;
+}
+
+/**
+ * Grupurile trimise bazei (`p_filtre.fatete`), ca grupuri bifate.
+ *
+ * Cheia unui grup e cheia primului jeton, exact cum o citeste si `catalog_fatete`; un grup gol
+ * nu e un grup. Aici intra si brandul paginii de brand, care e un grup in plus pe cheia `brand`.
+ */
+export function grupuriDinJetoane(grupuri: readonly (readonly string[])[]): GrupBifat<string>[] {
+  const out: GrupBifat<string>[] = [];
+  for (const g of grupuri) {
+    if (g.length > 0) out.push({ cheie: despartaJeton(g[0]).cheie, jetoane: new Set(g) });
+  }
+  return out;
+}
+
+/**
+ * Cate produse din context poarta fiecare jeton, cu fiecare fateta numarata fara bifele ei.
+ *
+ * `produse` = jetoanele fiecarui produs care trece de tot ce NU e fateta (categorie, cautare, pret,
+ * stoc, reduceri). Un produs caruia ii lipseste un singur grup bifat conteaza numai la jetoanele
+ * acelui grup (daca vizitatorul ar bifa si valoarea lui, ar intra); unuia caruia ii lipsesc doua nu
+ * i-ar ajunge o singura bifa, deci nu conteaza nicaieri.
+ *
+ * Generica peste felul jetonului: siruri pe server (din proiectie), indici in dictionar in browser.
+ * Aceeasi socoteala o face in baza `catalog_fatete`, pentru paginile care nu-si aduc toate produsele.
+ */
+export function numaraJetoaneInContext<T>(
+  produse: Iterable<readonly T[] | null | undefined>,
+  grupuri: readonly GrupBifat<T>[],
+  cheiaJetonului: (j: T) => string,
+): Map<T, number> {
+  const numar = new Map<T, number>();
+  for (const jetoane of produse) {
+    if (!jetoane || jetoane.length === 0) continue;
+    let picate = 0;
+    let cheiePicata = "";
+    for (const g of grupuri) {
+      if (jetoane.some((j) => g.jetoane.has(j))) continue;
+      picate += 1;
+      cheiePicata = g.cheie;
+      if (picate > 1) break;
+    }
+    if (picate > 1) continue;
+    // Aceeasi pereche scrisa de doua ori la un produs se numara o data.
+    for (const j of new Set(jetoane)) {
+      if (picate === 1 && cheiaJetonului(j) !== cheiePicata) continue;
+      numar.set(j, (numar.get(j) ?? 0) + 1);
+    }
+  }
+  return numar;
+}
+
+/**
+ * Fatetele unei pagini: ale magazinului, cu valorile si numaratorile din contextul ei.
+ *
+ * `fatete` da ce fatete are magazinul si in ce ordine (rezumatul, ori agregarea din browser);
+ * `vocabular` da toate valorile care sunt filtre; `cate` raspunde, pentru un jeton din vocabular
+ * (si pentru locul lui acolo), cate produse din context il poarta.
+ *
+ * Din fiecare fateta pleaca valorile fara niciun produs aici, raman cele mai frecvente
+ * `MAX_VALORI_PER_FATETA`, iar fateta ramasa cu mai putin de doua valori cade: aceleasi doua
+ * reguli ca pe tot magazinul, aplicate paginii. Ordinea fatetelor ramane a magazinului, ca bara
+ * sa nu-si mute grupurile de la o pagina la alta.
+ *
+ * ⚠ O valoare BIFATA ramane mereu, chiar cu zero produse ori dincolo de plafon, si isi tine fateta
+ * in viata: fara ea, omul venit dintr-un link cu un filtru care aici nu are produse n-ar mai avea
+ * de unde sa-l scoata.
+ */
+export function fateteInContext(
+  fatete: readonly Fateta[],
+  vocabular: readonly string[],
+  cate: (jeton: string, loc: number) => number,
+  selectie: SelectieFatete,
+): Fateta[] {
+  const chei = new Set(fatete.map((f) => f.cheie));
+  const peCheie = new Map<string, ValoareFateta[]>();
+  for (let loc = 0; loc < vocabular.length; loc++) {
+    const { cheie, valoare } = despartaJeton(vocabular[loc]);
+    if (!chei.has(cheie)) continue;
+    const n = cate(vocabular[loc], loc);
+    const lista = peCheie.get(cheie) ?? [];
+    lista.push({ valoare, cate: Number.isFinite(n) && n > 0 ? n : 0 });
+    peCheie.set(cheie, lista);
+  }
+
+  const out: Fateta[] = [];
+  const vazute: { nume: string; valori: string }[] = [];
+  for (const f of fatete) {
+    const bifate = new Set(selectie[f.cheie] ?? []);
+    const cuProduse = (peCheie.get(f.cheie) ?? []).filter((v) => v.cate > 0 || bifate.has(v.valoare));
+    const areBifa = cuProduse.some((v) => bifate.has(v.valoare));
+    if (cuProduse.length < MIN_VALORI_PER_FATETA && !areBifa) continue;
+    cuProduse.sort(dupaCateApoiNume);
+    const valori = [
+      ...cuProduse.slice(0, MAX_VALORI_PER_FATETA),
+      ...cuProduse.slice(MAX_VALORI_PER_FATETA).filter((v) => bifate.has(v.valoare)),
+    ];
+    /*
+     * Dublura, judecata si pe pagina (aceeasi regula ca `scoateDublurile`: acelasi nume, aceleasi valori).
+     *
+     * In magazinul intreg, brandul de marketplace si specificatia „Brand” pot diferi printr-o singura
+     * valoare, deci raman amandoua. Pe pagina unei categorii ajung des la EXACT aceleasi valori:
+     * doua filtre identice, unul sub altul. Ramane primul, adica sursa cea mai dedicata. Fateta in
+     * care e ceva bifat nu se sterge niciodata: omul trebuie sa-si poata scoate bifa.
+     */
+    const nume = f.eticheta.toLocaleLowerCase("ro");
+    const semnatura = valori.map((v) => v.valoare).sort().join(SEP);
+    if (!areBifa && vazute.some((v) => v.nume === nume && v.valori === semnatura)) continue;
+    vazute.push({ nume, valori: semnatura });
+    out.push({ ...f, valori });
+  }
+  return out;
+}
+
+/**
+ * Numaratoarea venita din baza (`catalog_fatete`): un obiect `jeton -> cate`. Orice altceva (o
+ * functie cazuta, un raspuns gol) da `null`, iar apelantul ramane pe fatetele magazinului.
+ */
+export function numaratoriDinRaspuns(raspuns: unknown): ((jeton: string) => number) | null {
+  if (!raspuns || typeof raspuns !== "object" || Array.isArray(raspuns)) return null;
+  const harta = raspuns as Record<string, unknown>;
+  return (j) => {
+    const n = Object.hasOwn(harta, j) ? Number(harta[j]) : 0;
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
+}
+
+/** O optiune de varianta din filtrele paginii principale: numele ei si valorile oferite. */
+export interface OptiuneDeFiltru {
+  name: string;
+  values: string[];
+}
+
+/**
+ * Pastilele de varianta ale paginii principale, in contextul celorlalte filtre.
+ *
+ * Sunt alt sistem decat fatetele (se deriva in browser din produsele trimise si n-au numaratori),
+ * dar aveau aceeasi fundatura: valorile se strangeau din TOT catalogul, deci cu o categorie aleasa
+ * ramaneau pe ecran pastile pe care niciun produs al ei nu le purta. Aceeasi regula, aceeasi
+ * socoteala: ramane valoarea care, apasata, mai lasa produse; o optiune fara nicio valoare cade.
+ *
+ * `produse` = optiunile fiecarui produs care trece de celelalte filtre (categorie, cautare, pret,
+ * stoc, reduceri, fatete), citite ca in filtrarea grilei: toate optiunile produsului, cu valorile
+ * trecute prin `String`.
+ */
+export function optiuniInContext(
+  optiuni: readonly OptiuneDeFiltru[],
+  produse: Iterable<readonly { name?: unknown; values?: unknown }[] | null | undefined>,
+  selectie: Readonly<Record<string, readonly string[]>>,
+): OptiuneDeFiltru[] {
+  const grupuri: GrupBifat<string>[] = [];
+  for (const [nume, valori] of Object.entries(selectie)) {
+    if (valori.length > 0) grupuri.push({ cheie: nume, jetoane: new Set(valori.map((v) => jeton(nume, v))) });
+  }
+  const jetoanePeProdus: string[][] = [];
+  for (const aleProdusului of produse) {
+    const js: string[] = [];
+    for (const o of aleProdusului ?? []) {
+      if (typeof o?.name !== "string" || !Array.isArray(o.values)) continue;
+      for (const v of o.values) js.push(jeton(o.name, String(v)));
+    }
+    jetoanePeProdus.push(js);
+  }
+  const numar = numaraJetoaneInContext(jetoanePeProdus, grupuri, (j) => despartaJeton(j).cheie);
+
+  const out: OptiuneDeFiltru[] = [];
+  for (const o of optiuni) {
+    const alese = selectie[o.name] ?? [];
+    const values = o.values.filter((v) => (numar.get(jeton(o.name, v)) ?? 0) > 0 || alese.includes(v));
+    if (values.length > 0) out.push({ name: o.name, values });
+  }
+  return out;
 }

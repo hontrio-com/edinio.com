@@ -8446,6 +8446,8 @@ export type Database = {
          clipa de aici, nu din Node: altfel paza se bizuie pe potrivirea a doua ceasuri. */
       ceasul_bazei: { Args: Record<string, never>; Returns: string }
       catalog_cauta: { Args: { p_business: string; p_cuvinte: string[]; p_filtre: Json; p_plafon?: number }; Returns: Json }
+      // Cate produse din contextul paginii poarta fiecare jeton din vocabular: `{ jeton: cate }`. Numai `service_role`.
+      catalog_fatete: { Args: { p_business: string; p_filtre: Json }; Returns: Json }
       catalog_pagina: { Args: { p_business: string; p_filtre: Json; p_limit: number; p_offset: number }; Returns: Json }
       catalog_randuri: { Args: { p_business: string; p_spec: Json }; Returns: Json }
       catalog_reface_cuvinte: { Args: { p_business: string }; Returns: number }

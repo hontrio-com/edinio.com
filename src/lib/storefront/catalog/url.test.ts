@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { canonicalCatalog, citesteFiltreDinAdresa, scrieFiltre, SORTARI_IN_ADRESA } from "./url";
-import type { Fateta } from "./facets";
+import { jeton, type Fateta } from "./facets";
 
 /**
  * Adresa paginii de catalog e contractul dintre server si client: serverul o
@@ -199,4 +199,26 @@ test("asezarile magazinului NU sunt sortari de adresa", () => {
   assert.equal(SORTARI_IN_ADRESA.includes("manual"), false);
   assert.equal(citesteFiltreDinAdresa({ sort: "random" }, fatete).sortare, "");
   assert.equal(citesteFiltreDinAdresa({ sort: "manual" }, fatete).sortare, "");
+});
+
+test("⚠ adresa poate purta si o valoare din vocabular care nu se arata pe tot magazinul", () => {
+  /*
+   * Pagina unei categorii ofera valorile EI, din tot vocabularul magazinului (`fateteInContext`),
+   * deci si unele care nu sunt printre cele aratate pe tot magazinul. Bifata, o astfel de valoare
+   * ajunge in adresa; citita doar dupa lista magazinului, ar fi cazut la urmatoarea randare si bifa
+   * s-ar fi stins singura.
+   */
+  const vocabular = [jeton("brand", "ARDON"), jeton("brand", "3M"), jeton("brand", "Rar"), jeton("tag", "Textile")];
+  assert.deepEqual(citesteFiltreDinAdresa({ brand: ["Rar", "ARDON"] }, fatete, vocabular).fatete, { brand: ["Rar", "ARDON"] });
+  // Fara vocabular (ori cu unul vechi, care n-o are), valoarea cade ca pana acum.
+  assert.deepEqual(citesteFiltreDinAdresa({ brand: ["Rar", "ARDON"] }, fatete).fatete, { brand: ["ARDON"] });
+  // Ce nu e nici in lista, nici in vocabular cade in continuare.
+  assert.deepEqual(citesteFiltreDinAdresa({ brand: "Inventat" }, fatete, vocabular).fatete, {});
+});
+
+test("⚠ vocabularul nu readuce o fateta scoasa din lista", () => {
+  // Pe pagina unui brand, fateta „Brand” lipseste din lista; jetoanele ei raman insa in vocabular.
+  const faraBrand = fatete.filter((f) => f.cheie !== "brand");
+  const vocabular = [jeton("brand", "ARDON"), jeton("tag", "Textile"), jeton("tag", "Rara")];
+  assert.deepEqual(citesteFiltreDinAdresa({ brand: "ARDON", tag: "Rara" }, faraBrand, vocabular).fatete, { tag: ["Rara"] });
 });

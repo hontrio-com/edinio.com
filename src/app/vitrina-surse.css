@@ -639,6 +639,7 @@
 @source "../lib/storefront/catalog/din-proiectie.ts";
 @source "../lib/storefront/catalog/doc-cautare.ts";
 @source "../lib/storefront/catalog/facets.ts";
+@source "../lib/storefront/catalog/fatete-context.ts";
 @source "../lib/storefront/catalog/metadata-acasa.ts";
 @source "../lib/storefront/catalog/metadata-magazin.ts";
 @source "../lib/storefront/catalog/pagina-magazin.tsx";

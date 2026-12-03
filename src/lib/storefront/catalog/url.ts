@@ -1,4 +1,4 @@
-import type { Fateta, SelectieFatete } from "./facets";
+import { despartaJeton, type Fateta, type SelectieFatete } from "./facets";
 
 /**
  * Filtrele catalogului, dus-intors intre adresa si stare.
@@ -78,12 +78,22 @@ function numarPozitiv(v: string): string {
  * un link partajat acum o luna, dupa ce comerciantul a redenumit un atribut, nu
  * are voie sa intoarca zero produse fara nicio explicatie. Cade filtrul, nu
  * catalogul.
+ *
+ * `vocabular` (dictionarul de jetoane al magazinului) aduce si valorile de dincolo de
+ * cele aratate pe tot magazinul: pagina unei categorii le poate oferi (`fateteInContext`),
+ * deci adresa trebuie sa le poata purta. Numai pentru cheile din `fatete`: pe pagina unui
+ * brand, fateta „Brand” lipseste din lista si jetoanele ei din vocabular nu o readuc.
  */
 export function citesteFiltreDinAdresa(
   sp: Record<string, string | string[] | undefined>,
   fatete: Fateta[],
+  vocabular: readonly string[] = [],
 ): FiltreCitite {
   const permise = new Map(fatete.map((f) => [f.cheie, new Set(f.valori.map((v) => v.valoare))]));
+  for (const j of vocabular) {
+    const { cheie, valoare } = despartaJeton(j);
+    permise.get(cheie)?.add(valoare);
+  }
 
   const selectie: SelectieFatete = {};
   for (const [cheie, brut] of Object.entries(sp)) {

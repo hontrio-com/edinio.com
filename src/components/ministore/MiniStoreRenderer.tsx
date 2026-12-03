@@ -32,7 +32,8 @@ import {
   cartHref, cartOnPage, checkoutHref, checkoutOnPage, grilaRamaneAcasa, sectiuniAcasa, shopHref, shopOnPage,
 } from "@/lib/storefront/design/commerce";
 import {
-  indiciSelectati, numaraSelectia, trecefiltrele,
+  despartaJeton, fateteInContext, indiciSelectati, numaraJetoaneInContext, numaraSelectia, optiuniInContext,
+  trecefiltrele,
   type Fateta, type SelectieFatete,
 } from "@/lib/storefront/catalog/facets";
 import { citesteSetariMagazin } from "@/lib/storefront/catalog/shop-settings";
@@ -108,6 +109,29 @@ const ConturEditor = dynamic(() => import("@/components/storefront/ConturEditor"
  */
 const FARA_FATETE: Fateta[] = [];
 const FARA_JETOANE: string[] = [];
+
+type OptiuniDeVarianta = { name: string; values: string[] }[];
+
+/** Optiunile de varianta ale unui produs, cum le poarta payload-ul slimuit. */
+function optiunileProdusului(p: StorefrontProduct): OptiuniDeVarianta | undefined {
+  return (p.page_sections as { variants?: { options?: OptiuniDeVarianta } } | null)?.variants?.options;
+}
+
+/**
+ * Produsul trece de pastilele de varianta apasate? SAU inauntrul unei optiuni, SI intre optiuni.
+ *
+ * Functie de modul, nu inchidere: o cheama si filtrarea grilei, si numaratoarea fatetelor, iar
+ * cele doua trebuie sa judece la fel acelasi produs.
+ */
+function treceOptiunile(p: StorefrontProduct, active: [string, string[]][]): boolean {
+  if (active.length === 0) return true;
+  const aleProdusului = new Map<string, Set<string>>();
+  for (const o of optiunileProdusului(p) ?? []) aleProdusului.set(o.name, new Set((o.values ?? []).map(String)));
+  return active.every(([nume, valori]) => {
+    const s = aleProdusului.get(nume);
+    return s ? valori.some((v) => s.has(v)) : false;
+  });
+}
 
 interface Props {
   business: Business;
@@ -269,9 +293,20 @@ interface Props {
   parinteCategorie?: string | null;
   /** Brandul paginii, pe `/brand/<segment>`: titlul, logo-ul si descrierea din antet. */
   paginaBrand?: { nume: string; logo: string | null; descriere: string | null };
-  /** Fatetele calculate pe server. Doar pagina de catalog le cere. */
+  /**
+   * Fatetele paginii de catalog. Doar ea le cere.
+   *
+   * Pe palierul server vin gata numarate pe contextul paginii (`fatete-context.ts`) si se arata ca
+   * atare. Pe palierul client sunt ale magazinului intreg, impreuna cu vocabularul (`jetoane`), iar
+   * browserul le numara din nou la fiecare filtru: vezi `fateteAratate`.
+   */
   fatete?: Fateta[];
   jetoane?: string[];
+  /**
+   * Cheile de fateta ale MAGAZINULUI, cand `fatete` e doar ce se arata pe pagina asta (palierul
+   * server). Dupa ele se deosebesc in adresa parametrii catalogului de cei straini (`utm_*`).
+   */
+  cheiFatete?: string[];
   /** Filtrele venite din adresa, ca un link partajat sa arate acelasi catalog. */
   initialSelectieFatete?: SelectieFatete;
   initialPriceMin?: string;
@@ -299,7 +334,7 @@ interface Props {
   samanta?: number;
 }
 
-function StoreContent({ business, products, storeSettings, basePath: basePathProp, categories, initialPage = 1, initialSearch = "", initialCategory = "toate", initialOnSale = false, design: designProp, designStyle: designStyleProp, editorDesign = false, surface = "home", caleCategorie, initialDrillParentId = null, parinteCategorie = null, paginaBrand, fatete = FARA_FATETE, jetoane = FARA_JETOANE, initialSelectieFatete, initialPriceMin = "", initialPriceMax = "", initialInStock = false, initialSort = "", asezare = ASEZARE_IMPLICITA, samanta = 0, palier = "client", totalVizibileServer, totalFiltrateServer, numeCategoriiCuProduse, numeCategoriiStinse: numeStinseDeLaServer, intervalServer, featuredServer, sectiuniServer, paginaProprie, sloturiContinut, continutMagazin = false }: Props) {
+function StoreContent({ business, products, storeSettings, basePath: basePathProp, categories, initialPage = 1, initialSearch = "", initialCategory = "toate", initialOnSale = false, design: designProp, designStyle: designStyleProp, editorDesign = false, surface = "home", caleCategorie, initialDrillParentId = null, parinteCategorie = null, paginaBrand, fatete = FARA_FATETE, jetoane = FARA_JETOANE, cheiFatete, initialSelectieFatete, initialPriceMin = "", initialPriceMax = "", initialInStock = false, initialSort = "", asezare = ASEZARE_IMPLICITA, samanta = 0, palier = "client", totalVizibileServer, totalFiltrateServer, numeCategoriiCuProduse, numeCategoriiStinse: numeStinseDeLaServer, intervalServer, featuredServer, sectiuniServer, paginaProprie, sloturiContinut, continutMagazin = false }: Props) {
   const { produs: prefixProdus, magazin: prefixCatalog } = usePermalinkuri();
   // In editor, designul vine live prin postMessage; in rest sunt exact props-urile.
   const { design: designDinEditor, style: designStyle } = useDesignPreview(designProp, designStyleProp, editorDesign);
@@ -542,7 +577,16 @@ function StoreContent({ business, products, storeSettings, basePath: basePathPro
   const selectieIndici = useMemo(() => indiciSelectati(selectieFatete, jetoane), [selectieFatete, jetoane]);
   // Cheile care sunt filtre ale catalogului. Restul parametrilor din adresa
   // sunt straini si trebuie pastrati la rescriere.
-  const jetoaneChei = useMemo(() => new Set(fatete.map((f) => f.cheie)), [fatete]);
+  //
+  // Ale MAGAZINULUI, nu ale paginii: pe palierul server `fatete` e doar ce se arata aici, iar o
+  // fateta fara produse pe pagina asta ramane totusi un parametru al catalogului.
+  const jetoaneChei = useMemo(
+    () => new Set(cheiFatete ?? fatete.map((f) => f.cheie)),
+    [cheiFatete, fatete],
+  );
+  // Locul din dictionar -> cheia fatetei: numaratoarea din context intreaba asta pentru fiecare
+  // jeton al fiecarui produs, deci se desparte o data, nu la fiecare intrebare.
+  const cheiaDeLaLoc = useMemo(() => jetoane.map((j) => despartaJeton(j).cheie), [jetoane]);
 
   const comutaFateta = useCallback((cheie: string, valoare: string) => {
     setSelectieFatete((prev) => {
@@ -1080,17 +1124,22 @@ function StoreContent({ business, products, storeSettings, basePath: basePathPro
     [asezare.ids],
   );
 
-  // Filtered products
-  const filteredProducts = useMemo(() => {
-    // Pe palierul server lista E deja rezultatul filtrelor, in ordinea ceruta.
-    // Refiltrata aici ar fi cel mult o no-op costisitoare, dar RESORTATA ar fi o
-    // greseala: sortarea s-a facut peste TOT catalogul, iar o resortare peste 24
-    // de randuri ar reordona pagina in interiorul ei.
+  /*
+   * CONTEXTUL: produsele care trec de tot ce NU e fateta si NU e pastila de varianta (cautare,
+   * categorie, pret, reduceri, stoc).
+   *
+   * Despartit de `filteredProducts` (04.12.2026) fiindca are doi cititori: grila, care mai aplica
+   * peste el fatetele si pastilele, si BARA DE FILTRE, care isi numara valorile pe el. Pana atunci
+   * bara arata fatetele si pastilele intregului magazin pe orice categorie si la orice cautare,
+   * deci oferea valori pe care niciun produs de pe pagina nu le avea („1.5 m (2)”, apoi „Niciun
+   * produs gasit”). Regula e in `facets.ts`, la `fateteInContext`.
+   */
+  const produseInContext = useMemo(() => {
+    // Pe palierul server lista E deja rezultatul filtrelor: contextul l-a aplicat baza.
     if (peServer) return products;
     const pMin = priceMin.trim() ? parseFloat(priceMin) : null;
     const pMax = priceMax.trim() ? parseFloat(priceMax) : null;
-    const activeOpts = Object.entries(selectedOptions).filter(([, v]) => v.length > 0);
-    const list = visibleProducts.filter(p => {
+    return visibleProducts.filter(p => {
       const matchesSearch = !searchMatches || searchMatches.has(p.id);
       const matchesCategory = categoryFilter === "toate"
         || (catTree.subtreeByName[categoryFilter] ?? [categoryFilter]).includes(p.category ?? "");
@@ -1107,19 +1156,22 @@ function StoreContent({ business, products, storeSettings, basePath: basePathPro
       // componente sterse. Exact defectul pe care docblock-ul din bundles.ts a
       // fost scris ca sa-l incheie, supravietuit intr-a patra formulare.
       const matchesStock = !inStockOnly || !isProductOutOfStock(p);
-      let matchesOptions = true;
-      if (activeOpts.length) {
-        const ps = p.page_sections as { variants?: { options?: { name: string; values: string[] }[] } } | null;
-        const prodOpts = new Map<string, Set<string>>();
-        for (const o of ps?.variants?.options ?? []) prodOpts.set(o.name, new Set((o.values ?? []).map(String)));
-        matchesOptions = activeOpts.every(([name, vals]) => {
-          const s = prodOpts.get(name);
-          return s ? vals.some((v) => s.has(v)) : false;
-        });
-      }
-      const matchesFatete = trecefiltrele(p.f, selectieIndici);
-      return matchesSearch && matchesCategory && matchesPrice && matchesSale && matchesStock && matchesOptions && matchesFatete;
+      return matchesSearch && matchesCategory && matchesPrice && matchesSale && matchesStock;
     });
+  }, [visibleProducts, searchMatches, categoryFilter, catTree.subtreeByName, priceMin, priceMax, onSaleOnly, inStockOnly, isProductOutOfStock, peServer, products]);
+
+  // Filtered products
+  const filteredProducts = useMemo(() => {
+    // Pe palierul server lista E deja rezultatul filtrelor, in ordinea ceruta.
+    // Refiltrata aici ar fi cel mult o no-op costisitoare, dar RESORTATA ar fi o
+    // greseala: sortarea s-a facut peste TOT catalogul, iar o resortare peste 24
+    // de randuri ar reordona pagina in interiorul ei.
+    if (peServer) return products;
+    const activeOpts = Object.entries(selectedOptions).filter(([, v]) => v.length > 0);
+    // `filter` face o lista NOUA: sortarea de mai jos nu atinge `produseInContext`.
+    const list = produseInContext.filter(
+      (p) => treceOptiunile(p, activeOpts) && trecefiltrele(p.f, selectieIndici),
+    );
     // Sortarile stau in lib/storefront/catalog/sortare.ts: toate dau o ordine
     // TOTALA (departajare finala pe id), fiindca altfel felierea pe server ar
     // putea aseza altfel randurile egale la fiecare pagina. Motivul intreg e
@@ -1134,7 +1186,41 @@ function StoreContent({ business, products, storeSettings, basePath: basePathPro
       rest: asezare.rest,
     }));
     return list;
-  }, [visibleProducts, searchMatches, categoryFilter, effectiveSort, priceMin, priceMax, selectedOptions, onSaleOnly, inStockOnly, selectieIndici, isProductOutOfStock, peServer, products, samanta, pozitiiManuale, asezare.rest]);
+  }, [produseInContext, searchMatches, effectiveSort, selectedOptions, selectieIndici, peServer, products, samanta, pozitiiManuale, asezare.rest]);
+
+  /*
+   * BARA DE FILTRE A PAGINII (palierul client): fatetele magazinului, numarate pe context.
+   *
+   * Pe palierul server lista soseste gata numarata (`fatete-context.ts`) si trece neatinsa. Aici
+   * browserul are toate produsele, deci numara singur, la fiecare filtru schimbat: fiecare fateta
+   * peste produsele care trec de context, de pastile si de CELELALTE fatete bifate (inauntrul unei
+   * fatete valorile se aduna, deci ea nu-si numara propriile bife).
+   */
+  const fateteAratate = useMemo(() => {
+    if (peServer || fatete.length === 0) return fatete;
+    const activeOpts = Object.entries(selectedOptions).filter(([, v]) => v.length > 0);
+    const baza = activeOpts.length > 0
+      ? produseInContext.filter((p) => treceOptiunile(p, activeOpts))
+      : produseInContext;
+    const numar = numaraJetoaneInContext(
+      baza.map((p) => p.f),
+      [...selectieIndici].map(([cheie, locuri]) => ({ cheie, jetoane: locuri })),
+      (loc) => cheiaDeLaLoc[loc] ?? "",
+    );
+    return fateteInContext(fatete, jetoane, (_jeton, loc) => numar.get(loc) ?? 0, selectieFatete);
+  }, [peServer, fatete, jetoane, cheiaDeLaLoc, produseInContext, selectedOptions, selectieIndici, selectieFatete]);
+
+  /*
+   * Pastilele de varianta ale paginii principale, tot pe context: aceeasi fundatura, alt sistem de
+   * filtre (vezi `optiuniInContext`). Capetele de pret raman cele ale catalogului.
+   */
+  const facetsAratate = useMemo(() => {
+    if (peServer || facets.options.length === 0) return facets;
+    const baza = selectieIndici.size > 0
+      ? produseInContext.filter((p) => trecefiltrele(p.f, selectieIndici))
+      : produseInContext;
+    return { ...facets, options: optiuniInContext(facets.options, baza.map(optiunileProdusului), selectedOptions) };
+  }, [peServer, facets, produseInContext, selectieIndici, selectedOptions]);
 
   /*
    * Cate produse intra pe o pagina, si cum se ajunge la urmatoarele.
@@ -1633,8 +1719,9 @@ function StoreContent({ business, products, storeSettings, basePath: basePathPro
     setFiltersOpen,
     activeFilterCount,
     resetFilters,
-    facets,
-    fatete,
+    // Amandoua in forma PAGINII, nu a magazinului: numai valorile care au produse aici.
+    facets: facetsAratate,
+    fatete: fateteAratate,
     selectieFatete,
     comutaFateta,
     interogareFiltre,

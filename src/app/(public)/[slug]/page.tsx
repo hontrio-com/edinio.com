@@ -20,7 +20,6 @@ import { alegePalier } from "@/lib/storefront/catalog/tier";
 import { categoriiVizibile, numeCategoriiAscunse } from "@/lib/categories/vizibilitate";
 import { incarcaAcasaDeLaServer } from "@/lib/storefront/catalog/acasa-server";
 import { citesteAsezare, samantaAmestec, sortareaAsezarii } from "@/lib/storefront/asezare";
-import type { Fateta as FatetaCatalog } from "@/lib/storefront/catalog/facets";
 import type { StorefrontProduct } from "@/lib/storefront/product.types";
 import { eCerereDeActiune, seMasoaraVizita } from "@/lib/storefront/vizita-de-masurat";
 import { hrefCatalog } from "@/lib/storefront/category-href";
@@ -225,7 +224,9 @@ export default async function SlugPage({ params, searchParams }: Props) {
     ),
     proiectieDb()
       .from("catalog_rezumat")
-      .select("total, price_min, price_max, categorii, fatete")
+      // Fara `fatete`: pagina principala n-are fatete, iar coloana poarta tot vocabularul magazinului
+      // (zeci de kiloocteti la un catalog mare), citit aici degeaba la fiecare vizita.
+      .select("total, price_min, price_max, categorii")
       .eq("business_id", business.id)
       .eq("fara_imagini", false)
       .eq("fara_stoc_ascuns", false)
@@ -344,12 +345,11 @@ export default async function SlugPage({ params, searchParams }: Props) {
    */
   let rezumat = (rezumatRaspuns.data ?? null) as unknown as {
     total: number; price_min: number; price_max: number; categorii: string[];
-    fatete: { jetoane?: string[]; fatete?: FatetaCatalog[] };
   } | null;
   if (rezumat && (faraImagini || faraStocAscuns)) {
     const { data } = await proiectieDb()
       .from("catalog_rezumat")
-      .select("total, price_min, price_max, categorii, fatete")
+      .select("total, price_min, price_max, categorii")
       .eq("business_id", business.id)
       .eq("fara_imagini", faraImagini)
       .eq("fara_stoc_ascuns", faraStocAscuns)

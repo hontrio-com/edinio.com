@@ -22,6 +22,9 @@ import {
 } from "@/lib/storefront/catalog/branduri-magazin";
 import { alegePalier } from "@/lib/storefront/catalog/tier";
 import { cautaPeServer, sortareLaCautare } from "@/lib/storefront/catalog/cauta-server";
+import {
+  cautareaFaraBife, fateteleCautarii, fatetelePaginii, type FiltreCatalog,
+} from "@/lib/storefront/catalog/fatete-context";
 import { numeSubarbore } from "@/lib/storefront/catalog/subarbore";
 import { citesteSetariMagazin } from "@/lib/storefront/catalog/shop-settings";
 import { COLOANE_PROIECTIE, dinProiectie, proiectieDb, type RandProiectie } from "@/lib/storefront/catalog/din-proiectie";
@@ -331,6 +334,7 @@ export async function RandeazaMagazin({ slug, sp, categorieSlug, brandSlug, este
   // nu poate dovedi ca `if (...) {} if (!reusit) {}` acopera totul.
   let fateteDePagina: Fateta[] = [];
   let jetoaneDePagina: string[] = [];
+  let cheiFateteMagazin: string[] | undefined;
   let products: StorefrontProduct[] = [];
   let totalVizibile = 0;
   let totalFiltrate = 0;
@@ -338,9 +342,15 @@ export async function RandeazaMagazin({ slug, sp, categorieSlug, brandSlug, este
 
   let reusitPeServer = false;
   if (peServer && rezumat) {
-    fateteDePagina = faraFatetaBrand(rezumat.fatete?.fatete ?? [], !!brandPagina);
-    jetoaneDePagina = rezumat.fatete?.jetoane ?? [];
-    filtre = citesteFiltreDinAdresa(sp, fateteDePagina);
+    /*
+     * Rezumatul spune CE E FILTRU in magazinul asta: fatetele lui si vocabularul (toate valorile cu
+     * cel putin doua produse). Din ele se valideaza adresa. CE SE ARATA in bara se hotaraste mai
+     * jos, din contextul paginii (`fatete-context.ts`): aratat ca atare, rezumatul oferea pe pagina
+     * unei categorii valori pe care niciun produs al ei nu le avea.
+     */
+    const fateteMagazin = faraFatetaBrand(rezumat.fatete?.fatete ?? [], !!brandPagina);
+    const vocabular = rezumat.fatete?.jetoane ?? [];
+    filtre = citesteFiltreDinAdresa(sp, fateteMagazin, vocabular);
 
     // EXACT marimea pe care o calculeaza si renderer-ul (`PRODUCTS_PER_PAGE`).
     // Diferite, felierea de pe server si numarul de pagini din browser s-ar
@@ -377,7 +387,7 @@ export async function RandeazaMagazin({ slug, sp, categorieSlug, brandSlug, este
     // regula (`public.categorii_ascunse`); aici e ca cele doua sa ceara la fel.
     const numeleFiltrate = categoriaCeruta ? numeSubarbore(categoriiDeNavigat, categoriaCeruta) : null;
     // Grupate pe cheie: SAU inauntru, SI intre chei — ca `trecefiltrele`.
-    const filtreRpc = {
+    const filtreRpc: FiltreCatalog = {
       categorii: numeleFiltrate,
       pretMin: filtre.pretMin,
       pretMax: filtre.pretMax,
@@ -393,6 +403,13 @@ export async function RandeazaMagazin({ slug, sp, categorieSlug, brandSlug, este
     };
 
     let pag: { randuri: RandProiectie[]; total: number } | null = null;
+    // Bara de filtre a paginii. Porneste de la a magazinului si e inlocuita de fiecare ramura cu
+    // numaratoarea ei; ramane a magazinului numai daca numaratoarea n-a iesit.
+    let fateteInContextulPaginii = fateteMagazin;
+    const cerereFatete = {
+      businessId: business.id, slug: business.slug,
+      fatete: fateteMagazin, vocabular, selectie: filtre.fatete, filtre: filtreRpc,
+    };
     if (filtre.cautare.trim()) {
       /*
        * Cu `?q=`, pagina vine din cautare, nu din `catalog_pagina`.
@@ -405,22 +422,45 @@ export async function RandeazaMagazin({ slug, sp, categorieSlug, brandSlug, este
        * RPC picat), NU „zero rezultate": atunci `reusitPeServer` ramane fals si
        * pagina cade pe calea veche, cu catalogul intreg si cautarea in browser.
        */
-      pag = await cautaPeServer({
-        businessId: business.id,
-        q: filtre.cautare,
-        filtre: filtreRpc,
-        sortare: sortareLaCautare(filtre.sortare),
-        limit: perPagina,
-        offset: (filtre.pagina - 1) * perPagina,
-        slug: business.slug,
-      });
+      /*
+       * Cu filtre bifate, cautarea se intreaba de doua ori, in paralel: o data cu ele (grila) si o
+       * data fara (numaratoarea filtrelor, care nu tine seama de bifele propriei fatete). Fara
+       * bife, a doua intrebare nu pleaca. Vezi `fatete-context.ts`.
+       */
+      const [gasita, faraBife] = await Promise.all([
+        cautaPeServer({
+          businessId: business.id,
+          q: filtre.cautare,
+          filtre: filtreRpc,
+          sortare: sortareLaCautare(filtre.sortare),
+          limit: perPagina,
+          offset: (filtre.pagina - 1) * perPagina,
+          slug: business.slug,
+        }),
+        cautareaFaraBife({ businessId: business.id, slug: business.slug, q: filtre.cautare, filtre: filtreRpc }),
+      ]);
+      pag = gasita;
+      if (gasita) {
+        fateteInContextulPaginii = fateteleCautarii({
+          fatete: fateteMagazin, vocabular, selectie: filtre.fatete,
+          grupuri: filtreRpc.fatete,
+          gasite: gasita.jetoaneGasite,
+          gasiteFaraBife: faraBife?.jetoaneGasite ?? null,
+        });
+      }
     } else {
-      const { data: raspuns, error: eroareRpc } = await proiectieDb().rpc("catalog_pagina", {
-        p_business: business.id,
-        p_filtre: { ...filtreRpc, sortare: sortareEfectiva },
-        p_limit: perPagina,
-        p_offset: (filtre.pagina - 1) * perPagina,
-      });
+      // Numaratoarea filtrelor pleaca odata cu pagina, pe ACELASI obiect de filtre: pagina nu
+      // asteapta in plus, iar bara nu poate numara altceva decat arata grila.
+      const [{ data: raspuns, error: eroareRpc }, fateteNumarate] = await Promise.all([
+        proiectieDb().rpc("catalog_pagina", {
+          p_business: business.id,
+          p_filtre: { ...filtreRpc, sortare: sortareEfectiva },
+          p_limit: perPagina,
+          p_offset: (filtre.pagina - 1) * perPagina,
+        }),
+        fatetelePaginii(cerereFatete),
+      ]);
+      fateteInContextulPaginii = fateteNumarate;
       /*
        * Un RPC stricat NU are voie sa randeze un catalog gol.
        *
@@ -439,18 +479,24 @@ export async function RandeazaMagazin({ slug, sp, categorieSlug, brandSlug, este
       }
       pag = (raspuns ?? null) as { randuri: RandProiectie[]; total: number } | null;
     }
-    products = (pag?.randuri ?? []).map((r) => {
-      const p = dinProiectie(r);
-      // Indicii trebuie sa arate catre dictionarul REZUMATULUI, nu catre unul
-      // construit din pagina: altfel bifele din bara ar arata alte valori decat
-      // cele pe care le filtreaza serverul.
-      const f = (r.fatete ?? []).map((j) => jetoaneDePagina.indexOf(j)).filter((i) => i >= 0);
-      return f.length ? { ...p, f } : p;
-    });
+    /*
+     * Fara indici de fateta (`f`) si fara dictionar, pe palierul server.
+     *
+     * Amandoua exista pentru filtrarea din BROWSER (`trecefiltrele`), iar aici filtreaza baza:
+     * browserul nu le citea. Plecau totusi in HTML-ul fiecarei pagini de catalog, cu dictionarul
+     * intreg al magazinului. De cand dictionarul poarta tot vocabularul (nu doar primele patruzeci
+     * de valori ale fiecarei fatete), ar fi plecat de doua ori mai mult, tot degeaba.
+     */
+    products = (pag?.randuri ?? []).map(dinProiectie);
     if (pag) {
       totalVizibile = rezumat.total;
       totalFiltrate = pag.total;
       reusitPeServer = true;
+      fateteDePagina = fateteInContextulPaginii;
+      jetoaneDePagina = [];
+      // Bara arata doar fatetele cu produse AICI; ce e parametru al catalogului in adresa se
+      // judeca in continuare dupa toate fatetele magazinului.
+      cheiFateteMagazin = fateteMagazin.map((f) => f.cheie);
 
       /*
        * O pagina dincolo de ultima e 404, nu o pagina goala.
@@ -491,9 +537,11 @@ export async function RandeazaMagazin({ slug, sp, categorieSlug, brandSlug, este
     const index = construiesteFateteDinJetoane(
       randuri.map((r) => ({ id: r.product_id, fatete: r.fatete })),
     );
+    // Fatetele si vocabularul magazinului; pe pagina lui, browserul le numara din nou la fiecare
+    // filtru (`MiniStoreRenderer`, `fateteAratate`): aici are toate produsele in mana.
     fateteDePagina = faraFatetaBrand(index.fatete, !!brandPagina);
     jetoaneDePagina = index.jetoane;
-    filtre = citesteFiltreDinAdresa(sp, fateteDePagina);
+    filtre = citesteFiltreDinAdresa(sp, fateteDePagina, jetoaneDePagina);
     // Adnotarea tabloului, nu un cast: `as StorefrontProduct` ar fi trecut chiar
     // daca lipsea un camp, fiindca tipul tinta e asignabil catre forme mai sarace.
     products = randuri.map((r) => {
@@ -722,6 +770,7 @@ export async function RandeazaMagazin({ slug, sp, categorieSlug, brandSlug, este
 
       fatete={fateteDePagina}
       jetoane={jetoaneDePagina}
+      cheiFatete={cheiFateteMagazin}
       palier={palierRandat}
       totalVizibileServer={totalVizibile}
       totalFiltrateServer={totalFiltrate}

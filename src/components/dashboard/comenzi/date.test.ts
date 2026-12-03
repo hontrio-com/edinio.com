@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { COLOANE_FACTURA_EMISA } from "@/lib/billing/factura-pe-comanda";
 import { COLOANA_AWB } from "@/lib/orders/awb-propriu";
+import { cheiaPozeiDeVarianta } from "@/lib/orders/poza-variantei";
 import { siglaCurierului } from "@/lib/integrari/parteneri";
 import {
   coloaneleComenzii, comandaDinRand, cuCeilaltiCurieri, cuContul, documentulComenzii, FARA_INTEGRARI, legaturaDocumentului, plataComenzii,
@@ -49,6 +50,21 @@ test("un rand din `orders` ajunge comanda de lista: client, produse, bani, stare
   /* Numele starii e cel cu diacritice, acordat cu „comanda": acelasi ca in pagina comenzii. */
   assert.deepEqual(c.status, { cheie: "confirmed", eticheta: "Confirmată", ton: "info" });
   assert.deepEqual(c.plata, { eticheta: "Ramburs", stare: "neplatita", laLivrare: true });
+});
+
+test("⚠⚠ in lista, linia cu varianta arata poza VARIANTEI comandate, nu prima poza a produsului", () => {
+  /* 03.12.2026, raportat de un comerciant: linia scria culoarea aleasa, miniatura arata alta. Regula: `poza-variantei.ts`. */
+  const jacheta = "0b7a6f52-3c1d-4e8f-9a2b-1c3d5e7f9a0b";
+  const galben = { product_id: jacheta, name: "Jachetă (Galben / XL)", quantity: 1, price: 100 };
+  const portocaliu = { product_id: jacheta.toUpperCase(), name: "Jachetă (Portocaliu / XL)", quantity: 1, price: 100 };
+  const poze = { [jacheta]: "/portocaliu.webp", [cheiaPozeiDeVarianta(jacheta, galben)]: "/galben.webp" };
+  const c = comandaDinRand({ ...RAND, items: [galben, portocaliu, { product_id: jacheta, name: "Jachetă", quantity: 1, price: 100 }] }, CU_DOI_CURIERI, poze);
+  assert.deepEqual(c.produse.map((p) => p.poza), ["/galben.webp", "/portocaliu.webp", "/portocaliu.webp"]);
+  /* Lista isi ia pozele de la `pozeleProduselor`, care cere si pozele variantelor, o data pentru toata pagina. */
+  const sursa = readFileSync("src/lib/liste/poze.ts", "utf8");
+  assert.match(sursa, /pozeleVariantelor\(supabase, idMagazin, liniile\),/);
+  assert.match(sursa, /return cuPozeleVariantelor\(poze, variante\);/);
+  assert.match(readFileSync("src/components/dashboard/comenzi/date.ts", "utf8"), /poza: pozaLiniei\(pozeProduse, p\),/);
 });
 
 test("curierul e cel ales de client, daca e conectat; altfel singurul conectat; altfel niciunul", () => {

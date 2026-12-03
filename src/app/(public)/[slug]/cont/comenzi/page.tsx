@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { incarcaPaginaDeCont } from "@/lib/cont/pagina";
 import { comenzileMele } from "@/lib/cont/comenzi";
+import { comenzileCuPozeleVariantelor } from "@/lib/cont/poze-variante";
 import { adresaComenzilor, areFiltre, citesteFiltrele } from "@/lib/cont/cautare-comenzi";
 import { PE_PAGINA, numarulPaginii } from "@/lib/cont/paginare";
 import { rezumatulContului } from "@/lib/cont/rezumat";
@@ -39,7 +40,9 @@ export default async function ComenzileMele({ params, searchParams }: Props) {
 
   const [rezumat, { comenzi, total }] = await Promise.all([
     rezumatulContului(pag.magazin.id, pag.sesiune.contId),
-    comenzileMele(pag.magazin.id, pag.sesiune.contId, PE_PAGINA, (pagina - 1) * PE_PAGINA, filtre),
+    /* Miniaturile, cu poza variantei cumparate (`poze-variante.ts`). */
+    comenzileMele(pag.magazin.id, pag.sesiune.contId, PE_PAGINA, (pagina - 1) * PE_PAGINA, filtre)
+      .then(async (r) => ({ ...r, comenzi: await comenzileCuPozeleVariantelor(pag.magazin.id, r.comenzi) })),
   ]);
   /*
    * O pagina de dupa capatul listei (link vechi, `?p=` scris de mana): inapoi la prima.

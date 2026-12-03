@@ -3,6 +3,7 @@
   id-uri in grupe. Modul de SERVER: il cheama doar paginile, niciodata o piesa din browser.
 */
 
+import { cuPozeleVariantelor, pozeleVariantelor } from "@/lib/orders/miniaturi-produse";
 import { primaImagine } from "@/lib/parteneri/hontrio";
 import type { createClient } from "@/lib/supabase/server";
 
@@ -39,7 +40,10 @@ export function iduriDeProdus(randuri: readonly { items?: unknown }[]): string[]
 }
 
 /**
- * Prima poza a fiecarui produs din liniile date, pe id de produs.
+ * Pozele liniilor date: prima poza a fiecarui produs, pe id de produs, si, pe cheia liniei, poza
+ * VARIANTEI vandute, cand linia poarta o varianta care are poza ei (03.12.2026: lista arata alta
+ * culoare decat cea comandata; regula e in `lib/orders/poza-variantei.ts`). Linia isi ia poza cu
+ * `pozaLiniei`, care se uita intai la varianta.
  *
  * Id-urile se cer in grupe de o suta, deodata: taiata la primele 120, lista lasa fara poza
  * produsele din coada unei pagini cu multe produse diferite.
@@ -55,14 +59,19 @@ export async function pozeleProduselor(
   const poze: Record<string, string> = {};
   const iduri = iduriDeProdus(randuri);
   if (iduri.length === 0) return poze;
-  const raspunsuri = await Promise.all(
-    inGrupe(iduri).map((grup) => supabase.from("products").select("id, images").eq("business_id", idMagazin).in("id", grup)),
-  );
+  const liniile = randuri.flatMap((r) => (Array.isArray(r.items) ? (r.items as unknown[]) : []));
+  /* Cele doua citiri pleaca deodata; a variantelor nu arunca niciodata (o citire picata lasa prima poza). */
+  const [raspunsuri, variante] = await Promise.all([
+    Promise.all(
+      inGrupe(iduri).map((grup) => supabase.from("products").select("id, images").eq("business_id", idMagazin).in("id", grup)),
+    ),
+    pozeleVariantelor(supabase, idMagazin, liniile),
+  ]);
   for (const { data: produse } of raspunsuri) {
     for (const p of produse ?? []) {
       const poza = primaImagine(p.images);
-      if (poza) poze[p.id] = poza;
+      if (poza) poze[p.id.toLowerCase()] = poza;
     }
   }
-  return poze;
+  return cuPozeleVariantelor(poze, variante);
 }

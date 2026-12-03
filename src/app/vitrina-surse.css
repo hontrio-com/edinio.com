@@ -327,6 +327,7 @@
 @source "../lib/cont/parola-reguli.ts";
 @source "../lib/cont/plata.ts";
 @source "../lib/cont/poarta-comenzii.ts";
+@source "../lib/cont/poze-variante.ts";
 @source "../lib/cont/preferinte.ts";
 @source "../lib/cont/profil-reguli.ts";
 @source "../lib/cont/profil.ts";
@@ -503,7 +504,9 @@
 @source "../lib/orders/finalizare-plata.ts";
 @source "../lib/orders/ga4-comanda.ts";
 @source "../lib/orders/meta-comanda.ts";
+@source "../lib/orders/miniaturi-produse.ts";
 @source "../lib/orders/origin.ts";
+@source "../lib/orders/poza-variantei.ts";
 @source "../lib/orders/quantity.ts";
 @source "../lib/orders/ramburs.ts";
 @source "../lib/orders/refuz-stoc.ts";

@@ -10,6 +10,7 @@
 
 import type { TonEticheta } from "@/components/ui/eticheta-stare";
 import type { ComandaLista, DocumentComanda } from "@/components/dashboard/comenzi/date";
+import { pozaLiniei } from "@/lib/orders/miniaturi-produse";
 import { STARI_RETUR, type StareRetur } from "./filtre";
 
 /** Coloanele din `return_requests` pe care le citeste `cerereDinRand`. */
@@ -84,7 +85,8 @@ export function cerereDinRand(
     nume: text(p.name) ?? "Produs",
     cantitate: numar(p.quantity) || 1,
     pret: numar(p.price),
-    poza: pozeProduse[String(p.product_id ?? "")] ?? null,
+    /* A variantei returnate, cand are una; altfel prima poza a produsului (`pozaLiniei`). */
+    poza: pozaLiniei(pozeProduse, p),
   }));
   const stareBruta = String(r.status ?? "nou");
   const stare: StareRetur = (STARI_RETUR as readonly string[]).includes(stareBruta) ? (stareBruta as StareRetur) : "nou";

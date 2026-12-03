@@ -11,6 +11,7 @@ import { awburiDinRand, COLOANA_AWB, coloanelePortii, deCeNuSePoateAwbPropriu, t
 import {
   deriveOrigin, livrareaEDusaDeMarketplace, MARKETPLACE_ORIGINI, marketplaceCareTineComanda, monedaComenzii, procesataInEasySales,
 } from "@/lib/orders/origin";
+import { pozaLiniei } from "@/lib/orders/miniaturi-produse";
 import { ORDER_STATUS, orderStatus, type OrderStatus } from "@/lib/orders/status";
 import { areFacturaEmisa, COLOANE_FACTURA_EMISA } from "@/lib/billing/factura-pe-comanda";
 import { NUME_CURIER_EPACKET } from "@/lib/epacket/client";
@@ -352,7 +353,8 @@ export function comandaDinRand(
     nume: text(p.name) ?? "Produs",
     cantitate: numar(p.quantity) ?? 1,
     pret: numar(p.price) ?? 0,
-    poza: pozeProduse[String(p.product_id ?? "")] ?? null,
+    /* A variantei vandute, cand are una; altfel prima poza a produsului (`pozaLiniei`). */
+    poza: pozaLiniei(pozeProduse, p),
   }));
 
   /*

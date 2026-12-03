@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { comandaDinRand, FARA_INTEGRARI } from "@/components/dashboard/comenzi/date";
+import { cheiaPozeiDeVarianta } from "@/lib/orders/poza-variantei";
 import { aplicaActiunea, cerereDinRand, STARI_AFISATE, type CerereRetur, type StareLista } from "./date";
 import { adresaFiltrelor, areFiltre, FILE_RETUR, FILTRE_GOALE, filtreDinAdresa, STARI_RETUR, type StareRetur } from "./filtre";
 
@@ -71,6 +72,16 @@ test("un rand din baza ajunge cerere: produse cu poze, valoarea adunata in bani,
   assert.deepEqual(c.rambursare, { fel: "iban", eticheta: "Transfer bancar", scurt: "Transfer bancar", iban: "RO49AAAA1B31007593840000" });
   /* Comanda nu mai exista (sau n-a fost citita): cererea se arata si fara ea. */
   assert.equal(c.comanda, null);
+});
+
+test("⚠ produsul returnat se arata cu poza VARIANTEI lui, ca in comanda din care vine", () => {
+  /* Liniile unei cereri sunt copiate din comanda, deci poarta varianta tot in nume (`poza-variantei.ts`). */
+  const jacheta = "0b7a6f52-3c1d-4e8f-9a2b-1c3d5e7f9a0b";
+  const galben = { product_id: jacheta, name: "Jachetă (Galben / XL)", quantity: 1, price: 100 };
+  const poze = { [jacheta]: "/portocaliu.webp", [cheiaPozeiDeVarianta(jacheta, galben)]: "/galben.webp" };
+  const c = cerereDinRand({ ...RAND, items: [galben, { product_id: jacheta, name: "Jachetă (Portocaliu / XL)", quantity: 1, price: 100 }] }, poze, {});
+  assert.deepEqual(c.produse.map((p) => p.poza), ["/galben.webp", "/portocaliu.webp"]);
+  assert.match(readFileSync("src/components/dashboard/retururi/date.ts", "utf8"), /poza: pozaLiniei\(pozeProduse, p\),/);
 });
 
 test("o stare necunoscuta se arata ca noua, o metoda necunoscuta isi arata cheia, lipsurile nu strica nimic", () => {

@@ -446,7 +446,7 @@ export function OrderDetailClient({
   order: Order;
   businessId: string;
   /**
-   * Pozele din „Produse comandate”: id-ul produsului -> prima poza din catalog (`miniaturileProduselor`,
+   * Pozele din „Produse comandate”: poza variantei vandute pe linie, altfel prima poza a produsului (`miniaturileProduselor`,
    * pe server). Liniile comenzii nu poarta imaginea. Implicit goala: fiecare linie isi pastreaza
    * pictograma, ca paginile si probele care randeaza componenta sa nu trebuiasca sa stie de ea.
    */
@@ -1849,7 +1849,7 @@ export function OrderDetailClient({
                   ? Object.values(item.customization)
                   : [];
                 const defalcare = citesteDefalcarea(item.personalizare);
-                const poza = pozaLiniei(miniaturi, item.product_id);
+                const poza = pozaLiniei(miniaturi, item);
                 /* Pagina produsului din magazin, cat produsul mai e in catalog si e activ. */
                 const legatura = legaturaLiniei(legaturiProduse, item.product_id);
                 const cantitate = Number(item.quantity) || 1;

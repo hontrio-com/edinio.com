@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { incarcaPaginaDeCont } from "@/lib/cont/pagina";
 import { comandaMea } from "@/lib/cont/comenzi";
+import { comandaCuPozeleVariantelor } from "@/lib/cont/poze-variante";
 import { rezumatulContului } from "@/lib/cont/rezumat";
 import { randurileDeBani } from "@/lib/cont/banii-comenzii";
 import { detaliileDeLaCheckout } from "@/lib/cont/detalii-checkout";
@@ -27,7 +28,8 @@ export default async function ComandaMea({ params }: Props) {
 
   const [rezumat, c] = await Promise.all([
     rezumatulContului(pag.magazin.id, pag.sesiune.contId),
-    comandaMea(pag.magazin.id, pag.sesiune.contId, id),
+    /* Cu poza variantei cumparate pe fiecare linie, nu prima poza a produsului (`poze-variante.ts`). */
+    comandaMea(pag.magazin.id, pag.sesiune.contId, id).then((c) => comandaCuPozeleVariantelor(pag.magazin.id, c)),
   ]);
   /*
     ⚠ `notFound()`, nu „comanda nu e a ta". Functia din baza cere si magazinul, si

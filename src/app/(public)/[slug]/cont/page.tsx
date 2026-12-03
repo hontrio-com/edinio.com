@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { incarcaPaginaDeCont } from "@/lib/cont/pagina";
 import { comenzileMele } from "@/lib/cont/comenzi";
+import { comenzileCuPozeleVariantelor } from "@/lib/cont/poze-variante";
 import { rezumatulContului } from "@/lib/cont/rezumat";
 import { PaginaCont } from "@/components/storefront/cont/ui/PaginaCont";
 import { EcranAcasa } from "@/components/storefront/cont/ecrane/EcranAcasa";
@@ -23,7 +24,9 @@ export default async function AcasaInCont({ params }: Props) {
 
   const [rezumat, { comenzi }, fidelitate] = await Promise.all([
     rezumatulContului(pag.magazin.id, pag.sesiune.contId),
-    comenzileMele(pag.magazin.id, pag.sesiune.contId, 4, 0),
+    /* Miniaturile, cu poza variantei cumparate (`poze-variante.ts`). */
+    comenzileMele(pag.magazin.id, pag.sesiune.contId, 4, 0)
+      .then(async (r) => ({ ...r, comenzi: await comenzileCuPozeleVariantelor(pag.magazin.id, r.comenzi) })),
     /* theMarketer: punctele si codurile primite. Nu arunca; `null` = cardul nu apare. */
     fidelitateaContului(pag.magazin.id, pag.sesiune.contId),
   ]);

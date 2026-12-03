@@ -14,6 +14,11 @@
 //   3. AND semantics: every query word must match somewhere in the product.
 //   4. Ranking: field-weighted scores (name > category > variant options >
 //      description) plus whole-phrase / name bonuses.
+//   5. Un cuvant scris LIPIT din litere si cifre, cu o bucata de un caracter ori
+//      numai din bucati scurte („t160”, „s3”, „pw3”), isi cauta bucatile ALATURI,
+//      in acelasi camp: vezi `grupuriAncorate`.
+//   6. Codurile (SKU): codul intreg bate orice; inceputul de cod sta sub „numele
+//      incepe cu ce s-a scris”: vezi `scorCod`.
 
 export type SearchableProduct = {
   id: string;
@@ -31,7 +36,8 @@ export type SearchableProduct = {
   codes?: string[];
 };
 
-type Field = { weight: number; text: string; tokens: string[] };
+/** `ordine` = cuvintele campului in ordinea lor, cu repetari: de ele are nevoie cautarea bucatilor ALATURATE. */
+type Field = { weight: number; text: string; tokens: string[]; ordine: string[] };
 type Doc = { id: string; name: Field; rest: Field[]; codes: string[] };
 
 /**
@@ -50,20 +56,49 @@ export function compactCod(input: string): string {
 export const COD_MIN = 3;
 
 /**
- * Scorul unui cod, PESTE orice potrivire pe cuvinte (cea mai buna e ~2,15), ca produsul
- * cautat dupa cod sa iasa primul. Codul intreg bate inceputul de cod.
+ * Codul INTREG: peste orice potrivire pe cuvinte (cea mai buna e 2,15), ca produsul cautat
+ * dupa cod sa iasa primul.
+ */
+export const COD_INTREG = 4;
+
+/**
+ * INCEPUTUL de cod (cautarea e primele caractere ale unui cod mai lung): intre „numele INCEPE
+ * cu ce s-a scris” si „numele CONTINE ce s-a scris”.
+ *
+ * ═══ DE CE NU MAI E PESTE TOATE (02.12.2026, raportat de un magazin mare) ═══
+ *
+ * Pana acum valora 3 - 3,5, adica peste orice potrivire pe cuvinte. La „PW3 Jacheta de iarna”
+ * castigau sase produse al caror cod incepe cu PW3 (intre ele un hanorac), iar cele doua produse
+ * care se numesc exact asa, cu codurile T400 si T160, cadeau pe locurile 7 si 8: in afara
+ * panoului de sub caseta. „PW3” era acolo numele gamei, nu un cod scris pe jumatate.
+ *
+ * Treptele, de sus in jos (o proba le tine in ordinea asta):
+ *   - codul intreg ............................................ 4
+ *   - numele incepe cu ce s-a scris ........................... peste 1,90, pana la 2,15
+ *   - inceputul de cod, singur in cautare ..................... 1,86 - 1,89
+ *   - numele contine ce s-a scris, cuvintele toate in nume .... cel mult 1,85
+ *
+ * De ce exact acolo: „numele incepe” are bonusurile 0,6 + 0,3 + 0,25 peste o medie a cuvintelor
+ * de cel putin 0,75 (ultimul cuvant poate fi scris pe jumatate), deci trece mereu de 1,90;
+ * „numele contine” are 0,6 + 0,25 peste o medie de cel mult 1.
+ */
+const COD_INCEPUT_BAZA = 1.86;
+const COD_INCEPUT_PLUS = 0.03;
+
+/**
+ * Scorul unui cod: `COD_INTREG`, treapta inceputului de cod, ori 0.
  *
  * Inceputul de cod se accepta doar cand cautarea are o CIFRA: „vesta” nu e un cod, si ar
  * fi prins orice SKU care incepe asa. Aceeasi regula sta in SQL.
  */
 function scorCod(qCod: string, codes: string[]): number {
   if (qCod.length < COD_MIN || codes.length === 0) return 0;
-  if (codes.includes(qCod)) return 4;
+  if (codes.includes(qCod)) return COD_INTREG;
   if (!/\d/.test(qCod)) return 0;
   let best = 0;
   for (const c of codes) {
     if (c.length > qCod.length && c.startsWith(qCod)) {
-      best = Math.max(best, 3 + 0.5 * (qCod.length / c.length));
+      best = Math.max(best, COD_INCEPUT_BAZA + COD_INCEPUT_PLUS * (qCod.length / c.length));
     }
   }
   return best;
@@ -132,9 +167,87 @@ export function tokenize(input: string): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Cuvintele asa cum au fost SCRISE, fiecare cu bucatile in care il despica `tokenize` la
+ * granita dintre litere si cifre: „pw3 jacheta” da [["pw","3"],["jacheta"]].
+ *
+ * ⚠ Puse cap la cap, bucatile sunt EXACT `tokenize(input)` (o proba tine egalitatea): aici se
+ * afla doar care cuvinte din lista aceea au fost scrise lipit.
+ */
+export function cuvinteScrise(input: string): string[][] {
+  return normalizeSearchText(input)
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map((w) => w.replace(/(\d)(?=[a-z])/g, "$1 ").replace(/([a-z])(?=\d)/g, "$1 ").split(" "));
+}
+
+/** Pana la atatea caractere, o bucata dintr-un cuvant lipit nu spune nimic de una singura. */
+const BUCATA_SCURTA = 2;
+
+/** Un cuvant scris lipit: bucatile lui si pozitia primei bucati in lista de cuvinte a cautarii. */
+type GrupAncorat = { i: number; piese: string[] };
+
+/**
+ * Un cuvant scris lipit isi tine bucatile ALATURI cand una dintre ele are un singur caracter
+ * („t160”, „ffp2”, „a283”) ori cand toate sunt scurte („s3”, „pw3”, „3xl”, „5w30”, „fw09”).
+ */
+function seAncoreaza(piese: string[]): boolean {
+  return piese.length > 1 && (piese.some((p) => p.length === 1) || piese.every((p) => p.length <= BUCATA_SCURTA));
+}
+
+/**
+ * Cuvintele scrise lipit ale caror bucati trebuie gasite ALATURI, in aceeasi ordine, in acelasi
+ * camp al produsului.
+ *
+ * ═══ DE CE (02.12.2026) ═══
+ *
+ * Despicat, „t160” e „t” + „160”, iar fiecare se cauta oriunde in produs: „t” potriveste orice
+ * cuvant care incepe cu t, „160” orice numar care il contine. Masurat pe catalogul magazinului care a raportat (3.941 de produse), cu
+ * regula veche: „T160” potrivea 30 de produse fara nicio legatura (tricouri de 160 g), „S3” 1.884
+ * (jumatate de catalog, fata de 258 care chiar scriu S3), „A4” peste 1.900 (fata de 16). Cine scrie
+ * lipit cauta un singur lucru, deci bucatile raman impreuna: „T 160”, „T-160” si „T160” sunt
+ * acelasi text, iar „tricou 160 g” nu.
+ *
+ * ⚠ NU orice cuvant lipit, ci doar cele din `seAncoreaza`. Un caracter singur, ori doua bucati
+ * scurte, nu spun nimic despartite. In schimb doua litere langa un numar lung pot fi un cuvant
+ * adevarat cu altceva intre ele in textul produsului: „en20471” trebuie sa gaseasca in continuare
+ * cele 58 de produse care scriu „EN ISO 20471” (alaturi, ramanea unul). La fel „tricou2024” ori
+ * „abc1234”: bucatile lungi spun destul si separat.
+ *
+ * ⚠ Codul produsului NU trece pe aici: se compara lipit, cu `scorCod`. Regula asta e doar pentru
+ * textul produsului (nume, categorie, optiuni, descriere).
+ */
+function grupuriAncorate(scrise: string[][]): GrupAncorat[] {
+  const out: GrupAncorat[] = [];
+  let i = 0;
+  for (const piese of scrise) {
+    if (seAncoreaza(piese)) out.push({ i, piese });
+    i += piese.length;
+  }
+  return out;
+}
+
+/**
+ * Cuvintele scrise lipit facute NUMAI din bucati scurte („s3”, „pw3”, „s1p”, „5w30”), pentru SQL.
+ *
+ * Pe palierul server, o cautare doar din cuvinte scurte nu poate folosi vocabularul (incepe de la
+ * trei litere), deci baza citeste textul produselor. Fara sa stie ca bucatile au fost scrise
+ * lipit, „s3” ar aduce jumatate de catalog drept candidati, pe care apoi i-ar cerne motorul de
+ * aici; cu lista asta, baza cere si ea bucatile alaturi (`catalog_candidati`, cheia `lipite`).
+ * La bucati scurte regula din SQL e EXACT cea de aici: bucatile dinainte intregi, ultima ca
+ * inceput de cuvant. Cu o bucata lunga in grup n-ar mai fi (numerele se potrivesc si la mijloc),
+ * iar acolo candidatii vin oricum din vocabular.
+ *
+ * ⚠ Orice grup de aici e si ancorat (`seAncoreaza`): altfel baza ar cere alaturi ce motorul cauta
+ * oriunde, si ar pierde candidati.
+ */
+export function grupuriLipiteScurte(rawQuery: string): string[][] {
+  return cuvinteScrise(rawQuery).filter((piese) => piese.length > 1 && piese.every((p) => p.length <= BUCATA_SCURTA));
+}
+
 function makeField(raw: string, weight: number): Field {
   const all = tokenize(raw).slice(0, MAX_FIELD_TOKENS);
-  return { weight, text: all.join(" "), tokens: [...new Set(all)] };
+  return { weight, text: all.join(" "), tokens: [...new Set(all)], ordine: all };
 }
 
 /** How many typos a query word of this length is allowed. */
@@ -223,6 +336,32 @@ function bestFieldScore(q: string, field: Field, isTyping: boolean): number {
   return best;
 }
 
+/**
+ * O bucata din MIJLOCUL unui cuvant lipit, fata de un cuvant al produsului: intreaga, ori cu
+ * greselile de tastare iertate oricarui cuvant de lungimea ei. NU ca inceput de cuvant: dupa ea
+ * urmeaza lipit alta bucata, deci e terminata („t” din „t160” nu e inceputul lui „tricou”).
+ */
+function bucataIntreaga(q: string, d: string): boolean {
+  if (q === d) return true;
+  if (NUMERIC.test(q) || NUMERIC.test(d)) return false;
+  const budget = typoBudget(q.length);
+  return budget > 0 && editDistanceWithin(q, d, budget) != null;
+}
+
+/** Bucatile unui cuvant lipit, gasite una dupa alta in campul dat. Ultima se judeca precum orice cuvant al cautarii. */
+function suntAlaturi(field: Field, piese: string[], ultimaSeScrie: boolean): boolean {
+  const t = field.ordine;
+  const m = piese.length;
+  for (let p = 0; p + m <= t.length; p++) {
+    let ok = true;
+    for (let k = 0; k < m - 1; k++) {
+      if (!bucataIntreaga(piese[k], t[p + k])) { ok = false; break; }
+    }
+    if (ok && tokenScore(piese[m - 1], t[p + m - 1], ultimaSeScrie) >= MATCH_MIN) return true;
+  }
+  return false;
+}
+
 export function buildProductSearchIndex(products: SearchableProduct[]): ProductSearchIndex {
   return {
     docs: products.map((p) => {
@@ -249,10 +388,38 @@ export function queryProductSearchIndex(
   // A trailing space means the last word was committed, not mid-typing.
   const lastCommitted = /\s$/.test(rawQuery);
   const phrase = qTokens.join(" ");
-  const bucati = bucatiDeCod(qTokens);
+  const scrise = cuvinteScrise(rawQuery);
+  const ancorate = grupuriAncorate(scrise);
+  /*
+   * O bucata de cod nu incepe si nu se termina in MIJLOCUL unui cuvant scris lipit: cine a scris
+   * „t160” n-a cerut codul „160”. Fara asta, la „T160” produsul cu codul „160” iesea la egalitate
+   * cu cel cautat (cod intreg amandoua), fiindca „t” ramas pe dinafara potrivea un cuvant oarecare.
+   * SQL-ul alege candidatii dupa toate bucatile (un set mai larg e voie); aici se hotaraste.
+   */
+  const inceput = new Set<number>();
+  const sfarsit = new Set<number>();
+  for (let k = 0, w = 0; w < scrise.length; w++) {
+    inceput.add(k);
+    k += scrise[w].length;
+    sfarsit.add(k - 1);
+  }
+  const bucati = bucatiDeCod(qTokens).filter((b) => inceput.has(b.i) && sfarsit.has(b.j));
   const out = new Map<string, number>();
 
   for (const doc of index.docs) {
+    // Fiecare cuvant scris lipit, cautat o singura data pe produs: il cer si potrivirea pe
+    // cuvinte, si verificarea cuvintelor de langa un cod.
+    const alaturi: (boolean | undefined)[] = [];
+    const grupAlaturi = (g: number) => {
+      let a = alaturi[g];
+      if (a !== undefined) return a;
+      const { i, piese } = ancorate[g];
+      const seScrie = i + piese.length === qTokens.length && !lastCommitted;
+      a = suntAlaturi(doc.name, piese, seScrie) || doc.rest.some((f) => suntAlaturi(f, piese, seScrie));
+      alaturi[g] = a;
+      return a;
+    };
+
     // Scorul fiecarui cuvant, calculat o singura data si doar cand e nevoie de el: il
     // cer si potrivirea pe cuvinte, si verificarea cuvintelor de langa un cod.
     const scoruri: ({ raw: number; nameRaw: number; weighted: number } | undefined)[] = [];
@@ -284,13 +451,36 @@ export function queryProductSearchIndex(
     if (doc.codes.length > 0) {
       for (const b of bucati) {
         const c = scorCod(b.cod, doc.codes);
+        // `c` e cel mult cat poate aduce bucata asta (amestecul de mai jos doar il scade).
         if (c <= cod) continue;
         let restulPotriveste = true;
+        let sumaRestului = 0;
         for (let k = 0; k < qTokens.length; k++) {
           if (k >= b.i && k <= b.j) continue;
-          if (scorCuvant(k).raw < MATCH_MIN) { restulPotriveste = false; break; }
+          const s = scorCuvant(k);
+          if (s.raw < MATCH_MIN) { restulPotriveste = false; break; }
+          sumaRestului += s.weighted;
         }
-        if (restulPotriveste) cod = c;
+        // Un cuvant lipit ramas in afara codului isi tine bucatile alaturi, ca la cautarea pe cuvinte.
+        // (Un cuvant scris e ori cu totul in bucata, ori cu totul in afara ei: vezi `bucati`.)
+        for (let g = 0; restulPotriveste && g < ancorate.length; g++) {
+          const { i } = ancorate[g];
+          if ((i > b.j || i < b.i) && !grupAlaturi(g)) restulPotriveste = false;
+        }
+        if (!restulPotriveste) continue;
+        /*
+         * Codul intreg hotaraste singur, si langa alte cuvinte. Inceputul de cod isi ia treapta
+         * doar cand e TOATA cautarea. Langa alte cuvinte nu mai e decat felul in care produsul a
+         * fost GASIT: bucatile acoperite de cod se socotesc cuvinte potrivite intocmai (1), iar
+         * restul isi aduc scorul lor adevarat, in aceeasi medie ca la cautarea pe cuvinte. Asa, la
+         * „PW3 Jacheta de iarna”, un hanorac cu codul PW321 si cuvantul „jacheta” doar in categorie
+         * nu mai trece in fata unei jachete care are toate cuvintele in nume.
+         */
+        const acoperite = b.j - b.i + 1;
+        const scor = c >= COD_INTREG || acoperite === qTokens.length
+          ? c
+          : (acoperite + sumaRestului) / qTokens.length;
+        if (scor > cod) cod = scor;
       }
     }
 
@@ -305,6 +495,10 @@ export function queryProductSearchIndex(
       }
       if (nameRaw < MATCH_MIN) allInName = false;
       total += weighted;
+    }
+    // Cuvintele scrise lipit: bucatile lor alaturi, nu risipite prin produs. Vezi `grupuriAncorate`.
+    for (let g = 0; matchedAll && g < ancorate.length; g++) {
+      if (!grupAlaturi(g)) matchedAll = false;
     }
     if (!matchedAll) {
       if (cod > 0) out.set(doc.id, cod);

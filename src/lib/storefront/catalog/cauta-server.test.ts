@@ -97,11 +97,24 @@ const CATALOG = [
     price_max: 90,
     optiuni: { variants: { enabled: false, options: [{ name: "Culoare", values: ["Verde"] }] } },
   }),
+  // Coduri si cuvinte scrise lipit (02.12.2026): regulile lor sunt in `cautarea-titlul-si-codul.test.ts`;
+  // aici conteaza doar ca nici ele nu depind de cati candidati a trimis baza.
+  rand("PW3 Jacheta de iarna HiVis", { category: "Jachete", coduri: ["t400", "t400obrl"] }),
+  rand("PW3 Jacheta de Iarna Hi-Vis Class 1", { category: "Jachete", coduri: ["pw364"] }),
+  rand("Ochelari Bold Pro", { category: "Ochelari", coduri: ["pw32"] }),
+  rand("Bocanci Rebel S3 SRC", {
+    category: "Bocanci",
+    coduri: ["fw01"],
+    optiuni: { variants: { enabled: true, options: [{ name: "Marime", values: ["36", "37"] }] } },
+  }),
+  rand("Tricou bumbac 160 g", { category: "Tricouri", coduri: ["160"] }),
 ];
 
 const INTEROGARI = [
   "bocanci", "bocani", "bocan", "protectie", "manusa protectie", "csaca",
   "vesta drumuri", "rosu", "verde", "aspirator", "xyzqw", "de",
+  "pw3", "pw3 jacheta de iarna", "pw3 jach", "t400", "t40", "jacheta t400", "ochelari pw3",
+  "s3", "s 3", "bocanci s3", "160", "t160", "tricou 160", "3",
 ];
 const SORTARI: CheieSortare[] = ["relevance", "price_asc", "price_desc", "name_asc", "newest", "popular"];
 

@@ -1,5 +1,6 @@
 import {
   buildProductSearchIndex,
+  grupuriLipiteScurte,
   queryProductSearchIndex,
   tokenize,
 } from "@/lib/storefront/product-search";
@@ -40,9 +41,20 @@ interface RaspunsRpc {
   /**
    * Interogarea are un cuvant sub trei litere, iar vocabularul incepe de la trei.
    * Deci raspunsul din baza ar fi fost mai SARAC decat cel din browser.
+   *
+   * ⚠ De la `2027-02-21-cautarea-cu-cuvinte-scurte.sql` baza il intoarce mereu fals:
+   * cuvintele scurte de langa cele lungi le verifica motorul de aici, iar o cautare
+   * numai din cuvinte scurte citeste textul produselor. Campul ramane, fiindca il
+   * citeste si codul aflat in productie in clipa in care se aplica migratia.
    */
   cuvant_scurt: boolean;
 }
+
+/**
+ * De la atatea litere in sus, un cuvant e in vocabularul bazei (`catalog_reface_cuvinte`: `length(w) >= 3`).
+ * Sub prag e „scurt”: il verifica motorul de aici, iar singur in cautare isi are plafonul lui in `catalog_cauta`.
+ */
+const CUVANT_LUNG = 3;
 
 /**
  * Sortarea EFECTIVA cat timp se cauta.
@@ -68,8 +80,9 @@ export function sortareLaCautare(sortareDinAdresa: string): CheieSortare {
  * locala), si are TREI cauze legitime, toate raportate distinct de RPC:
  *   * magazinul n-are inca vocabular — un magazin nou, inaintea primei treceri a
  *     cronului de rezumat;
- *   * candidatii depasesc plafonul — un cuvant foarte comun; o taiere ar fi
- *     aruncat rezultate de top la intamplare, vezi migratia;
+ *   * candidatii depasesc plafonul: un cuvant foarte comun (ori o cautare numai
+ *     din cuvinte scurte, care are plafonul ei, mai mic); o taiere ar fi aruncat
+ *     rezultate de top la intamplare, vezi migratia;
  *   * RPC-ul a esuat.
  *
  * Un raspuns GOL nu e null: „n-am gasit nimic" e un rezultat valid si trebuie sa
@@ -91,10 +104,21 @@ export async function cautaPeServer(args: {
   const cuvinte = tokenize(args.q);
   if (cuvinte.length === 0) return null;
 
+  /*
+   * Cuvintele scrise LIPIT din bucati scurte („s3”, „pw3”) pleaca si ca grupuri.
+   *
+   * Lista de cuvinte nu mai spune ce a fost scris lipit („s3” si „s 3” dau amandoua
+   * „s”, „3”), iar motorul cere bucatile unui cuvant lipit ALATURI. Fara indiciu,
+   * baza ar alege drept candidati tot ce are un cuvant in „s” si un numar in „3”:
+   * 1.884 de produse in loc de 258 pe magazinul masurat, adica peste plafonul ei pentru cautarile
+   * numai din cuvinte scurte, deci „S3” ar fi ramas pe calea veche. Cheia sta in
+   * `p_filtre` ca semnatura functiei sa ramana cea pe care o cheama si codul vechi.
+   */
+  const lipite = grupuriLipiteScurte(args.q);
   const { data, error } = await proiectieDb().rpc("catalog_cauta", {
     p_business: args.businessId,
     p_cuvinte: cuvinte,
-    p_filtre: args.filtre,
+    p_filtre: lipite.length > 0 ? { ...args.filtre, lipite } : args.filtre,
   });
 
   /*
@@ -114,10 +138,21 @@ export async function cautaPeServer(args: {
     return null;
   }
   if (r.prea_larg) {
-    // Nu e o eroare, e platoul numit in migratie. Se logheaza ca sa se vada CAND
-    // devine frecvent — atunci reparatia e un index de cuvinte cu campul in care
-    // a aparut cuvantul, nu un plafon mai mare.
-    console.warn(`[cautare] „${args.q}" da prea multi candidati pe ${args.slug ?? args.businessId}; cad pe calea veche`);
+    /*
+     * Nu e o eroare, e platoul numit in migratie. Se logheaza ca sa se vada CAND
+     * devine frecvent: atunci reparatia e un index de cuvinte cu campul in care
+     * a aparut cuvantul, nu un plafon mai mare.
+     *
+     * ⚠ Nu si la o cautare facuta numai din cuvinte scurte. Acolo depasirea e
+     * purtarea ASTEPTATA (primele doua litere ale oricarui cuvant, „ma”, „de”), iar
+     * panoul de sub caseta intreaba la fiecare pauza din scris: un rand de jurnal
+     * pentru fiecare ar fi ingropat tocmai semnalul pentru care exista avertismentul.
+     * Pana la `2027-02-21-cautarea-cu-cuvinte-scurte.sql` cazul asta iesea tacut, prin
+     * `cuvant_scurt`.
+     */
+    if (cuvinte.some((c) => c.length >= CUVANT_LUNG)) {
+      console.warn(`[cautare] „${args.q}" da prea multi candidati pe ${args.slug ?? args.businessId}; cad pe calea veche`);
+    }
     return null;
   }
   if (r.cuvant_scurt) {

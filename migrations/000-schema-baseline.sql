@@ -3271,12 +3271,42 @@ CREATE OR REPLACE FUNCTION public.catalog_candidati(p_business uuid, p_cuvinte t
  SET search_path TO 'public', 'pg_temp', 'extensions'
 AS $function$
   with bucati as (select public.catalog_bucati_cod(p_cuvinte) as b),
+  -- Cuvintele LUNGI: singurele pe care le are vocabularul.
   cerute as (
-    select w, public.semnatura_cuvant(w) as semn,
-           case when length(w) >= 7 then 2 when length(w) >= 4 then 1 else 0 end as buget
-      from unnest(coalesce(p_cuvinte, '{}'::text[])) w
-     where length(w) >= 1
-       and not exists (select 1 from unnest(coalesce(p_cuvinte, '{}'::text[])) z where length(z) < 3)
+    select d.w, public.semnatura_cuvant(d.w) as semn,
+           case when length(d.w) >= 7 then 2 when length(d.w) >= 4 then 1 else 0 end as buget
+      from (select distinct w from unnest(coalesce(p_cuvinte, '{}'::text[])) w where length(w) >= 3) d
+  ),
+  -- Cuvintele SCURTE, cu tiparul „un cuvant al produsului incepe asa”. Un cuvant care nu e doar din
+  -- litere ori doar din cifre nu poate veni din motor: ramane fara tipar si nu potriveste nimic.
+  scurte as materialized (
+    select d.w,
+           case when d.w ~ '^[a-z]{1,2}$' then '(^|[^a-z])' || d.w
+                when d.w ~ '^[0-9]{1,2}$' then '(^|[^0-9])' || d.w end as tipar
+      from (select distinct w from unnest(coalesce(p_cuvinte, '{}'::text[])) w
+             where length(w) between 1 and 2 limit 12) d
+  ),
+  -- Cuvintele scrise lipit, numai din bucati scurte: bucatile una dupa alta, despartite cel mult de
+  -- semne. Un grup cu o bucata nevalida se lasa deoparte (candidatii raman mai largi, ceea ce e voie).
+  -- ⚠ `materialized`: fara el, planificatorul reface gruparea asta pentru FIECARE produs citit.
+  lipite as materialized (
+    select g.tipar
+      from (
+        select case when bool_and(p.x ~ '^[a-z]{1,2}$' or p.x ~ '^[0-9]{1,2}$')
+                    then case when min(p.x) filter (where p.n = 1) ~ '^[0-9]' then '(^|[^0-9])' else '(^|[^a-z])' end
+                         || string_agg(p.x, '[^a-z0-9]*' order by p.n)
+               end as tipar
+          from jsonb_array_elements(
+                 case when jsonb_typeof(p_filtre->'lipite') = 'array' then p_filtre->'lipite' else '[]'::jsonb end
+               ) with ordinality gr(grup, ng)
+         cross join lateral jsonb_array_elements_text(
+                 case when jsonb_typeof(gr.grup) = 'array' then gr.grup else '[]'::jsonb end
+               ) with ordinality p(x, n)
+         where gr.ng <= 8
+         group by gr.ng
+        having count(*) between 2 and 8
+      ) g
+     where g.tipar is not null
   ),
   potrivite as (
     select distinct c.w as cerut, v.cuvant
@@ -3302,11 +3332,22 @@ AS $function$
         on i.business_id = p_business and i.cuvant = p.cuvant
   ),
   gasite as (
+    -- Produsele care au TOATE cuvintele lungi. Cele scurte de langa ele le verifica motorul din Node.
     select g.product_id
       from pe_cerut g
      group by g.product_id
     having count(*) = (select count(*) from cerute)
     union
+    -- Numai cuvinte scurte: vocabularul nu le are, deci se citeste textul produselor.
+    select c.product_id
+      from public.catalog_produs c
+     where c.business_id = p_business
+       and not exists (select 1 from cerute)
+       and exists (select 1 from scurte)
+       and not exists (select 1 from scurte s where s.tipar is null or c.cauta_norm !~ s.tipar)
+       and not exists (select 1 from lipite l where c.cauta_norm !~ l.tipar)
+    union
+    -- Produsele gasite dupa COD, si cand e scris langa alte cuvinte. Vezi 2027-01-31.
     select c.product_id
       from public.catalog_produs c, bucati
      where c.business_id = p_business
@@ -3365,7 +3406,6 @@ declare
   v_vocabular int;
   v_nr        int;
   v_out       jsonb;
-  v_bucati    text[] := public.catalog_bucati_cod(p_cuvinte);
 begin
   if not exists (
     select 1 from public.businesses b
@@ -3379,17 +3419,10 @@ begin
     return jsonb_build_object('randuri', '[]'::jsonb, 'vocabular', 0, 'prea_larg', false, 'cuvant_scurt', false);
   end if;
 
-  if exists (select 1 from unnest(coalesce(p_cuvinte, '{}'::text[])) w where length(w) < 3)
-     and not exists (
-       select 1 from public.catalog_produs c
-        where c.business_id = p_business
-          and cardinality(v_bucati) > 0
-          and (c.coduri && v_bucati
-               or exists (select 1 from unnest(c.coduri) k, unnest(v_bucati) p
-                           where p ~ '[0-9]' and k like p || '%'))
-     ) then
-    return jsonb_build_object('randuri', '[]'::jsonb, 'vocabular', v_vocabular,
-                              'prea_larg', false, 'cuvant_scurt', true);
+  -- ⚠ Numai cuvinte scurte: raspunsul vine din citirea textului, nu din vocabular, deci se da doar
+  -- cand e ingust. Peste 600 de candidati ramane purtarea de pana acum (calea veche). Vezi capul.
+  if not exists (select 1 from unnest(coalesce(p_cuvinte, '{}'::text[])) w where length(w) >= 3) then
+    v_plafon := least(v_plafon, 600);
   end if;
 
   select count(*) into v_nr from public.catalog_candidati(p_business, p_cuvinte, p_filtre);

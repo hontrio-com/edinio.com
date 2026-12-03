@@ -33,7 +33,7 @@ const DISPOZITIVE = [
 export function BaraEditor({
   pagina, onPagina, ciorna, dispozitiv, onDispozitiv, onReincarca, adresaPublica,
   publicat, publicareInCurs, onComutaPublicarea, continutNesalvat, seIncarca = false, vedereMobil, onVedereMobil, ingust = false,
-  paginiProprii = [], anulare, laIesire = "/dashboard", onIstoric,
+  paginiProprii = [], anulare, laIesire = "/dashboard", onIstoric, paginaCiorna = null,
 }: {
   pagina: CheiePagina;
   onPagina: (p: CheiePagina) => void;
@@ -64,6 +64,14 @@ export function BaraEditor({
   laIesire?: string;
   /** Deschide istoricul publicarilor (etapa 7). */
   onIstoric: () => void;
+  /**
+   * Pagina proprie deschisa e CIORNA in magazin, iar omul are voie s-o publice (03.12.2026); `null` altfel.
+   *
+   * ⚠ Raportat de un comerciant: cu o ciorna deschisa, bara spunea „Totul e publicat”, iar „Publică”
+   * era stins (sau publica doar designul). A apasat pe el si pagina a ramas ciorna. Acum bara spune
+   * „Pagina e ciornă”, iar cand designul n-are nimic de publicat, butonul din dreapta publica pagina.
+   */
+  paginaCiorna?: { publica: () => void; inCurs: boolean } | null;
 }) {
   const ist = anulare ?? ciorna;
   const [confirma, setConfirma] = useState(false);
@@ -101,6 +109,13 @@ export function BaraEditor({
       : ciorna.esecSalvare
         ? "Ciorna nu e salvată"
         : ciorna.areModificari ? "Modificări nepublicate" : "Totul e publicat";
+  /** Designul n-are nimic de spus: nici modificari, nici salvare in curs sau cazuta, nici imagine pe drum. */
+  const designLinistit = !seIncarca && !ciorna.salvez && !ciorna.esecSalvare && !ciorna.areModificari;
+  /**
+   * „Publică” din dreapta publica PAGINA cand ea e ciorna si designul n-are ce publica (sau omul n-are voie
+   * la design). Cu modificari de design, butonul ramane al lor, iar pagina are butonul ei jos, in panou.
+   */
+  const publicaPagina = paginaCiorna && (ciorna.doarCitire || !ciorna.areModificari) ? paginaCiorna : null;
 
   return (
     <div className="h-14 shrink-0 border-b border-border bg-surface px-3 flex items-center gap-2">
@@ -183,8 +198,12 @@ export function BaraEditor({
         </button>
 
         <div className="hidden lg:block min-w-0 text-right">
-          <p className={cn("text-[11px] truncate", ciorna.esecSalvare && !ciorna.salvez && !seIncarca ? "text-amber-700 font-medium" : "text-muted-foreground")}>{stare}</p>
+          {/* Cu o pagina ciorna deschisa, „Totul e publicat” ar fi fost fals: pagina de pe ecran nu e la clienti. */}
+          {paginaCiorna && designLinistit
+            ? <p className="text-[11px] truncate text-amber-700 font-medium">Pagina e ciornă</p>
+            : <p className={cn("text-[11px] truncate", ciorna.esecSalvare && !ciorna.salvez && !seIncarca ? "text-amber-700 font-medium" : "text-muted-foreground")}>{stare}</p>}
           {continutNesalvat && !seIncarca && <p className="text-[11px] text-amber-600 truncate">Conținut nesalvat</p>}
+          {paginaCiorna && !designLinistit && !continutNesalvat && !seIncarca && <p className="text-[11px] text-amber-600 truncate">Pagina e ciornă</p>}
         </div>
 
         {/*
@@ -250,7 +269,18 @@ export function BaraEditor({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {!ciorna.doarCitire && <button type="button" onClick={() => void ciorna.publica()} disabled={!ciorna.areModificari || ciorna.blocata || seIncarca}
+        {/*
+          Pagina ciorna deschisa si nimic de publicat din design: butonul publica pagina, cu numele spus intreg
+          de la 640 px (sub, bara n-are loc; pe telefon butonul e singurul „Publică” de pe ecran).
+        */}
+        {publicaPagina ? (
+          <button type="button" onClick={publicaPagina.publica} disabled={publicaPagina.inCurs || ciorna.blocata || seIncarca}
+            title="Publică pagina: clienții o vor putea vedea"
+            className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-40 disabled:pointer-events-none inline-flex items-center gap-1.5">
+            {publicaPagina.inCurs ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+            Publică<span className="hidden sm:inline"> pagina</span>
+          </button>
+        ) : !ciorna.doarCitire && <button type="button" onClick={() => void ciorna.publica()} disabled={!ciorna.areModificari || ciorna.blocata || seIncarca}
           className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-40 disabled:pointer-events-none inline-flex items-center gap-1.5">
           {ciorna.publicaInCurs ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
           Publică

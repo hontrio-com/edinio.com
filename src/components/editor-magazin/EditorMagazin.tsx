@@ -29,7 +29,7 @@ import {
 } from "@/lib/editor-magazin/pagini";
 import { createBlock, createBlockAcasa, type BlockType, type SectiuneAcasa } from "@/lib/pages/blocks.types";
 import { findBlock, insertAtTop, insertIntoColumn, updateBlockInTree } from "@/lib/pages/block-tree";
-import { Loader2, Plus, Save, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ArborePagina, type TintaBloc } from "./ArborePagina";
@@ -39,7 +39,7 @@ import { GalerieAdauga } from "./GalerieAdauga";
 import { IstoricVersiuni } from "./IstoricVersiuni";
 import { PanouBloc } from "./PanouBloc";
 import { numarVariante, PanouNod } from "./PanouNod";
-import { integrariActive, PanouAdaugaBloc, PanouBlocComun, PanouBlocPagina, PanouPagina } from "./PanouriPagina";
+import { BaraPaginiiProprii, integrariActive, PanouAdaugaBloc, PanouBlocComun, PanouBlocPagina, PanouPagina } from "./PanouriPagina";
 import { PanouContinutLiber } from "./PanouContinutLiber";
 import { PanouAdaugaColoana, PanouColoanaSubsol } from "./PanouColoanaSubsol";
 import { PanouSablon } from "./PanouSablon";
@@ -692,14 +692,24 @@ export function EditorMagazin({
     if (idPagina) cerePagina("acasa");
   }, [idPagina, cerePagina]);
 
-  /** Salveaza pagina proprie; dupa reusita, lista din „Editezi” si adresa previzualizarii o urmeaza. */
-  const salveazaPagina = useCallback(async (): Promise<boolean> => {
+  /**
+   * Salveaza pagina proprie; dupa reusita, lista din „Editezi” si adresa previzualizarii o urmeaza.
+   * Cu `cu.publicata`, salvarea o si publica („Publică pagina”, 03.12.2026) sau o trece pe ciorna.
+   */
+  const eraPublicata = paginaDeschisa.publicataInMagazin;
+  const salveazaPagina = useCallback(async (cu?: { publicata: boolean }): Promise<boolean> => {
     if (!idPagina) return true;
-    const salvata = await salveazaPaginaDeschisa();
+    const salvata = await salveazaPaginaDeschisa(cu);
     if (!salvata) return false;
     setPaginiSalvate((m) => ({ ...m, [idPagina]: { id: idPagina, titlu: salvata.titlu, slug: salvata.slug, publicata: salvata.publicata } }));
+    /*
+     * Banda „ciornă” din previzualizare vine de la server, odata cu pagina: dupa o publicare (sau o
+     * trecere pe ciorna) cadrul se reincarca, altfel ramanea pe starea de dinainte si spunea „ciornă”
+     * despre o pagina abia publicata (vazut la proba din 03.12). Blocurile vii pleaca din nou la „ready”.
+     */
+    if (eraPublicata !== null && eraPublicata !== salvata.publicata) reincarca();
     return true;
-  }, [idPagina, salveazaPaginaDeschisa]);
+  }, [idPagina, salveazaPaginaDeschisa, eraPublicata, reincarca]);
 
   const adaugaBlocPagina = useCallback((tip: BlockType) => {
     const t = tintaBloc;
@@ -1058,6 +1068,10 @@ export function EditorMagazin({
         anulare={istoricPagina ?? undefined}
         laIesire={iesire}
         onIstoric={() => setIstoricDeschis(true)}
+        // Pagina deschisa e ciorna in magazin: bara o spune si, fara nimic de publicat din design, o publica.
+        paginaCiorna={idPagina && poatePagini && paginaDeschisa.publicataInMagazin === false
+          ? { publica: () => void salveazaPagina({ publicata: true }), inCurs: paginaDeschisa.salvez }
+          : null}
       />
       {istoricDeschis && (
         <IstoricVersiuni businessId={magazin.id} ciorna={ciorna} ocupat={continut.incarc}
@@ -1251,17 +1265,13 @@ export function EditorMagazin({
             )}
             </ZonaBlocata>
           </div>
-          {/* Pagina proprie se salveaza explicit, ca in editorul de pagini: direct in magazin (etapa 5). */}
-          {idPagina && paginaDeschisa.stare && poatePagini && (
-            <div className="shrink-0 border-t border-border bg-surface px-4 py-2.5 flex items-center gap-3">
-              <p className={`flex-1 min-w-0 text-[11px] leading-snug ${paginaDeschisa.modificata ? "text-amber-600" : "text-muted-foreground"}`}>
-                {paginaDeschisa.modificata ? "Pagina are modificări nesalvate. Salvarea o duce direct în magazin." : "Pagina e salvată."}
-              </p>
-              <Button size="sm" disabled={!paginaDeschisa.modificata || paginaDeschisa.salvez} onClick={() => void salveazaPagina()}>
-                {paginaDeschisa.salvez ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                Salvează pagina
-              </Button>
-            </div>
+          {/*
+            Pagina proprie se salveaza explicit, ca in editorul de pagini (etapa 5). Bara spune unde e pagina
+            fata de MAGAZIN si, cat e ciorna, are „Publică pagina” (03.12.2026; vezi `BaraPaginiiProprii`).
+          */}
+          {idPagina && paginaDeschisa.stare && paginaDeschisa.bara && poatePagini && (
+            <BaraPaginiiProprii bara={paginaDeschisa.bara} salvez={paginaDeschisa.salvez}
+              onSalveaza={() => void salveazaPagina()} onPublica={() => void salveazaPagina({ publicata: true })} />
           )}
         </aside>
 

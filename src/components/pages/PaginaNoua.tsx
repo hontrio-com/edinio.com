@@ -183,7 +183,12 @@ export function PaginaNoua({ businessId, adresaBaza, onClose }: {
               <input type="checkbox" checked={publicata} onChange={(e) => setPublicata(e.target.checked)} className="h-4 w-4 rounded accent-green-600" />
               Publică imediat
             </label>
-            {!publicata && <p className="ml-6 text-[11px] text-muted-foreground">Rămâne ciornă: o vezi doar tu până o publici din editor.</p>}
+            {/* 03.12.2026: „o publici din editor” nu spunea de unde; iar in meniu, ciorna dadea „pagina negasita”. */}
+            {!publicata && (
+              <p className="ml-6 text-[11px] text-muted-foreground">
+                Rămâne ciornă: o vezi doar tu până apeși „Publică pagina” în editor.{inMeniu ? " În meniu apare abia atunci." : ""}
+              </p>
+            )}
           </div>
         </div>
 

@@ -458,7 +458,7 @@ export default async function CustomPage({ params, searchParams }: Props) {
       <StorePageShell chrome={chrome} design={resolved.design} esteEditorDesign={esteEditorDesign} className="min-h-screen flex flex-col">
         {!page.is_published && isOwner && (
           <div className="bg-amber-50 border-b border-amber-200 text-amber-800 text-xs text-center py-2 px-4">
-            Aceasta pagina este in modul ciorna (draft) si o vezi doar tu. Publica-o din panou pentru a o face vizibila.
+            Aceasta pagina e ciorna: o vezi doar tu. Ca sa o vada si clientii, apasa „Publica pagina” in editor.
           </div>
         )}
         <main

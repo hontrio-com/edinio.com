@@ -13,7 +13,10 @@ import { EDITOR_PARAM, EDITOR_VALUE, cheiaPaginiiProprii, despartireId, esteEdit
 import type { DesignContext, StoreDesign } from "@/lib/storefront/design/types";
 import { FEREASTRA_LIPIRE_MS, MAX_ISTORIC, anuleaza, istoricGol, noteaza, reface } from "./istoric";
 import { adresaEditoruluiPentruPagina, adresaPrevizualizarii, iesireaEditorului, idPaginaProprie, notaPaginii, PAGINI_EDITOR, paginaCeruta, paginaSectiunii, sectiunilePaginii, type MagazinPentruPagini } from "./pagini";
-import { deSalvat, paginaModificata, reductorPagina, rezumatBloc, type StarePagina, type StarePaginiiDeschise } from "./pagina-proprie";
+import {
+  ajutorPublicare, baraPaginii, deSalvat, mesajDupaSalvare, paginaModificata, reductorPagina, rezumatBloc, stareaPublicarii,
+  type StarePagina, type StarePaginiiDeschise,
+} from "./pagina-proprie";
 import { contextDesign, rederiva } from "./derivare";
 import { CHEI_CONTINUT, CHEI_RETRASE, felBloc, felContinut, nodulCheii } from "./noduri";
 
@@ -180,7 +183,8 @@ test("⚠ pagina proprie: previzualizarea la adresa ei, in modul editor, fara se
   assert.match(adresaPrevizualizarii("pagina:straina", d, m), /^\/floraria\?/);
   assert.deepEqual(sectiunilePaginii(d, `pagina:${PAGINA}`, m), []);
   assert.equal(notaPaginii(`pagina:${PAGINA}`, d, m), null);
-  assert.match(notaPaginii(`pagina:${PAGINA}`, d, cuPagini({ paginiProprii: [{ id: PAGINA, titlu: "x", slug: "x", publicata: false }] }))!, /nu e publicată/);
+  // Pe o ciorna, nota spune si DE UNDE se publica (03.12.2026: „O publici din setările ei” nu ajuta pe nimeni).
+  assert.match(notaPaginii(`pagina:${PAGINA}`, d, cuPagini({ paginiProprii: [{ id: PAGINA, titlu: "x", slug: "x", publicata: false }] }))!, /e ciornă.*„Publică pagina”/);
 });
 
 test("⚠⚠ clicul pe continutul sau pe un bloc al paginii proprii duce pe pagina ei", () => {
@@ -288,6 +292,108 @@ test("⚠⚠ pagina lasata se uita: la intoarcere se citeste din nou, fara modif
   const deschisa = deschide();
   const straina = reductorPagina(deschisa, { tip: "salvata", id: "alta", trimisa: deschisa.deschisa!.curenta, slug: "x", versiune: "v9" });
   assert.equal(straina, deschisa);
+});
+
+// ── Publicarea paginii proprii (03.12.2026) ──────────────────────────────────
+/*
+ * Raportat de un comerciant: a salvat o pagina de sase ori, a apasat „Publică” din bara de sus (care i-a
+ * publicat designul) si pagina a ramas ciorna. Ecranul spunea „Totul e publicat”, „Pagina e salvată.” si
+ * „Salvarea o duce direct în magazin”, iar publicarea era un comutator palid, sub titlul „Publicată”.
+ */
+
+const ciornaDePeServer = () => reductorPagina(nimicDeschis, { tip: "incarcata", id: PAGINA, date: dePeServer({ publicata: false }) });
+const bara = (s: StarePaginiiDeschise) => baraPaginii(s.deschisa!.salvata, s.deschisa!.curenta);
+
+test("⚠⚠ bara paginii spune unde e pagina fata de MAGAZIN, nu doar daca s-a salvat", () => {
+  // Ciorna: salvarea NU o duce la clienti, deci bara n-are voie sa spuna „salvată” si atat.
+  let s = ciornaDePeServer();
+  assert.equal(stareaPublicarii(s.deschisa!.salvata, s.deschisa!.curenta), "ciorna");
+  assert.deepEqual(bara(s), {
+    text: "Ciornă: clienții nu o văd până nu apeși „Publică pagina”.",
+    atentie: true,
+    salveaza: { eticheta: "Salvează ciorna", activ: false },
+    publica: true,
+  });
+  s = scrie(s, (p) => ({ ...p, titlu: "Despre noi" }), "titlu", 1000);
+  assert.deepEqual(bara(s), {
+    text: "Ciornă cu modificări nesalvate: clienții nu o văd până nu apeși „Publică pagina”.",
+    atentie: true,
+    salveaza: { eticheta: "Salvează ciorna", activ: true },
+    publica: true,
+  });
+  // Comutatorul pornit, inca nesalvat: un singur buton, cel care publica.
+  s = reductorPagina(s, { tip: "publicare", valoare: true });
+  assert.equal(stareaPublicarii(s.deschisa!.salvata, s.deschisa!.curenta), "se-publica");
+  assert.deepEqual(bara(s), { text: "Pagina se publică la salvare: clienții o vor vedea.", atentie: true, salveaza: null, publica: true });
+  // Publicata si salvata: linistit, fara „Publică pagina”.
+  const p = deschide();
+  assert.deepEqual(bara(p), { text: "Pagina e publicată și salvată.", atentie: false, salveaza: { eticheta: "Salvează pagina", activ: false }, publica: false });
+  const pm = scrie(p, (x) => ({ ...x, titlu: "Alt titlu" }), "titlu", 1000);
+  assert.deepEqual(bara(pm), {
+    text: "Pagina are modificări nesalvate. Salvarea le duce direct în magazin.",
+    atentie: true,
+    salveaza: { eticheta: "Salvează pagina", activ: true },
+    publica: false,
+  });
+  // Comutatorul oprit pe o pagina publicata: bara spune ca salvarea o ascunde.
+  const stinsa = reductorPagina(p, { tip: "publicare", valoare: false });
+  assert.equal(stareaPublicarii(stinsa.deschisa!.salvata, stinsa.deschisa!.curenta), "devine-ciorna");
+  assert.deepEqual(bara(stinsa), {
+    text: "La salvare pagina trece pe ciornă: clienții nu o vor mai vedea.",
+    atentie: true,
+    salveaza: { eticheta: "Salvează ca ciornă", activ: true },
+    publica: false,
+  });
+});
+
+test("textele despre publicare: comutatorul isi spune pozitia in cuvinte, iar mesajul de dupa salvare spune ce vad clientii", () => {
+  assert.match(ajutorPublicare("ciorna"), /^Oprit: pagina e ciornă/);
+  assert.match(ajutorPublicare("publicata"), /^Pornit: pagina e publicată/);
+  assert.match(ajutorPublicare("se-publica"), /„Publică pagina”/);
+  assert.match(ajutorPublicare("devine-ciorna"), /ciornă la salvare/);
+  const ciorna: StarePagina = { titlu: "x", slug: "x", publicata: false, blocks: [], css: "", seo: {} };
+  const publicata: StarePagina = { ...ciorna, publicata: true };
+  assert.equal(mesajDupaSalvare(false, publicata), "Pagina a fost publicată: clienții o pot vedea.");
+  assert.equal(mesajDupaSalvare(true, publicata), "Pagina a fost salvată.");
+  assert.equal(mesajDupaSalvare(true, ciorna), "Pagina a trecut pe ciornă: clienții nu o mai văd.");
+  // ⚠ Pe o ciorna, „Pagina a fost salvată.” se citea ca „a ajuns la clienti”.
+  assert.equal(mesajDupaSalvare(false, ciorna), "Ciorna a fost salvată. Clienții nu o văd până o publici.");
+});
+
+test("⚠⚠ publicarea nu e un pas de Anuleaza / Refa: un pas inapoi nu scoate pagina din magazin", () => {
+  // Scrie un titlu pe ciorna, apoi publica (cum face „Publică pagina”: comutatorul, apoi salvarea).
+  let s = scrie(ciornaDePeServer(), (p) => ({ ...p, titlu: "Despre noi" }), "titlu", 1000);
+  const inainte = s.deschisa!.istoric;
+  s = reductorPagina(s, { tip: "publicare", valoare: true });
+  assert.equal(s.deschisa!.curenta.publicata, true);
+  assert.equal(s.deschisa!.istoric, inainte, "comutatorul nu lasa niciun pas in istoric");
+  const trimisa = s.deschisa!.curenta;
+  s = reductorPagina(s, { tip: "salvata", id: PAGINA, trimisa, slug: "despre", versiune: "v2" });
+  assert.equal(deSalvatPeEcran(s), false);
+  assert.equal(stareaPublicarii(s.deschisa!.salvata, s.deschisa!.curenta), "publicata");
+  // Anuleaza desface titlul scris INAINTE de publicare. Starea din istoric are `publicata: false`:
+  // adusa intreaga, urmatoarea „Salvează pagina” ar fi scos pagina din magazin fara ca omul s-o ceara.
+  const inapoi = reductorPagina(s, { tip: "anuleaza" });
+  assert.equal(inapoi.deschisa!.curenta.titlu, "Despre");
+  assert.equal(inapoi.deschisa!.curenta.publicata, true, "pagina ramane publicata");
+  assert.equal(stareaPublicarii(inapoi.deschisa!.salvata, inapoi.deschisa!.curenta), "publicata");
+  const refacut = reductorPagina(inapoi, { tip: "reface" });
+  assert.equal(refacut.deschisa!.curenta.titlu, "Despre noi");
+  assert.equal(refacut.deschisa!.curenta.publicata, true);
+  // Si invers: trecuta pe ciorna din comutator, un pas inapoi peste alt camp nu o publica la loc.
+  let c = scrie(deschide(), (p) => ({ ...p, css: ".x{}" }), "css", 1000);
+  c = reductorPagina(c, { tip: "publicare", valoare: false });
+  assert.equal(reductorPagina(c, { tip: "anuleaza" }).deschisa!.curenta.publicata, false);
+  // Acelasi comutator apasat pe pozitia in care e deja nu schimba nimic.
+  assert.equal(reductorPagina(c, { tip: "publicare", valoare: false }), c);
+  // Refa, la fel: pasul anulat a fost tinut minte cu publicarea de ATUNCI. Comutatorul oprit intre timp
+  // ramane oprit cand pasul se reface, altfel Refa ar fi publicat pagina la loc pe tacute.
+  let r = scrie(deschide(), (p) => ({ ...p, css: ".x{}" }), "css", 1000);
+  r = reductorPagina(r, { tip: "anuleaza" });
+  r = reductorPagina(r, { tip: "publicare", valoare: false });
+  r = reductorPagina(r, { tip: "reface" });
+  assert.equal(r.deschisa!.curenta.css, ".x{}", "pasul s-a refacut");
+  assert.equal(r.deschisa!.curenta.publicata, false, "iar publicarea a ramas cea de pe ecran");
 });
 
 test("randul unui bloc in arbore se recunoaste dupa textul lui", () => {
@@ -559,6 +665,52 @@ test("⚠⚠ salvarea paginii pleaca cu versiunea si nu socoteste salvat ce n-a 
   assert.match(s, /\} catch \{\s*setSalvez\(false\);\s*toast\.error\([^;]*\);\s*return null;\s*\}/);
   assert.match(s, /if \("error" in res\) \{\s*toast\.error\([^;]*\);\s*return null;\s*\}\s*despacha\(\{ tip: "salvata", id: d\.id, trimisa, slug: res\.slug, versiune: res\.versiune \}\);/);
   assert.equal(s.match(/tip: "salvata"/g)?.length, 1);
+});
+
+// Publicarea paginii proprii (03.12.2026), pe sursa; regulile fara React sunt mai sus, langa reductor.
+
+test("⚠⚠ „Publică pagina” trece comutatorul inainte de salvare, iar ce pleaca are publicarea ceruta", () => {
+  const s = faraComentarii(HOOK_PAGINA);
+  assert.match(s, /const salveaza = useCallback\(async \(cu\?: \{ publicata: boolean \}\): Promise<StarePagina \| null> => \{\s*const d = acum\.current;\s*if \(!d\) return null;\s*if \(cu\) despacha\(\{ tip: "publicare", valoare: cu\.publicata \}\);\s*const trimisa = cu && cu\.publicata !== d\.curenta\.publicata \? \{ \.\.\.d\.curenta, publicata: cu\.publicata \} : d\.curenta;/);
+  // Mesajul de dupa salvare se judeca pe ce era in baza INAINTE, nu pe ecran.
+  assert.match(s, /toast\.success\(mesajDupaSalvare\(d\.salvata\.publicata, trimisa\)\);/);
+  assert.doesNotMatch(s, /toast\.success\("Pagina a fost salvată\."\)/, "acelasi mesaj si pe o ciorna");
+  // Comutatorul din setari nu trece prin `aplica`, deci nu intra in istoric.
+  assert.match(s, /const schimbaPublicarea = useCallback\(\(valoare: boolean\) => despacha\(\{ tip: "publicare", valoare \}\), \[\]\);/);
+  const panou = faraComentarii("src/components/editor-magazin/PanouriPagina.tsx");
+  assert.match(panou, /titlu="Publicare"\s*ajutor=\{ajutorPublicare\([^)]*\)\)\}\s*pornit=\{stare\.publicata\}\s*onSchimba=\{pagina\.schimbaPublicarea\}/);
+  assert.doesNotMatch(panou, /publicata: v/, "publicarea schimbata prin `aplica` ar fi un pas de Anuleaza");
+  assert.doesNotMatch(panou, /titlu="Publicată"/, "titlul se citea ca starea paginii");
+});
+
+test("⚠⚠ bara de jos a paginii are „Publică pagina” cat pagina e ciorna, iar cea de sus nu mai spune „Totul e publicat”", () => {
+  const panou = faraComentarii("src/components/editor-magazin/PanouriPagina.tsx");
+  assert.match(panou, /\{bara\.publica && \(\s*<Button size="sm"[^>]*disabled=\{salvez\} onClick=\{onPublica\}>[\s\S]{0,200}?Publică pagina/);
+  assert.match(panou, /disabled=\{!bara\.salveaza\.activ \|\| salvez\} onClick=\{onSalveaza\}>/);
+  const e = faraComentarii(EDITOR);
+  assert.match(e, /<BaraPaginiiProprii bara=\{paginaDeschisa\.bara\} salvez=\{paginaDeschisa\.salvez\}\s*onSalveaza=\{\(\) => void salveazaPagina\(\)\} onPublica=\{\(\) => void salveazaPagina\(\{ publicata: true \}\)\} \/>/);
+  // Bara de sus afla de ciorna numai cand e ciorna IN BAZA si omul are voie la pagini.
+  assert.match(e, /paginaCiorna=\{idPagina && poatePagini && paginaDeschisa\.publicataInMagazin === false\s*\? \{ publica: \(\) => void salveazaPagina\(\{ publicata: true \}\), inCurs: paginaDeschisa\.salvez \}\s*: null\}/);
+  // Dupa o publicare (sau o trecere pe ciorna) previzualizarea se reincarca: banda „ciornă” vine cu pagina.
+  assert.match(e, /if \(eraPublicata !== null && eraPublicata !== salvata\.publicata\) reincarca\(\);/);
+  const b = faraComentarii("src/components/editor-magazin/BaraEditor.tsx");
+  assert.match(b, /\{paginaCiorna && designLinistit\s*\? <p className="[^"]*">Pagina e ciornă<\/p>/);
+  // „Publică” din dreapta publica pagina numai cand designul n-are ce publica (sau omul n-are voie la design).
+  assert.match(b, /const publicaPagina = paginaCiorna && \(ciorna\.doarCitire \|\| !ciorna\.areModificari\) \? paginaCiorna : null;/);
+  assert.match(b, /\{publicaPagina \? \(\s*<button type="button" onClick=\{publicaPagina\.publica\} disabled=\{publicaPagina\.inCurs \|\| ciorna\.blocata \|\| seIncarca\}/);
+  assert.match(b, /Publică<span className="hidden sm:inline"> pagina<\/span>/);
+});
+
+test("textele care trimit la publicare spun de unde se face", () => {
+  const nou = faraComentarii("src/components/pages/PaginaNoua.tsx");
+  assert.match(nou, /Rămâne ciornă: o vezi doar tu până apeși „Publică pagina” în editor\./);
+  assert.doesNotMatch(nou, /o publici din editor/);
+  const ruta = faraComentarii("src/app/(public)/[slug]/[pageSlug]/page.tsx");
+  // Text de vitrina: fara diacritice.
+  assert.match(ruta, /Aceasta pagina e ciorna: o vezi doar tu\. Ca sa o vada si clientii, apasa „Publica pagina” in editor\./);
+  assert.doesNotMatch(ruta, /Publica-o din panou/);
+  const lista = faraComentarii("src/components/pages/PagesListClient.tsx");
+  assert.match(lista, /\{!p\.is_published && isInMenu\(p\.slug\) && \(\s*<p[^>]*>În meniul magazinului apare după ce o publici\.<\/p>/);
 });
 
 // ── Ecranul vechi se retrage (5.4) ───────────────────────────────────────────

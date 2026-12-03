@@ -23,6 +23,14 @@ export interface MenuItem {
   label: string;
   /** page slug | category id | absolute/relative URL. Unused for "home". */
   target?: string;
+  /**
+   * Intrarea duce la o pagina proprie inca NEPUBLICATA (03.12.2026).
+   *
+   * O scrie numai serverul (`page.actions.ts`), din randul paginii: la crearea ei, la publicare,
+   * la trecerea pe ciorna si la fiecare salvare a meniului. Vizitatorul nu vede intrarea cat
+   * steagul e pus (`meniulVizitatorului`): altfel legatura lui dadea „pagina negasita”.
+   */
+  ciorna?: boolean;
 }
 
 let mcounter = 0;
@@ -70,7 +78,7 @@ export function menuItemHref(
 export function isExternalLink(item: MenuItem): boolean {
   return item.type === "link" && /^https?:\/\//i.test(item.target ?? "");
 }
-
+
 /** Id-ul intrarii implicite. Fix, ca sa fie recunoscuta si dupa ce e salvata. */
 export const ID_ACASA = "sys_acasa";
 
@@ -91,7 +99,64 @@ export function meniuCuAcasa(menu: MenuItem[], faraAcasa?: boolean): MenuItem[] 
   if (faraAcasa || menu.some((m) => m.type === "acasa")) return menu;
   return [{ id: ID_ACASA, type: "acasa", label: "Acasa" }, ...menu];
 }
-
+
+/**
+ * Meniul din MAGAZIN: ca `meniuCuAcasa`, fara paginile proprii inca nepublicate.
+ *
+ * ⚠ 03.12.2026, raportat de un comerciant: „Pagină nouă” pune pagina in meniu din start (bifa e
+ * pusa) si o lasa ciorna (bifa „Publică imediat” nu e), deci meniul magazinului primea pe loc o
+ * legatura care dadea „pagina negasita” oricui apasa pe ea, pana la publicare. Intrarea ramane in
+ * meniul salvat, la locul ales de om, si apare singura cand pagina se publica.
+ *
+ * Lista din panou („Pagini”) foloseste in continuare `meniuCuAcasa`: omul isi vede toate intrarile.
+ */
+export function meniulVizitatorului(menu: MenuItem[], faraAcasa?: boolean): MenuItem[] {
+  const vizibile = menu.some((m) => m.type === "page" && m.ciorna === true)
+    ? menu.filter((m) => !(m.type === "page" && m.ciorna === true))
+    : menu;
+  return meniuCuAcasa(vizibile, faraAcasa);
+}
+
+/**
+ * Pune steagul `ciorna` pe intrarile care duc la o pagina proprie nepublicata si il scoate de pe
+ * celelalte. `ciorne` = adresele paginilor proprii nepublicate ale magazinului.
+ *
+ * O intrare `page` catre altceva decat o pagina proprie (cea veche catre `/magazin`) sau catre o
+ * pagina care nu mai exista ramane cum era: nu stim nimic despre ea, deci nu o ascundem.
+ * Intoarce ACEEASI lista cand nimic nu s-a schimbat, ca apelantul sa nu scrie degeaba.
+ */
+/**
+ * Intrarile de meniu ale UNEI pagini proprii, aduse la zi dupa o salvare a ei: adresa noua si, cand
+ * salvarea a spus ceva despre publicare, steagul de ciorna. `ciorna` nedat = steagul ramane cum era
+ * (o salvare care schimba doar adresa nu stie nimic despre publicare).
+ * Intoarce ACEEASI lista cand nimic nu s-a schimbat, ca apelantul sa nu scrie degeaba.
+ */
+export function meniuDupaPagina<T extends MenuItem>(menu: T[], p: { vechi: string; nou: string; ciorna?: boolean }): T[] {
+  let schimbat = false;
+  const nou = menu.map((i) => {
+    if (!(i?.type === "page" && i.target === p.vechi)) return i;
+    const { ciorna: avea, ...rest } = i;
+    const ciorna = p.ciorna ?? avea === true;
+    if (p.nou === p.vechi && ciorna === (avea === true) && (ciorna || avea === undefined)) return i;
+    schimbat = true;
+    return (ciorna ? { ...rest, target: p.nou, ciorna: true } : { ...rest, target: p.nou }) as T;
+  });
+  return schimbat ? nou : menu;
+}
+
+export function cuSteagulCiornei<T extends MenuItem>(menu: T[], ciorne: ReadonlySet<string>): T[] {
+  let schimbat = false;
+  const nou = menu.map((m) => {
+    const eCiorna = m.type === "page" && !!m.target && ciorne.has(m.target);
+    if (eCiorna === (m.ciorna === true) && (eCiorna || m.ciorna === undefined)) return m;
+    schimbat = true;
+    const { ciorna: _scos, ...rest } = m;
+    void _scos;
+    return (eCiorna ? { ...rest, ciorna: true } : rest) as T;
+  });
+  return schimbat ? nou : menu;
+}
+
 /**
  * Intrarea din meniu arata pagina pe care suntem.
  *

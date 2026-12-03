@@ -223,7 +223,7 @@ export function notaPaginii(pagina: CheiePagina, design: StoreDesign, m: Magazin
   if (estePaginaProprie(pagina)) {
     const p = paginaProprie(pagina, m);
     if (!p) return "Pagina nu mai există. Alege alta din „Editezi”.";
-    return p.publicata ? null : "Pagina nu e publicată: clienții n-o văd încă. O publici din setările ei.";
+    return p.publicata ? null : "Pagina e ciornă: clienții nu o văd încă. O publici cu „Publică pagina”, jos în panou.";
   }
   switch (pagina) {
     case "acasa":

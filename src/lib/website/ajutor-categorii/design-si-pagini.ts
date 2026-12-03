@@ -36,7 +36,7 @@ export const DESIGN_SI_PAGINI: CategorieAjutor = {
           detalii: [
             { titlu: "Previzualizarea", text: "În dreapta vezi magazinul cu modificările tale, înainte să ajungă la clienți. Din bara de sus alegi „Telefon”, „Tabletă” sau „Calculator”. Un clic pe o secțiune din previzualizare o deschide în panou." },
             { titlu: "„+” din previzualizare", text: "Când ții mouse-ul pe o secțiune sau pe un bloc, pe marginea lui de jos apare „+”: îl apeși ca să adaugi ceva chiar acolo. Primul de pe pagină are „+” și pe marginea de sus. Pe telefon, „+” apare pe secțiunea atinsă. În subsol, „+” de pe o coloană adaugă o coloană lângă ea. Pe antet, coș și finalizarea comenzii nu apare." },
-            { titlu: "Ce ajunge la clienți și când", text: "Ce schimbi în filele „Secțiuni” și „Stil” se strânge într-o ciornă și ajunge în magazin la „Publică”. Ce salvezi în fila „Setări” ajunge direct, la „Salvează”. Paginile tale se salvează cu „Salvează pagina”." },
+            { titlu: "Ce ajunge la clienți și când", text: "Ce schimbi în filele „Secțiuni” și „Stil” se strânge într-o ciornă și ajunge în magazin la „Publică”. Ce salvezi în fila „Setări” ajunge direct, la „Salvează”. Paginile tale se salvează cu „Salvează pagina” și ajung la clienți după ce apeși „Publică pagina”." },
             { titlu: "Punctul de lângă o secțiune", text: "O secțiune cu modificări încă nepublicate are un punct portocaliu lângă nume. Dispare după „Publică” sau „Renunță”." },
             { titlu: "Pe telefon și pe tabletă", text: "Pe un ecran îngust (telefon, tabletă ținută vertical), panoul și previzualizarea nu încap una lângă alta: treci între ele cu butonul „Vezi”, respectiv „Editează”, din bara de sus. Istoricul, „Renunță” și vizibilitatea magazinului stau în meniul cu trei puncte; pe telefon, și Anulează și Refă." },
             { titlu: "Când ieși", text: "Dacă ai modificări nepublicate, „Ieși” te întreabă ce faci cu ele: „Ieși”, „Publică și ieși” sau „Rămân”. Dacă ieși, modificările rămân în ciornă și le regăsești data viitoare." },
@@ -812,13 +812,13 @@ export const DESIGN_SI_PAGINI: CategorieAjutor = {
         {
           slug: "cum-functioneaza-butonul-salveaza",
           titlu: "Ce se salvează singur și ce ajunge în magazin la Publică",
-          rezumat: "În editor ai trei feluri de salvare: ciorna, care se salvează singură și ajunge la clienți la „Publică”, fila „Setări”, cu „Salvează”, și paginile tale, cu „Salvează pagina”.",
+          rezumat: "În editor ai trei feluri de salvare: ciorna, care se salvează singură și ajunge la clienți la „Publică”, fila „Setări”, cu „Salvează”, și paginile tale, cu „Salvează pagina” și „Publică pagina”.",
           pasi: [
             "Fă o modificare în fila „Secțiuni” sau în fila „Stil”. Sus, în dreapta, scrie „Se salvează ciorna...”, apoi „Modificări nepublicate”.",
             "Verifică modificarea în previzualizare. Clienții încă văd magazinul de dinainte.",
             "Apasă „Publică”. Apare „Modificările sunt acum în magazin.”, iar sus scrie „Totul e publicat”.",
             "Într-o setare din fila „Setări”, apasă „Salvează”, jos în panou: setarea ajunge direct în magazin.",
-            "Pe o pagină a ta, apasă „Salvează pagina”, jos în panou: pagina ajunge direct în magazin.",
+            "Pe o pagină a ta, apasă „Salvează pagina”, jos în panou: dacă pagina e publicată, modificările ajung direct în magazin. Dacă e ciornă, clienții o văd abia după „Publică pagina”.",
           ],
           detalii: [
             { titlu: "Ciorna", text: "Tot ce schimbi în „Secțiuni” și în „Stil” se salvează singur, la o secundă după ultima modificare, într-o ciornă pe care o vezi doar tu. O regăsești și dacă închizi editorul sau browserul." },
@@ -1439,7 +1439,7 @@ export const DESIGN_SI_PAGINI: CategorieAjutor = {
             { titlu: "Ce înseamnă linkul paginii", text: "Linkul este ultima parte a adresei publice. Deasupra câmpului vezi adresa magazinului tău, așa că știi cum arată adresa completă. Dacă titlul e Despre noi, linkul propus e despre-noi, iar pagina se deschide la adresa magazinului urmată de /despre-noi." },
             { titlu: "Reguli pentru titlu și link", text: "Titlul are minim 2 caractere, altfel primești Titlul paginii e prea scurt. Linkul nu poate fi gol și are maxim 60 de caractere. Dacă linkul e deja folosit de altă pagină, sistemul adaugă singur un sufix numeric, de exemplu contact-2." },
             { titlu: "Linkuri rezervate", text: "Unele linkuri sunt folosite de platformă și nu pot fi luate. Mesajul e de forma Linkul este rezervat. Alege alt link. Lista: product, politici, confirm, retur, cos, cart, checkout, finalizare, comanda, magazin, shop, api, _next, sitemap.xml, robots.txt, favicon.ico, facebook-catalog.xml, dashboard, admin, login, register, forgot-password, reset-password, onboarding, auth, p, pagina, pages." },
-            { titlu: "Ce se întâmplă după creare", text: "Ești dus automat în Editează magazinul, pe pagina nouă, gata de primul bloc. Pagina e creată nepublicată, deci în listă apare cu insigna Ciornă până pornești „Publicată” în „Setările paginii” și apeși „Salvează pagina”. Dacă ceva nu merge, apare Eroare la crearea paginii." },
+            { titlu: "Ce se întâmplă după creare", text: "Ești dus automat în Editează magazinul, pe pagina nouă, gata de primul bloc. Pagina e creată nepublicată, deci în listă apare cu insigna Ciornă până apeși „Publică pagina” în editor. Dacă ai pus-o în meniu, apare acolo tot atunci. Dacă ceva nu merge, apare Eroare la crearea paginii." },
           ],
           nota: "Titlul pus aici este și titlul implicit folosit în rezultatele Google, până când completezi Titlu SEO în „Setările paginii”.",
           termeni: ["adaugă pagină", "slug", "link pagină", "pagină FAQ", "pagină nouă magazin"],
@@ -1447,18 +1447,22 @@ export const DESIGN_SI_PAGINI: CategorieAjutor = {
         {
           slug: "cum-editezi-salvezi-si-publici-o-pagina",
           titlu: "Cum editezi, salvezi și publici o pagină",
-          rezumat: "Pagina se deschide cu Editează în Editează magazinul. Lucrezi în blocurile ei, pornești „Publicată” și apeși „Salvează pagina”.",
+          rezumat: "Pagina se deschide cu Editează în Editează magazinul. Lucrezi în blocurile ei și apeși „Publică pagina” când vrei s-o vadă clienții.",
           pasi: [
             "Intră în Pagini > Toate paginile.",
             "Apasă butonul verde Editează de pe rândul paginii. Pagina se deschide în Editează magazinul.",
             "În fila „Secțiuni” vezi „Setările paginii” și, dedesubt, blocurile ei.",
-            "Apasă „Setările paginii” și pornește „Publicată” când vrei ca pagina să fie vizibilă vizitatorilor. Tot acolo schimbi titlul și linkul.",
-            "Apasă „Salvează pagina”, jos în panou.",
+            "Cât lucrezi la ea, apasă „Salvează ciorna”, jos în panou: pagina rămâne ciornă și o vezi doar tu.",
+            "Când e gata, apasă „Publică pagina”, jos în panou. Apare „Pagina a fost publicată: clienții o pot vedea.”.",
+            "După publicare, butonul de jos devine „Salvează pagina”: modificările salvate ajung direct în magazin.",
           ],
           detalii: [
             { titlu: "Cum e împărțit ecranul", text: "În stânga ai blocurile paginii, unul sub altul, și panoul blocului deschis. În dreapta ai previzualizarea, cu pagina așa cum o vor vedea vizitatorii. Un clic pe un bloc din previzualizare îl deschide în panou." },
             { titlu: "Previzualizare pe calculator și pe telefon", text: "Din bara de sus alegi „Telefon”, „Tabletă” sau „Calculator”. Pagina publică o deschizi din Pagini, cu pictograma Vezi pagina." },
-            { titlu: "Salvarea", text: "Jos în panou scrie „Pagina are modificări nesalvate. Salvarea o duce direct în magazin.” sau „Pagina e salvată.”. „Salvează pagina” e activ doar când ai ce salva. Paginile nu așteaptă „Publică”: butonul acela e pentru secțiunile magazinului." },
+            { titlu: "Ciornă sau publicată", text: "Jos în panou scrie mereu unde e pagina: „Ciornă: clienții nu o văd până nu apeși „Publică pagina”.” sau „Pagina e publicată și salvată.”. Cât e ciornă, în lista „Editezi” apare cu „(ciornă)” lângă nume, iar sus, în dreapta, scrie „Pagina e ciornă”." },
+            { titlu: "Butonul „Publică” din bara de sus", text: "E pentru secțiunile și stilul magazinului. Cât pagina deschisă e ciornă și nu ai alte modificări de publicat, butonul devine „Publică pagina” și face același lucru ca butonul de jos." },
+            { titlu: "Cum treci o pagină înapoi pe ciornă", text: "Apasă „Setările paginii”, oprește comutatorul „Publicare” și apasă „Salvează ca ciornă”. Clienții nu o mai văd, iar din meniul magazinului dispare până o publici din nou. Tot în „Setările paginii” schimbi titlul și linkul." },
+            { titlu: "Salvarea", text: "Butonul de salvare e activ doar când ai ce salva. Pe o pagină publicată, jos scrie „Pagina are modificări nesalvate. Salvarea le duce direct în magazin.” până salvezi." },
             { titlu: "Anulează și Refă", text: "Cât pagina e deschisă în editor, Anulează și Refă din bara de sus desfac și refac pașii din ea, și după o salvare." },
             { titlu: "Dacă pleci fără să salvezi", text: "La trecerea pe altă pagină din „Editezi”, fereastra te întreabă: „Rămân”, „Renunță la ele” sau „Salvează și treci”. La „Ieși”, primești „Ieși fără să salvezi conținutul?”, iar conținutul nesalvat se pierde dacă ieși." },
             { titlu: "Când pagina nu se salvează", text: "Dacă pagina are prea mult conținut, primești Pagina e prea mare. Împarte conținutul sau elimină blocuri. Limita internă e de aproximativ 400KB de blocuri, deci soluția e să muți o parte din blocuri pe altă pagină sau să ștergi ce nu folosești. Altă eroare posibilă e Eroare la salvarea paginii, caz în care încerci din nou salvarea." },
@@ -1477,7 +1481,7 @@ export const DESIGN_SI_PAGINI: CategorieAjutor = {
           ],
           detalii: [
             { titlu: "Cum arată copia", text: "Copia primește titlul paginii urmat de (copie) și linkul paginii urmat de -copie. De exemplu, pagina Contact devine Contact (copie) cu linkul contact-copie. Le schimbi din editor, la „Setările paginii”." },
-            { titlu: "Copia nu e publicată", text: "Copia se creează nepublicată, chiar dacă originalul era publicat. O vezi cu insigna Ciornă și o publici din editor: pornești „Publicată” în „Setările paginii” și apeși „Salvează pagina”." },
+            { titlu: "Copia nu e publicată", text: "Copia se creează nepublicată, chiar dacă originalul era publicat. O vezi cu insigna Ciornă și o publici din editor, cu „Publică pagina”." },
             { titlu: "Pe ecrane mici", text: "Butonul Duplică nu apare pe telefon. Pentru duplicare folosește un ecran mai lat." },
             { titlu: "Dacă apare o eroare", text: "Mesajul e Eroare la duplicarea paginii. Reîncarcă lista și încearcă din nou." },
           ],
@@ -1495,7 +1499,7 @@ export const DESIGN_SI_PAGINI: CategorieAjutor = {
           ],
           detalii: [
             { titlu: "Ce se întâmplă cu meniul", text: "Dacă pagina era bifată În meniu, intrarea ei din meniul magazinului se scoate automat. Nu trebuie să o ștergi separat din secțiunea Meniu de navigare." },
-            { titlu: "Ce nu se poate recupera", text: "Pagina și blocurile ei dispar definitiv. Nu există coș de gunoi și nu există buton de anulare. Dacă vrei doar să o ascunzi de vizitatori, mai bine o scoți din publicare: stingi „Publicată” în „Setările paginii” și apeși „Salvează pagina”." },
+            { titlu: "Ce nu se poate recupera", text: "Pagina și blocurile ei dispar definitiv. Nu există coș de gunoi și nu există buton de anulare. Dacă vrei doar să o ascunzi de vizitatori, mai bine o treci pe ciornă: oprești comutatorul „Publicare” în „Setările paginii” și apeși „Salvează ca ciornă”." },
             { titlu: "Dacă apare o eroare", text: "Mesajul e Eroare la ștergerea paginii. Reîncarcă lista și verifică dacă pagina mai există înainte să încerci din nou." },
           ],
           nota: "Adresa publică a paginii șterse nu mai funcționează. Dacă aveai linkuri către ea în meniu sau în butoane, verifică-le.",

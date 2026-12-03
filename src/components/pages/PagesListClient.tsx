@@ -59,6 +59,11 @@ export function PagesListClient({ business, pages, initialMenu, faraAcasaInitial
   const [isPending, startTransition] = useTransition();
 
   const isInMenu = (s: string) => menu.some((m) => m.type === "page" && m.target === s);
+  /*
+   * Paginile nepublicate, dupa adresa (03.12.2026). O ciorna pusa in meniu nu apare in magazin pana la
+   * publicare (`meniulVizitatorului`): lista o spune, ca omul sa nu caute intrarea in antet degeaba.
+   */
+  const ciorne = new Set(pages.filter((p) => !p.is_published).map((p) => p.slug));
 
   function persistMenu(next: MenuItem[], faraAcasaNou = faraAcasa) {
     setMenu(next);
@@ -247,6 +252,9 @@ export function PagesListClient({ business, pages, initialMenu, faraAcasaInitial
                     ? (p.is_published ? publicBase(business) : "Cat timp e ciorna, la adresa magazinului se vede pagina cu sectiuni.")
                     : `${publicBase(business)}/${p.slug}`}
                 </p>
+                {!p.is_published && isInMenu(p.slug) && (
+                  <p className="text-[11px] text-amber-700 mt-0.5">În meniul magazinului apare după ce o publici.</p>
+                )}
               </div>
               <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none shrink-0" title="Afișează în meniu">
                 <input type="checkbox" checked={isInMenu(p.slug)} onChange={() => toggleInMenu(p)} className="w-4 h-4 rounded accent-green-600" />
@@ -298,6 +306,9 @@ export function PagesListClient({ business, pages, initialMenu, faraAcasaInitial
                   className={`${inputCls} flex-1`} placeholder="https://..." />
               )}
               {m.type === "page" && <span className="text-xs text-muted-foreground truncate max-w-[120px]">/{m.target}</span>}
+              {m.type === "page" && !!m.target && ciorne.has(m.target) && (
+                <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700" title="Pagina e ciornă: în meniul magazinului apare după ce o publici">Ciornă</span>
+              )}
               <button type="button" onClick={() => removeMenu(i)} className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-red-50 hover:border-red-200 shrink-0">
                 <X className="h-4 w-4 text-red-500" />
               </button>

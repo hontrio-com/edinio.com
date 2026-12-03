@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowLeft, Plus, Settings2 } from "lucide-react";
+import { ArrowLeft, Check, Loader2, Plus, Save, Settings2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { BlockSettings } from "@/components/pages/BlockSettings";
 import { FurnizorLegaturi } from "@/components/pages/editor/CampLink";
 import { RedaAnimatia } from "@/components/pages/editor/ControaleAspect";
@@ -10,7 +11,7 @@ import { SetariPagina } from "@/components/pages/SetariPagina";
 import { BLOCK_META, type Block, type BlockType, type SectiuneAcasa } from "@/lib/pages/blocks.types";
 import { updateBlockInTree } from "@/lib/pages/block-tree";
 import type { DateBlocuri, DateEditorPagina } from "@/lib/pages/date-editor-pagina";
-import { rezumatBloc, type StarePagina } from "@/lib/editor-magazin/pagina-proprie";
+import { ajutorPublicare, rezumatBloc, type BaraPaginii, type StarePagina } from "@/lib/editor-magazin/pagina-proprie";
 import { cn } from "@/lib/utils/cn";
 import { RandComutator } from "./continut/ui";
 import type { TintaBloc } from "./ArborePagina";
@@ -119,11 +120,18 @@ export function PanouPagina({ stare, pagina, date, onInapoi }: {
   return (
     <div className="space-y-5 pb-6">
       <Antet titlu="Setările paginii" subtitlu={stare.titlu || "Pagină fără titlu"} icon={<Settings2 className="h-4 w-4" />} onInapoi={onInapoi} />
+      {/*
+        ⚠ 03.12.2026: titlul era „Publicată”, cu un comutator oprit aproape nevazut langa el, si se citea
+        ca STAREA paginii („apare ca e publica, dar scrie ca e ciorna”, raportat de un comerciant). Acum
+        titlul numeste setarea, iar randul de sub el spune in cuvinte pozitia comutatorului si ce urmeaza.
+        Nu „Vizibilă”: asa se cheama, in bara de sus, butonul care deschide MAGAZINUL pentru clienti.
+        Publicarea nu trece prin `aplica`: nu e un pas de Anuleaza / Refa (vezi `reductorPagina`).
+      */}
       <RandComutator
-        titlu="Publicată"
-        ajutor="Stinsă, pagina o vezi doar tu, aici în editor. Se aplică la Salvează pagina."
+        titlu="Publicare"
+        ajutor={ajutorPublicare(pagina.publicare ?? (stare.publicata ? "publicata" : "ciorna"))}
         pornit={stare.publicata}
-        onSchimba={(v) => pagina.aplica((s) => ({ ...s, publicata: v }), "publicata")}
+        onSchimba={pagina.schimbaPublicarea}
       />
       <SetariPagina
         title={stare.titlu}
@@ -137,6 +145,48 @@ export function PanouPagina({ stare, pagina, date, onInapoi }: {
         onSeo={(v) => pagina.aplica((s) => ({ ...s, seo: v }), "seo")}
         onCss={(v) => pagina.aplica((s) => ({ ...s, css: v }), "css")}
       />
+    </div>
+  );
+}
+
+/**
+ * Bara de jos a unei pagini proprii: unde e pagina fata de MAGAZIN si ce se poate face cu ea.
+ *
+ * ⚠ 03.12.2026, raportat de un comerciant: bara spunea „Salvarea o duce direct în magazin” si „Pagina e
+ * salvată.” si pe o CIORNA, iar publicarea era un comutator palid in „Setările paginii”. Omul a salvat de
+ * sase ori, apoi a apasat „Publică” din bara de sus (care publica designul), si pagina a ramas ciorna.
+ * Acum textul spune starea paginii, iar cat e ciorna bara are butonul care o publica (`baraPaginii`).
+ * Cu doua butoane, textul sta deasupra lor: pe un singur rand nu incap in panoul de 360 px.
+ */
+export function BaraPaginiiProprii({ bara, salvez, onSalveaza, onPublica }: {
+  bara: BaraPaginii;
+  /** O salvare e pe drum: butoanele asteapta. */
+  salvez: boolean;
+  onSalveaza: () => void;
+  /** Salveaza si publica, intr-un singur pas. */
+  onPublica: () => void;
+}) {
+  const douaButoane = !!bara.salveaza && bara.publica;
+  return (
+    <div className={cn("shrink-0 border-t border-border bg-surface px-4 py-2.5", douaButoane ? "space-y-2" : "flex items-center gap-3")}>
+      <p className={cn("min-w-0 text-[11px] leading-snug", !douaButoane && "flex-1", bara.atentie ? "text-amber-700" : "text-muted-foreground")}>
+        {bara.text}
+      </p>
+      <div className={cn("flex items-center gap-2", !douaButoane && "shrink-0")}>
+        {bara.salveaza && (
+          <Button size="sm" variant={bara.publica ? "outline" : "default"} className={douaButoane ? "flex-1" : undefined}
+            disabled={!bara.salveaza.activ || salvez} onClick={onSalveaza}>
+            {salvez && !bara.publica ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            {bara.salveaza.eticheta}
+          </Button>
+        )}
+        {bara.publica && (
+          <Button size="sm" className={douaButoane ? "flex-1" : undefined} disabled={salvez} onClick={onPublica}>
+            {salvez ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+            Publică pagina
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

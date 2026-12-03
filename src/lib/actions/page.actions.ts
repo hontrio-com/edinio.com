@@ -21,7 +21,7 @@ import type { FormField } from "@/lib/pages/forms.types";
 import { campuriFormularSimplu, DURATA_MINIMA_MS, valideazaTrimitere } from "@/lib/pages/validare-formular";
 import { TIPURI_PAGINA_PROPRIE } from "@/lib/pages/blocks.types";
 import { blocuriSablon, esteSablon, DESPRE_SABLOANE } from "@/lib/pages/sabloane";
-import { newMenuItemId } from "@/lib/pages/menu";
+import { cuSteagulCiornei, meniuDupaPagina, newMenuItemId } from "@/lib/pages/menu";
 import { curataSeoPagina } from "@/lib/pages/pagina-seo";
 import type { MenuItem } from "@/lib/pages/menu";
 import { sendPageFormEmail } from "@/lib/email";
@@ -198,7 +198,8 @@ export async function createPage(input: {
    * se poate pune in meniu din lista, cu o bifa. De aceea doar se jurnalizeaza.
    */
   if (input.inMeniu) {
-    const eroare = await adaugaInMeniu(supabase, input.businessId, { label: title, target: data.slug });
+    // Cu steagul de ciorna, cand nu se publica acum: in magazin intrarea apare abia la publicare (`meniulVizitatorului`).
+    const eroare = await adaugaInMeniu(supabase, input.businessId, { label: title, target: data.slug, ciorna: input.publicata !== true });
     if (eroare) logError({ action: "createPage.meniu", message: eroare, details: { businessId: input.businessId, pageId: data.id }, userId: ctx.userId });
   }
 
@@ -207,13 +208,16 @@ export async function createPage(input: {
 }
 
 /** Pune o pagina la capatul meniului, fara sa atinga restul `page_content`. */
-async function adaugaInMeniu(supabase: DB, businessId: string, p: { label: string; target: string }): Promise<string | null> {
-  const { data: existing } = await supabase
+async function adaugaInMeniu(supabase: DB, businessId: string, p: { label: string; target: string; ciorna: boolean }): Promise<string | null> {
+  const { data: existing, error: eroareCitire } = await supabase
     .from("store_settings").select("page_content").eq("business_id", businessId).maybeSingle();
+  // O citire cazuta nu e „magazin fara setari”: de aici s-ar fi scris un `page_content` cu doar meniul in el.
+  if (eroareCitire) return eroareCitire.message;
   const pc = (existing?.page_content as Record<string, unknown> | null) ?? {};
   const menu = Array.isArray(pc.menu) ? (pc.menu as MenuItem[]) : [];
   if (menu.some((m) => m.type === "page" && m.target === p.target)) return null;
-  const next = { ...pc, menu: [...menu, { id: newMenuItemId(), type: "page", label: p.label, target: p.target }] };
+  const intrare: MenuItem = { id: newMenuItemId(), type: "page", label: p.label, target: p.target, ...(p.ciorna ? { ciorna: true } : {}) };
+  const next = { ...pc, menu: [...menu, intrare] };
   const { error } = existing
     ? await supabase.from("store_settings").update({ page_content: next as never, updated_at: new Date().toISOString() }).eq("business_id", businessId)
     : await supabase.from("store_settings").insert({ business_id: businessId, page_content: next as never });
@@ -314,28 +318,56 @@ export async function updatePage(
       conflict: true,
     };
   }
-  if (nextSlug !== page.slug) await mutaPaginaInMeniu(supabase, page.business_id, page.slug, nextSlug);
+  /*
+   * Meniul urmeaza pagina: adresa noua si, din 03.12.2026, publicarea. Editorul trimite `is_published`
+   * la fiecare salvare, deci steagul intrarii se indreapta singur si la paginile dinaintea lui.
+   */
+  const meniuSchimbat = nextSlug !== page.slug || patch.is_published !== undefined
+    ? await potrivesteMeniulCuPagina(supabase, page.business_id, {
+        vechi: page.slug, nou: nextSlug,
+        ciorna: patch.is_published === undefined ? undefined : !patch.is_published,
+      })
+    : false;
   revalidatePage(ctx.slug, nextSlug);
   if (nextSlug !== page.slug) revalidatePage(ctx.slug, page.slug); // old URL too
+  // Meniul sta pe TOATE paginile magazinului: o intrare aparuta sau disparuta le priveste pe toate.
+  if (meniuSchimbat && ctx.slug) revalidatePath(`/${ctx.slug}`, "layout");
   return { success: true, slug: nextSlug, versiune: scrise[0].updated_at };
 }
 
 /*
- * Meniul urmeaza pagina redenumita (26.09.2026, auditul paginilor). Intrarile de
- * meniu tin pagina dupa ADRESA (`target: slug`), deci o adresa schimbata lasa in
- * meniu o legatura spre 404, iar bifa „In meniu” disparea din lista de pagini.
+ * Meniul urmeaza pagina (26.09.2026, auditul paginilor: adresa; 03.12.2026: publicarea).
+ *
+ * Intrarile de meniu tin pagina dupa ADRESA (`target: slug`), deci o adresa schimbata lasa in
+ * meniu o legatura spre 404, iar bifa „In meniu” disparea din lista de pagini. Din 03.12.2026
+ * intrarea poarta si steagul `ciorna`: cat pagina nu e publicata, vizitatorul nu o vede in meniu
+ * (`meniulVizitatorului`), fiindca legatura lui dadea „pagina negasita”.
+ *
+ * `ciorna` nedat = salvarea asta n-a spus nimic despre publicare: steagul ramane cum era.
+ * Intoarce `true` cand meniul s-a schimbat. O citire cazuta nu scrie nimic.
  * Nu e exportata: fisierul e "use server", orice export ar fi un capat public.
  */
-async function mutaPaginaInMeniu(supabase: Awaited<ReturnType<typeof createClient>>, businessId: string, vechi: string, nou: string) {
-  const { data } = await supabase.from("store_settings").select("page_content").eq("business_id", businessId).maybeSingle();
-  const pc = (data?.page_content ?? null) as Record<string, unknown> | null;
-  const meniu = Array.isArray(pc?.menu) ? (pc.menu as { type?: string; target?: string }[]) : null;
-  if (!pc || !meniu || !meniu.some((i) => i?.type === "page" && i.target === vechi)) return;
-  const nouMeniu = meniu.map((i) => (i?.type === "page" && i.target === vechi ? { ...i, target: nou } : i));
+async function potrivesteMeniulCuPagina(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  businessId: string,
+  p: { vechi: string; nou: string; ciorna?: boolean },
+): Promise<boolean> {
+  const { data, error: eroareCitire } = await supabase.from("store_settings").select("page_content").eq("business_id", businessId).maybeSingle();
+  if (eroareCitire || !data) return false;
+  const pc = (data.page_content ?? null) as Record<string, unknown> | null;
+  const meniu = Array.isArray(pc?.menu) ? (pc.menu as MenuItem[]) : null;
+  if (!pc || !meniu) return false;
+  // Aceeasi lista inapoi = nimic de schimbat: nu se scrie nimic (cele mai multe salvari ajung aici).
+  const nouMeniu = meniuDupaPagina(meniu, p);
+  if (nouMeniu === meniu) return false;
   const { error } = await supabase.from("store_settings")
     .update({ page_content: { ...pc, menu: nouMeniu } as never, updated_at: new Date().toISOString() })
     .eq("business_id", businessId);
-  if (error) logError({ action: "updatePage.meniu", message: error.message, details: { businessId, vechi, nou } });
+  if (error) {
+    logError({ action: "updatePage.meniu", message: error.message, details: { businessId, vechi: p.vechi, nou: p.nou } });
+    return false;
+  }
+  return true;
 }
 
 export async function deletePage(pageId: string): Promise<{ error: string } | { success: true }> {
@@ -498,9 +530,24 @@ export async function updateStoreMenu(
   const { data: existing } = await supabase
     .from("store_settings").select("id, page_content").eq("business_id", businessId).single();
 
-  const clean = items
+  const curate: MenuItem[] = items
     .filter((i) => i.label?.trim())
     .map((i) => ({ id: i.id, type: i.type, label: i.label.trim(), target: i.target?.trim() || undefined }));
+
+  /*
+   * Steagul de ciorna il pune serverul, din randurile paginilor (03.12.2026); ce trimite ecranul la
+   * `ciorna` nu se citeste (maparea de mai sus il lasa pe dinafara). Asa bifa „În meniu” pusa pe o
+   * pagina nepublicata nu mai aduce in magazin o legatura spre „pagina negasita”, iar orice salvare a
+   * meniului indreapta si intrarile dinaintea steagului. Fara lista ciornelor nu se scrie nimic:
+   * un meniu salvat cu steaguri gresite ar ascunde pagini publicate sau ar arata ciorne.
+   */
+  const { data: ciorne, error: eroareCiorne } = await supabase
+    .from("custom_pages").select("slug").eq("business_id", businessId).eq("is_published", false).limit(500);
+  if (eroareCiorne) {
+    logError({ action: "updateStoreMenu.ciorne", message: eroareCiorne.message, details: { businessId }, userId: ctx.userId });
+    return { error: "Eroare la salvarea meniului." };
+  }
+  const clean = cuSteagulCiornei(curate, new Set((ciorne ?? []).map((p) => p.slug)));
 
   let error;
   if (existing) {
@@ -516,7 +563,8 @@ export async function updateStoreMenu(
     logError({ action: "updateStoreMenu", message: error.message, details: { businessId }, userId: ctx.userId });
     return { error: "Eroare la salvarea meniului." };
   }
-  if (ctx.slug) revalidatePath(`/${ctx.slug}`);
+  // Meniul sta pe toate paginile magazinului, nu doar pe prima: se reimprospateaza toate (ca la „Publică”).
+  if (ctx.slug) revalidatePath(`/${ctx.slug}`, "layout");
   revalidatePath("/dashboard/pages");
   return { success: true };
 }

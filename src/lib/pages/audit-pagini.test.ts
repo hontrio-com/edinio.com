@@ -40,10 +40,30 @@ test("editorul si pagina aseaza coloanele cu aceeasi functie", () => {
   assert.match(arbore, /asezareColoane\(b\)\.count/);
 });
 
-test("adresa schimbata a unei pagini muta si intrarea din meniu", () => {
+test("adresa schimbata a unei pagini muta si intrarea din meniu; publicarea ii pune sau ii scoate steagul de ciorna", () => {
   const act = readFileSync(new URL("../actions/page.actions.ts", import.meta.url), "utf8");
-  assert.match(act, /if \(nextSlug !== page\.slug\) await mutaPaginaInMeniu\(/);
-  assert.doesNotMatch(act, /export async function mutaPaginaInMeniu/, "\"use server\": un export ar fi un capat public");
+  // Din 03.12.2026 meniul urmeaza si publicarea, nu doar adresa: intrarea unei ciorne nu se vede in magazin.
+  assert.match(act, /const meniuSchimbat = nextSlug !== page\.slug \|\| patch\.is_published !== undefined\s*\? await potrivesteMeniulCuPagina\(supabase, page\.business_id, \{\s*vechi: page\.slug, nou: nextSlug,\s*ciorna: patch\.is_published === undefined \? undefined : !patch\.is_published,/);
+  assert.doesNotMatch(act, /export async function potrivesteMeniulCuPagina/, "\"use server\": un export ar fi un capat public");
+  // Meniul sta pe toate paginile magazinului: cand s-a schimbat, se reimprospateaza toate.
+  assert.match(act, /if \(meniuSchimbat && ctx\.slug\) revalidatePath\(`\/\$\{ctx\.slug\}`, "layout"\);/);
+  // O citire cazuta nu rescrie `page_content` (ar fi ramas doar meniul in el).
+  const f = act.slice(act.indexOf("async function potrivesteMeniulCuPagina"), act.indexOf("export async function deletePage"));
+  assert.match(f, /if \(eroareCitire \|\| !data\) return false;/);
+  assert.match(f, /const nouMeniu = meniuDupaPagina\(meniu, p\);\s*if \(nouMeniu === meniu\) return false;/, "fara nimic de schimbat, nu se scrie nimic");
+});
+
+test("⚠⚠ steagul de ciorna din meniu il pune serverul, din randurile paginilor, nu ecranul", () => {
+  const act = readFileSync(new URL("../actions/page.actions.ts", import.meta.url), "utf8");
+  const meniu = act.slice(act.indexOf("export async function updateStoreMenu"), act.indexOf("/* ─── Public form submission"));
+  // Ce trimite ecranul trece printr-o mapare care lasa `ciorna` pe dinafara.
+  assert.match(meniu, /\.map\(\(i\) => \(\{ id: i\.id, type: i\.type, label: i\.label\.trim\(\), target: i\.target\?\.trim\(\) \|\| undefined \}\)\);/);
+  assert.match(meniu, /\.from\("custom_pages"\)\.select\("slug"\)\.eq\("business_id", businessId\)\.eq\("is_published", false\)/);
+  assert.match(meniu, /const clean = cuSteagulCiornei\(curate, new Set\(\(ciorne \?\? \[\]\)\.map\(\(p\) => p\.slug\)\)\);/);
+  // Fara lista ciornelor nu se salveaza nimic: steaguri gresite ar ascunde pagini publicate.
+  assert.match(meniu, /if \(eroareCiorne\) \{[\s\S]*?return \{ error: "Eroare la salvarea meniului\." \};\s*\}\s*const clean =/);
+  // La creare: pagina pusa in meniu fara „Publică imediat” intra cu steagul.
+  assert.match(act, /adaugaInMeniu\(supabase, input\.businessId, \{ label: title, target: data\.slug, ciorna: input\.publicata !== true \}\)/);
 });
 
 test("un formular nu poate trimite de pe o pagina nepublicata sau a altui magazin", () => {

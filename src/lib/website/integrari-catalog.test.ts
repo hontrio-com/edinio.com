@@ -211,7 +211,9 @@ test("numărătoarea de active și de anunțate e cea din panou", () => {
   /* ⚠ 23.11.2026: cu Compari.ro livrat, anuntatele scad 18 -> 17. */
   /* ⚠ Cu cele patru chaturi de suport (Tidio, tawk.to, Intercom, Zendesk; scrise pe 22.11.2026, livrate dupa
      Compari.ro), anuntatele scad 17 -> 13. */
-  assert.equal(NUMAR_IN_CURAND, 13);
+  /* ⚠ 03.12.2026: CEL.ro a iesit de tot din lista, la cererea proprietarului (integrarea nu se mai face): nu a fost
+     livrata, a fost SCOASA, deci anuntatele scad 13 -> 12, iar activele raman cate erau. */
+  assert.equal(NUMAR_IN_CURAND, 12);
   /* ⚠ 07.10.2026: e-packet a intrat direct „activa": activele urca 42 -> 43. */
   /* ⚠ 13.10.2026: easySales a intrat direct „activa": activele urca 43 -> 44. */
   /* ⚠ 15.11.2026: tbi bank a trecut din „in curand" in „activa": activele urca 44 -> 45. */

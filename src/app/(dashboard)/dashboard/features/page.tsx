@@ -220,7 +220,6 @@ const SECTIONS: { id: string; label: string; integrations: Integration[] }[] = [
          rubrica si fiindca aici o cauta un comerciant. */
       { name: "Compari.ro",  logo: "/integrations/compari.ro.png", id: "compari" },
       { name: "Altex",       logo: "/integrations/altex.webp", soon: true },
-      { name: "Cel.ro",      logo: "/integrations/cel.ro.webp", soon: true },
       { name: "Okazii.ro",   logo: "/integrations/okazii.ro.svg", soon: true },
       /* Nici BaseLinker nu e marketplace in sens strict: e un administrator de comenzi peste mai
          multe canale. Daca se face vreodata o rubrica „Canale de vanzare" sau „Comparatoare",

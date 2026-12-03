@@ -286,7 +286,6 @@ export const PROVIDER_LOGOS = {
   /* ── Marketplace ───────────────────────────────────────────────────────── */
   emag: { name: "eMAG", src: `${I}/emag-mic.webp`, ratio: 3.73, ink: 0.99 },
   altex: { name: "Altex", src: `${I}/altex-mic.webp`, ratio: 3.71 },
-  cel: { name: "Cel.ro", src: `${I}/cel.ro.webp`, ratio: 3.7, ink: 0.94 },
   okazii: { name: "Okazii.ro", src: `${I}/okazii.ro.svg`, ratio: 6.05 },
   pepita: { name: "Pepita.com", src: `${I}/pepita.svg`, ratio: 3.64, ink: 0.57 },
   /* Masurat pe 13.10.2026: cutia 271x64, desenul 267x60. */

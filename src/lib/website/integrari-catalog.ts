@@ -400,12 +400,6 @@ export const INTEGRARI: Integrare[] = [
     descriere: "Listezi produsele pe Altex Marketplace și gestionezi comenzile mai ușor din Edinio.",
   },
   {
-    cheie: "cel",
-    categorie: "marketplace",
-    stare: "in-curand",
-    descriere: "Listezi produsele pe CEL.ro Marketplace și centralizezi mai ușor comenzile.",
-  },
-  {
     cheie: "okazii",
     categorie: "marketplace",
     stare: "in-curand",

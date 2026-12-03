@@ -103,7 +103,8 @@ test("magazinul randeaza variantele noi, iar subsolul foloseste coloanele subsol
 
 test("antetul: bara de navigare lipita sus, meniul de categorii pe doua niveluri, cautarea cu rezultatele pe loc", () => {
   const a = cod("src/components/storefront/sections/chrome/HeaderHipermarket.tsx");
-  assert.match(a, /className=\{`hidden lg:block sticky \$\{lipit\} z-40/);
+  // Stratul barei (35) si de ce nu mai e 40: `panoul-cautarii-peste-bara.test.ts`.
+  assert.match(a, /className=\{`hidden lg:block sticky \$\{lipit\} z-\[35\]/);
   assert.match(a, /const \{ valoare, scrie, propsForm, propsZona, rezultate \} = useCautareHeader\(\{ categorie: "toate" \}\);/);
   assert.match(a, /if \(e\.key === "Escape"\) onInchide\(\);/);
   assert.match(a, /onClick=\{\(\) => setMeniuDeschis\(false\)\} \/>/, "un clic pe fundal inchide meniul");

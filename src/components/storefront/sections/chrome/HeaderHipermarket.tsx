@@ -63,6 +63,18 @@ const RAND_MENIU = "group flex items-center gap-3 px-2.5 py-2 rounded-[var(--st-
  *
  * ⚠ Bara de navigare sta lipita sus la derulare, nu tot antetul: cele trei randuri au peste 170 px, iar lipite ar fi
  * mancat un sfert din ecran. Ca pe modelul lui, randul cu logo pleaca, butonul de categorii ramane la indemana.
+ *
+ * ⚠ STRATURILE (02.12.2026, raportat de el pe un magazin real: „Bara de cautare e buguita sub meniu”). Antetul si bara de
+ * navigare sunt FRATI (altfel bara n-ar ramane lipita dupa ce pleaca antetul), deci fiecare e stratul lui, iar panoul cu
+ * produsele gasite coboara din antet PESTE bara. Cat timp antetul statea pe 30 si bara pe 40, bara acoperea partea de
+ * sus a panoului, la toate cele zece teme cu antetul asta. Ordinea, de sus in jos:
+ *   - banda de anunt (40, `AnnouncementMarquee`): antetul trece pe sub ea la derulare, deci ramane sub 40;
+ *   - antetul (36): peste bara, ca panoul cautarii sa se vada intreg;
+ *   - bara de navigare (35): peste pagina si peste fundalul meniului de categorii;
+ *   - fundalul intunecat al meniului (30).
+ * Cu meniul de categorii DESCHIS antetul coboara pe 30, sub fundal: altfel ar ramane luminat, iar un clic pe el n-ar
+ * inchide meniul. Cele doua panouri nu se vad deodata: cautarea se inchide cand pierde focusul. Proba care tine
+ * ordinea: `src/lib/teme/panoul-cautarii-peste-bara.test.ts`.
  */
 export function HeaderHipermarket({ settings }: { settings: Record<string, unknown> }) {
   const {
@@ -97,7 +109,8 @@ export function HeaderHipermarket({ settings }: { settings: Record<string, unkno
 
   return (
     <>
-      <header className="relative z-30 bg-[var(--st-surface)]">
+      {/* Stratul antetului: peste bara de navigare, sub fundalul meniului cand meniul e deschis. Vezi capul functiei. */}
+      <header className={`relative ${meniuDeschis ? "z-30" : "z-[36]"} bg-[var(--st-surface)]`}>
         {baraSus && (
           <div style={{ backgroundColor: BARA_SUS, color: "#FFFFFF" }}>
             <div className="mx-auto px-4" style={{ maxWidth: "var(--st-container)" }}>
@@ -185,7 +198,7 @@ export function HeaderHipermarket({ settings }: { settings: Record<string, unkno
       </header>
 
       {/* Bara de navigare: lipita sus la derulare (vezi capul fisierului). Tonul ei din `baraNavigare` (etapa 24). */}
-      <div className={`hidden lg:block sticky ${lipit} z-40 ${ton.chenar}`} style={ton.stil}>
+      <div className={`hidden lg:block sticky ${lipit} z-[35] ${ton.chenar}`} style={ton.stil}>
         <div className="relative mx-auto px-4" style={{ maxWidth: "var(--st-container)" }}>
           <div className="h-[60px] flex items-center gap-7">
             {grupuri.length > 0 && (

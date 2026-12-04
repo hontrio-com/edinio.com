@@ -7,6 +7,7 @@ import { GET as treceGoogleMerchant } from "../gmc-sync/route";
 import { GET as treceTrendyol } from "../trendyol-sync/route";
 import { GET as treceOkazii } from "../okazii-sync/route";
 import { GET as treceAltex } from "../altex-sync/route";
+import { GET as treceBaseLinker } from "../baselinker-sync/route";
 
 /**
  * Trecerea din minut in minut a celor trei sincronizari de marketplace, pornite DEODATA.
@@ -37,6 +38,8 @@ export async function GET(req: NextRequest) {
     /* Okazii.ro si Altex (04.12.2026): fiecare iese pe loc cand nu are niciun magazin conectat. */
     { nume: "okazii-sync", ruleaza: () => treceOkazii(req) },
     { nume: "altex-sync", ruleaza: () => treceAltex(req) },
+    /* BaseLinker (04.12.2026): la fel, iese pe loc fara magazine conectate. */
+    { nume: "baselinker-sync", ruleaza: () => treceBaseLinker(req) },
   ]);
 
   console.log(`[sincronizari-marketplace] ${randDeJurnal(rezultate)}`);

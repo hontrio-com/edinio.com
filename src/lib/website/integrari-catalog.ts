@@ -407,10 +407,11 @@ export const INTEGRARI: Integrare[] = [
     stare: "activa",
     descriere: "Conectezi catalogul magazinului cu Okazii.ro pentru listarea produselor.",
   },
+  /* BaseLinker (04.12.2026): livrata. Textul e cel din lista clientului, neschimbat. */
   {
     cheie: "baseLinker",
     categorie: "marketplace",
-    stare: "in-curand",
+    stare: "activa",
     descriere: "Sincronizezi comenzile și stocurile dintre Edinio și canalele gestionate în BaseLinker.",
   },
 

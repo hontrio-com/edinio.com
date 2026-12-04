@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { livrareaEDusaDeMarketplace, marketplaceCareTineComanda, procesataInEasySales } from "@/lib/orders/origin";
+import { livrareaEDusaDeMarketplace, marketplaceCareTineComanda, procesataInBaseLinker, procesataInEasySales } from "@/lib/orders/origin";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logError } from "@/lib/error-logger";
@@ -393,6 +393,7 @@ export async function bulkGenerateInvoices(
     if (areFacturaEmisa(row)) { result.skipped++; return; }
     /* easySales: factura se face ACOLO. Sarita, nu refuzata: lotul amestecat e cazul obisnuit. */
     if (procesataInEasySales(row.order_source)) { result.skipped++; return; }
+    if (procesataInBaseLinker(row.order_source)) { result.skipped++; return; }
     try {
       const res =
         pick === "smartbill" ? await generateOrderInvoice(businessId, o.id)
@@ -1466,7 +1467,7 @@ export async function bulkUpdateOrderStatus(
      exceptia anularii inainte de trimitere (o face panoul comenzii, care citeste legatura). */
   const tinuteDeEi = new Set(
     ((origini ?? []) as { id: string; order_source: unknown }[])
-      .filter((o) => marketplaceCareTineComanda(o.order_source) || procesataInEasySales(o.order_source))
+      .filter((o) => marketplaceCareTineComanda(o.order_source) || procesataInEasySales(o.order_source) || procesataInBaseLinker(o.order_source))
       .map((o) => o.id),
   );
   const ids = idsCerute.filter((id) => !tinuteDeEi.has(id));

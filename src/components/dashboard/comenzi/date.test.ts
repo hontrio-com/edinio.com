@@ -249,6 +249,11 @@ test("sursa spune daca marketplace-ul isi tine singur fluxul si daca o proceseaz
   assert.equal(sursa(null).cuFluxPropriu, false);
   assert.equal(sursa({ easysales: { stapan: "easysales" } }).easySales, true);
   assert.equal(sursa({ easysales: { stapan: "edinio" } }).easySales, false);
+  /* BaseLinker: aceeasi forma a stampilei, alt hub. */
+  assert.equal(sursa({ baselinker: { stapan: "baselinker", v: 1 } }).baseLinker, true);
+  assert.equal(sursa({ baselinker: { stapan: "edinio", v: 1 } }).baseLinker, false);
+  assert.equal(sursa({ baselinker: "baselinker" }).baseLinker, false, "o cheie care nu e obiect nu e stampila");
+  assert.equal(sursa({ easysales: { stapan: "easysales" } }).baseLinker, false);
 });
 
 test("contul din care s-a plasat comanda: numele titularului, cu e-mailul ca rezerva si in indiciu", () => {

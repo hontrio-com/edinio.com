@@ -16,7 +16,7 @@ import { fetchSkuMap } from "@/lib/billing/sku-map";
 import { baniiAuIntrat } from "@/lib/billing/incasare";
 import { AUTO_INVOICE_TRIGGERS, autoInvoiceTriggerMatches, type AutoInvoiceTrigger } from "@/lib/invoicing";
 import { isCardPaymentMethod, PAYMENT_METHOD_DEFAULT_LABELS, type PaymentMethodType } from "@/lib/payment-methods";
-import { MESAJ_PROCESATA_IN_EASYSALES, procesataInEasySales } from "@/lib/orders/origin";
+import { MESAJ_PROCESATA_IN_BASELINKER, MESAJ_PROCESATA_IN_EASYSALES, procesataInBaseLinker, procesataInEasySales } from "@/lib/orders/origin";
 import { facturisGata, seriaStornarii, type FacturisConfig } from "@/lib/facturis/config";
 import {
   citesteFactura, emiteFactura, inregistreazaIncasarea, testeazaConexiunea,
@@ -324,6 +324,7 @@ async function emiteFacturaFacturis(
 
   /* easySales: comanda stampilata „procesata in easySales" isi primeste factura ACOLO. */
   if (procesataInEasySales(comanda.order_source)) return { error: MESAJ_PROCESATA_IN_EASYSALES };
+  if (procesataInBaseLinker(comanda.order_source)) return { error: MESAJ_PROCESATA_IN_BASELINKER };
 
   /* ⚠ Nu se factureaza in lei o comanda care n-a fost in lei: un document fiscal gresit nu se
      retrage, se storneaza. Aceeasi regula ca in dispecerul automat, pusa si pe calea manuala. */

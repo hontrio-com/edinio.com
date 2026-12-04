@@ -280,6 +280,7 @@
 @source "../lib/auth/mfa.ts";
 @source "../lib/auth/stare-mfa.ts";
 @source "../lib/avatar-blob.ts";
+@source "../lib/baselinker/paza.ts";
 @source "../lib/billing/casa-automata.ts";
 @source "../lib/billing/company.ts";
 @source "../lib/billing/cote-pe-linii.ts";

@@ -14,7 +14,7 @@ import { useCalitate } from "@/components/dashboard/CalitateaMea";
 import { ZonaBlocata } from "@/components/ui/zona-blocata";
 import { areVoie, cerintaStariiComenzii } from "@/lib/acces/cerinte";
 import { formatDate, formatPrice, pluralRo } from "@/lib/utils/format";
-import { claseSursa, deriveOrigin, monedaComenzii, MARKETPLACE_ORIGINI, procesataInEasySales } from "@/lib/orders/origin";
+import { claseSursa, deriveOrigin, monedaComenzii, MARKETPLACE_ORIGINI, procesataInBaseLinker, procesataInEasySales } from "@/lib/orders/origin";
 import { awburiDinRand, deCeNuSePoateAwbPropriu, type CurierPropriu } from "@/lib/orders/awb-propriu";
 import {
   bulkGenerateInvoices, bulkGenerateAwbs, bulkUpdateOrderStatus,
@@ -1850,6 +1850,11 @@ export function OrdersClient({ orders, conturi = {}, totalCount, statusCounts, p
                                 MARKETPLACE_ORIGINI.easysales.badge,
                               )}>
                                 easySales
+                              </span>
+                            )}
+                            {procesataInBaseLinker(order.order_source) && (
+                              <span className="ml-1 inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-medium whitespace-nowrap bg-indigo-100 text-indigo-800 border-indigo-200">
+                                BaseLinker
                               </span>
                             )}
                           </td>

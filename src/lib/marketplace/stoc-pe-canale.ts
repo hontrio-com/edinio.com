@@ -50,8 +50,11 @@ export type Canal = "emag" | "trendyol" | "aboutyou" | "gmc" | "olx";
  *
  * ⚠ easySales (E4) vinde pe canalele lui, dar nu e în `Canal`: împingerea spre easySales o face
  * declanșatorul de pe `products` (`easysales_marcheaza_produsul`), la orice schimbare de stoc.
+ *
+ * ⚠ BaseLinker nu primește nimic de la noi: e SURSA stocului produselor legate (`baselinker/sync.ts`). Când stocul
+ * lor se schimbă, mișcarea pleacă de aici pe celelalte canale.
  */
-export type CanalVanzator = Canal | "pepita" | "easysales" | "okazii" | "altex";
+export type CanalVanzator = Canal | "pepita" | "easysales" | "okazii" | "altex" | "baselinker";
 
 const IMPINGERI: Record<Canal, (b: string, p: (string | null | undefined)[]) => Promise<unknown>> = {
   emag: enqueueEmagStocMany,

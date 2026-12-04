@@ -1,4 +1,4 @@
-import { MESAJ_PROCESATA_IN_EASYSALES, livrareaEDusaDeMarketplace, procesataInEasySales } from "./origin";
+import { MESAJ_PROCESATA_IN_BASELINKER, MESAJ_PROCESATA_IN_EASYSALES, livrareaEDusaDeMarketplace, procesataInBaseLinker, procesataInEasySales } from "./origin";
 
 /* ═══════════════════════════════════════════════════════════════════════════
    CAND NU SE EMITE AWB PROPRIU, SI DE CE
@@ -261,6 +261,8 @@ export function deCeNuSePoateAwbPropriu(o: ComandaLaPoartaAwb, curier?: CurierPr
   }
   /* ⚠ easySales: AWB-ul se emite acolo. Unul si aici ar insemna doua etichete pe acelasi colet. */
   if (procesataInEasySales(o.order_source)) return MESAJ_PROCESATA_IN_EASYSALES;
+  /* La fel la BaseLinker: eticheta se face acolo. */
+  if (procesataInBaseLinker(o.order_source)) return MESAJ_PROCESATA_IN_BASELINKER;
 
   /*
    * ⚠ COMANDA INCHISA. `status` nu intra deloc in poarta pana pe 09.09.2026, deci

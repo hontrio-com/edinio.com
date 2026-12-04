@@ -10,20 +10,20 @@ si, pe macar un drum, le cere pe toate.
 
 ## Pe scurt
 
-- trec prin poarta: **772 actiuni**, **38 rute** si **94 pagini** (904 in total);
-- nu trec prin poarta, cu motivul scris in `src/lib/acces/exceptii-poarta.ts`: 88 actiuni, 181 rute, 6 pagini
+- trec prin poarta: **791 actiuni**, **38 rute** si **95 pagini** (924 in total);
+- nu trec prin poarta, cu motivul scris in `src/lib/acces/exceptii-poarta.ts`: 88 actiuni, 182 rute, 6 pagini
   (vitrina, contul omului, panoul platformei, cronuri, webhookuri, contul cumparatorului).
 
 ## Pe roluri: la cate functii are voie fiecare
 
 | Rol | Are voie | Refuzat | Depinde de ce cere |
 |---|---:|---:|---:|
-| Proprietar | 904 | 0 | 0 |
-| Administrator | 900 | 3 | 1 |
-| Manager | 608 | 293 | 3 |
-| Agent de vanzari | 303 | 598 | 3 |
-| Responsabil produse | 177 | 724 | 3 |
-| Operator comenzi | 275 | 627 | 2 |
+| Proprietar | 924 | 0 | 0 |
+| Administrator | 920 | 3 | 1 |
+| Manager | 621 | 300 | 3 |
+| Agent de vanzari | 309 | 612 | 3 |
+| Responsabil produse | 181 | 740 | 3 |
+| Operator comenzi | 281 | 641 | 2 |
 
 „Depinde” = functiile cu cerinta socotita la rulare (jos): omul are voie la o parte din ce face functia.
 
@@ -32,13 +32,13 @@ si, pe macar un drum, le cere pe toate.
 | Modul | Permisiune | Actiuni | Rute | Pagini |
 |---|---|---:|---:|---:|
 | comenzi | `comenzi.facturi` sau `comenzi.editeaza` sau `comenzi.anuleaza` sau `comenzi.awb` (`ORICE_FAPTA_PE_COMENZI`) | 6 |  |  |
-| comenzi | `comenzi.anuleaza` | 10 |  |  |
+| comenzi | `comenzi.anuleaza` | 11 |  |  |
 | comenzi | `comenzi.awb` | 88 |  |  |
 | comenzi | `comenzi.awb` sau `comenzi.facturi` | 1 |  |  |
 | comenzi | `comenzi.awb` sau `comenzi.facturi` sau `integrari.administreaza` | 2 |  |  |
 | comenzi | `comenzi.awb` sau `integrari.administreaza` | 1 |  |  |
 | comenzi | `comenzi.awb` sau `integrari.vede` | 1 |  |  |
-| comenzi | `comenzi.editeaza` | 10 |  |  |
+| comenzi | `comenzi.editeaza` | 13 |  |  |
 | comenzi | `comenzi.editeaza` sau `integrari.administreaza` | 1 |  |  |
 | comenzi | `comenzi.exporta` | 1 |  |  |
 | comenzi | `comenzi.facturi` | 26 |  |  |
@@ -68,14 +68,14 @@ si, pe macar un drum, le cere pe toate.
 | sms | `sms.trimite` | 7 |  |  |
 | sms | `sms.vede` | 5 | 1 | 1 |
 | sms | `sms.vede` sau `integrari.vede` | 3 |  |  |
-| integrari | `integrari.administreaza` sau `produse.editeaza` (`SCHIMBA_LISTARI`) | 54 |  |  |
-| integrari | `integrari.vede` sau `comenzi.vede` (`VEDE_COMENZI_DIN_AFARA`) | 16 | 2 |  |
-| integrari | `integrari.vede` sau `produse.vede` (`VEDE_LISTARI`) | 40 |  |  |
-| integrari | `integrari.administreaza` | 236 | 7 | 1 |
+| integrari | `integrari.administreaza` sau `produse.editeaza` (`SCHIMBA_LISTARI`) | 57 |  |  |
+| integrari | `integrari.vede` sau `comenzi.vede` (`VEDE_COMENZI_DIN_AFARA`) | 18 | 2 |  |
+| integrari | `integrari.vede` sau `produse.vede` (`VEDE_LISTARI`) | 41 |  |  |
+| integrari | `integrari.administreaza` | 243 | 7 | 1 |
 | integrari | `integrari.administreaza` sau `comenzi.editeaza` | 4 |  |  |
 | integrari | `integrari.administreaza` sau `mesaje.raspunde` | 2 |  |  |
 | integrari | `integrari.administreaza` sau `sms.trimite` |  | 1 |  |
-| integrari | `integrari.vede` | 68 |  | 59 |
+| integrari | `integrari.vede` | 70 |  | 60 |
 | integrari | `integrari.vede` sau `mesaje.vede` | 3 |  |  |
 | integrari | `integrari.vede` sau `statistici.vede` | 2 |  |  |
 | design | `design.editeaza` sau `pagini.editeaza` (`EDITEAZA_VITRINA`) | 3 |  | 1 |
@@ -125,9 +125,10 @@ si, pe macar un drum, le cere pe toate.
 - **oblio**: maybeAutoGenerateInvoice
 - **smartbill**: maybeAutoGenerateInvoice
 
-### `comenzi.anuleaza` (10)
+### `comenzi.anuleaza` (11)
 
 - **aboutyou**: anuleazaComandaAboutYou
+- **baselinker**: anuleazaInBaseLinker
 - **easysales**: anuleazaInEasySales
 - **ipay**: rambourseazaPrinIpay
 - **klarna**: rambourseazaPrinKlarna
@@ -183,8 +184,9 @@ si, pe macar un drum, le cere pe toate.
 
 - **packeta**: getPacketaCurieriAction
 
-### `comenzi.editeaza` (10)
+### `comenzi.editeaza` (13)
 
+- **baselinker**: preiaInEdinioBaseLinker, retrimiteInBaseLinker, trimiteInBaseLinker
 - **campuri-aditionale**: salveazaCampurileAditionale
 - **easysales**: preiaInEdinioEasySales, reiaTrimitereaEasySales
 - **order**: getOrderEditContext, searchOrderProducts, sendCustomerNotification, sendCustomerSms, updateOrderDetails
@@ -383,10 +385,11 @@ si, pe macar un drum, le cere pe toate.
 - **notice**: getNoticeInbox, getNoticeStats
 - **sms**: getSmsDezabonati
 
-### `integrari.administreaza` sau `produse.editeaza` (`SCHIMBA_LISTARI`) (54)
+### `integrari.administreaza` sau `produse.editeaza` (`SCHIMBA_LISTARI`) (57)
 
 - **aboutyou**: applyAboutYouCategoryMap, publishAboutYouProduct, publishAllAboutYou, removeAboutYouListing, saveAboutYouCategoryMapEntry, saveAboutYouListing, syncAboutYouProduct, syncAllAboutYou, unpublishAboutYouProduct
 - **altex**: publicaDinNouAltex, salveazaFisaProdusuluiAltex, setareProduseAltex
+- **baselinker**: dezleagaBaseLinker, legaDeManaBaseLinker, legaProduseleBaseLinker
 - **easysales**: excludeArticolulEasySales, retrimiteArticolulEasySales
 - **emag**: comutaSincronizareaOfertei, propuneInCampanieEmag, publicaCategoriaPeEmag, publicaProduseleEmag, publicaSelectiaPeEmag, reiaAbandonateleEmag, retrageDePeEmag, salveazaMapareCategorieEmag, salveazaMarcaEmag, sincronizeazaFelieEmag, stergeMapareCategorieEmag, trimiteAcumPeEmag, trimiteSelectiaEmag
 - **google-merchant**: queueSyncAll
@@ -397,13 +400,14 @@ si, pe macar un drum, le cere pe toate.
 - **pepita**: includeToateProdusePepita, setareProdusePepita
 - **trendyol**: applyTrendyolCategoryMap, bulkPublishTrendyol, publishTrendyolProduct, pushTrendyolInventory, removeTrendyolListing, saveTrendyolCategoryMapEntry, saveTrendyolListing, syncTrendyolProduct
 
-### `integrari.vede` sau `comenzi.vede` (`VEDE_COMENZI_DIN_AFARA`) (18)
+### `integrari.vede` sau `comenzi.vede` (`VEDE_COMENZI_DIN_AFARA`) (20)
 
 - /api/okazii/eticheta GET
 - /api/pepita/eticheta GET
 - **aboutyou-retururi**: cateRetururiAsteaptaAboutYou, retururiAboutYou
 - **aboutyou**: getAboutYouOrderDocument, getAboutYouOrders
 - **altex**: getComenziAltex, stareComandaAltex
+- **baselinker**: comenzileBaseLinker, stareaBaseLinkerAComenzii
 - **easysales**: stareaEasySalesAComenzii
 - **emag**: descarcaEtichetaAwbEmag, listaRetururiEmag
 - **okazii**: getComenziOkazii, stareComandaOkazii
@@ -412,10 +416,11 @@ si, pe macar un drum, le cere pe toate.
 - **trendyol-retururi**: motiveRespingereTrendyol, retururiTrendyol
 - **trendyol**: getTrendyolOrderFulfillment
 
-### `integrari.vede` sau `produse.vede` (`VEDE_LISTARI`) (40)
+### `integrari.vede` sau `produse.vede` (`VEDE_LISTARI`) (41)
 
 - **aboutyou**: getAboutYouAttributeGroups, getAboutYouBrands, getAboutYouCategoryChildren, getAboutYouListingEditor, getAboutYouListings, getAboutYouProductPage, searchAboutYouCategories, suggestAboutYouCategoryMap, validateAboutYouListing
 - **altex**: fisaProdusuluiAltex, listaProduseAltex
+- **baselinker**: legaturileBaseLinker
 - **easysales**: stareaEasySalesAProdusului
 - **emag**: categoriileMagazinuluiEmag, cautaCategorieEmag, detaliiCategorieEmag, listaOferteEmag, pretSmartDealsEmag, produseDePublicatEmag, sugereazaCategoriiEmag
 - **google-merchant**: getMerchantProducts
@@ -425,7 +430,7 @@ si, pe macar un drum, le cere pe toate.
 - **pepita**: listaProdusePepita, verificaProdusePepita
 - **trendyol**: getTrendyolAttributeValues, getTrendyolCategoryAttributes, getTrendyolListingEditor, getTrendyolListings, getTrendyolProductIds, getTrendyolProductPage, searchTrendyolBrands, searchTrendyolCategories, suggestTrendyolAttributes, suggestTrendyolCategoryMap
 
-### `integrari.administreaza` (244)
+### `integrari.administreaza` (251)
 
 - dashboard/features/hontrio/autorizare
 - /api/google-analytics/oauth/callback GET
@@ -437,6 +442,7 @@ si, pe macar un drum, le cere pe toate.
 - /api/stripe/connect/return GET
 - **aboutyou**: connectAboutYou, disconnectAboutYou, saveAboutYouCarrierMap, saveAboutYouReturBidirectional, saveAboutYouSettings, subscribeAboutYouWebhook, unsubscribeAboutYouWebhook
 - **altex**: conecteazaAltex, deconecteazaAltex, dezvaluieAdresaAprobarilorAltex, opresteToateOferteleAltex, reaprindeCoadaAltex, rotesteCheiaAprobarilorAltex, salveazaHartaCategoriilorAltex, salveazaSetariAltex
+- **baselinker**: conecteazaBaseLinker, confirmaStoculBaseLinker, deconecteazaBaseLinker, optiuniBaseLinker, salveazaSetarileBaseLinker, sincronizeazaBaseLinker, trimiteComenzileDeschiseBaseLinker
 - **brevo**: connectBrevo, disconnectBrevo, saveBrevoSettings, syncBrevoCatalog, syncExistingCustomers
 - **cargus**: disconnectCargus, loadCargusAccountAction, saveCargusConfig
 - **colete**: disconnectCO, saveCOConfig, testCOConnection
@@ -508,10 +514,11 @@ si, pe macar un drum, le cere pe toate.
 
 - /api/sms/test POST
 
-### `integrari.vede` (127)
+### `integrari.vede` (130)
 
 - dashboard/features/aboutyou
 - dashboard/features/altex
+- dashboard/features/baselinker
 - dashboard/features/brevo
 - dashboard/features/cargus
 - dashboard/features/colete
@@ -571,6 +578,7 @@ si, pe macar un drum, le cere pe toate.
 - dashboard/features/zendesk
 - **aboutyou**: getAboutYouCarriers, getAboutYouCountries, getAboutYouPreVerificare, getAboutYouStatus, getAboutYouWebhookDiagnoza
 - **altex**: atributeleSetuluiAltex, categoriileAltex, getStareAltex
+- **baselinker**: getStareBaseLinker, numaraComenzileDeschiseBaseLinker
 - **brevo**: getBrevoLists, getBrevoTemplates
 - **compari**: rezumatulFeeduluiCompariAlMeu
 - **dhl**: getDhlProduseAction

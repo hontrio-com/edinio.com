@@ -292,57 +292,26 @@ create policy owner_select_altex_sync_queue on public.altex_sync_queue
     business_id in (select businesses.id from public.businesses where businesses.user_id = (select auth.uid()))
   );
 
-/* ⚠ Coada noua intra in lista permisa a revendicarii; restul functiei ramane identic. */
-create or replace function public.revendica_din_coada(p_coada text, p_limita integer default 50, p_lease interval default '00:05:00'::interval)
- returns setof jsonb
- language plpgsql
- security definer
- set search_path to 'public', 'pg_temp'
-as $function$
+/*
+ * ⚠ Coada noua intra in lista permisa a revendicarii, PESTE CORPUL DIN PRODUCTIE.
+ *
+ * Nu se rescrie functia: corpul din productie are comentarii adaugate dupa copia de pe demo (nota din 25.09.2026
+ * despre cele trei clauze noi), iar un `create or replace` cu textul de aici le-ar fi sters. Se schimba un singur
+ * rand, iar o forma neasteptata opreste migratia (nu se ghiceste).
+ */
+do $$
 declare
-  v_permise constant text[] := array[
-    'gmc_sync_queue', 'olx_sync_queue', 'trendyol_sync_queue', 'aboutyou_sync_queue',
-    'emag_sync_queue', 'easysales_sync_queue', 'altex_sync_queue'];
+  v_def text;
 begin
-  /*
-   * Ia randuri din coada SI LE INCUIE, ca doua rulari sa nu apuce aceleasi.
-   *
-   * `for update skip locked` face ca al doilea lucrator sa treaca peste ce e
-   * incuiat, in loc sa astepte. `revendicat_pana` e a doua plasa: daca un
-   * lucrator moare la mijloc, lacatul dispare odata cu tranzactia, dar marcajul
-   * tine randul deoparte cinci minute.
-   *
-   * Numele tabelei se compune dinamic, deci trece printr-o lista PERMISA.
-   *
-   * ATENTIE: `as materialized` nu e decor. Cu subinterogarea inline in
-   * `where id in (...)`, planificatorul o poate re-evalua in semi-join si LIMIT
-   * isi pierde intelesul.
-   *
-   * ATENTIE: parantezele din jurul primei conditii sunt OBLIGATORII. Fara ele, and
-   * leaga mai strans decat or, si orice rand nerevendicat ar fi trecut peste
-   * asteptare si peste abandon.
-   */
-  if not (p_coada = any(v_permise)) then
-    raise exception 'coada necunoscuta: %', p_coada;
+  v_def := pg_get_functiondef('public.revendica_din_coada(text, integer, interval)'::regprocedure);
+  if position('''altex_sync_queue''' in v_def) = 0 then
+    v_def := replace(v_def, '''easysales_sync_queue''];', '''easysales_sync_queue'', ''altex_sync_queue''];');
+    if position('''altex_sync_queue''' in v_def) = 0 then
+      raise exception 'lista permisa din revendica_din_coada nu are forma asteptata; nu s-a schimbat nimic';
+    end if;
+    execute v_def;
   end if;
-
-  return query execute format($f$
-    with alese as materialized (
-      select c.id from public.%I c
-       where (c.revendicat_pana is null or c.revendicat_pana < now())
-         and (c.next_retry_at is null or c.next_retry_at <= now())
-         and c.abandonat_la is null
-       order by c.prioritate, c.created_at
-       limit $2
-       for update skip locked)
-    update public.%I q
-       set revendicat_pana = now() + $1
-      from alese a
-     where q.id = a.id
-    returning to_jsonb(q.*)
-  $f$, p_coada, p_coada) using p_lease, p_limita;
-end;
-$function$;
+end $$;
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- 7. ALTEX: ORICE SCHIMBARE A UNUI PRODUS ALES PLEACA IN COADA

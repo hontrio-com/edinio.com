@@ -46,5 +46,5 @@ test("refuzul, plafonul si intoarcerea la Edinio anunta; cererea clientului de a
   for (const semn of ["n-a plecat în easySales", "plafonul de comenzi e atins", "se procesează din Edinio", "comandă de verificat"]) {
     assert.ok(c.includes(semn), `lipseste anuntul: ${semn}`);
   }
-  assert.match(viu("src/lib/cont/anulare.ts"), /cerereaDeAnulareInEasySales[\s\S]*anunta\(/);
+  assert.match(viu("src/lib/cont/anulare.ts"), /cerereaDeAnulareProcesataExtern[\s\S]*anunta\(/);
 });

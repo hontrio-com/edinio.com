@@ -5,7 +5,7 @@
 // telefon. Scrierile publice folosesc admin client (service-role), ca la crearea
 // comenzilor. Administrarea (dashboard) e owner-only prin RLS.
 
-import { procesataInEasySales } from "@/lib/orders/origin";
+import { procesataInBaseLinker, procesataInEasySales } from "@/lib/orders/origin";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { rateLimit, clientIpFromHeaders } from "@/lib/utils/rate-limit";
@@ -333,6 +333,17 @@ export async function submitReturnRequest(input: {
           type: "easysales",
           title: `Retur pe o comandă procesată în easySales: ${order.order_number}`,
           message: "Stornează factura în easySales. Rambursarea plății online se face din Edinio, iar marfa o repui în stoc din Edinio, dacă e vandabilă.",
+        });
+      }
+      /* BaseLinker: la fel, cu o deosebire: cand stocul vine din BaseLinker, marfa se repune ACOLO (o repunere in
+         Edinio ar fi acoperita la urmatoarea citire a stocului lor). */
+      if (procesataInBaseLinker((sursa as { order_source?: unknown } | null)?.order_source)) {
+        await admin.from("notifications").insert({
+          user_id: biz.user_id,
+          business_id: input.businessId,
+          type: "baselinker",
+          title: `Retur pe o comandă procesată în BaseLinker: ${order.order_number}`,
+          message: "Stornează factura în BaseLinker. Rambursarea plății online se face din Edinio. Marfa vandabilă o repui în stoc acolo de unde se ține: în BaseLinker, dacă Edinio își preia stocul de acolo.",
         });
       }
     }

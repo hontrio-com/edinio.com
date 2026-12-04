@@ -11,6 +11,7 @@
     "src/app/(dashboard)/dashboard/editor/teme/page.tsx": "design.editeaza",
     "src/app/(dashboard)/dashboard/features/aboutyou/page.tsx": "integrari.vede",
     "src/app/(dashboard)/dashboard/features/altex/page.tsx": "integrari.vede",
+    "src/app/(dashboard)/dashboard/features/baselinker/page.tsx": "integrari.vede",
     "src/app/(dashboard)/dashboard/features/brevo/page.tsx": "integrari.vede",
     "src/app/(dashboard)/dashboard/features/cargus/page.tsx": "integrari.vede",
     "src/app/(dashboard)/dashboard/features/colete/page.tsx": "integrari.vede",
@@ -204,6 +205,25 @@
     "src/lib/actions/altex.actions.ts::schimbaStareaComenziiAltex": "comenzi.editeaza|integrari.administreaza",
     "src/lib/actions/altex.actions.ts::setareProduseAltex": "SCHIMBA_LISTARI",
     "src/lib/actions/altex.actions.ts::stareComandaAltex": "VEDE_COMENZI_DIN_AFARA",
+    "src/lib/actions/baselinker.actions.ts::anuleazaInBaseLinker": "comenzi.anuleaza",
+    "src/lib/actions/baselinker.actions.ts::comenzileBaseLinker": "VEDE_COMENZI_DIN_AFARA",
+    "src/lib/actions/baselinker.actions.ts::conecteazaBaseLinker": "integrari.administreaza",
+    "src/lib/actions/baselinker.actions.ts::confirmaStoculBaseLinker": "integrari.administreaza",
+    "src/lib/actions/baselinker.actions.ts::deconecteazaBaseLinker": "integrari.administreaza",
+    "src/lib/actions/baselinker.actions.ts::dezleagaBaseLinker": "SCHIMBA_LISTARI",
+    "src/lib/actions/baselinker.actions.ts::getStareBaseLinker": "integrari.vede",
+    "src/lib/actions/baselinker.actions.ts::legaDeManaBaseLinker": "SCHIMBA_LISTARI",
+    "src/lib/actions/baselinker.actions.ts::legaProduseleBaseLinker": "SCHIMBA_LISTARI",
+    "src/lib/actions/baselinker.actions.ts::legaturileBaseLinker": "VEDE_LISTARI",
+    "src/lib/actions/baselinker.actions.ts::numaraComenzileDeschiseBaseLinker": "integrari.vede",
+    "src/lib/actions/baselinker.actions.ts::optiuniBaseLinker": "integrari.administreaza",
+    "src/lib/actions/baselinker.actions.ts::preiaInEdinioBaseLinker": "comenzi.editeaza",
+    "src/lib/actions/baselinker.actions.ts::retrimiteInBaseLinker": "comenzi.editeaza",
+    "src/lib/actions/baselinker.actions.ts::salveazaSetarileBaseLinker": "integrari.administreaza",
+    "src/lib/actions/baselinker.actions.ts::sincronizeazaBaseLinker": "integrari.administreaza",
+    "src/lib/actions/baselinker.actions.ts::stareaBaseLinkerAComenzii": "VEDE_COMENZI_DIN_AFARA",
+    "src/lib/actions/baselinker.actions.ts::trimiteComenzileDeschiseBaseLinker": "integrari.administreaza",
+    "src/lib/actions/baselinker.actions.ts::trimiteInBaseLinker": "comenzi.editeaza",
     "src/lib/actions/branduri.actions.ts::adaugaBrandul": "produse.editeaza",
     "src/lib/actions/branduri.actions.ts::redenumesteBrandul": "produse.editeaza",
     "src/lib/actions/branduri.actions.ts::salveazaDetaliileBrandului": "produse.editeaza",
@@ -907,28 +927,28 @@
   },
   "roluri": {
     "administrator": {
-      "are": 900,
+      "are": 920,
       "refuzat": 3,
       "depinde": 1
     },
     "manager": {
-      "are": 608,
-      "refuzat": 293,
+      "are": 621,
+      "refuzat": 300,
       "depinde": 3
     },
     "agent-vanzari": {
-      "are": 303,
-      "refuzat": 598,
+      "are": 309,
+      "refuzat": 612,
       "depinde": 3
     },
     "responsabil-produse": {
-      "are": 177,
-      "refuzat": 724,
+      "are": 181,
+      "refuzat": 740,
       "depinde": 3
     },
     "operator-comenzi": {
-      "are": 275,
-      "refuzat": 627,
+      "are": 281,
+      "refuzat": 641,
       "depinde": 2
     }
   }

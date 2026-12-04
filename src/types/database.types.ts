@@ -1459,6 +1459,156 @@ export type Database = {
         }
         Relationships: []
       }
+      baselinker_comenzi: {
+        Row: {
+          actualizat_la: string
+          awb: string | null
+          bl_order_id: number | null
+          business_id: string
+          cautari: number
+          creat_la: string
+          curier: string | null
+          eroare: string | null
+          factura_id: number | null
+          factura_nr: string | null
+          id: string
+          in_curs_la: string | null
+          incercari: number
+          order_id: string | null
+          stare: string
+          status_bl: number | null
+          tracking_url: string | null
+          trimisa_la: string | null
+          ultima_citire: string | null
+        }
+        Insert: {
+          actualizat_la?: string
+          awb?: string | null
+          bl_order_id?: number | null
+          business_id: string
+          cautari?: number
+          creat_la?: string
+          curier?: string | null
+          eroare?: string | null
+          factura_id?: number | null
+          factura_nr?: string | null
+          id?: string
+          in_curs_la?: string | null
+          incercari?: number
+          order_id?: string | null
+          stare?: string
+          status_bl?: number | null
+          tracking_url?: string | null
+          trimisa_la?: string | null
+          ultima_citire?: string | null
+        }
+        Update: {
+          actualizat_la?: string
+          awb?: string | null
+          bl_order_id?: number | null
+          business_id?: string
+          cautari?: number
+          creat_la?: string
+          curier?: string | null
+          eroare?: string | null
+          factura_id?: number | null
+          factura_nr?: string | null
+          id?: string
+          in_curs_la?: string | null
+          incercari?: number
+          order_id?: string | null
+          stare?: string
+          status_bl?: number | null
+          tracking_url?: string | null
+          trimisa_la?: string | null
+          ultima_citire?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "baselinker_comenzi_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "baselinker_comenzi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      baselinker_legaturi: {
+        Row: {
+          actualizat_la: string
+          bl_product_id: number
+          bl_variant_id: number
+          business_id: string
+          citit_la: string | null
+          combinatie: string
+          creat_la: string
+          ean: string | null
+          id: string
+          identitate: string
+          legat_prin: string
+          product_id: string
+          sku: string | null
+          stoc_aplicat: number | null
+          stoc_bl: number | null
+        }
+        Insert: {
+          actualizat_la?: string
+          bl_product_id: number
+          bl_variant_id?: number
+          business_id: string
+          citit_la?: string | null
+          combinatie?: string
+          creat_la?: string
+          ean?: string | null
+          id?: string
+          identitate?: string
+          legat_prin?: string
+          product_id: string
+          sku?: string | null
+          stoc_aplicat?: number | null
+          stoc_bl?: number | null
+        }
+        Update: {
+          actualizat_la?: string
+          bl_product_id?: number
+          bl_variant_id?: number
+          business_id?: string
+          citit_la?: string | null
+          combinatie?: string
+          creat_la?: string
+          ean?: string | null
+          id?: string
+          identitate?: string
+          legat_prin?: string
+          product_id?: string
+          sku?: string | null
+          stoc_aplicat?: number | null
+          stoc_bl?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "baselinker_legaturi_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "baselinker_legaturi_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       blog_authors: {
         Row: {
           avatar_url: string | null
@@ -7656,6 +7806,7 @@ export type Database = {
           pepita_config: Json
           okazii_config: Json
           altex_config: Json
+          baselinker_config: Json
           gpsr_config: Json
           google_analytics_config: Json
           google_merchant_config: Json
@@ -7747,6 +7898,7 @@ export type Database = {
           pepita_config?: Json
           okazii_config?: Json
           altex_config?: Json
+          baselinker_config?: Json
           gpsr_config?: Json
           google_analytics_config?: Json
           google_merchant_config?: Json
@@ -7838,6 +7990,7 @@ export type Database = {
           pepita_config?: Json
           okazii_config?: Json
           altex_config?: Json
+          baselinker_config?: Json
           gpsr_config?: Json
           google_analytics_config?: Json
           google_merchant_config?: Json
@@ -9065,6 +9218,11 @@ export type Database = {
       easysales_se_stampileaza: { Args: { p_business: string; p_order_source: Json; p_shipping: Json; p_items: Json }; Returns: boolean }
       /* Comenzile deschise dinaintea activarii: `stampilata` | `deja` | `neeligibila` | `stare` | `negasita`. */
       easysales_stampileaza_existenta: { Args: { p_business: string; p_order: string }; Returns: string }
+      /* BaseLinker (`2027-02-24-baselinker.sql`): „Preia in Edinio” din starile date (`preluata` | `stare` | `negasita`)
+         si „Trimite in BaseLinker” o comanda existenta (`stampilata` | `deja` | `refuzata` | `inchisa` | `negasita`). */
+      baselinker_preia_in_edinio: { Args: { p_business: string; p_order: string; p_stari: string[] }; Returns: string }
+      baselinker_stampileaza_existenta: { Args: { p_business: string; p_order: string }; Returns: string }
+      baselinker_se_stampileaza: { Args: { p_business: string; p_order_source: Json; p_items: Json }; Returns: boolean }
       /* Catalogul (E3): `migrations/2026-10-13-easysales-catalog.sql`, pe productie din 15.10.2026.
          Ce din `page_sections` e continut si ce e pret sau stoc; tot catalogul in coada; revendicarea pe magazin. */
       easysales_fara_stoc: { Args: { p: Json }; Returns: Json }

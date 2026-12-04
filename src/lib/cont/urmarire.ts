@@ -137,7 +137,8 @@ export function urmareste(p: {
     const tipar = cheie && Object.hasOwn(DIRECT, cheie) ? DIRECT[cheie] : undefined;
     return tipar ? { href: tipar(numar), fel: "direct" } : null;
   }
-  if (p.curier === "innoship" || p.curier === "epacket") {
+  /* BaseLinker: `curier_real` e numele modulului de curier de la ei (`cont_comanda_mea`), tradus aici. */
+  if (p.curier === "innoship" || p.curier === "epacket" || p.curier === "baselinker") {
     const real = curierulReal(p.curierReal);
     const tipar = real ? DIRECT[real] : undefined;
     return tipar ? { href: tipar(numar), fel: "direct" } : null;
@@ -177,6 +178,11 @@ export function numeleCurierului(curier: string | null | undefined, curierReal?:
   if (curier === "easysales") {
     const cheie = (curierReal ?? "").trim();
     return cheie && Object.hasOwn(NUME_CURIER, cheie) ? numeDinHarta(cheie) : null;
+  }
+  /* BaseLinker: numele modulului lor; un curier necunoscut nu se arata (mai bine nimic decat „baselinker”). */
+  if (curier === "baselinker") {
+    const real = curierulReal(curierReal);
+    return real ? numeDinHarta(real) : null;
   }
   const real = ["woot", "innoship", "shipo", "smartship", "epacket", "curiera"].includes(curier) ? curierulReal(curierReal) : null;
   return numeDinHarta(real ?? curier);

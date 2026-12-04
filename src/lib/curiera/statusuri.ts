@@ -1,5 +1,5 @@
 import { METODE_RAMBURS } from "@/lib/cont/plata";
-import { marketplaceCareTineComanda, procesataInEasySales } from "@/lib/orders/origin";
+import { marketplaceCareTineComanda, procesataInBaseLinker, procesataInEasySales } from "@/lib/orders/origin";
 import type { OrderStatus } from "@/lib/orders/status";
 import { rezervareaAreStoc } from "@/lib/orders/stoc-rezervat";
 import type { EvenimentCuriera } from "./client";
@@ -211,7 +211,7 @@ const INAINTE_DE_LIVRARE = new Set(["pending", "confirmed", "processing", "shipp
 export function statusDupaRetur(c: ComandaUrmarita): OrderStatus | null {
   if (!INAINTE_DE_LIVRARE.has(c.status)) return null;
   if (!METODE_RAMBURS.has(c.metodaPlata ?? "") || c.starePlata !== "unpaid") return null;
-  if (marketplaceCareTineComanda(c.sursa) || procesataInEasySales(c.sursa)) return null;
+  if (marketplaceCareTineComanda(c.sursa) || procesataInEasySales(c.sursa) || procesataInBaseLinker(c.sursa)) return null;
   return "refunded";
 }
 

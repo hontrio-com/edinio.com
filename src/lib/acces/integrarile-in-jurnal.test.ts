@@ -30,6 +30,7 @@ const R = "src/app/api/";
 const FISIERELE_INTEGRARILOR: Readonly<Record<string, IntegrareInJurnal>> = {
   [`${A}aboutyou.actions.ts`]: "About You",
   [`${A}altex.actions.ts`]: "Altex",
+  [`${A}baselinker.actions.ts`]: "BaseLinker",
   [`${A}brevo.actions.ts`]: "Brevo",
   [`${A}cargus.actions.ts`]: "Cargus",
   [`${A}colete.actions.ts`]: "Colete Online",

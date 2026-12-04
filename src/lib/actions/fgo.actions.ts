@@ -1,6 +1,6 @@
 "use server";
 
-import { MESAJ_PROCESATA_IN_EASYSALES, procesataInEasySales } from "@/lib/orders/origin";
+import { MESAJ_PROCESATA_IN_BASELINKER, MESAJ_PROCESATA_IN_EASYSALES, procesataInBaseLinker, procesataInEasySales } from "@/lib/orders/origin";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ziuaCalendaristica, ziuaPlus } from "@/lib/billing/ziua-facturii";
@@ -531,6 +531,7 @@ async function emiteFacturaFgo(
   /* ⚠ easySales: comanda stampilata „procesata in easySales" isi primeste factura ACOLO; a doua,
      emisa aici, ar fi doua documente fiscale pentru aceeasi vanzare. */
   if (procesataInEasySales((order as { order_source?: unknown }).order_source)) return { error: MESAJ_PROCESATA_IN_EASYSALES };
+  if (procesataInBaseLinker((order as { order_source?: unknown }).order_source)) return { error: MESAJ_PROCESATA_IN_BASELINKER };
 
 
   /*

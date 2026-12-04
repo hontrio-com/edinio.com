@@ -1,6 +1,6 @@
 "use server";
 
-import { MESAJ_PROCESATA_IN_EASYSALES, procesataInEasySales } from "@/lib/orders/origin";
+import { MESAJ_PROCESATA_IN_BASELINKER, MESAJ_PROCESATA_IN_EASYSALES, procesataInBaseLinker, procesataInEasySales } from "@/lib/orders/origin";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ziuaCalendaristica, ziuaPlus } from "@/lib/billing/ziua-facturii";
@@ -861,6 +861,7 @@ export async function generateOrderInvoice(
   /* ⚠ easySales: comanda stampilata „procesata in easySales" isi primeste factura ACOLO; a doua,
      emisa aici, ar fi doua documente fiscale pentru aceeasi vanzare. */
   if (procesataInEasySales((order as { order_source?: unknown }).order_source)) return { error: MESAJ_PROCESATA_IN_EASYSALES };
+  if (procesataInBaseLinker((order as { order_source?: unknown }).order_source)) return { error: MESAJ_PROCESATA_IN_BASELINKER };
 
   /*
    * ⚠ Poarta cotelor amestecate a fost RIDICATA pe 09.09.2026: liniile isi poarta cotele lor.
@@ -1011,6 +1012,7 @@ export async function convertEstimateToInvoice(
   /* ⚠ easySales: comanda stampilata „procesata in easySales" isi primeste factura ACOLO; a doua,
      emisa aici, ar fi doua documente fiscale pentru aceeasi vanzare. */
   if (procesataInEasySales((order as { order_source?: unknown }).order_source)) return { error: MESAJ_PROCESATA_IN_EASYSALES };
+  if (procesataInBaseLinker((order as { order_source?: unknown }).order_source)) return { error: MESAJ_PROCESATA_IN_BASELINKER };
   if (!order.smartbill_estimate_number || !order.smartbill_estimate_series) {
     return { error: "Nu exista proforma pentru aceasta comanda." };
   }

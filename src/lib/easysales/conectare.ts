@@ -76,12 +76,16 @@ export async function verificaDatele(admin: Admin, businessId: string, brut: Dat
   const avertismente = [...forma.avertismente];
 
   const [setari, biz] = await Promise.all([
-    admin.from("store_settings").select("currency, vat_enabled, vat_rate").eq("business_id", businessId).maybeSingle(),
+    admin.from("store_settings").select("currency, vat_enabled, vat_rate, baselinker:baselinker_config->connected").eq("business_id", businessId).maybeSingle(),
     admin.from("businesses").select("cui").eq("id", businessId).maybeSingle(),
   ]);
   if (setari.error) return { ok: false, eroare: "Nu am putut citi setările magazinului. Încearcă din nou." };
   const refuzMagazin = verificaMagazinul(setari.data ?? {});
   if (refuzMagazin) return { ok: false, eroare: refuzMagazin };
+  /* Un singur hub: cu BaseLinker conectat, comenzile vitrinei s-ar fi impartit intre doua locuri de procesare. */
+  if ((setari.data as { baselinker?: unknown } | null)?.baselinker === true) {
+    return { ok: false, eroare: "Magazinul e conectat la BaseLinker. Comenzile se pot procesa într-un singur loc: deconectează întâi BaseLinker." };
+  }
 
   const amprenta = amprentaWebsiteToken(d.website_token);
   const folosit = await refuzaContFolositDeAltMagazin("easysales", businessId, { id: d.client_id, amprenta });

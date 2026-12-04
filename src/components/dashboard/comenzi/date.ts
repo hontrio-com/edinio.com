@@ -9,7 +9,7 @@
 
 import { awburiDinRand, COLOANA_AWB, coloanelePortii, deCeNuSePoateAwbPropriu, type CurierPropriu } from "@/lib/orders/awb-propriu";
 import {
-  deriveOrigin, livrareaEDusaDeMarketplace, MARKETPLACE_ORIGINI, marketplaceCareTineComanda, monedaComenzii, procesataInEasySales,
+  deriveOrigin, livrareaEDusaDeMarketplace, MARKETPLACE_ORIGINI, marketplaceCareTineComanda, monedaComenzii, procesataInBaseLinker, procesataInEasySales,
 } from "@/lib/orders/origin";
 import { pozaLiniei } from "@/lib/orders/miniaturi-produse";
 import { ORDER_STATUS, orderStatus, type OrderStatus } from "@/lib/orders/status";
@@ -96,6 +96,8 @@ export interface ComandaLista {
     cuFluxPropriu: boolean;
     /** Comanda magazinului, procesata in easySales: factura si AWB-ul se fac acolo. */
     easySales: boolean;
+    /** La fel, procesata in BaseLinker. */
+    baseLinker: boolean;
   };
   livrare: {
     /** Cum pleaca: la adresa, in punct, ridicare, cu curierul marketplace-ului. */
@@ -419,6 +421,7 @@ export function comandaDinRand(
       marketplace: !!origine.marketplace,
       cuFluxPropriu: marketplaceCareTineComanda(r.order_source) !== null,
       easySales: procesataInEasySales(r.order_source),
+      baseLinker: procesataInBaseLinker(r.order_source),
     },
     livrare: {
       fel,

@@ -160,6 +160,26 @@ export function procesataInEasySales(orderSource: unknown): boolean {
   return !!es && typeof es === "object" && !Array.isArray(es) && (es as { stapan?: unknown }).stapan === "easysales";
 }
 
+/**
+ * Comanda VITRINEI se proceseaza in BaseLinker? Stampila `order_source.baselinker`, pusa de declansatorul
+ * `hub_baselinker_stampileaza` la inserare (migratia BaseLinker). Aceeasi forma si acelasi inteles ca la easySales:
+ * factura si AWB-ul se fac acolo, starea vine de acolo; „Preia in Edinio” muta stapanul inapoi.
+ */
+export function procesataInBaseLinker(orderSource: unknown): boolean {
+  const bl = (orderSource as { baselinker?: unknown } | null)?.baselinker;
+  return !!bl && typeof bl === "object" && !Array.isArray(bl) && (bl as { stapan?: unknown }).stapan === "baselinker";
+}
+
+/** Ce i se spune omului cand incearca sa factureze sau sa expedieze din Edinio o comanda BaseLinker. */
+export const MESAJ_PROCESATA_IN_BASELINKER =
+  "Comanda se procesează în BaseLinker: factura și AWB-ul se fac acolo. Ca s-o procesezi din Edinio, "
+  + "folosește „Preia în Edinio” din pagina comenzii.";
+
+/** Ce i se spune cand incearca sa-i schimbe starea de aici. */
+export const MESAJ_STAREA_IN_BASELINKER =
+  "Starea acestei comenzi vine din BaseLinker. Ca s-o anulezi, folosește „Anulează în BaseLinker”; "
+  + "ca s-o procesezi din Edinio, „Preia în Edinio”, din pagina comenzii.";
+
 /** Ce i se spune omului cand incearca sa factureze sau sa expedieze din Edinio o comanda easySales. */
 export const MESAJ_PROCESATA_IN_EASYSALES =
   "Comanda se procesează în easySales: factura și AWB-ul se fac acolo. Ca s-o procesezi din Edinio, "

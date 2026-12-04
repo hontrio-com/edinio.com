@@ -10,8 +10,9 @@ import {
   RotateCcw, AlertTriangle, XCircle, ArrowRight, FileCheck, Trash2,
   ExternalLink, Pencil, Check, ChevronDown, Info, X,
 } from "lucide-react";
-import { marketplaceCareTineComanda, cineTineComanda, mementoulMarketplace, plataSeSchimbaDeAici, procesataInEasySales, MESAJ_STAREA_IN_EASYSALES } from "@/lib/orders/origin";
+import { marketplaceCareTineComanda, cineTineComanda, mementoulMarketplace, plataSeSchimbaDeAici, procesataInBaseLinker, procesataInEasySales, MESAJ_STAREA_IN_BASELINKER, MESAJ_STAREA_IN_EASYSALES } from "@/lib/orders/origin";
 import { EasySalesComandaPanel } from "@/components/dashboard/easysales/EasySalesComandaPanel";
+import { BaseLinkerComandaPanel } from "@/components/dashboard/baselinker/BaseLinkerComandaPanel";
 import { TbiComandaPanel } from "@/components/dashboard/tbi/TbiComandaPanel";
 import { PAYMENT_METHOD_DEFAULT_LABELS, type PaymentMethodType } from "@/lib/payment-methods";
 import { awburiDinRand, deCeNuSePoateAwbPropriu, numarDeUrmarire } from "@/lib/orders/awb-propriu";
@@ -618,6 +619,9 @@ export function OrderDetailClient({
      Edinio (spune unde a fost); nota de stare, numai cat e a lor. */
   const areStampilaEasySales = !!(order.order_source as { easysales?: unknown } | null)?.easysales;
   const inEasySales = procesataInEasySales(order.order_source);
+  /* BaseLinker: la fel (stampila `hub_baselinker_stampileaza`). */
+  const areStampilaBaseLinker = !!(order.order_source as { baselinker?: unknown } | null)?.baselinker;
+  const inBaseLinker = procesataInBaseLinker(order.order_source);
 
   const currentStatus = STATUS_OPTIONS.find(s => s.value === status) ?? STATUS_OPTIONS[0];
   const currentPayment = PAYMENT_OPTIONS.find(p => p.value === paymentStatus) ?? PAYMENT_OPTIONS[0];
@@ -1789,7 +1793,7 @@ export function OrderDetailClient({
         arata apasabil si da eroare abia dupa apasare e o cursa. Aici se spune
         dinainte, si se spune UNDE se face, nu doar ca nu se poate.
       */}
-      {(tinutaDeEi || memento || inEasySales) && (
+      {(tinutaDeEi || memento || inEasySales || inBaseLinker) && (
         <div className="mb-5 space-y-2">
           {tinutaDeEi && (
             <p className={NOTA}>
@@ -1812,6 +1816,12 @@ export function OrderDetailClient({
             <p className={NOTA}>
               <Info className="mt-px h-4 w-4 flex-shrink-0 text-info" />
               <span>{MESAJ_STAREA_IN_EASYSALES}</span>
+            </p>
+          )}
+          {inBaseLinker && (
+            <p className={NOTA}>
+              <Info className="mt-px h-4 w-4 flex-shrink-0 text-info" />
+              <span>{MESAJ_STAREA_IN_BASELINKER}</span>
             </p>
           )}
         </div>
@@ -2320,6 +2330,7 @@ export function OrderDetailClient({
         {/* DREAPTA: ce se face cu comanda (ramane la vedere cat derulezi, pe ecran lat) */}
         <div className="space-y-4 lg:sticky lg:top-6 lg:w-[380px] lg:shrink-0">
           {areStampilaEasySales && <EasySalesComandaPanel businessId={businessId} orderId={order.id} />}
+          {areStampilaBaseLinker && <BaseLinkerComandaPanel businessId={businessId} orderId={order.id} />}
           {order.payment_method === "tbi" && (
             <TbiComandaPanel businessId={businessId} orderId={order.id} comandaAnulata={order.status === "cancelled"} />
           )}

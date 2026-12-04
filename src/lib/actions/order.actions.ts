@@ -5,6 +5,7 @@ import { codPostalRoCurat } from "@/lib/orders/cod-postal-checkout";
 import { after } from "next/server";
 import { livrareaEDusaDeMarketplace, marketplaceCareTineComanda, deCeNuDeAici, plataSeSchimbaDeAici } from "@/lib/orders/origin";
 import { refuzaModificareaEasySales, refuzaStareaEasySales } from "@/lib/easysales/paza";
+import { refuzaModificareaBaseLinker, refuzaStareaBaseLinker } from "@/lib/baselinker/paza";
 import { dupaRaspuns } from "@/lib/marketplace/dupa-raspuns";
 import { produsulComenzii, programeazaCumparareaInPalnie } from "@/lib/analitice/cumparare";
 import { scrieStatisticiOferte } from "@/lib/offers/statistici";
@@ -2695,6 +2696,9 @@ export async function updateOrder(orderId: string, data: { status: string; payme
   /* easySales: dupa trimitere starea vine de la ei; inainte, numai anularea (vezi `easysales/paza.ts`). */
   const refuzEasySales = await refuzaStareaEasySales(order.order_source, orderId, data.status, order.status);
   if (refuzEasySales) return { error: refuzEasySales };
+  /* BaseLinker: aceeasi regula (vezi `baselinker/paza.ts`). */
+  const refuzBaseLinker = await refuzaStareaBaseLinker(order.order_source, orderId, data.status, order.status);
+  if (refuzBaseLinker) return { error: refuzBaseLinker };
 
   /*
    * STATUSUL, CUPONUL SI STOCUL — INTR-O SINGURA TRANZACTIE.
@@ -3169,6 +3173,8 @@ export async function updateOrderDetails(orderId: string, data: {
   /* easySales: dupa trimitere, liniile si adresa se schimba la ei (vezi `easysales/paza.ts`). */
   const refuzEasySales = await refuzaModificareaEasySales(order.order_source, orderId, "editarea");
   if (refuzEasySales) return { error: refuzEasySales };
+  const refuzBaseLinker = await refuzaModificareaBaseLinker(order.order_source, orderId, "editarea");
+  if (refuzBaseLinker) return { error: refuzBaseLinker };
 
   if (order.status === "cancelled" || order.status === "refunded") {
     return { error: "Comenzile anulate sau rambursate nu pot fi editate." };
@@ -4165,6 +4171,8 @@ export async function deleteOrder(orderId: string) {
   if (tineEl) return { error: deCeNuDeAici(tineEl, "stergerea") };
   const refuzEasySales = await refuzaModificareaEasySales(order.order_source, orderId, "stergerea");
   if (refuzEasySales) return { error: refuzEasySales };
+  const refuzBaseLinker = await refuzaModificareaBaseLinker(order.order_source, orderId, "stergerea");
+  if (refuzBaseLinker) return { error: refuzBaseLinker };
 
   /*
    * ═══ ⚠ SI NICI O COMANDA CU COLETUL PE DRUM (14.09.2026) ═══

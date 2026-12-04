@@ -3,6 +3,7 @@ import { getStoreEmailSender } from "@/lib/email/sender";
 import { parseNotificationsConfig, sendComandaAnulataDeClient, sendOrderStatusToCustomer } from "@/lib/email";
 import { dupaRaspuns } from "@/lib/marketplace/dupa-raspuns";
 import { raporteazaRambursareaGa4 } from "@/lib/orders/ga4-comanda";
+import { procesataInBaseLinker } from "@/lib/orders/origin";
 import type { MagazinDeCont } from "./magazinul-cererii";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://edinio.com";
@@ -72,24 +73,34 @@ export function dupaAnulareaDinCont(magazin: MagazinDeCont, orderId: string): vo
 }
 
 /**
- * Clientul a cerut anularea unei comenzi procesate in easySales (motivul `procesata-extern` din
- * `cont_anuleaza_comanda`). Comanda NU s-a anulat: factura si AWB-ul se fac acolo, deci anularea
- * o face comerciantul, din easySales sau cu „Anulează în easySales" din Edinio. Aici doar se
- * anunta, cel mult o data pe ora pe comanda (un client care apasa de zece ori nu da zece alarme).
+ * Clientul a cerut anularea unei comenzi procesate in afara Edinio, in easySales sau in BaseLinker (motivul
+ * `procesata-extern` din `cont_anuleaza_comanda`). Comanda NU s-a anulat: factura si AWB-ul se fac acolo, deci
+ * anularea o face comerciantul, de acolo sau cu „Anulează în easySales” / „Anulează în BaseLinker” din Edinio. Aici
+ * doar se anunta, cel mult o data pe ora pe comanda (un client care apasa de zece ori nu da zece alarme).
  */
-export function cerereaDeAnulareInEasySales(magazin: MagazinDeCont, orderId: string): void {
+export function cerereaDeAnulareProcesataExtern(magazin: MagazinDeCont, orderId: string): void {
   dupaRaspuns(async () => {
     const { consumaLimita } = await import("@/lib/utils/limita-durabila");
     if (!(await consumaLimita(`cont-anulare-easysales:${orderId}`, 1, 3600)).permis) return;
     const admin = createAdminClient();
-    const { data: o } = await admin.from("orders").select("order_number")
+    const { data: o } = await admin.from("orders").select("order_number, order_source")
       .eq("id", orderId).eq("business_id", magazin.id).maybeSingle();
     if (!o) return;
+    const titlu = `Clientul cere anularea comenzii #${o.order_number}`;
+    if (procesataInBaseLinker(o.order_source)) {
+      const { anuntaBaseLinker } = await import("@/lib/baselinker/notificari");
+      await anuntaBaseLinker(admin, magazin.id, {
+        titlu,
+        mesaj: "Comanda se procesează în BaseLinker, deci n-am anulat-o din contul clientului. Anuleaz-o cu „Anulează în BaseLinker” din pagina comenzii.",
+        severitate: "warning", detalii: { orderId },
+      });
+      return;
+    }
     const { anunta } = await import("@/lib/easysales/notificari");
     await anunta(admin, magazin.id, {
-      titlu: `Clientul cere anularea comenzii #${o.order_number}`,
+      titlu,
       mesaj: "Comanda se procesează în easySales, deci n-am anulat-o din contul clientului. Anuleaz-o din easySales sau cu „Anulează în easySales” din pagina comenzii.",
       severitate: "warning", detalii: { orderId },
     });
-  }, "cont.anulare.easysales", magazin.id);
+  }, "cont.anulare.procesata-extern", magazin.id);
 }

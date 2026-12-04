@@ -20,12 +20,13 @@ export function StareText({ status, className }: { status: ComandaLista["status"
 
 /**
  * De unde a venit comanda: sigla marketplace-ului sau a canalului de reclama, altfel cuvantul.
- * O comanda a magazinului procesata in easySales o spune alaturi: factura si AWB-ul ei se fac acolo.
+ * O comanda a magazinului procesata in easySales sau in BaseLinker o spune alaturi: factura si AWB-ul ei se fac acolo.
  */
 export function Sursa({ sursa, cuText = true, className }: { sursa: ComandaLista["sursa"]; cuText?: boolean; className?: string }) {
-  const eticheta = sursa.easySales ? `${sursa.eticheta}, procesată în easySales` : sursa.eticheta;
-  /* Cu sigla la vedere si fara loc de text, ramane doar ce nu spune sigla: ca e procesata in easySales. */
-  const scris = cuText || !sursa.logo ? eticheta : sursa.easySales ? "easySales" : null;
+  const hub = sursa.easySales ? "easySales" : sursa.baseLinker ? "BaseLinker" : null;
+  const eticheta = hub ? `${sursa.eticheta}, procesată în ${hub}` : sursa.eticheta;
+  /* Cu sigla la vedere si fara loc de text, ramane doar ce nu spune sigla: unde e procesata. */
+  const scris = cuText || !sursa.logo ? eticheta : hub;
   return (
     <span className={cn("inline-flex min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground", className)} title={eticheta}>
       {sursa.logo && (

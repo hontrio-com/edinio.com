@@ -3,7 +3,7 @@
 import { clientFacturare, type SistemClient } from "@/lib/invoicing-context";
 import { logError } from "@/lib/error-logger";
 import { coteleLiniilor } from "@/lib/billing/cote-pe-linii";
-import { procesataInEasySales } from "@/lib/orders/origin";
+import { procesataInBaseLinker, procesataInEasySales } from "@/lib/orders/origin";
 import { areFacturaEmisa } from "@/lib/billing/factura-pe-comanda";
 import { casaResponsabila, COLOANE_CONFIG_AUTOMATE, type CasaAutomata } from "@/lib/billing/casa-automata";
 
@@ -85,6 +85,8 @@ export async function maybeAutoInvoice(
      * declansatorul la inserare, deci exista inaintea oricarei facturari la plata.
      */
     if (procesataInEasySales(o.order_source)) return;
+    /* BaseLinker: la fel, factura se face acolo (stampila `hub_baselinker_stampileaza`). */
+    if (procesataInBaseLinker(o.order_source)) return;
     const eEmag = src?.marketplace === "emag" || o.payment_method === "emag";
 
     /*

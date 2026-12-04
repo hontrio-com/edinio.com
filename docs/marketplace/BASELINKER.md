@@ -1,9 +1,9 @@
 # BaseLinker
 
 Cerută pe 04.12.2026, după Okazii.ro și Altex, „ca să terminăm cu secțiunea de Marketplace”. Construită pe aceeași ramură
-locală (`integrari-okazii-altex`); migrația stă în `docs/marketplace/migratii/2027-02-24-baselinker.sql` până la
-lansare (aplicată numai pe baza DEMO `krycmubsiojipwslxrka`). Fișierul spune ce s-a construit, pe ce surse, ce s-a
-probat și ce rămâne de confirmat pe un cont adevărat.
+locală (`integrari-okazii-altex`) și LANSATĂ tot pe 04.12.2026, după auditul final: migrația
+`migrations/2027-02-24-baselinker.sql` e în producție, codul pe `main`. Fișierul spune ce s-a construit, pe ce surse,
+ce s-a probat și ce rămâne de confirmat pe un cont adevărat.
 
 ## Ce este, pe scurt
 
@@ -68,12 +68,14 @@ produselor legate vine din catalogul lor. Comenzile de marketplace conectate dir
 4. Setările contului: stocul scade sau se rezervă pentru comenzile din sursa aleasă; cota TVA a transportului după
    produse (la o singură cotă, transportul pleacă în `delivery_price`, fără cotă).
 
-## Lansarea (numai la vorba proprietarului)
+## Lansarea (făcută pe 04.12.2026, după Okazii și Altex)
 
-1. Migrația în producție, după cea Okazii/Altex („apare o confirmare Supabase, apas-o”). Pe DEMO, constrângerea de
-   stare (`inchisa`) cere un `drop constraint`: se aplică odată cu curățarea bazei demo.
-2. Fișierul în `migrations/`, baseline-ul regenerat, `permisiuni-baza.ts` (tabelele `baselinker_legaturi` cu listările,
-   `baselinker_comenzi` cu comenzile din afară, coloana `baselinker_config` cu cheile), suita și porțile.
+1. Migrația în producție, verificată acolo: 2 tabele cu RLS și 4 reguli, browserul doar citește, declanșatorii
+   `hub_baselinker_*` pe `orders` după cei easySales, anularea din cont și AWB-ul din `cont_comanda_mea` peticite,
+   tokenul criptat, `baselinker_preia_in_edinio` închisă pentru browser, 0 comenzi ștampilate (nimic conectat încă).
+   Pe DEMO, constrângerea de stare (`inchisa`) cere încă un `drop constraint`: se aplică odată cu curățarea bazei demo.
+2. Fișierul în `migrations/`, schema de referință refăcută, `permisiuni-baza.ts` (tabelele `baselinker_legaturi` cu
+   listările, `baselinker_comenzi` cu comenzile din afară, coloana `baselinker_config` cu cheile), suita și porțile.
 3. Push; CI și producția verificate.
 
 ## Întoarcerea

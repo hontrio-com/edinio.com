@@ -438,6 +438,8 @@ as $g$
     when 'abandoned_cart_automation' then array['cosuri.recupereaza']
     when 'abandoned_cart_enabled' then array['cosuri.recupereaza']
     when 'aboutyou_config' then array['integrari.administreaza']
+    when 'altex_config' then array['integrari.administreaza']
+    when 'baselinker_config' then array['integrari.administreaza']
     when 'brevo_config' then array['integrari.administreaza']
     when 'card_discount_config' then array['setari.vanzare.editeaza']
     when 'cargus_config' then array['integrari.administreaza']
@@ -480,6 +482,7 @@ as $g$
     when 'notice_config' then array['integrari.administreaza']
     when 'notifications_config' then array['setari.magazin.editeaza']
     when 'oblio_config' then array['integrari.administreaza']
+    when 'okazii_config' then array['integrari.administreaza']
     when 'olx_config' then array['integrari.administreaza']
     when 'order_number_format' then array['setari.magazin.editeaza']
     when 'packeta_config' then array['integrari.administreaza']
@@ -635,6 +638,14 @@ select privat.pune_regula_membri('public.easysales_joburi', 'select', $r$busines
 select privat.pune_regula_membri('public.easysales_request_log', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede']))$r$);
 select privat.pune_regula_membri('public.easysales_sync_queue', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede']))$r$);
 select privat.pune_regula_membri('public.easysales_webhook_inbox', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede']))$r$);
+select privat.pune_regula_membri('public.baselinker_legaturi', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'produse.vede']))$r$);
+select privat.pune_regula_membri('public.baselinker_comenzi', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'comenzi.vede']))$r$);
+select privat.pune_regula_membri('public.altex_produse', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'produse.vede']))$r$);
+select privat.pune_regula_membri('public.altex_oferte', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'produse.vede']))$r$);
+select privat.pune_regula_membri('public.altex_comenzi', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'comenzi.vede']))$r$);
+select privat.pune_regula_membri('public.altex_retururi', 'select', $r$business_id in (select privat.magazinele_membrului(array['retururi.vede']))$r$);
+select privat.pune_regula_membri('public.altex_nomenclator', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede']))$r$);
+select privat.pune_regula_membri('public.altex_sync_queue', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede']))$r$);
 select privat.pune_regula_membri('public.emag_offers', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'produse.vede']))$r$);
 select privat.pune_regula_membri('public.emag_orders', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'comenzi.vede']))$r$);
 select privat.pune_regula_membri('public.emag_awb', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'comenzi.vede']))$r$);
@@ -644,6 +655,8 @@ select privat.pune_regula_membri('public.emag_request_log', 'select', $r$busines
 select privat.pune_regula_membri('public.emag_sync_queue', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede']))$r$);
 select privat.pune_regula_membri('public.gmc_products', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'produse.vede']))$r$);
 select privat.pune_regula_membri('public.gmc_sync_queue', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede']))$r$);
+select privat.pune_regula_membri('public.okazii_listari', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'produse.vede']))$r$);
+select privat.pune_regula_membri('public.okazii_comenzi', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'comenzi.vede']))$r$);
 select privat.pune_regula_membri('public.olx_adverts', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'produse.vede']))$r$);
 select privat.pune_regula_membri('public.olx_sync_queue', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede']))$r$);
 select privat.pune_regula_membri('public.olx_statistici_zilnice', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede']))$r$);

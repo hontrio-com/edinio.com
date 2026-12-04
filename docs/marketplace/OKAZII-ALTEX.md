@@ -1,9 +1,9 @@
 # Okazii.ro și Altex
 
 Cerute pe 04.12.2026: două integrări de marketplace „complete și perfecte”. Construite pe ramura locală
-`integrari-okazii-altex`; migrația stă în `docs/marketplace/migratii/2027-02-23-okazii-si-altex.sql` până la lansare
-(aplicată numai pe baza DEMO `krycmubsiojipwslxrka`). Fișierul de față spune ce s-a construit, pe ce surse, ce s-a
-probat și ce rămâne de confirmat.
+`integrari-okazii-altex`, după un audit final cerut de proprietar, și LANSATE tot pe 04.12.2026: migrația
+`migrations/2027-02-23-okazii-si-altex.sql` e în producție, codul pe `main`. Fișierul de față spune ce s-a construit,
+pe ce surse, ce s-a probat și ce rămâne de confirmat.
 
 ## Sursele
 
@@ -69,20 +69,20 @@ probat și ce rămâne de confirmat.
 6. Numărul AWB-ului extern e „integer” la ei: AWB-urile cu litere (unele DHL) vor fi refuzate cu mesajul lor.
 7. Forma corpului apelului de aprobare (JSON sau formular): ruta le citește pe amândouă.
 
-## Pașii lansării (în ordinea asta)
+## Lansarea (făcută pe 04.12.2026, împreună cu BaseLinker)
 
-1. Migrația pe PRODUCȚIE (`docs/marketplace/migratii/2027-02-23-okazii-si-altex.sql`). Apare confirmarea Supabase.
-2. Fișierul se mută în `migrations/` (același nume), iar referința de schemă se reface: `bash scripts/schema-baseline.sh`.
-3. Probele pe schema de referință cad în ziua lansării (memoria): în `src/lib/acces/permisiuni-baza.ts` intră cele opt
-   tabele (`okazii_listari` și `altex_produse`, `altex_oferte` cu `LISTARI`; `okazii_comenzi`, `altex_comenzi` cu
-   `COMENZI_DIN_AFARA`; `altex_sync_queue`, `altex_nomenclator` cu `INTEGRARI`; `altex_retururi` cu `retururi.vede`)
-   și coloanele `okazii_config: CHEI, altex_config: CHEI`; numerele din `permisiuni.test.ts` cresc cu 8 (82 → 90,
-   81 → 89). Generatorul (`scripts/roluri-in-baza.mjs`) trebuie să dea exact regulile `membri_citesc` deja puse de
-   migrație, iar amprentele (`roluri-amprente.ts`) se refac. Apoi suita ÎNTREAGĂ.
-4. Porțile, pe rând, cu serverul local oprit: `tsc`, `npm test`, `build:ci`, `lint:prag --check`, `tipuri-db --check`,
-   `schema-baseline --check`.
-5. `git push`. Întrerupătoarele: `OKAZII_LIVE` și `ALTEX_LIVE` (implicit pornite); `=false` oprește cronul și
-   conectările noi.
+1. Migrația în producție, apoi verificată acolo: 8 tabele cu RLS, 16 reguli (proprietar și membri), browserul doar
+   citește (`anon` nimic, `authenticated` doar `select`), 3 declanșatori, harta coloanelor din setări, lista albă a
+   cozii și registrul operațiilor externe lărgite, 4 câmpuri criptate.
+2. Fișierul mutat în `migrations/`, schema de referință refăcută din producție. Generatorul ei cădea la 120 de secunde
+   (granturile pe coloană, o buclă imbricată care crește cu pătratul tabelelor): reparat prin
+   `migrations/2027-02-25-generatorul-schemei-granturi-pe-coloana.sql`, cu același rezultat, în 0,3 secunde.
+3. `permisiuni-baza.ts`: cele 8 tabele și coloanele `okazii_config`, `altex_config` (cu cele BaseLinker: numerele din
+   `permisiuni.test.ts` au crescut cu 10, 82 → 92 și 81 → 91). Bucata generată a rolurilor refăcută; amprentele
+   rolurilor, socotite pe producție și pe demo, egale cu cele din cod.
+4. Suita întreagă și porțile, pe rând; push; CI și producția verificate.
+
+Întrerupătoarele: `OKAZII_LIVE` și `ALTEX_LIVE` (implicit pornite); `=false` oprește cronul și conectările noi.
 
 ## Întoarcerea
 

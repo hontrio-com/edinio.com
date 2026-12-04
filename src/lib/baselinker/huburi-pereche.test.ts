@@ -55,7 +55,7 @@ test("oriunde se intreaba de easySales, se intreaba si de BaseLinker, de tot ata
 });
 
 test("stampila BaseLinker se pune DUPA cea easySales (declansatorii pornesc in ordinea numelui)", () => {
-  const m = citeste("docs/marketplace/migratii/2027-02-24-baselinker.sql");
+  const m = citeste("migrations/2027-02-24-baselinker.sql");
   assert.match(m, /create trigger hub_baselinker_stampileaza before insert on public\.orders/);
   assert.ok("hub_baselinker_stampileaza" > "easysales_stampileaza_comanda");
   /* Si nu se stampileaza o comanda deja a easySales, nici una de marketplace. */
@@ -73,7 +73,7 @@ test("trimiterea: un raspuns nesigur se CAUTA la ei inainte de orice retrimitere
 });
 
 test("cumparatorul nu-si anuleaza din cont o comanda BaseLinker: e `procesata-extern`, iar comerciantul afla", () => {
-  const m = citeste("docs/marketplace/migratii/2027-02-24-baselinker.sql");
+  const m = citeste("migrations/2027-02-24-baselinker.sql");
   assert.match(m, /coalesce\(\(o\.order_source -> ''baselinker'' ->> ''stapan''\) = ''baselinker'', false\)\) as es/);
   assert.match(citeste("src/lib/cont/anulare.ts"), /procesataInBaseLinker\(o\.order_source\)[\s\S]*anuntaBaseLinker\(/);
 });

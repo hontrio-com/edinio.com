@@ -1021,6 +1021,9 @@ AS $function$
     when 'vat_enabled' then array['setari.vanzare.editeaza']
     when 'vat_rate' then array['setari.vanzare.editeaza']
     when 'woot_config' then array['integrari.administreaza']
+    when 'altex_config' then array['integrari.administreaza']
+    when 'okazii_config' then array['integrari.administreaza']
+    when 'baselinker_config' then array['integrari.administreaza']
     else '{}'::text[]
   end
 $function$
@@ -1060,7 +1063,7 @@ AS $function$
     begin
       j := privat.cripteaza_rand(to_jsonb(new));
       update privat.store_settings s
-         set (id, business_id, currency, shipping_enabled, free_shipping_threshold, default_shipping_cost, shipping_zones, payment_methods, min_order_amount, store_policies, created_at, updated_at, page_content, order_number_format, order_counter, vat_enabled, vat_rate, prices_include_vat, show_vat_breakdown, notifications_config, smso_config, smartbill_config, stripe_config, netopia_config, woot_config, colete_config, oblio_config, fgo_config, cargus_config, dpd_config, fan_courier_config, sameday_config, marketing_config, ipay_config, abandoned_cart_enabled, abandoned_cart_automation, google_merchant_config, card_discount_config, cookie_banner_config, notice_config, google_analytics_config, mailchimp_config, brevo_config, klaviyo_config, returns_config, klarna_config, revolut_config, olx_config, aboutyou_config, trendyol_config, email_config, cod_discount_config, shipping_classes, shipping_rules, storefront_design, storefront_design_draft, storefront_design_pub_at, cod_fee_config, show_vat_label, gls_config, pallex_config, ecolet_config, facebook_feeds, posta_config, innoship_config, packeta_config, smartship_config, shipo_config, fedex_config, ups_config, dhl_config, emag_config, gpsr_config, pepita_config, meta_capi_config, tiktok_capi_config, cont_client_config, curiera_config, epacket_config, easysales_config, tbi_config, facturis_config, factureaza_config, easybill_config, saga_config, themarketer_config, suport_config) = (select r.* from jsonb_populate_record(null::privat.store_settings, j) r)
+         set (id, business_id, currency, shipping_enabled, free_shipping_threshold, default_shipping_cost, shipping_zones, payment_methods, min_order_amount, store_policies, created_at, updated_at, page_content, order_number_format, order_counter, vat_enabled, vat_rate, prices_include_vat, show_vat_breakdown, notifications_config, smso_config, smartbill_config, stripe_config, netopia_config, woot_config, colete_config, oblio_config, fgo_config, cargus_config, dpd_config, fan_courier_config, sameday_config, marketing_config, ipay_config, abandoned_cart_enabled, abandoned_cart_automation, google_merchant_config, card_discount_config, cookie_banner_config, notice_config, google_analytics_config, mailchimp_config, brevo_config, klaviyo_config, returns_config, klarna_config, revolut_config, olx_config, aboutyou_config, trendyol_config, email_config, cod_discount_config, shipping_classes, shipping_rules, storefront_design, storefront_design_draft, storefront_design_pub_at, cod_fee_config, show_vat_label, gls_config, pallex_config, ecolet_config, facebook_feeds, posta_config, innoship_config, packeta_config, smartship_config, shipo_config, fedex_config, ups_config, dhl_config, emag_config, gpsr_config, pepita_config, meta_capi_config, tiktok_capi_config, cont_client_config, curiera_config, epacket_config, easysales_config, tbi_config, facturis_config, factureaza_config, easybill_config, saga_config, themarketer_config, suport_config, okazii_config, altex_config, baselinker_config) = (select r.* from jsonb_populate_record(null::privat.store_settings, j) r)
        where s.id = old.id;
       return new;
     end $function$
@@ -2006,6 +2009,155 @@ end;
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.altex_comenzi_cu_awb_de_trimis(p_business_id uuid, p_limita integer DEFAULT 20)
+ RETURNS TABLE(id uuid, order_id uuid, altex_order_id bigint, awb_numar text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select ac.id, ac.order_id, ac.altex_order_id, ac.awb_numar
+    from public.altex_comenzi ac
+    join public.orders o on o.id = ac.order_id
+   where ac.business_id = p_business_id
+     and o.business_id = p_business_id
+     and ac.awb_generat_prin_altex = false
+     and ac.awb_incercari < 5
+     and coalesce(ac.mod_livrare, 5) <> 4
+     and o.status not in ('cancelled', 'refunded')
+     and coalesce(
+           nullif(btrim(o.fan_courier_awb_number), ''), nullif(btrim(o.sameday_awb_number), ''),
+           nullif(btrim(o.cargus_awb_number), ''), nullif(btrim(o.dpd_awb_number), ''),
+           nullif(btrim(o.gls_awb_number), ''), nullif(btrim(o.dhl_awb_number), ''),
+           nullif(btrim(o.fedex_awb_number), ''), nullif(btrim(o.ups_awb_number), ''),
+           nullif(btrim(o.posta_awb_number), ''), nullif(btrim(o.pallex_awb_number), ''),
+           nullif(btrim(o.ecolet_awb_number), ''), nullif(btrim(o.packeta_courier_number), ''),
+           nullif(btrim(o.colete_awb_number), ''), nullif(btrim(o.woot_awb_number), ''),
+           nullif(btrim(o.shipo_awb_number), ''), nullif(btrim(o.smartship_awb_number), ''),
+           nullif(btrim(o.innoship_awb_number), ''), nullif(btrim(o.curiera_awb_number), ''),
+           nullif(btrim(o.epacket_awb_number), ''), nullif(btrim(o.tracking_number), '')) is not null
+     and (ac.awb_numar is null or ac.awb_urcat_la is null or o.updated_at > ac.awb_urcat_la)
+   order by ac.actualizat_la
+   limit greatest(1, least(p_limita, 100));
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.altex_comenzi_cu_factura_de_trimis(p_business_id uuid, p_limita integer DEFAULT 20)
+ RETURNS TABLE(id uuid, order_id uuid, altex_order_id bigint, factura_numar text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select ac.id, ac.order_id, ac.altex_order_id, ac.factura_numar
+    from public.altex_comenzi ac
+    join public.orders o on o.id = ac.order_id
+   where ac.business_id = p_business_id
+     and o.business_id = p_business_id
+     and ac.factura_incercari < 5
+     and ac.factura_urcata_la is null
+     and (nullif(btrim(o.smartbill_invoice_number), '') is not null
+          or nullif(btrim(o.oblio_invoice_number), '') is not null
+          or nullif(btrim(o.fgo_invoice_number), '') is not null
+          or nullif(btrim(o.facturis_invoice_number), '') is not null
+          or nullif(btrim(o.factureaza_invoice_number), '') is not null
+          or nullif(btrim(o.easybill_invoice_number), '') is not null)
+   order by ac.actualizat_la
+   limit greatest(1, least(p_limita, 100));
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.altex_marcheaza_produsul()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_b   uuid;
+  v_id  uuid;
+  v_ops text[] := array[]::text[];
+begin
+  if tg_op = 'DELETE' then
+    v_b := old.business_id;
+    v_id := old.id;
+  else
+    v_b := new.business_id;
+    v_id := new.id;
+  end if;
+
+  /*
+   * ⚠⚠ LA STERGERE SE INTOARCE MEREU `old`. Declansatorul de stergere e `before`, iar acolo un `null` intors
+   * ANULEAZA stergerea, fara nicio eroare: produsul ar ramane in catalog desi omul a apasat „Sterge”. Deci ramura de
+   * stergere e prima si nu iese niciodata altfel. Proba: `altex/declansator.test.ts`.
+   */
+  if tg_op = 'DELETE' then
+    begin
+      /* Inainte ca legatura sa devina `null`: ofertele produsului se marcheaza de retras. */
+      update public.altex_oferte set de_retras = true, actualizat_la = now()
+       where product_id = v_id and business_id = v_b;
+    exception when others then
+      raise warning 'altex_marcheaza_produsul (stergere %): %', v_id, sqlerrm;
+    end;
+    return old;
+  end if;
+
+  if not exists (select 1 from public.altex_produse ap where ap.product_id = v_id and ap.business_id = v_b) then
+    return null;
+  end if;
+
+  begin
+
+    if not exists (
+      select 1 from privat.store_settings s
+       where s.business_id = v_b
+         and coalesce(s.altex_config ->> 'connected', '') = 'true'
+    ) then
+      return null;
+    end if;
+
+    if new.stock_quantity is distinct from old.stock_quantity
+       or new.track_inventory is distinct from old.track_inventory
+       or new.is_active is distinct from old.is_active
+       or public.easysales_variante_pe(new.page_sections, array['title', 'stock_quantity'])
+          is distinct from public.easysales_variante_pe(old.page_sections, array['title', 'stock_quantity']) then
+      v_ops := v_ops || 'stoc'::text;
+    end if;
+    if new.price is distinct from old.price
+       or new.compare_at_price is distinct from old.compare_at_price
+       or new.is_active is distinct from old.is_active
+       or public.easysales_variante_pe(new.page_sections, array['title', 'price', 'compare_at_price'])
+          is distinct from public.easysales_variante_pe(old.page_sections, array['title', 'price', 'compare_at_price']) then
+      v_ops := v_ops || 'oferta'::text;
+    end if;
+    if new.name is distinct from old.name
+       or new.description is distinct from old.description
+       or new.images is distinct from old.images
+       or (new.page_sections -> 'google') is distinct from (old.page_sections -> 'google')
+       or (new.page_sections -> 'specifications') is distinct from (old.page_sections -> 'specifications') then
+      v_ops := v_ops || 'continut'::text;
+    end if;
+
+    if cardinality(v_ops) > 0 then
+      insert into public.altex_sync_queue as q (business_id, product_id, offer_id, op, prioritate)
+      select v_b, v_id, v_id::text, o.op,
+             (case o.op when 'stoc' then 3 when 'oferta' then 4 else 5 end)::smallint
+        from unnest(v_ops) as o(op)
+      on conflict (business_id, offer_id, op) do update
+         set abandonat_la = null,
+             attempts = 0,
+             pauze = 0,
+             next_retry_at = null,
+             last_error = null,
+             product_id = excluded.product_id,
+             created_at = now();
+    end if;
+  exception when others then
+    raise warning 'altex_marcheaza_produsul (%): %', v_id, sqlerrm;
+  end;
+  return null;
+end;
+$function$
+;
+
 CREATE OR REPLACE FUNCTION public.analitice_sarea_zilei()
  RETURNS text
  LANGUAGE plpgsql
@@ -2176,6 +2328,193 @@ begin
     'status_schimbat', v_status_schimbat, 'plata_schimbata', v_plata_schimbata,
     'vanzarea_se_intoarce', v_intoarce, 'cupon', v_rez_cupon,
     'stoc', v_rez_stoc, 'negative', v_negative);
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.baselinker_marcheaza_comanda()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_ramburs boolean;
+begin
+  if coalesce(new.order_source -> 'baselinker' ->> 'stapan', '') <> 'baselinker' then
+    return null;
+  end if;
+  v_ramburs := coalesce(nullif(lower(btrim(new.payment_method)), ''), 'cash_on_delivery') in ('cash_on_delivery', 'ramburs');
+
+  if tg_op = 'INSERT' then
+    insert into public.baselinker_comenzi (business_id, order_id, stare)
+    values (new.business_id, new.id,
+            case when not v_ramburs and coalesce(new.payment_status, '') <> 'paid' then 'asteapta_plata' else 'de_trimis' end)
+    on conflict (business_id, order_id) do nothing;
+    return null;
+  end if;
+
+  /* Anulata inainte de plecare (si refuzata, dar netrimisa niciodata): nu mai pleaca. */
+  if new.status in ('cancelled', 'refunded') then
+    update public.baselinker_comenzi set stare = 'anulata', actualizat_la = now()
+     where business_id = new.business_id and order_id = new.id
+       and (stare in ('asteapta_plata', 'de_trimis') or (stare = 'eroare' and bl_order_id is null));
+  elsif coalesce(new.payment_status, '') = 'paid' and coalesce(old.payment_status, '') <> 'paid' then
+    update public.baselinker_comenzi set stare = 'de_trimis', actualizat_la = now()
+     where business_id = new.business_id and order_id = new.id and stare = 'asteapta_plata';
+  end if;
+  return null;
+exception when others then
+  raise warning 'baselinker_marcheaza_comanda (%): %', new.id, sqlerrm;
+  return null;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.baselinker_preia_in_edinio(p_business uuid, p_order uuid, p_stari text[])
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_stare text;
+begin
+  select b.stare into v_stare
+    from public.baselinker_comenzi b
+   where b.business_id = p_business and b.order_id = p_order
+     for update;
+  if not found then
+    return 'negasita';
+  end if;
+  if not (v_stare = any (coalesce(p_stari, '{}'::text[]))) then
+    return 'stare';
+  end if;
+  update public.orders
+     set order_source = jsonb_set(order_source, '{baselinker,stapan}', '"edinio"'::jsonb, true)
+   where id = p_order and business_id = p_business
+     and jsonb_typeof(order_source -> 'baselinker') = 'object';
+  if not found then
+    return 'negasita';
+  end if;
+  update public.baselinker_comenzi set stare = 'preluata', in_curs_la = null, actualizat_la = now()
+   where business_id = p_business and order_id = p_order;
+  return 'preluata';
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.baselinker_se_stampileaza(p_business uuid, p_order_source jsonb, p_items jsonb)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'privat', 'pg_temp'
+AS $function$
+declare
+  v_cfg jsonb;
+begin
+  if jsonb_typeof(p_order_source) = 'object' then
+    if jsonb_typeof(p_order_source -> 'marketplace') = 'string' and btrim(p_order_source ->> 'marketplace') <> '' then
+      return false;
+    end if;
+    if p_order_source ? 'easysales' then
+      return false;
+    end if;
+  end if;
+
+  select s.baselinker_config into v_cfg from privat.store_settings s where s.business_id = p_business;
+  if not found then
+    return false;
+  end if;
+  if coalesce(v_cfg ->> 'connected', '') <> 'true' or coalesce(v_cfg ->> 'comenzi_active', '') <> 'true'
+     or coalesce(v_cfg ->> 'needs_reconnect', '') = 'true' then
+    return false;
+  end if;
+
+  /* Fisierele de personalizare raman in Edinio: operatorul din BaseLinker nu le-ar avea. */
+  if exists (
+    select 1
+      from jsonb_array_elements(case when jsonb_typeof(p_items) = 'array' then p_items else '[]'::jsonb end) li(linie)
+     cross join lateral jsonb_each(case when jsonb_typeof(li.linie -> 'customization') = 'object'
+                                        then li.linie -> 'customization' else '{}'::jsonb end) e(cheie, intrare)
+     where jsonb_typeof(e.intrare) = 'object'
+       and (coalesce(e.intrare ->> 'type', '') in ('image', 'fisier')
+            or jsonb_typeof(e.intrare -> 'value') = 'array'
+            or coalesce(e.intrare ->> 'value', '') ~* '^(https?://|products/customizations/)')
+  ) then
+    return false;
+  end if;
+  return true;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.baselinker_stampileaza_comanda()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'privat', 'pg_temp'
+AS $function$
+begin
+  /* O cheie venita din afara (vitrina, import) nu se crede: stampila o pune numai baza. */
+  if new.order_source is not null and jsonb_typeof(new.order_source) = 'object' and new.order_source ? 'baselinker' then
+    new.order_source := new.order_source - 'baselinker';
+  end if;
+  if public.baselinker_se_stampileaza(new.business_id, new.order_source, new.items) then
+    new.order_source := coalesce(case when jsonb_typeof(new.order_source) = 'object' then new.order_source end, '{}'::jsonb)
+      || jsonb_build_object('baselinker', jsonb_build_object('stapan', 'baselinker', 'v', 1));
+  end if;
+  return new;
+exception when others then
+  raise warning 'baselinker_stampileaza_comanda: %', sqlerrm;
+  return new;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.baselinker_stampileaza_existenta(p_business uuid, p_order uuid)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'privat', 'pg_temp'
+AS $function$
+declare
+  v_o record;
+  v_sursa jsonb;
+  v_stare text;
+begin
+  select o.status, o.payment_status, o.payment_method, o.order_source, o.items into v_o
+    from public.orders o
+   where o.id = p_order and o.business_id = p_business
+     for update;
+  if not found then
+    return 'negasita';
+  end if;
+  if coalesce(v_o.status, '') not in ('pending', 'confirmed', 'processing') then
+    return 'inchisa';
+  end if;
+  v_sursa := case when jsonb_typeof(v_o.order_source) = 'object' then v_o.order_source else '{}'::jsonb end;
+  if jsonb_typeof(v_sursa -> 'baselinker') = 'object' and coalesce(v_sursa -> 'baselinker' ->> 'stapan', '') = 'baselinker' then
+    return 'deja';
+  end if;
+  /* Conditiile de la plasare se judeca fara stampila veche (o comanda preluata are inca cheia `baselinker`). */
+  if not public.baselinker_se_stampileaza(p_business, v_sursa - 'baselinker', v_o.items) then
+    return 'refuzata';
+  end if;
+  v_stare := case
+    when coalesce(nullif(lower(btrim(v_o.payment_method)), ''), 'cash_on_delivery') not in ('cash_on_delivery', 'ramburs')
+         and coalesce(v_o.payment_status, '') <> 'paid' then 'asteapta_plata'
+    else 'de_trimis' end;
+  update public.orders
+     set order_source = v_sursa || jsonb_build_object('baselinker', jsonb_build_object('stapan', 'baselinker', 'v', 1))
+   where id = p_order and business_id = p_business;
+  insert into public.baselinker_comenzi (business_id, order_id, stare)
+  values (p_business, p_order, v_stare)
+  on conflict (business_id, order_id) do update
+     set stare = excluded.stare, bl_order_id = null, eroare = null, incercari = 0, cautari = 0, in_curs_la = null,
+         trimisa_la = null, status_bl = null, awb = null, curier = null, tracking_url = null, factura_nr = null,
+         factura_id = null, ultima_citire = null, actualizat_la = now();
+  return 'stampilata';
 end;
 $function$
 ;
@@ -4203,7 +4542,7 @@ begin
      puteau muta comanda intre verificare si anulare, iar anularea castiga. */
   select o.status, o.payment_status, o.payment_method,
          coalesce(o.order_source ? 'marketplace', false) as mk,
-         coalesce((o.order_source -> 'easysales' ->> 'stapan') = 'easysales', false) as es
+         (coalesce((o.order_source -> 'easysales' ->> 'stapan') = 'easysales', false) or coalesce((o.order_source -> 'baselinker' ->> 'stapan') = 'baselinker', false)) as es
     into v_o
     from public.orders o where o.id = p_order and o.business_id = p_business
      for update;
@@ -4552,6 +4891,14 @@ AS $function$
        and x.directie = 'iesire' and x.stapan = 'easysales'
      limit 1
   ) es on true
+  /* BaseLinker: AWB-ul citit de la ei, cat comanda e trimisa (sau inchisa) acolo. */
+  left join lateral (
+    select b.awb, b.curier, b.actualizat_la
+      from public.baselinker_comenzi b
+     where b.order_id = o.id and b.business_id = o.business_id
+       and b.stare in ('trimisa', 'inchisa') and b.awb is not null
+     limit 1
+  ) bl on true
   left join lateral (
     select v.curier, v.awb, v.url, v.emis_la, v.curier_real
       from (values
@@ -4565,6 +4912,7 @@ AS $function$
         ('dhl', o.dhl_awb_number, o.dhl_tracking_url, o.dhl_awb_at, null::text),
         ('dpd', o.dpd_awb_number, null::text, o.dpd_awb_at, null::text),
         ('easysales', es.awb_viu, null::text, es.awb_la, es.awb_curier),
+        ('baselinker', bl.awb, null::text, bl.actualizat_la, bl.curier),
         ('ecolet', o.ecolet_awb_number, null::text, o.ecolet_awb_at, null::text),
         /* Numele curierului de dedesubt, din codul LOR. Un cod nou iese null (fara legatura). */
         ('epacket', o.epacket_awb_number, null::text, o.epacket_awb_at,
@@ -9247,9 +9595,17 @@ begin
            E'\n' order by table_schema, table_name, column_name, grantee, privilege_type), '')
     into p from information_schema.column_privileges cp
    where cp.table_schema = any(c_scheme) and cp.grantee in ('anon', 'authenticated', 'service_role')
-     and not exists (select 1 from information_schema.role_table_grants g
-                      where g.table_schema = cp.table_schema and g.table_name = cp.table_name
-                        and g.grantee = cp.grantee and g.privilege_type = cp.privilege_type);
+     /*
+      * Granturile pe tabele se strang O DATA, intr-un obiect jsonb, si fiecare drept pe coloana se cauta dupa
+      * cheie (04.12.2026). Cu `not exists` peste `role_table_grants`, planificatorul alegea o bucla imbricata si
+      * recalcula granturile tuturor tabelelor pentru fiecare drept pe coloana: peste 120 s, in loc de 0,3 s.
+      * Vezi `migrations/2027-02-25-generatorul-schemei-granturi-pe-coloana.sql`.
+      */
+     and not ((select coalesce(jsonb_object_agg(k.cheie, true), '{}'::jsonb)
+                 from (select distinct jsonb_build_array(g.table_schema, g.table_name, g.grantee, g.privilege_type)::text as cheie
+                         from information_schema.role_table_grants g
+                        where g.table_schema = any(c_scheme) and g.grantee in ('anon', 'authenticated', 'service_role')) k)
+              ? jsonb_build_array(cp.table_schema, cp.table_name, cp.grantee, cp.privilege_type)::text);
   o := o || E'-- ── GRANTURI PE COLOANA (RLS verifica RANDURI, nu COLOANE) ─\n' || p || E'\n\n';
 
   select coalesce(string_agg(format('grant execute on function %I.%I(%s) to %I;',
@@ -10019,6 +10375,61 @@ AS $function$
     f.created_at desc
   limit greatest(1, least(coalesce(page_limit, 25), 100))
   offset greatest(0, coalesce(page_offset, 0))
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.okazii_comenzi_cu_awb_de_trimis(p_business_id uuid, p_limita integer DEFAULT 20)
+ RETURNS TABLE(id uuid, order_id uuid, okazii_order_id bigint, awb_trimis text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select oc.id, oc.order_id, oc.okazii_order_id, oc.awb_trimis
+    from public.okazii_comenzi oc
+    join public.orders o on o.id = oc.order_id
+   where oc.business_id = p_business_id
+     and o.business_id = p_business_id
+     and oc.gdl = false
+     and oc.awb_incercari < 5
+     and o.status not in ('cancelled', 'refunded')
+     and coalesce(
+           nullif(btrim(o.fan_courier_awb_number), ''), nullif(btrim(o.sameday_awb_number), ''),
+           nullif(btrim(o.cargus_awb_number), ''), nullif(btrim(o.dpd_awb_number), ''),
+           nullif(btrim(o.gls_awb_number), ''), nullif(btrim(o.dhl_awb_number), ''),
+           nullif(btrim(o.fedex_awb_number), ''), nullif(btrim(o.ups_awb_number), ''),
+           nullif(btrim(o.posta_awb_number), ''), nullif(btrim(o.pallex_awb_number), ''),
+           nullif(btrim(o.ecolet_awb_number), ''), nullif(btrim(o.packeta_courier_number), ''),
+           nullif(btrim(o.colete_awb_number), ''), nullif(btrim(o.woot_awb_number), ''),
+           nullif(btrim(o.shipo_awb_number), ''), nullif(btrim(o.smartship_awb_number), ''),
+           nullif(btrim(o.innoship_awb_number), ''), nullif(btrim(o.curiera_awb_number), ''),
+           nullif(btrim(o.epacket_awb_number), ''), nullif(btrim(o.tracking_number), '')) is not null
+     and (oc.awb_trimis is null or oc.awb_trimis_la is null or o.updated_at > oc.awb_trimis_la)
+   order by oc.actualizat_la
+   limit greatest(1, least(p_limita, 100));
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.okazii_comenzi_cu_factura_de_trimis(p_business_id uuid, p_limita integer DEFAULT 20)
+ RETURNS TABLE(id uuid, order_id uuid, okazii_order_id bigint, factura_trimisa text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select oc.id, oc.order_id, oc.okazii_order_id, oc.factura_trimisa
+    from public.okazii_comenzi oc
+    join public.orders o on o.id = oc.order_id
+   where oc.business_id = p_business_id
+     and o.business_id = p_business_id
+     and oc.factura_incercari < 5
+     and oc.factura_trimisa is null
+     and (nullif(btrim(o.smartbill_invoice_number), '') is not null
+          or nullif(btrim(o.oblio_invoice_number), '') is not null
+          or nullif(btrim(o.fgo_invoice_number), '') is not null
+          or nullif(btrim(o.facturis_invoice_number), '') is not null
+          or nullif(btrim(o.factureaza_invoice_number), '') is not null
+          or nullif(btrim(o.easybill_invoice_number), '') is not null)
+   order by oc.actualizat_la
+   limit greatest(1, least(p_limita, 100));
 $function$
 ;
 
@@ -11011,7 +11422,7 @@ AS $function$
 declare
   v_permise constant text[] := array[
     'gmc_sync_queue', 'olx_sync_queue', 'trendyol_sync_queue', 'aboutyou_sync_queue',
-    'emag_sync_queue', 'easysales_sync_queue'];
+    'emag_sync_queue', 'easysales_sync_queue', 'altex_sync_queue'];
 begin
   /*
    * Ia randuri din coada SI LE INCUIE, ca doua rulari sa nu apuce aceleasi.
@@ -12917,7 +13328,10 @@ create table if not exists privat.store_settings (
   easybill_config jsonb,
   saga_config jsonb,
   themarketer_config jsonb,
-  suport_config jsonb);
+  suport_config jsonb,
+  okazii_config jsonb default '{}'::jsonb not null,
+  altex_config jsonb default '{}'::jsonb not null,
+  baselinker_config jsonb default '{}'::jsonb not null);
 
 create table if not exists privat.suporti_numar_20261117_speckless_inainte (
   id uuid,
@@ -13380,6 +13794,110 @@ create table if not exists public.admin_audit_log (
   details jsonb default '{}'::jsonb,
   created_at timestamp with time zone default now() not null);
 
+create table if not exists public.altex_comenzi (
+  id uuid default gen_random_uuid() not null,
+  business_id uuid not null,
+  order_id uuid,
+  altex_order_id bigint not null,
+  cod_comanda text,
+  status_la_ei integer,
+  mod_plata integer,
+  mod_livrare integer,
+  linii jsonb default '[]'::jsonb not null,
+  facturi jsonb,
+  awburi jsonb,
+  stare text default 'importata'::text not null,
+  motiv text,
+  raw jsonb,
+  ingest_eroare text,
+  data_comenzii timestamp with time zone,
+  ultima_citire timestamp with time zone,
+  factura_urcata_la timestamp with time zone,
+  factura_numar text,
+  factura_eroare text,
+  factura_incercari integer default 0 not null,
+  awb_urcat_la timestamp with time zone,
+  awb_numar text,
+  awb_eroare text,
+  awb_incercari integer default 0 not null,
+  awb_generat_prin_altex boolean default false not null,
+  creat_la timestamp with time zone default now() not null,
+  actualizat_la timestamp with time zone default now() not null);
+
+create table if not exists public.altex_nomenclator (
+  id uuid default gen_random_uuid() not null,
+  business_id uuid not null,
+  fel text not null,
+  cheie text default ''::text not null,
+  date jsonb default '[]'::jsonb not null,
+  citit_la timestamp with time zone default now() not null);
+
+create table if not exists public.altex_oferte (
+  id uuid default gen_random_uuid() not null,
+  business_id uuid not null,
+  product_id uuid,
+  combinatie text default ''::text not null,
+  cod_vanzator text not null,
+  altex_product_id text,
+  altex_offer_id bigint,
+  ean text,
+  stare text default 'ciorna'::text not null,
+  aprobare integer,
+  motive_respingere jsonb default '[]'::jsonb not null,
+  eroare text,
+  status_oferta integer,
+  pret_trimis numeric(12,2),
+  stoc_trimis integer,
+  amprenta_continut text,
+  amprenta_oferta text,
+  de_retras boolean default false not null,
+  ultima_trimitere timestamp with time zone,
+  ultima_citire timestamp with time zone,
+  creat_la timestamp with time zone default now() not null,
+  actualizat_la timestamp with time zone default now() not null);
+
+create table if not exists public.altex_produse (
+  id uuid default gen_random_uuid() not null,
+  business_id uuid not null,
+  product_id uuid not null,
+  inclus boolean default true not null,
+  categorie_id integer,
+  set_atribute_id integer,
+  atribute jsonb default '{}'::jsonb not null,
+  creat_la timestamp with time zone default now() not null,
+  actualizat_la timestamp with time zone default now() not null);
+
+create table if not exists public.altex_retururi (
+  id uuid default gen_random_uuid() not null,
+  business_id uuid not null,
+  order_id uuid,
+  altex_rma_id bigint not null,
+  altex_order_id bigint,
+  status_la_ei integer,
+  linii jsonb default '[]'::jsonb not null,
+  client jsonb default '{}'::jsonb not null,
+  creat_la_ei timestamp with time zone,
+  factura_urcata_la timestamp with time zone,
+  awb_numar text,
+  creat_la timestamp with time zone default now() not null,
+  actualizat_la timestamp with time zone default now() not null);
+
+create table if not exists public.altex_sync_queue (
+  id uuid default gen_random_uuid() not null,
+  business_id uuid not null,
+  product_id uuid,
+  offer_id text not null,
+  op text default 'oferta'::text not null,
+  attempts integer default 0 not null,
+  pauze integer default 0 not null,
+  last_error text,
+  created_at timestamp with time zone default now() not null,
+  revendicat_pana timestamp with time zone,
+  next_retry_at timestamp with time zone,
+  abandonat_la timestamp with time zone,
+  prioritate smallint default 5 not null,
+  generation bigint default 1 not null);
+
 create table if not exists public.analitice_sare (
   zi date not null,
   sare text default encode(extensions.gen_random_bytes(32), 'hex'::text) not null,
@@ -13417,6 +13935,44 @@ create table if not exists public.announcements (
   created_at timestamp with time zone default now() not null,
   updated_at timestamp with time zone default now() not null,
   created_by uuid);
+
+create table if not exists public.baselinker_comenzi (
+  id uuid default gen_random_uuid() not null,
+  business_id uuid not null,
+  order_id uuid,
+  bl_order_id bigint,
+  stare text default 'de_trimis'::text not null,
+  incercari integer default 0 not null,
+  cautari integer default 0 not null,
+  eroare text,
+  in_curs_la timestamp with time zone,
+  trimisa_la timestamp with time zone,
+  status_bl integer,
+  awb text,
+  curier text,
+  tracking_url text,
+  factura_nr text,
+  factura_id bigint,
+  ultima_citire timestamp with time zone,
+  creat_la timestamp with time zone default now() not null,
+  actualizat_la timestamp with time zone default now() not null);
+
+create table if not exists public.baselinker_legaturi (
+  id uuid default gen_random_uuid() not null,
+  business_id uuid not null,
+  product_id uuid not null,
+  identitate text default ''::text not null,
+  combinatie text default ''::text not null,
+  bl_product_id bigint not null,
+  bl_variant_id bigint default 0 not null,
+  sku text,
+  ean text,
+  legat_prin text default 'sku'::text not null,
+  stoc_bl integer,
+  stoc_aplicat integer,
+  citit_la timestamp with time zone,
+  creat_la timestamp with time zone default now() not null,
+  actualizat_la timestamp with time zone default now() not null);
 
 create table if not exists public.blog_authors (
   id uuid default gen_random_uuid() not null,
@@ -14372,6 +14928,43 @@ create table if not exists public.offers (
   created_at timestamp with time zone default now() not null,
   updated_at timestamp with time zone default now() not null,
   fara_stoc_anuntat_la timestamp with time zone);
+
+create table if not exists public.okazii_comenzi (
+  id uuid default gen_random_uuid() not null,
+  business_id uuid not null,
+  order_id uuid,
+  okazii_order_id bigint not null,
+  stare text default 'importata'::text not null,
+  motiv text,
+  rezumat jsonb default '{}'::jsonb not null,
+  actualizat_la_ei timestamp with time zone,
+  gdl boolean default false not null,
+  raw jsonb,
+  ingest_eroare text,
+  awb_trimis text,
+  awb_curier text,
+  awb_trimis_la timestamp with time zone,
+  awb_eroare text,
+  awb_incercari integer default 0 not null,
+  factura_trimisa text,
+  factura_trimisa_la timestamp with time zone,
+  factura_eroare text,
+  factura_incercari integer default 0 not null,
+  gdl_cod text,
+  gdl_awb text,
+  gdl_creat_la timestamp with time zone,
+  creat_la timestamp with time zone default now() not null,
+  actualizat_la timestamp with time zone default now() not null);
+
+create table if not exists public.okazii_listari (
+  id uuid default gen_random_uuid() not null,
+  business_id uuid not null,
+  product_id uuid not null,
+  inclus boolean default true not null,
+  safety_stock integer,
+  pret_override numeric(10,2),
+  creat_la timestamp with time zone default now() not null,
+  actualizat_la timestamp with time zone default now() not null);
 
 create table if not exists public.olx_adverts (
   id uuid default gen_random_uuid() not null,
@@ -15402,10 +15995,18 @@ alter table public.aboutyou_variants add constraint aboutyou_variants_pkey PRIMA
 alter table public.aboutyou_veghe add constraint aboutyou_veghe_pkey PRIMARY KEY (id);
 alter table public.aboutyou_webhook_inbox add constraint aboutyou_webhook_inbox_pkey PRIMARY KEY (id);
 alter table public.admin_audit_log add constraint admin_audit_log_pkey PRIMARY KEY (id);
+alter table public.altex_comenzi add constraint altex_comenzi_pkey PRIMARY KEY (id);
+alter table public.altex_nomenclator add constraint altex_nomenclator_pkey PRIMARY KEY (id);
+alter table public.altex_oferte add constraint altex_oferte_pkey PRIMARY KEY (id);
+alter table public.altex_produse add constraint altex_produse_pkey PRIMARY KEY (id);
+alter table public.altex_retururi add constraint altex_retururi_pkey PRIMARY KEY (id);
+alter table public.altex_sync_queue add constraint altex_sync_queue_pkey PRIMARY KEY (id);
 alter table public.analitice_sare add constraint analitice_sare_pkey PRIMARY KEY (zi);
 alter table public.analitice_zilnic add constraint analitice_zilnic_pkey PRIMARY KEY (business_id, zi);
 alter table public.analitice_zilnic_sursa add constraint analitice_zilnic_sursa_pkey PRIMARY KEY (business_id, zi, source, device);
 alter table public.announcements add constraint announcements_pkey PRIMARY KEY (id);
+alter table public.baselinker_comenzi add constraint baselinker_comenzi_pkey PRIMARY KEY (id);
+alter table public.baselinker_legaturi add constraint baselinker_legaturi_pkey PRIMARY KEY (id);
 alter table public.blog_authors add constraint blog_authors_pkey PRIMARY KEY (id);
 alter table public.blog_categories add constraint blog_categories_pkey PRIMARY KEY (id);
 alter table public.blog_post_revisions add constraint blog_post_revisions_pkey PRIMARY KEY (id);
@@ -15479,6 +16080,8 @@ alter table public.notice_inbox add constraint notice_inbox_pkey PRIMARY KEY (id
 alter table public.notice_sms_log add constraint notice_sms_log_pkey PRIMARY KEY (id);
 alter table public.notifications add constraint notifications_pkey PRIMARY KEY (id);
 alter table public.offers add constraint offers_pkey PRIMARY KEY (id);
+alter table public.okazii_comenzi add constraint okazii_comenzi_pkey PRIMARY KEY (id);
+alter table public.okazii_listari add constraint okazii_listari_pkey PRIMARY KEY (id);
 alter table public.olx_adverts add constraint olx_adverts_pkey PRIMARY KEY (id);
 alter table public.olx_statistici_zilnice add constraint olx_statistici_zilnice_pkey PRIMARY KEY (business_id, olx_advert_id, zi);
 alter table public.olx_sync_queue add constraint olx_sync_queue_pkey PRIMARY KEY (id);
@@ -15539,6 +16142,14 @@ alter table public.aboutyou_sync_queue add constraint aboutyou_sync_queue_busine
 alter table public.aboutyou_variants add constraint aboutyou_variants_business_id_sku_key UNIQUE (business_id, sku);
 alter table public.aboutyou_veghe add constraint aboutyou_veghe_business_id_style_key_key UNIQUE (business_id, style_key);
 alter table public.aboutyou_webhook_inbox add constraint aboutyou_webhook_inbox_business_id_event_id_key UNIQUE (business_id, event_id);
+alter table public.altex_comenzi add constraint altex_comenzi_business_id_altex_order_id_key UNIQUE (business_id, altex_order_id);
+alter table public.altex_nomenclator add constraint altex_nomenclator_business_id_fel_cheie_key UNIQUE (business_id, fel, cheie);
+alter table public.altex_oferte add constraint altex_oferte_business_id_cod_vanzator_key UNIQUE (business_id, cod_vanzator);
+alter table public.altex_produse add constraint altex_produse_business_id_product_id_key UNIQUE (business_id, product_id);
+alter table public.altex_retururi add constraint altex_retururi_business_id_altex_rma_id_key UNIQUE (business_id, altex_rma_id);
+alter table public.altex_sync_queue add constraint altex_sync_queue_business_id_offer_id_op_key UNIQUE (business_id, offer_id, op);
+alter table public.baselinker_comenzi add constraint baselinker_comenzi_business_id_order_id_key UNIQUE (business_id, order_id);
+alter table public.baselinker_legaturi add constraint baselinker_legaturi_business_id_product_id_identitate_key UNIQUE (business_id, product_id, identitate);
 alter table public.blog_authors add constraint blog_authors_slug_key UNIQUE (slug);
 alter table public.blog_categories add constraint blog_categories_slug_key UNIQUE (slug);
 alter table public.blog_posts add constraint blog_posts_slug_key UNIQUE (slug);
@@ -15568,6 +16179,8 @@ alter table public.email_marketing_coada add constraint email_marketing_coada_or
 alter table public.intentii_publicare add constraint intentii_publicare_business_id_product_id_marketplace_key UNIQUE (business_id, product_id, marketplace);
 alter table public.invoices add constraint invoices_stripe_invoice_id_key UNIQUE (stripe_invoice_id);
 alter table public.mailchimp_suppressions add constraint mailchimp_suppressions_business_id_email_key UNIQUE (business_id, email);
+alter table public.okazii_comenzi add constraint okazii_comenzi_business_id_okazii_order_id_key UNIQUE (business_id, okazii_order_id);
+alter table public.okazii_listari add constraint okazii_listari_business_id_product_id_key UNIQUE (business_id, product_id);
 alter table public.olx_adverts add constraint olx_adverts_business_id_offer_id_key UNIQUE (business_id, offer_id);
 alter table public.olx_sync_queue add constraint olx_sync_queue_business_id_offer_id_op_key UNIQUE (business_id, offer_id, op);
 alter table public.orders add constraint orders_order_number_business_unique UNIQUE (business_id, order_number);
@@ -15614,6 +16227,13 @@ alter table public.aboutyou_bulk_jobs add constraint aboutyou_bulk_jobs_status_c
 alter table public.aboutyou_intentii add constraint aboutyou_intentii_op_check CHECK ((op = ANY (ARRAY['upsert'::text, 'stock'::text, 'price'::text])));
 alter table public.aboutyou_intentii add constraint aboutyou_intentii_status_check CHECK ((status = ANY (ARRAY['deschis'::text, 'abandonat'::text])));
 alter table public.aboutyou_sync_queue add constraint aboutyou_sync_queue_op_check CHECK ((op = ANY (ARRAY['upsert'::text, 'delete'::text, 'publish'::text, 'stock'::text, 'price'::text, 'ship'::text, 'status'::text])));
+alter table public.altex_comenzi add constraint altex_comenzi_stare_check CHECK ((stare = ANY (ARRAY['importata'::text, 'carantina'::text, 'parcata'::text])));
+alter table public.altex_nomenclator add constraint altex_nomenclator_fel_check CHECK ((fel = ANY (ARRAY['categorii'::text, 'seturi'::text, 'atribute'::text, 'curieri'::text, 'locatii'::text, 'regiuni'::text])));
+alter table public.altex_oferte add constraint altex_oferte_cod_vanzator_check CHECK (((char_length(cod_vanzator) >= 1) AND (char_length(cod_vanzator) <= 50)));
+alter table public.altex_oferte add constraint altex_oferte_stare_check CHECK ((stare = ANY (ARRAY['ciorna'::text, 'trimis'::text, 'in_aprobare'::text, 'aprobat'::text, 'respins'::text, 'eroare'::text, 'retras'::text])));
+alter table public.altex_sync_queue add constraint altex_sync_queue_op_check CHECK ((op = ANY (ARRAY['publicare'::text, 'oferta'::text, 'stoc'::text, 'continut'::text, 'retragere'::text])));
+alter table public.baselinker_comenzi add constraint baselinker_comenzi_stare_check CHECK ((stare = ANY (ARRAY['asteapta_plata'::text, 'de_trimis'::text, 'in_curs'::text, 'trimisa'::text, 'inchisa'::text, 'eroare'::text, 'preluata'::text, 'anulata'::text])));
+alter table public.baselinker_legaturi add constraint baselinker_legaturi_legat_prin_check CHECK ((legat_prin = ANY (ARRAY['sku'::text, 'ean'::text, 'manual'::text])));
 alter table public.blog_authors add constraint blog_authors_slug_form CHECK ((slug ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$'::text));
 alter table public.blog_categories add constraint blog_categories_slug_form CHECK ((slug ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$'::text));
 alter table public.blog_posts add constraint blog_posts_cta_is_object CHECK (((cta IS NULL) OR (jsonb_typeof(cta) = 'object'::text)));
@@ -15659,10 +16279,13 @@ alter table public.intentii_publicare add constraint intentii_publicare_sursa_ch
 alter table public.invitatii_magazin add constraint invitatii_magazin_email_curat CHECK (((email = lower(btrim(email))) AND (email <> ''::text)));
 alter table public.invitatii_magazin add constraint invitatii_magazin_o_singura_incheiere CHECK (((acceptata_la IS NULL) OR (revocata_la IS NULL)));
 alter table public.membri_magazin add constraint membri_magazin_stare_cunoscuta CHECK ((stare = ANY (ARRAY['activ'::text, 'suspendat'::text])));
+alter table public.okazii_comenzi add constraint okazii_comenzi_stare_check CHECK ((stare = ANY (ARRAY['importata'::text, 'carantina'::text, 'parcata'::text])));
+alter table public.okazii_listari add constraint okazii_listari_pret_override_check CHECK (((pret_override IS NULL) OR (pret_override > (0)::numeric)));
+alter table public.okazii_listari add constraint okazii_listari_safety_stock_check CHECK (((safety_stock IS NULL) OR (safety_stock >= 0)));
 alter table public.olx_adverts add constraint olx_adverts_dezactivat_de_check CHECK (((dezactivat_de IS NULL) OR (dezactivat_de = ANY (ARRAY['om'::text, 'stoc'::text, 'produs-inactiv'::text, 'inainte-de-stergere'::text]))));
 alter table public.olx_sync_queue add constraint olx_sync_queue_op_check CHECK ((op = ANY (ARRAY['upsert'::text, 'delete'::text, 'deactivate'::text, 'activate'::text])));
 alter table public.operatii_externe add constraint operatii_externe_fel_check CHECK ((fel = ANY (ARRAY['awb'::text, 'anulare_awb'::text, 'ridicare'::text, 'factura'::text, 'proforma'::text, 'storno'::text, 'anulare_document'::text, 'plata'::text, 'incasare'::text, 'rambursare'::text, 'publicare'::text, 'retragere'::text, 'expediere'::text, 'export'::text, 'proba'::text])));
-alter table public.operatii_externe add constraint operatii_externe_furnizor_check CHECK ((furnizor = ANY (ARRAY['cargus'::text, 'sameday'::text, 'fancourier'::text, 'dpd'::text, 'woot'::text, 'colete'::text, 'gls'::text, 'pallex'::text, 'ecolet'::text, 'posta'::text, 'innoship'::text, 'packeta'::text, 'smartship'::text, 'shipo'::text, 'fedex'::text, 'ups'::text, 'dhl'::text, 'curiera'::text, 'epacket'::text, 'smartbill'::text, 'oblio'::text, 'fgo'::text, 'facturis'::text, 'factureaza'::text, 'easybill'::text, 'saga'::text, 'stripe'::text, 'netopia'::text, 'ipay'::text, 'klarna'::text, 'revolut'::text, 'trendyol'::text, 'aboutyou'::text, 'olx'::text, 'gmc'::text, 'emag'::text, 'proba'::text])));
+alter table public.operatii_externe add constraint operatii_externe_furnizor_check CHECK ((furnizor = ANY (ARRAY['cargus'::text, 'sameday'::text, 'fancourier'::text, 'dpd'::text, 'woot'::text, 'colete'::text, 'gls'::text, 'pallex'::text, 'ecolet'::text, 'posta'::text, 'innoship'::text, 'packeta'::text, 'smartship'::text, 'shipo'::text, 'fedex'::text, 'ups'::text, 'dhl'::text, 'curiera'::text, 'epacket'::text, 'smartbill'::text, 'oblio'::text, 'fgo'::text, 'facturis'::text, 'factureaza'::text, 'easybill'::text, 'saga'::text, 'stripe'::text, 'netopia'::text, 'ipay'::text, 'klarna'::text, 'revolut'::text, 'trendyol'::text, 'aboutyou'::text, 'olx'::text, 'gmc'::text, 'emag'::text, 'okazii'::text, 'altex'::text, 'proba'::text])));
 alter table public.operatii_externe add constraint operatii_externe_stare_check CHECK ((stare = ANY (ARRAY['in_curs'::text, 'reusit'::text, 'esuat'::text, 'necunoscut'::text, 'anulat'::text])));
 alter table public.orders add constraint orders_payment_status_check CHECK ((payment_status = ANY (ARRAY['unpaid'::text, 'paid'::text, 'refunded'::text])));
 alter table public.orders add constraint orders_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text, 'delivered'::text, 'cancelled'::text, 'refunded'::text])));
@@ -15746,7 +16369,22 @@ alter table public.aboutyou_variants add constraint aboutyou_variants_business_i
 alter table public.aboutyou_variants add constraint aboutyou_variants_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES aboutyou_listings(id) ON DELETE CASCADE;
 alter table public.aboutyou_variants add constraint aboutyou_variants_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL;
 alter table public.admin_audit_log add constraint admin_audit_log_admin_id_fkey FOREIGN KEY (admin_id) REFERENCES auth.users(id) ON DELETE SET NULL;
+alter table public.altex_comenzi add constraint altex_comenzi_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.altex_comenzi add constraint altex_comenzi_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL;
+alter table public.altex_nomenclator add constraint altex_nomenclator_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.altex_oferte add constraint altex_oferte_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.altex_oferte add constraint altex_oferte_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL;
+alter table public.altex_produse add constraint altex_produse_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.altex_produse add constraint altex_produse_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE;
+alter table public.altex_retururi add constraint altex_retururi_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.altex_retururi add constraint altex_retururi_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL;
+alter table public.altex_sync_queue add constraint altex_sync_queue_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.altex_sync_queue add constraint altex_sync_queue_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL;
 alter table public.announcements add constraint announcements_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+alter table public.baselinker_comenzi add constraint baselinker_comenzi_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.baselinker_comenzi add constraint baselinker_comenzi_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL;
+alter table public.baselinker_legaturi add constraint baselinker_legaturi_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.baselinker_legaturi add constraint baselinker_legaturi_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE;
 alter table public.blog_authors add constraint blog_authors_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
 alter table public.blog_post_revisions add constraint blog_post_revisions_post_id_fkey FOREIGN KEY (post_id) REFERENCES blog_posts(id) ON DELETE CASCADE;
 alter table public.blog_post_revisions add constraint blog_post_revisions_saved_by_fkey FOREIGN KEY (saved_by) REFERENCES auth.users(id) ON DELETE SET NULL;
@@ -15858,6 +16496,10 @@ alter table public.notice_sms_log add constraint notice_sms_log_order_id_fkey FO
 alter table public.notifications add constraint notifications_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.notifications add constraint notifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 alter table public.offers add constraint offers_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.okazii_comenzi add constraint okazii_comenzi_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.okazii_comenzi add constraint okazii_comenzi_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL;
+alter table public.okazii_listari add constraint okazii_listari_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.okazii_listari add constraint okazii_listari_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE;
 alter table public.olx_adverts add constraint olx_adverts_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.olx_adverts add constraint olx_adverts_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL;
 alter table public.olx_statistici_zilnice add constraint olx_statistici_zilnice_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
@@ -15941,6 +16583,9 @@ alter table public.users_profile add constraint users_profile_id_fkey FOREIGN KE
 -- Randuri, nu date: fara ele, prima reconstruire a vederii o lasa FARA decriptare.
 insert into privat.campuri_secrete (coloana, cale) values ('aboutyou_config', 'api_key') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('aboutyou_config', 'webhook_secret') on conflict do nothing;
+insert into privat.campuri_secrete (coloana, cale) values ('altex_config', 'callback_token') on conflict do nothing;
+insert into privat.campuri_secrete (coloana, cale) values ('altex_config', 'private_key') on conflict do nothing;
+insert into privat.campuri_secrete (coloana, cale) values ('baselinker_config', 'token') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('brevo_config', 'api_key') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('brevo_config', 'webhook_secret') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('cargus_config', 'password') on conflict do nothing;
@@ -15985,6 +16630,8 @@ insert into privat.campuri_secrete (coloana, cale) values ('netopia_config', 'po
 insert into privat.campuri_secrete (coloana, cale) values ('notice_config', 'api_token') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('notice_config', 'webhook_secret') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('oblio_config', 'client_secret') on conflict do nothing;
+insert into privat.campuri_secrete (coloana, cale) values ('okazii_config', 'api_key') on conflict do nothing;
+insert into privat.campuri_secrete (coloana, cale) values ('okazii_config', 'feed_token') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('olx_config', 'access_token') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('olx_config', 'refresh_token') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('packeta_config', 'api_key') on conflict do nothing;
@@ -16071,7 +16718,31 @@ CREATE INDEX aboutyou_sync_queue_ordine_idx ON public.aboutyou_sync_queue USING 
 CREATE INDEX aboutyou_veghe_magazin_idx ON public.aboutyou_veghe USING btree (business_id);
 CREATE INDEX aboutyou_veghe_scadente_idx ON public.aboutyou_veghe USING btree (urmatoarea_verificare);
 CREATE INDEX aboutyou_webhook_inbox_neprelucrate_idx ON public.aboutyou_webhook_inbox USING btree (business_id, primit_la) WHERE (prelucrat_la IS NULL);
+CREATE INDEX altex_comenzi_comanda_idx ON public.altex_comenzi USING btree (order_id) WHERE (order_id IS NOT NULL);
+CREATE INDEX altex_comenzi_problema_idx ON public.altex_comenzi USING btree (business_id, creat_la DESC) WHERE (stare <> 'importata'::text);
+CREATE INDEX altex_comenzi_recente_idx ON public.altex_comenzi USING btree (business_id, creat_la DESC);
+CREATE INDEX altex_oferte_de_retras_idx ON public.altex_oferte USING btree (business_id) WHERE de_retras;
+CREATE INDEX altex_oferte_oferta_idx ON public.altex_oferte USING btree (business_id, altex_offer_id) WHERE (altex_offer_id IS NOT NULL);
+CREATE INDEX altex_oferte_produs_altex_idx ON public.altex_oferte USING btree (business_id, altex_product_id) WHERE (altex_product_id IS NOT NULL);
+CREATE INDEX altex_oferte_produs_idx ON public.altex_oferte USING btree (product_id);
+CREATE INDEX altex_oferte_stare_idx ON public.altex_oferte USING btree (business_id, stare);
+CREATE INDEX altex_produse_incluse_idx ON public.altex_produse USING btree (business_id, product_id) WHERE inclus;
+CREATE INDEX altex_produse_produs_idx ON public.altex_produse USING btree (product_id);
+CREATE INDEX altex_retururi_comanda_idx ON public.altex_retururi USING btree (order_id) WHERE (order_id IS NOT NULL);
+CREATE INDEX altex_retururi_recente_idx ON public.altex_retururi USING btree (business_id, creat_la DESC);
+CREATE INDEX altex_sync_queue_created_idx ON public.altex_sync_queue USING btree (created_at);
+CREATE INDEX altex_sync_queue_ordine_idx ON public.altex_sync_queue USING btree (prioritate, created_at);
+CREATE INDEX altex_sync_queue_product_idx ON public.altex_sync_queue USING btree (product_id);
+CREATE INDEX altex_sync_queue_revendicat_idx ON public.altex_sync_queue USING btree (revendicat_pana, created_at);
 CREATE INDEX announcements_feed_idx ON public.announcements USING btree (is_published, is_pinned DESC, published_at DESC);
+CREATE UNIQUE INDEX baselinker_comenzi_bl_idx ON public.baselinker_comenzi USING btree (business_id, bl_order_id) WHERE (bl_order_id IS NOT NULL);
+CREATE INDEX baselinker_comenzi_comanda_idx ON public.baselinker_comenzi USING btree (order_id) WHERE (order_id IS NOT NULL);
+CREATE INDEX baselinker_comenzi_de_lucru_idx ON public.baselinker_comenzi USING btree (business_id, creat_la) WHERE (stare = ANY (ARRAY['de_trimis'::text, 'in_curs'::text]));
+CREATE INDEX baselinker_comenzi_deschise_idx ON public.baselinker_comenzi USING btree (business_id, ultima_citire) WHERE (stare = 'trimisa'::text);
+CREATE INDEX baselinker_comenzi_stare_idx ON public.baselinker_comenzi USING btree (business_id, stare, trimisa_la);
+CREATE INDEX baselinker_legaturi_bl_idx ON public.baselinker_legaturi USING btree (business_id, bl_product_id, bl_variant_id);
+CREATE INDEX baselinker_legaturi_pagini_idx ON public.baselinker_legaturi USING btree (business_id, id);
+CREATE INDEX baselinker_legaturi_produs_idx ON public.baselinker_legaturi USING btree (product_id);
 CREATE INDEX bds_biz_zi ON public.business_daily_stats USING btree (business_id, zi DESC);
 CREATE UNIQUE INDEX blog_authors_un_cont ON public.blog_authors USING btree (user_id) WHERE (user_id IS NOT NULL);
 CREATE INDEX blog_post_revisions_post_idx ON public.blog_post_revisions USING btree (post_id, created_at DESC);
@@ -16287,6 +16958,11 @@ CREATE INDEX notice_sms_log_smso_de_verificat ON public.notice_sms_log USING btr
 CREATE INDEX notifications_magazin_idx ON public.notifications USING btree (user_id, business_id, created_at DESC);
 CREATE INDEX offers_business_active_idx ON public.offers USING btree (business_id, is_active);
 CREATE INDEX offers_business_type_idx ON public.offers USING btree (business_id, type);
+CREATE INDEX okazii_comenzi_comanda_idx ON public.okazii_comenzi USING btree (order_id) WHERE (order_id IS NOT NULL);
+CREATE INDEX okazii_comenzi_problema_idx ON public.okazii_comenzi USING btree (business_id, creat_la DESC) WHERE (stare <> 'importata'::text);
+CREATE INDEX okazii_comenzi_recente_idx ON public.okazii_comenzi USING btree (business_id, creat_la DESC);
+CREATE INDEX okazii_listari_incluse_idx ON public.okazii_listari USING btree (business_id, product_id) WHERE inclus;
+CREATE INDEX okazii_listari_produs_idx ON public.okazii_listari USING btree (product_id);
 CREATE INDEX olx_adverts_conflict_idx ON public.olx_adverts USING btree (business_id) WHERE (conflict_la IS NOT NULL);
 CREATE INDEX olx_adverts_product_id_idx ON public.olx_adverts USING btree (product_id) WHERE (product_id IS NOT NULL);
 CREATE INDEX olx_adverts_stat_la_idx ON public.olx_adverts USING btree (business_id, stat_la NULLS FIRST) WHERE (olx_advert_id IS NOT NULL);
@@ -16486,7 +17162,10 @@ create or replace view public.store_settings with (security_invoker = true) as
     privat.decripteaza_config(easybill_config, '{password}'::text[]) AS easybill_config,
     privat.decripteaza_config(saga_config, '{api_key}'::text[]) AS saga_config,
     privat.decripteaza_config(themarketer_config, '{rest_key,cheie_feed}'::text[]) AS themarketer_config,
-    privat.decripteaza_config(suport_config, '{tawkto_cheie_api,intercom_secret,zendesk_secret}'::text[]) AS suport_config
+    privat.decripteaza_config(suport_config, '{tawkto_cheie_api,intercom_secret,zendesk_secret}'::text[]) AS suport_config,
+    privat.decripteaza_config(okazii_config, '{api_key,feed_token}'::text[]) AS okazii_config,
+    privat.decripteaza_config(altex_config, '{private_key,callback_token}'::text[]) AS altex_config,
+    privat.decripteaza_config(baselinker_config, '{token}'::text[]) AS baselinker_config
    FROM privat.store_settings;
 
 -- ── DECLANSATOARE ─────────────────────────────────────────
@@ -16499,6 +17178,7 @@ CREATE TRIGGER aboutyou_marcheaza_listarea AFTER UPDATE OF brand_id, category_id
 CREATE TRIGGER trg_aboutyou_marcheaza_aprobarea BEFORE INSERT OR UPDATE ON public.aboutyou_listings FOR EACH ROW EXECUTE FUNCTION aboutyou_marcheaza_aprobarea();
 CREATE TRIGGER trg_generatie BEFORE UPDATE ON public.aboutyou_sync_queue FOR EACH ROW EXECUTE FUNCTION trg_generatia_cozii();
 CREATE TRIGGER aboutyou_marcheaza_varianta AFTER INSERT OR UPDATE OF sku, ean, size_id, second_size_id, color_id, quantity, retail_price_eur, sale_price_eur, enabled ON public.aboutyou_variants FOR EACH ROW EXECUTE FUNCTION aboutyou_marcheaza_varianta();
+CREATE TRIGGER trg_generatie BEFORE UPDATE ON public.altex_sync_queue FOR EACH ROW EXECUTE FUNCTION trg_generatia_cozii();
 CREATE TRIGGER blog_authors_touch BEFORE UPDATE ON public.blog_authors FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER blog_categories_touch BEFORE UPDATE ON public.blog_categories FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER blog_posts_continut BEFORE UPDATE ON public.blog_posts FOR EACH ROW EXECUTE FUNCTION blog_continut_atins();
@@ -16528,9 +17208,13 @@ CREATE TRIGGER easysales_marcheaza_comanda AFTER INSERT OR UPDATE OF status, pay
 CREATE TRIGGER easysales_stampileaza_comanda BEFORE INSERT ON public.orders FOR EACH ROW EXECUTE FUNCTION easysales_stampileaza_comanda();
 CREATE TRIGGER email_marketing_la_creare AFTER INSERT ON public.orders FOR EACH ROW EXECUTE FUNCTION email_marketing_pune_la_coada();
 CREATE TRIGGER email_marketing_la_schimbare AFTER UPDATE OF status, payment_status ON public.orders FOR EACH ROW EXECUTE FUNCTION email_marketing_pune_la_coada();
+CREATE TRIGGER hub_baselinker_marcheaza AFTER INSERT OR UPDATE OF status, payment_status ON public.orders FOR EACH ROW EXECUTE FUNCTION baselinker_marcheaza_comanda();
+CREATE TRIGGER hub_baselinker_stampileaza BEFORE INSERT ON public.orders FOR EACH ROW EXECUTE FUNCTION baselinker_stampileaza_comanda();
 CREATE TRIGGER set_orders_updated_at BEFORE UPDATE ON public.orders FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER pepita_listari_stampileaza_clipa BEFORE UPDATE ON public.pepita_listari FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION pepita_stampileaza_listarea();
 CREATE TRIGGER aboutyou_marcheaza_modificarea AFTER UPDATE OF name, description, price, compare_at_price, images, category, sku, weight_grams, page_sections, is_active, track_inventory, stock_quantity ON public.products FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION aboutyou_marcheaza_modificarea();
+CREATE TRIGGER altex_marcheaza_produsul AFTER UPDATE OF name, description, price, compare_at_price, images, page_sections, is_active, track_inventory, stock_quantity ON public.products FOR EACH ROW EXECUTE FUNCTION altex_marcheaza_produsul();
+CREATE TRIGGER altex_retrage_la_stergere BEFORE DELETE ON public.products FOR EACH ROW EXECUTE FUNCTION altex_marcheaza_produsul();
 CREATE TRIGGER easysales_marcheaza_produsul AFTER INSERT OR DELETE OR UPDATE OF name, description, price, compare_at_price, images, category, sku, weight_grams, page_sections, is_active, track_inventory, stock_quantity, slug, is_bundle ON public.products FOR EACH ROW EXECUTE FUNCTION easysales_marcheaza_produsul();
 CREATE TRIGGER products_catalog_proiectie AFTER INSERT OR DELETE OR UPDATE OF name, slug, description, price, compare_at_price, images, category, tags, is_featured, is_active, is_bundle, track_inventory, stock_quantity, sort_order, page_sections, sku ON public.products FOR EACH ROW EXECUTE FUNCTION trg_catalog_proiectie();
 CREATE TRIGGER products_repretuieste_pachetele AFTER UPDATE OF price ON public.products FOR EACH ROW WHEN (((NOT COALESCE(new.is_bundle, false)) AND (new.price IS DISTINCT FROM old.price))) EXECUTE FUNCTION trg_repretuieste_pachetele();
@@ -16571,10 +17255,18 @@ alter table public.aboutyou_variants enable row level security;
 alter table public.aboutyou_veghe enable row level security;
 alter table public.aboutyou_webhook_inbox enable row level security;
 alter table public.admin_audit_log enable row level security;
+alter table public.altex_comenzi enable row level security;
+alter table public.altex_nomenclator enable row level security;
+alter table public.altex_oferte enable row level security;
+alter table public.altex_produse enable row level security;
+alter table public.altex_retururi enable row level security;
+alter table public.altex_sync_queue enable row level security;
 alter table public.analitice_sare enable row level security;
 alter table public.analitice_zilnic enable row level security;
 alter table public.analitice_zilnic_sursa enable row level security;
 alter table public.announcements enable row level security;
+alter table public.baselinker_comenzi enable row level security;
+alter table public.baselinker_legaturi enable row level security;
 alter table public.blog_authors enable row level security;
 alter table public.blog_categories enable row level security;
 alter table public.blog_post_revisions enable row level security;
@@ -16648,6 +17340,8 @@ alter table public.notice_inbox enable row level security;
 alter table public.notice_sms_log enable row level security;
 alter table public.notifications enable row level security;
 alter table public.offers enable row level security;
+alter table public.okazii_comenzi enable row level security;
+alter table public.okazii_listari enable row level security;
 alter table public.olx_adverts enable row level security;
 alter table public.olx_statistici_zilnice enable row level security;
 alter table public.olx_sync_queue enable row level security;
@@ -16780,6 +17474,30 @@ create policy membri_citesc on public.aboutyou_webhook_inbox as PERMISSIVE for S
 create policy owner_select_aboutyou_webhook_inbox on public.aboutyou_webhook_inbox as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.altex_comenzi as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
+create policy owner_select_altex_comenzi on public.altex_comenzi as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
+   FROM businesses
+  WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.altex_nomenclator as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
+create policy owner_select_altex_nomenclator on public.altex_nomenclator as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
+   FROM businesses
+  WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.altex_oferte as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'produse.vede'::text]) AS magazinele_membrului)));
+create policy owner_select_altex_oferte on public.altex_oferte as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
+   FROM businesses
+  WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.altex_produse as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'produse.vede'::text]) AS magazinele_membrului)));
+create policy owner_select_altex_produse on public.altex_produse as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
+   FROM businesses
+  WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.altex_retururi as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['retururi.vede'::text]) AS magazinele_membrului)));
+create policy owner_select_altex_retururi on public.altex_retururi as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
+   FROM businesses
+  WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.altex_sync_queue as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
+create policy owner_select_altex_sync_queue on public.altex_sync_queue as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
+   FROM businesses
+  WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
 create policy "Proprietarii isi vad sesiunile stranse" on public.analitice_zilnic as PERMISSIVE for SELECT to public using ((EXISTS ( SELECT 1
    FROM businesses b
   WHERE ((b.id = analitice_zilnic.business_id) AND (b.user_id = auth.uid())))));
@@ -16790,6 +17508,14 @@ create policy "Proprietarii isi vad sursele stranse" on public.analitice_zilnic_
 create policy membri_citesc on public.analitice_zilnic_sursa as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['statistici.vede'::text]) AS magazinele_membrului)));
 create policy "Admins manage announcements" on public.announcements as PERMISSIVE for ALL to authenticated using (is_admin()) with check (is_admin());
 create policy "Read published announcements" on public.announcements as PERMISSIVE for SELECT to authenticated using (((is_published = true) OR is_admin()));
+create policy membri_citesc on public.baselinker_comenzi as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
+create policy owner_select_baselinker_comenzi on public.baselinker_comenzi as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
+   FROM businesses
+  WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.baselinker_legaturi as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'produse.vede'::text]) AS magazinele_membrului)));
+create policy owner_select_baselinker_legaturi on public.baselinker_legaturi as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
+   FROM businesses
+  WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
 create policy blog_authors_public_read on public.blog_authors as PERMISSIVE for SELECT to anon, authenticated using ((EXISTS ( SELECT 1
    FROM blog_posts p
   WHERE ((p.author_id = blog_authors.id) AND (p.status = 'published'::text) AND (p.published_at IS NOT NULL) AND (p.published_at <= now())))));
@@ -17039,6 +17765,14 @@ create policy owner_select_offers on public.offers as PERMISSIVE for SELECT to p
 create policy owner_update_offers on public.offers as PERMISSIVE for UPDATE to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_citesc on public.okazii_comenzi as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
+create policy owner_select_okazii_comenzi on public.okazii_comenzi as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
+   FROM businesses
+  WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.okazii_listari as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'produse.vede'::text]) AS magazinele_membrului)));
+create policy owner_select_okazii_listari on public.okazii_listari as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
+   FROM businesses
+  WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
 create policy membri_citesc on public.olx_adverts as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'produse.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_olx_adverts on public.olx_adverts as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
@@ -17598,6 +18332,54 @@ grant SELECT on table public.admin_audit_log to service_role;
 grant TRIGGER on table public.admin_audit_log to service_role;
 grant TRUNCATE on table public.admin_audit_log to service_role;
 grant UPDATE on table public.admin_audit_log to service_role;
+grant SELECT on table public.altex_comenzi to authenticated;
+grant DELETE on table public.altex_comenzi to service_role;
+grant INSERT on table public.altex_comenzi to service_role;
+grant REFERENCES on table public.altex_comenzi to service_role;
+grant SELECT on table public.altex_comenzi to service_role;
+grant TRIGGER on table public.altex_comenzi to service_role;
+grant TRUNCATE on table public.altex_comenzi to service_role;
+grant UPDATE on table public.altex_comenzi to service_role;
+grant SELECT on table public.altex_nomenclator to authenticated;
+grant DELETE on table public.altex_nomenclator to service_role;
+grant INSERT on table public.altex_nomenclator to service_role;
+grant REFERENCES on table public.altex_nomenclator to service_role;
+grant SELECT on table public.altex_nomenclator to service_role;
+grant TRIGGER on table public.altex_nomenclator to service_role;
+grant TRUNCATE on table public.altex_nomenclator to service_role;
+grant UPDATE on table public.altex_nomenclator to service_role;
+grant SELECT on table public.altex_oferte to authenticated;
+grant DELETE on table public.altex_oferte to service_role;
+grant INSERT on table public.altex_oferte to service_role;
+grant REFERENCES on table public.altex_oferte to service_role;
+grant SELECT on table public.altex_oferte to service_role;
+grant TRIGGER on table public.altex_oferte to service_role;
+grant TRUNCATE on table public.altex_oferte to service_role;
+grant UPDATE on table public.altex_oferte to service_role;
+grant SELECT on table public.altex_produse to authenticated;
+grant DELETE on table public.altex_produse to service_role;
+grant INSERT on table public.altex_produse to service_role;
+grant REFERENCES on table public.altex_produse to service_role;
+grant SELECT on table public.altex_produse to service_role;
+grant TRIGGER on table public.altex_produse to service_role;
+grant TRUNCATE on table public.altex_produse to service_role;
+grant UPDATE on table public.altex_produse to service_role;
+grant SELECT on table public.altex_retururi to authenticated;
+grant DELETE on table public.altex_retururi to service_role;
+grant INSERT on table public.altex_retururi to service_role;
+grant REFERENCES on table public.altex_retururi to service_role;
+grant SELECT on table public.altex_retururi to service_role;
+grant TRIGGER on table public.altex_retururi to service_role;
+grant TRUNCATE on table public.altex_retururi to service_role;
+grant UPDATE on table public.altex_retururi to service_role;
+grant SELECT on table public.altex_sync_queue to authenticated;
+grant DELETE on table public.altex_sync_queue to service_role;
+grant INSERT on table public.altex_sync_queue to service_role;
+grant REFERENCES on table public.altex_sync_queue to service_role;
+grant SELECT on table public.altex_sync_queue to service_role;
+grant TRIGGER on table public.altex_sync_queue to service_role;
+grant TRUNCATE on table public.altex_sync_queue to service_role;
+grant UPDATE on table public.altex_sync_queue to service_role;
 grant DELETE on table public.analitice_sare to anon;
 grant INSERT on table public.analitice_sare to anon;
 grant REFERENCES on table public.analitice_sare to anon;
@@ -17682,6 +18464,22 @@ grant SELECT on table public.announcements to service_role;
 grant TRIGGER on table public.announcements to service_role;
 grant TRUNCATE on table public.announcements to service_role;
 grant UPDATE on table public.announcements to service_role;
+grant SELECT on table public.baselinker_comenzi to authenticated;
+grant DELETE on table public.baselinker_comenzi to service_role;
+grant INSERT on table public.baselinker_comenzi to service_role;
+grant REFERENCES on table public.baselinker_comenzi to service_role;
+grant SELECT on table public.baselinker_comenzi to service_role;
+grant TRIGGER on table public.baselinker_comenzi to service_role;
+grant TRUNCATE on table public.baselinker_comenzi to service_role;
+grant UPDATE on table public.baselinker_comenzi to service_role;
+grant SELECT on table public.baselinker_legaturi to authenticated;
+grant DELETE on table public.baselinker_legaturi to service_role;
+grant INSERT on table public.baselinker_legaturi to service_role;
+grant REFERENCES on table public.baselinker_legaturi to service_role;
+grant SELECT on table public.baselinker_legaturi to service_role;
+grant TRIGGER on table public.baselinker_legaturi to service_role;
+grant TRUNCATE on table public.baselinker_legaturi to service_role;
+grant UPDATE on table public.baselinker_legaturi to service_role;
 grant DELETE on table public.blog_authors to service_role;
 grant INSERT on table public.blog_authors to service_role;
 grant REFERENCES on table public.blog_authors to service_role;
@@ -18806,6 +19604,22 @@ grant SELECT on table public.offers to service_role;
 grant TRIGGER on table public.offers to service_role;
 grant TRUNCATE on table public.offers to service_role;
 grant UPDATE on table public.offers to service_role;
+grant SELECT on table public.okazii_comenzi to authenticated;
+grant DELETE on table public.okazii_comenzi to service_role;
+grant INSERT on table public.okazii_comenzi to service_role;
+grant REFERENCES on table public.okazii_comenzi to service_role;
+grant SELECT on table public.okazii_comenzi to service_role;
+grant TRIGGER on table public.okazii_comenzi to service_role;
+grant TRUNCATE on table public.okazii_comenzi to service_role;
+grant UPDATE on table public.okazii_comenzi to service_role;
+grant SELECT on table public.okazii_listari to authenticated;
+grant DELETE on table public.okazii_listari to service_role;
+grant INSERT on table public.okazii_listari to service_role;
+grant REFERENCES on table public.okazii_listari to service_role;
+grant SELECT on table public.okazii_listari to service_role;
+grant TRIGGER on table public.okazii_listari to service_role;
+grant TRUNCATE on table public.okazii_listari to service_role;
+grant UPDATE on table public.okazii_listari to service_role;
 grant DELETE on table public.olx_adverts to anon;
 grant INSERT on table public.olx_adverts to anon;
 grant REFERENCES on table public.olx_adverts to anon;
@@ -19853,10 +20667,18 @@ grant execute on function public.adauga_stoc_rezervat(p_order_id uuid, p_produse
 grant execute on function public.aduce_planul_contului_la_zi(p_cont uuid) to service_role;
 grant execute on function public.agregeaza_analitice(p_zile integer) to service_role;
 grant execute on function public.ajusteaza_stoc_comanda_marketplace(p_order_id uuid, p_business_id uuid, p_produse jsonb, p_variante jsonb) to service_role;
+grant execute on function public.altex_comenzi_cu_awb_de_trimis(p_business_id uuid, p_limita integer) to service_role;
+grant execute on function public.altex_comenzi_cu_factura_de_trimis(p_business_id uuid, p_limita integer) to service_role;
+grant execute on function public.altex_marcheaza_produsul() to service_role;
 grant execute on function public.analitice_sarea_zilei() to service_role;
 grant execute on function public.aplica_praguri_oferta(p_business uuid, p_oferta uuid, p_scope text, p_produse uuid[], p_categorii text[], p_praguri jsonb, p_activa boolean) to authenticated;
 grant execute on function public.aplica_praguri_oferta(p_business uuid, p_oferta uuid, p_scope text, p_produse uuid[], p_categorii text[], p_praguri jsonb, p_activa boolean) to service_role;
 grant execute on function public.aplica_tranzitia_comenzii(p_order_id uuid, p_status text, p_payment_status text, p_business_id uuid, p_elibereaza_stoc boolean) to service_role;
+grant execute on function public.baselinker_marcheaza_comanda() to service_role;
+grant execute on function public.baselinker_preia_in_edinio(p_business uuid, p_order uuid, p_stari text[]) to service_role;
+grant execute on function public.baselinker_se_stampileaza(p_business uuid, p_order_source jsonb, p_items jsonb) to service_role;
+grant execute on function public.baselinker_stampileaza_comanda() to service_role;
+grant execute on function public.baselinker_stampileaza_existenta(p_business uuid, p_order uuid) to service_role;
 grant execute on function public.blocheaza_domeniu_platforma() to anon;
 grant execute on function public.blocheaza_domeniu_platforma() to authenticated;
 grant execute on function public.blocheaza_domeniu_platforma() to service_role;
@@ -20121,6 +20943,8 @@ grant execute on function public.offer_totaluri(bid uuid) to authenticated;
 grant execute on function public.offer_totaluri(bid uuid) to service_role;
 grant execute on function public.offers_page(bid uuid, search text, p_stare text, sort_key text, page_limit integer, page_offset integer) to authenticated;
 grant execute on function public.offers_page(bid uuid, search text, p_stare text, sort_key text, page_limit integer, page_offset integer) to service_role;
+grant execute on function public.okazii_comenzi_cu_awb_de_trimis(p_business_id uuid, p_limita integer) to service_role;
+grant execute on function public.okazii_comenzi_cu_factura_de_trimis(p_business_id uuid, p_limita integer) to service_role;
 grant execute on function public.olx_roteste_tokenul(p_business_id uuid, p_vazut timestamp with time zone, p_patch jsonb) to service_role;
 grant execute on function public.olx_seteaza_categoria(p_business_id uuid, p_categorie text, p_intrare jsonb) to service_role;
 grant execute on function public.order_customer_key(customer_phone text, customer_email text, order_id uuid) to anon;
@@ -20309,9 +21133,17 @@ revoke execute on function public.adauga_stoc_rezervat(p_order_id uuid, p_produs
 revoke execute on function public.aduce_planul_contului_la_zi(p_cont uuid) from public;
 revoke execute on function public.agregeaza_analitice(p_zile integer) from public;
 revoke execute on function public.ajusteaza_stoc_comanda_marketplace(p_order_id uuid, p_business_id uuid, p_produse jsonb, p_variante jsonb) from public;
+revoke execute on function public.altex_comenzi_cu_awb_de_trimis(p_business_id uuid, p_limita integer) from public;
+revoke execute on function public.altex_comenzi_cu_factura_de_trimis(p_business_id uuid, p_limita integer) from public;
+revoke execute on function public.altex_marcheaza_produsul() from public;
 revoke execute on function public.analitice_sarea_zilei() from public;
 revoke execute on function public.aplica_praguri_oferta(p_business uuid, p_oferta uuid, p_scope text, p_produse uuid[], p_categorii text[], p_praguri jsonb, p_activa boolean) from public;
 revoke execute on function public.aplica_tranzitia_comenzii(p_order_id uuid, p_status text, p_payment_status text, p_business_id uuid, p_elibereaza_stoc boolean) from public;
+revoke execute on function public.baselinker_marcheaza_comanda() from public;
+revoke execute on function public.baselinker_preia_in_edinio(p_business uuid, p_order uuid, p_stari text[]) from public;
+revoke execute on function public.baselinker_se_stampileaza(p_business uuid, p_order_source jsonb, p_items jsonb) from public;
+revoke execute on function public.baselinker_stampileaza_comanda() from public;
+revoke execute on function public.baselinker_stampileaza_existenta(p_business uuid, p_order uuid) from public;
 revoke execute on function public.blocheaza_escaladare_users_profile() from public;
 revoke execute on function public.blog_actualizeaza_taxonomia(p_fel text, p_id uuid, p_rand jsonb) from public;
 revoke execute on function public.blog_anuleaza_confirmare(p_email text, p_token_hash text) from public;
@@ -20495,6 +21327,8 @@ revoke execute on function public.offer_state_counts(bid uuid, search text) from
 revoke execute on function public.offer_stoc(bid uuid) from public;
 revoke execute on function public.offer_totaluri(bid uuid) from public;
 revoke execute on function public.offers_page(bid uuid, search text, p_stare text, sort_key text, page_limit integer, page_offset integer) from public;
+revoke execute on function public.okazii_comenzi_cu_awb_de_trimis(p_business_id uuid, p_limita integer) from public;
+revoke execute on function public.okazii_comenzi_cu_factura_de_trimis(p_business_id uuid, p_limita integer) from public;
 revoke execute on function public.olx_roteste_tokenul(p_business_id uuid, p_vazut timestamp with time zone, p_patch jsonb) from public;
 revoke execute on function public.olx_seteaza_categoria(p_business_id uuid, p_categorie text, p_intrare jsonb) from public;
 revoke execute on function public.palnia_panou(p_business uuid, p_fel text, p_de_la date, p_pana_la date) from public;

@@ -141,6 +141,18 @@ export const TABELE_ALE_MAGAZINULUI: Readonly<Record<string, AccesTabel>> = {
   easysales_sync_queue: { citeste: INTEGRARI },
   easysales_webhook_inbox: { citeste: INTEGRARI },
 
+  // ── integrari: BaseLinker
+  baselinker_legaturi: { citeste: LISTARI },
+  baselinker_comenzi: { citeste: COMENZI_DIN_AFARA },
+
+  // ── integrari: Altex
+  altex_produse: { citeste: LISTARI },
+  altex_oferte: { citeste: LISTARI },
+  altex_comenzi: { citeste: COMENZI_DIN_AFARA },
+  altex_retururi: { citeste: ["retururi.vede"] },
+  altex_nomenclator: { citeste: INTEGRARI },
+  altex_sync_queue: { citeste: INTEGRARI },
+
   // ── integrari: eMAG
   emag_offers: { citeste: LISTARI },
   emag_orders: { citeste: COMENZI_DIN_AFARA },
@@ -150,9 +162,11 @@ export const TABELE_ALE_MAGAZINULUI: Readonly<Record<string, AccesTabel>> = {
   emag_request_log: { citeste: INTEGRARI },
   emag_sync_queue: { citeste: INTEGRARI },
 
-  // ── integrari: Google Merchant, OLX, Pepita
+  // ── integrari: Google Merchant, Okazii, OLX, Pepita
   gmc_products: { citeste: LISTARI },
   gmc_sync_queue: { citeste: INTEGRARI },
+  okazii_listari: { citeste: LISTARI },
+  okazii_comenzi: { citeste: COMENZI_DIN_AFARA },
   olx_adverts: { citeste: LISTARI },
   olx_sync_queue: { citeste: INTEGRARI },
   olx_statistici_zilnice: { citeste: INTEGRARI },
@@ -239,8 +253,9 @@ export const COLOANE_SETARI: Readonly<Record<string, readonly Permisiune[]>> = {
   // integrari: plati
   ipay_config: CHEI, klarna_config: CHEI, netopia_config: CHEI, revolut_config: CHEI, stripe_config: CHEI, tbi_config: CHEI,
   // integrari: marketplace-uri si feeduri
-  aboutyou_config: CHEI, easysales_config: CHEI, emag_config: CHEI, facebook_feeds: CHEI, google_merchant_config: CHEI,
-  olx_config: CHEI, pepita_config: CHEI, trendyol_config: CHEI,
+  aboutyou_config: CHEI, altex_config: CHEI, baselinker_config: CHEI, easysales_config: CHEI, emag_config: CHEI,
+  facebook_feeds: CHEI, google_merchant_config: CHEI, okazii_config: CHEI, olx_config: CHEI, pepita_config: CHEI,
+  trendyol_config: CHEI,
   // integrari: marketing, mesaje, masurare
   brevo_config: CHEI, email_config: CHEI, google_analytics_config: CHEI, klaviyo_config: CHEI, mailchimp_config: CHEI,
   marketing_config: CHEI, meta_capi_config: CHEI, notice_config: CHEI, smso_config: CHEI, suport_config: CHEI,

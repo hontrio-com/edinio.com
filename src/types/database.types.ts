@@ -9295,7 +9295,7 @@ export type Database = {
       emag_oferte_legate_stramb: { Args: { p_business_id: string; p_limita?: number }; Returns: { id: string; emag_id: number; nume_emag: string | null; nume_produs: string | null }[] }
       emag_produse_noi_nepublicate: { Args: { p_business_id: string; p_ore?: number; p_limita?: number; p_de_cand?: string | null }; Returns: { id: string; created_at: string }[] }
       emag_stinge_propagarea: { Args: { p_business_id: string; p_ceruta_la: string }; Returns: boolean }
-      /* Okazii si Altex (migratia in asteptare `docs/marketplace/migratii/2027-02-23-okazii-si-altex.sql`). */
+      /* Okazii si Altex (`migrations/2027-02-23-okazii-si-altex.sql`, in productie din 04.12.2026). */
       okazii_comenzi_cu_awb_de_trimis: { Args: { p_business_id: string; p_limita?: number }; Returns: { id: string; order_id: string; okazii_order_id: number; awb_trimis: string | null }[] }
       okazii_comenzi_cu_factura_de_trimis: { Args: { p_business_id: string; p_limita?: number }; Returns: { id: string; order_id: string; okazii_order_id: number; factura_trimisa: string | null }[] }
       altex_comenzi_cu_awb_de_trimis: { Args: { p_business_id: string; p_limita?: number }; Returns: { id: string; order_id: string; altex_order_id: number; awb_numar: string | null }[] }

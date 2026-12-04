@@ -2,10 +2,8 @@
 -- OKAZII.RO SI ALTEX: CONFIGURAREA, EVIDENTA SI COADA
 -- ═══════════════════════════════════════════════════════════════════════════
 --
--- ⚠ MIGRATIE IN ASTEPTARE. Sta in `docs/marketplace/migratii/` pana la lansare: se aplica intai pe baza DEMO,
--- iar in productie numai la cererea proprietarului, INAINTEA codului care o foloseste (vezi
--- `docs/marketplace/OKAZII-ALTEX.md`, „Lansarea”). Dupa aplicarea in productie se muta in `migrations/` si se
--- regenereaza schema de referinta.
+-- Aplicata in productie pe 04.12.2026, la cererea proprietarului, INAINTEA codului care o foloseste (vezi
+-- `docs/marketplace/OKAZII-ALTEX.md`, „Lansarea”); schema de referinta s-a regenerat in acelasi comit.
 --
 -- Doua marketplace-uri care nu seamana intre ele:
 --

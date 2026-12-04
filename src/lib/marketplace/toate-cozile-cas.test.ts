@@ -24,11 +24,11 @@ const viu = (p: string) =>
 
 /** Cozile care au `generation` in baza. Sursa: declansatoarele `trg_generatie` din baseline. */
 const COZI_CU_GENERATIE = [
-  "aboutyou_sync_queue", "easysales_sync_queue", "emag_sync_queue", "gmc_sync_queue",
+  "aboutyou_sync_queue", "altex_sync_queue", "easysales_sync_queue", "emag_sync_queue", "gmc_sync_queue",
   "olx_sync_queue", "trendyol_sync_queue",
 ];
 
-test("⚠ baseline-ul chiar are declansator pe toate (sase, cu easySales)", () => {
+test("⚠ baseline-ul chiar are declansator pe toate (sapte, cu Altex)", () => {
   /* Daca se adauga o coada noua cu generatie, proba de mai jos trebuie s-o acopere si pe ea. */
   const baza = readFileSync("migrations/000-schema-baseline.sql", "utf8");
   const gasite = [...baza.matchAll(/CREATE TRIGGER trg_generatie BEFORE UPDATE ON public\.(\w+)/g)]
@@ -79,9 +79,10 @@ test("⚠ niciun cron nu mai sterge IN BLOC dintr-o coada cu generatie", () => {
 });
 
 test("⚠ si cronurile fara CAS propriu il folosesc pe cel partajat", () => {
-  /* About You, GMC si OLX n-au implementare proprie: trebuie sa treaca prin `coada-cas`. */
+  /* About You, GMC, OLX si Altex n-au implementare proprie: trebuie sa treaca prin `coada-cas`. */
   for (const [sub, coada] of [
     ["aboutyou-sync", "aboutyou_sync_queue"],
+    ["altex-sync", "altex_sync_queue"],
     ["gmc-sync", "gmc_sync_queue"],
     ["olx-sync", "olx_sync_queue"],
   ] as const) {

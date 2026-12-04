@@ -2,8 +2,8 @@
 -- BASELINKER: CONFIGURAREA, LEGATURILE PRODUSELOR, COMENZILE TRIMISE
 -- ═══════════════════════════════════════════════════════════════════════════
 --
--- ⚠ MIGRATIE IN ASTEPTARE. Sta in `docs/marketplace/migratii/` pana la lansare, ca si cea pentru Okazii si Altex
--- (`2027-02-23-okazii-si-altex.sql`, care se aplica INAINTEA ei). Vezi `docs/marketplace/BASELINKER.md`.
+-- Aplicata in productie pe 04.12.2026, dupa cea pentru Okazii si Altex (`2027-02-23-okazii-si-altex.sql`), la
+-- cererea proprietarului. Vezi `docs/marketplace/BASELINKER.md`.
 --
 -- BaseLinker e hubul de operatiuni al comerciantului (ca easySales): comenzile vitrinei pleaca acolo, unde se fac
 -- AWB-ul si factura, iar starea, AWB-ul si factura se intorc; stocul produselor legate (dupa SKU sau EAN) urmeaza

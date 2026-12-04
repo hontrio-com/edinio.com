@@ -215,6 +215,16 @@ export const MOTIV_PLATA_NECONFIRMATA =
  */
 const PLATI_IN_AVANS = new Set(["transfer", "creditcard"]);
 
+/** Okazii: livrarea o fac ei (AWB prin contractul lor, cerut din panoul Okazii al comenzii). */
+export const MOTIV_DUS_DE_OKAZII =
+  "Comanda are livrarea prin Okazii: AWB-ul se cere prin contractul lor, din panoul „Okazii” al comenzii. Un AWB "
+  + "propriu ar însemna a doua etichetă pe același pachet și un al doilea transport plătit.";
+
+/** Altex: livrarea o face curierul Altex (`delivery_mode = 4`), iar transportul il factureaza ei. */
+export const MOTIV_DUS_DE_ALTEX =
+  "Comanda are livrarea prin curierul Altex: AWB-ul se generează prin Altex, din panoul „Altex” al comenzii, iar "
+  + "transportul îl facturează ei. Un AWB propriu ar însemna un al doilea transport plătit.";
+
 /**
  * De ce nu se poate emite AWB propriu pe comanda asta, sau `null` daca se poate.
  *
@@ -238,7 +248,12 @@ const PLATI_IN_AVANS = new Set(["transfer", "creditcard"]);
  *    se ridica. Verificarea ramane un gest ANUME, nu ceva sarit din grabă.
  */
 export function deCeNuSePoateAwbPropriu(o: ComandaLaPoartaAwb, curier?: CurierPropriu): string | null {
-  if (livrareaEDusaDeMarketplace(o.order_source)) return MOTIV_DUS_DE_EI;
+  if (livrareaEDusaDeMarketplace(o.order_source)) {
+    const m = (o.order_source as { marketplace?: unknown } | null)?.marketplace;
+    if (m === "okazii") return MOTIV_DUS_DE_OKAZII;
+    if (m === "altex") return MOTIV_DUS_DE_ALTEX;
+    return MOTIV_DUS_DE_EI;
+  }
   /* ⚠ easySales: AWB-ul se emite acolo. Unul si aici ar insemna doua etichete pe acelasi colet. */
   if (procesataInEasySales(o.order_source)) return MESAJ_PROCESATA_IN_EASYSALES;
 
@@ -274,7 +289,14 @@ export function deCeNuSePoateAwbPropriu(o: ComandaLaPoartaAwb, curier?: CurierPr
       + "din fereastra de editare a comenzii.";
   }
 
-  const src = o.order_source as { marketplace?: unknown; pepita_payment_mode?: unknown } | null;
+  const src = o.order_source as { marketplace?: unknown; pepita_payment_mode?: unknown; okazii_plata?: unknown } | null;
+  /*
+   * ⚠ OKAZII, PLATA IN AVANS (transfer bancar direct la comerciant): aceeasi regula ca la Pepita. La usa nu se
+   * incaseaza nimic, deci un colet plecat inainte de bani e marfa data pe nimic.
+   */
+  if (src?.marketplace === "okazii" && src.okazii_plata === "avans") {
+    return o.payment_status === "paid" ? null : MOTIV_PLATA_NECONFIRMATA;
+  }
   if (src?.marketplace !== "pepita") return null;
 
   const mod = typeof src.pepita_payment_mode === "string" ? src.pepita_payment_mode : null;

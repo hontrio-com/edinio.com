@@ -44,6 +44,8 @@ const CANALE: { canal: string; tara: string; eticheta: string }[] = [
   { canal: "aboutyou", tara: "ro", eticheta: "About You România" },
   { canal: "olx", tara: "ro", eticheta: "OLX România" },
   { canal: "pepita", tara: "hu", eticheta: "Pepita Ungaria" },
+  { canal: "okazii", tara: "ro", eticheta: "Okazii.ro" },
+  { canal: "altex", tara: "ro", eticheta: "Altex România" },
 ];
 
 const NUME_STARE: Record<string, string> = {

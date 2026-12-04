@@ -15,7 +15,7 @@ import type { CanalDeclarat } from "./tipuri";
  * conectarea nativa a unui canal declarat la easySales se refuza (`refuzaCanalDeclarat`).
  */
 
-export type CanalNativ = "emag" | "trendyol" | "aboutyou" | "olx" | "pepita";
+export type CanalNativ = "emag" | "trendyol" | "aboutyou" | "olx" | "pepita" | "okazii" | "altex";
 
 export interface CanalPeTara {
   canal: CanalNativ;
@@ -24,7 +24,7 @@ export interface CanalPeTara {
 }
 
 export const NUME_CANAL: Readonly<Record<CanalNativ, string>> = {
-  emag: "eMAG", trendyol: "Trendyol", aboutyou: "About You", olx: "OLX", pepita: "Pepita",
+  emag: "eMAG", trendyol: "Trendyol", aboutyou: "About You", olx: "OLX", pepita: "Pepita", okazii: "Okazii.ro", altex: "Altex",
 };
 
 type Obiect = Record<string, unknown>;
@@ -41,6 +41,8 @@ export interface SetariCanale {
   aboutyou_config?: unknown;
   olx_config?: unknown;
   pepita_config?: unknown;
+  okazii_config?: unknown;
+  altex_config?: unknown;
 }
 
 /** Canalele conectate nativ, pe tara, din configurarile magazinului. Pura. */
@@ -64,6 +66,9 @@ export function canaleleNative(s: SetariCanale): CanalPeTara[] {
   }
 
   if (conectat(obiect(s.olx_config))) out.push({ canal: "olx", tara: "ro" });
+  /* Okazii.ro si Altex (04.12.2026): o singura piata, Romania. */
+  if (conectat(obiect(s.okazii_config))) out.push({ canal: "okazii", tara: "ro" });
+  if (conectat(obiect(s.altex_config))) out.push({ canal: "altex", tara: "ro" });
 
   const pep = obiect(s.pepita_config);
   if (pep?.activ === true) {
@@ -83,7 +88,7 @@ export function conflicteCanale(declarate: readonly CanalDeclarat[], native: rea
 
 export async function citesteCanaleleNative(admin: SupabaseClient<Database>, businessId: string): Promise<CanalPeTara[]> {
   const { data, error } = await admin.from("store_settings")
-    .select("emag_config, trendyol_config, aboutyou_config, olx_config, pepita_config")
+    .select("emag_config, trendyol_config, aboutyou_config, olx_config, pepita_config, okazii_config, altex_config")
     .eq("business_id", businessId).maybeSingle();
   if (error) throw new EroareCitireBaza("easysales.canale", error.message);
   return canaleleNative((data ?? {}) as SetariCanale);

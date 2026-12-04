@@ -904,6 +904,419 @@ export type Database = {
         }
         Relationships: []
       }
+      altex_comenzi: {
+        Row: {
+          actualizat_la: string
+          altex_order_id: number
+          awb_eroare: string | null
+          awb_generat_prin_altex: boolean
+          awb_incercari: number
+          awb_numar: string | null
+          awb_urcat_la: string | null
+          awburi: Json | null
+          business_id: string
+          cod_comanda: string | null
+          creat_la: string
+          data_comenzii: string | null
+          factura_eroare: string | null
+          factura_incercari: number
+          factura_numar: string | null
+          factura_urcata_la: string | null
+          facturi: Json | null
+          id: string
+          ingest_eroare: string | null
+          linii: Json
+          mod_livrare: number | null
+          mod_plata: number | null
+          motiv: string | null
+          order_id: string | null
+          raw: Json | null
+          stare: string
+          status_la_ei: number | null
+          ultima_citire: string | null
+        }
+        Insert: {
+          actualizat_la?: string
+          altex_order_id: number
+          awb_eroare?: string | null
+          awb_generat_prin_altex?: boolean
+          awb_incercari?: number
+          awb_numar?: string | null
+          awb_urcat_la?: string | null
+          awburi?: Json | null
+          business_id: string
+          cod_comanda?: string | null
+          creat_la?: string
+          data_comenzii?: string | null
+          factura_eroare?: string | null
+          factura_incercari?: number
+          factura_numar?: string | null
+          factura_urcata_la?: string | null
+          facturi?: Json | null
+          id?: string
+          ingest_eroare?: string | null
+          linii?: Json
+          mod_livrare?: number | null
+          mod_plata?: number | null
+          motiv?: string | null
+          order_id?: string | null
+          raw?: Json | null
+          stare?: string
+          status_la_ei?: number | null
+          ultima_citire?: string | null
+        }
+        Update: {
+          actualizat_la?: string
+          altex_order_id?: number
+          awb_eroare?: string | null
+          awb_generat_prin_altex?: boolean
+          awb_incercari?: number
+          awb_numar?: string | null
+          awb_urcat_la?: string | null
+          awburi?: Json | null
+          business_id?: string
+          cod_comanda?: string | null
+          creat_la?: string
+          data_comenzii?: string | null
+          factura_eroare?: string | null
+          factura_incercari?: number
+          factura_numar?: string | null
+          factura_urcata_la?: string | null
+          facturi?: Json | null
+          id?: string
+          ingest_eroare?: string | null
+          linii?: Json
+          mod_livrare?: number | null
+          mod_plata?: number | null
+          motiv?: string | null
+          order_id?: string | null
+          raw?: Json | null
+          stare?: string
+          status_la_ei?: number | null
+          ultima_citire?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "altex_comenzi_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "altex_comenzi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      altex_nomenclator: {
+        Row: {
+          business_id: string
+          cheie: string
+          citit_la: string
+          date: Json
+          fel: string
+          id: string
+        }
+        Insert: {
+          business_id: string
+          cheie?: string
+          citit_la?: string
+          date?: Json
+          fel: string
+          id?: string
+        }
+        Update: {
+          business_id?: string
+          cheie?: string
+          citit_la?: string
+          date?: Json
+          fel?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "altex_nomenclator_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      altex_oferte: {
+        Row: {
+          actualizat_la: string
+          altex_offer_id: number | null
+          altex_product_id: string | null
+          amprenta_continut: string | null
+          amprenta_oferta: string | null
+          aprobare: number | null
+          business_id: string
+          cod_vanzator: string
+          combinatie: string
+          creat_la: string
+          de_retras: boolean
+          ean: string | null
+          eroare: string | null
+          id: string
+          motive_respingere: Json
+          pret_trimis: number | null
+          product_id: string | null
+          stare: string
+          status_oferta: number | null
+          stoc_trimis: number | null
+          ultima_citire: string | null
+          ultima_trimitere: string | null
+        }
+        Insert: {
+          actualizat_la?: string
+          altex_offer_id?: number | null
+          altex_product_id?: string | null
+          amprenta_continut?: string | null
+          amprenta_oferta?: string | null
+          aprobare?: number | null
+          business_id: string
+          cod_vanzator: string
+          combinatie?: string
+          creat_la?: string
+          de_retras?: boolean
+          ean?: string | null
+          eroare?: string | null
+          id?: string
+          motive_respingere?: Json
+          pret_trimis?: number | null
+          product_id?: string | null
+          stare?: string
+          status_oferta?: number | null
+          stoc_trimis?: number | null
+          ultima_citire?: string | null
+          ultima_trimitere?: string | null
+        }
+        Update: {
+          actualizat_la?: string
+          altex_offer_id?: number | null
+          altex_product_id?: string | null
+          amprenta_continut?: string | null
+          amprenta_oferta?: string | null
+          aprobare?: number | null
+          business_id?: string
+          cod_vanzator?: string
+          combinatie?: string
+          creat_la?: string
+          de_retras?: boolean
+          ean?: string | null
+          eroare?: string | null
+          id?: string
+          motive_respingere?: Json
+          pret_trimis?: number | null
+          product_id?: string | null
+          stare?: string
+          status_oferta?: number | null
+          stoc_trimis?: number | null
+          ultima_citire?: string | null
+          ultima_trimitere?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "altex_oferte_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "altex_oferte_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      altex_produse: {
+        Row: {
+          actualizat_la: string
+          atribute: Json
+          business_id: string
+          categorie_id: number | null
+          creat_la: string
+          id: string
+          inclus: boolean
+          product_id: string
+          set_atribute_id: number | null
+        }
+        Insert: {
+          actualizat_la?: string
+          atribute?: Json
+          business_id: string
+          categorie_id?: number | null
+          creat_la?: string
+          id?: string
+          inclus?: boolean
+          product_id: string
+          set_atribute_id?: number | null
+        }
+        Update: {
+          actualizat_la?: string
+          atribute?: Json
+          business_id?: string
+          categorie_id?: number | null
+          creat_la?: string
+          id?: string
+          inclus?: boolean
+          product_id?: string
+          set_atribute_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "altex_produse_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "altex_produse_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      altex_retururi: {
+        Row: {
+          actualizat_la: string
+          altex_order_id: number | null
+          altex_rma_id: number
+          awb_numar: string | null
+          business_id: string
+          client: Json
+          creat_la: string
+          creat_la_ei: string | null
+          factura_urcata_la: string | null
+          id: string
+          linii: Json
+          order_id: string | null
+          status_la_ei: number | null
+        }
+        Insert: {
+          actualizat_la?: string
+          altex_order_id?: number | null
+          altex_rma_id: number
+          awb_numar?: string | null
+          business_id: string
+          client?: Json
+          creat_la?: string
+          creat_la_ei?: string | null
+          factura_urcata_la?: string | null
+          id?: string
+          linii?: Json
+          order_id?: string | null
+          status_la_ei?: number | null
+        }
+        Update: {
+          actualizat_la?: string
+          altex_order_id?: number | null
+          altex_rma_id?: number
+          awb_numar?: string | null
+          business_id?: string
+          client?: Json
+          creat_la?: string
+          creat_la_ei?: string | null
+          factura_urcata_la?: string | null
+          id?: string
+          linii?: Json
+          order_id?: string | null
+          status_la_ei?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "altex_retururi_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "altex_retururi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      altex_sync_queue: {
+        Row: {
+          abandonat_la: string | null
+          attempts: number
+          business_id: string
+          created_at: string
+          generation: number
+          id: string
+          last_error: string | null
+          next_retry_at: string | null
+          offer_id: string
+          op: string
+          pauze: number
+          prioritate: number
+          product_id: string | null
+          revendicat_pana: string | null
+        }
+        Insert: {
+          abandonat_la?: string | null
+          attempts?: number
+          business_id: string
+          created_at?: string
+          generation?: number
+          id?: string
+          last_error?: string | null
+          next_retry_at?: string | null
+          offer_id: string
+          op?: string
+          pauze?: number
+          prioritate?: number
+          product_id?: string | null
+          revendicat_pana?: string | null
+        }
+        Update: {
+          abandonat_la?: string | null
+          attempts?: number
+          business_id?: string
+          created_at?: string
+          generation?: number
+          id?: string
+          last_error?: string | null
+          next_retry_at?: string | null
+          offer_id?: string
+          op?: string
+          pauze?: number
+          prioritate?: number
+          product_id?: string | null
+          revendicat_pana?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "altex_sync_queue_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "altex_sync_queue_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       analitice_sare: {
         Row: {
           creat_la: string
@@ -4718,6 +5131,153 @@ export type Database = {
           },
         ]
       }
+      okazii_comenzi: {
+        Row: {
+          actualizat_la: string
+          actualizat_la_ei: string | null
+          awb_curier: string | null
+          awb_eroare: string | null
+          awb_incercari: number
+          awb_trimis: string | null
+          awb_trimis_la: string | null
+          business_id: string
+          creat_la: string
+          factura_eroare: string | null
+          factura_incercari: number
+          factura_trimisa: string | null
+          factura_trimisa_la: string | null
+          gdl: boolean
+          gdl_awb: string | null
+          gdl_cod: string | null
+          gdl_creat_la: string | null
+          id: string
+          ingest_eroare: string | null
+          motiv: string | null
+          okazii_order_id: number
+          order_id: string | null
+          raw: Json | null
+          rezumat: Json
+          stare: string
+        }
+        Insert: {
+          actualizat_la?: string
+          actualizat_la_ei?: string | null
+          awb_curier?: string | null
+          awb_eroare?: string | null
+          awb_incercari?: number
+          awb_trimis?: string | null
+          awb_trimis_la?: string | null
+          business_id: string
+          creat_la?: string
+          factura_eroare?: string | null
+          factura_incercari?: number
+          factura_trimisa?: string | null
+          factura_trimisa_la?: string | null
+          gdl?: boolean
+          gdl_awb?: string | null
+          gdl_cod?: string | null
+          gdl_creat_la?: string | null
+          id?: string
+          ingest_eroare?: string | null
+          motiv?: string | null
+          okazii_order_id: number
+          order_id?: string | null
+          raw?: Json | null
+          rezumat?: Json
+          stare?: string
+        }
+        Update: {
+          actualizat_la?: string
+          actualizat_la_ei?: string | null
+          awb_curier?: string | null
+          awb_eroare?: string | null
+          awb_incercari?: number
+          awb_trimis?: string | null
+          awb_trimis_la?: string | null
+          business_id?: string
+          creat_la?: string
+          factura_eroare?: string | null
+          factura_incercari?: number
+          factura_trimisa?: string | null
+          factura_trimisa_la?: string | null
+          gdl?: boolean
+          gdl_awb?: string | null
+          gdl_cod?: string | null
+          gdl_creat_la?: string | null
+          id?: string
+          ingest_eroare?: string | null
+          motiv?: string | null
+          okazii_order_id?: number
+          order_id?: string | null
+          raw?: Json | null
+          rezumat?: Json
+          stare?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "okazii_comenzi_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "okazii_comenzi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      okazii_listari: {
+        Row: {
+          actualizat_la: string
+          business_id: string
+          creat_la: string
+          id: string
+          inclus: boolean
+          pret_override: number | null
+          product_id: string
+          safety_stock: number | null
+        }
+        Insert: {
+          actualizat_la?: string
+          business_id: string
+          creat_la?: string
+          id?: string
+          inclus?: boolean
+          pret_override?: number | null
+          product_id: string
+          safety_stock?: number | null
+        }
+        Update: {
+          actualizat_la?: string
+          business_id?: string
+          creat_la?: string
+          id?: string
+          inclus?: boolean
+          pret_override?: number | null
+          product_id?: string
+          safety_stock?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "okazii_listari_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "okazii_listari_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       olx_adverts: {
         Row: {
           conflict_iduri: Json | null
@@ -7094,6 +7654,8 @@ export type Database = {
           innoship_config: Json | null
           packeta_config: Json | null
           pepita_config: Json
+          okazii_config: Json
+          altex_config: Json
           gpsr_config: Json
           google_analytics_config: Json
           google_merchant_config: Json
@@ -7183,6 +7745,8 @@ export type Database = {
           innoship_config?: Json | null
           packeta_config?: Json | null
           pepita_config?: Json
+          okazii_config?: Json
+          altex_config?: Json
           gpsr_config?: Json
           google_analytics_config?: Json
           google_merchant_config?: Json
@@ -7272,6 +7836,8 @@ export type Database = {
           innoship_config?: Json | null
           packeta_config?: Json | null
           pepita_config?: Json
+          okazii_config?: Json
+          altex_config?: Json
           gpsr_config?: Json
           google_analytics_config?: Json
           google_merchant_config?: Json
@@ -8571,6 +9137,11 @@ export type Database = {
       emag_oferte_legate_stramb: { Args: { p_business_id: string; p_limita?: number }; Returns: { id: string; emag_id: number; nume_emag: string | null; nume_produs: string | null }[] }
       emag_produse_noi_nepublicate: { Args: { p_business_id: string; p_ore?: number; p_limita?: number; p_de_cand?: string | null }; Returns: { id: string; created_at: string }[] }
       emag_stinge_propagarea: { Args: { p_business_id: string; p_ceruta_la: string }; Returns: boolean }
+      /* Okazii si Altex (migratia in asteptare `docs/marketplace/migratii/2027-02-23-okazii-si-altex.sql`). */
+      okazii_comenzi_cu_awb_de_trimis: { Args: { p_business_id: string; p_limita?: number }; Returns: { id: string; order_id: string; okazii_order_id: number; awb_trimis: string | null }[] }
+      okazii_comenzi_cu_factura_de_trimis: { Args: { p_business_id: string; p_limita?: number }; Returns: { id: string; order_id: string; okazii_order_id: number; factura_trimisa: string | null }[] }
+      altex_comenzi_cu_awb_de_trimis: { Args: { p_business_id: string; p_limita?: number }; Returns: { id: string; order_id: string; altex_order_id: number; awb_numar: string | null }[] }
+      altex_comenzi_cu_factura_de_trimis: { Args: { p_business_id: string; p_limita?: number }; Returns: { id: string; order_id: string; altex_order_id: number; factura_numar: string | null }[] }
       vezi_ritm_extern: { Args: { p_cheie: string; p_fereastra_ms?: number }; Returns: Json }
       pune_pauza_ritm_extern: { Args: { p_cheie: string; p_ms: number }; Returns: string }
       curata_ritm_extern: { Args: Record<PropertyKey, never>; Returns: number }

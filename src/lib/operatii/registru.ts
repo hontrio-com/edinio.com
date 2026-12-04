@@ -65,7 +65,7 @@ export type FurnizorOperatie =
   | "posta" | "innoship" | "packeta" | "smartship" | "shipo" | "fedex" | "ups" | "dhl" | "curiera" | "epacket"
   | "smartbill" | "oblio" | "fgo" | "facturis" | "factureaza" | "easybill" | "saga"
   | "stripe" | "netopia" | "ipay" | "klarna" | "revolut"
-  | "trendyol" | "aboutyou" | "olx" | "gmc" | "emag"
+  | "trendyol" | "aboutyou" | "olx" | "gmc" | "emag" | "okazii" | "altex"
   | "proba";
 
 /**

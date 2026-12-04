@@ -227,7 +227,24 @@ export async function maybeAutoInvoice(
       const cfg = (st?.trendyol_config ?? {}) as { factureaza_clientul?: boolean };
       if (cfg.factureaza_clientul !== true) return;
     }
-    if (!eEmag && !eTrendyol && !ePepita && (src?.marketplace || o.payment_method === "aboutyou")) return;
+    /*
+     * ⚠ OKAZII SI ALTEX: comerciantul factureaza CLIENTUL FINAL si urca factura la ei (Okazii: `POST
+     * /export_order_invoices`; Altex: `POST /sales/order/{id}/invoice/`). Ca la Pepita, emiterea AUTOMATA e un
+     * comutator stins din start: o factura fiscala emisa de doua ori (aici si in alt program) nu se retrage, se
+     * storneaza. Urcarea la ei o face cronul fiecaruia, pentru orice factura emisa pe comanda, automat sau de mana.
+     */
+    const eOkazii = src?.marketplace === "okazii";
+    const eAltex = src?.marketplace === "altex";
+    if (eOkazii || eAltex) {
+      const coloana = eOkazii ? "okazii_config" : "altex_config";
+      const { data: st, error: eSt } = await supabase
+        .from("store_settings").select(coloana).eq("business_id", businessId).maybeSingle();
+      /* ⚠ O citire picata NU porneste facturarea: o trecere sarita se reia, o factura gresita se storneaza. */
+      if (eSt) return;
+      const cfg = ((st as Record<string, unknown> | null)?.[coloana] ?? {}) as { factureaza_clientul?: boolean };
+      if (cfg.factureaza_clientul !== true) return;
+    }
+    if (!eEmag && !eTrendyol && !ePepita && !eOkazii && !eAltex && (src?.marketplace || o.payment_method === "aboutyou")) return;
 
     /*
      * ═══ ⚠ O COMANDĂ eMAG INCOMPLETĂ NU SE FACTUREAZĂ ═══

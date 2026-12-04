@@ -76,6 +76,8 @@ export function canalulNativ(nume: unknown): CanalNativ | null {
   if (n.startsWith("aboutyou")) return { canal: "aboutyou", tara: tara("ro") };
   if (n.startsWith("olx")) return { canal: "olx", tara: "ro" };
   if (n.startsWith("pepita")) return { canal: "pepita", tara: tara("hu") };
+  if (n.startsWith("okazii")) return { canal: "okazii", tara: "ro" };
+  if (n.startsWith("altex")) return { canal: "altex", tara: "ro" };
   return null;
 }
 

@@ -5,6 +5,8 @@ import { randDeJurnal, ruleazaImpreuna } from "@/lib/cron/impreuna";
 import { GET as treceEmag } from "../emag-sync/route";
 import { GET as treceGoogleMerchant } from "../gmc-sync/route";
 import { GET as treceTrendyol } from "../trendyol-sync/route";
+import { GET as treceOkazii } from "../okazii-sync/route";
+import { GET as treceAltex } from "../altex-sync/route";
 
 /**
  * Trecerea din minut in minut a celor trei sincronizari de marketplace, pornite DEODATA.
@@ -32,6 +34,9 @@ export async function GET(req: NextRequest) {
     { nume: "emag-sync", ruleaza: () => treceEmag(req) },
     { nume: "gmc-sync", ruleaza: () => treceGoogleMerchant(req) },
     { nume: "trendyol-sync", ruleaza: () => treceTrendyol(req) },
+    /* Okazii.ro si Altex (04.12.2026): fiecare iese pe loc cand nu are niciun magazin conectat. */
+    { nume: "okazii-sync", ruleaza: () => treceOkazii(req) },
+    { nume: "altex-sync", ruleaza: () => treceAltex(req) },
   ]);
 
   console.log(`[sincronizari-marketplace] ${randDeJurnal(rezultate)}`);

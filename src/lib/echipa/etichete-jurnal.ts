@@ -61,10 +61,10 @@ export type CheieFapta = keyof typeof FAPTE_CU_DETALIU;
  * `integrarile-in-jurnal.test.ts`.
  */
 export const INTEGRARI_IN_JURNAL = [
-  "About You", "Brevo", "Cargus", "Catalog Facebook", "Chat în magazin", "Colete Online", "Curiera", "DHL Express", "DPD",
+  "About You", "Altex", "Brevo", "Cargus", "Catalog Facebook", "Chat în magazin", "Colete Online", "Curiera", "DHL Express", "DPD",
   "E-mailurile magazinului", "easybill", "easySales", "eColet", "eMAG", "e-packet", "Factureaza.ro", "Facturis",
   "FAN Courier", "FedEx", "fGO", "GLS", "Google Analytics", "Google Merchant", "Hontrio", "Innoship", "iPay", "Klarna",
-  "Klaviyo", "Mailchimp", "Meta (Conversions API)", "Netopia", "notice.ro", "Oblio", "OLX", "Packeta", "Pall-Ex",
+  "Klaviyo", "Mailchimp", "Meta (Conversions API)", "Netopia", "notice.ro", "Oblio", "Okazii.ro", "OLX", "Packeta", "Pall-Ex",
   "Pepita", "Pixeli și etichete de marketing", "Poșta Română", "Revolut", "SAGA", "Sameday", "Shipo", "SmartBill", "SmartShip",
   "SMSO", "Stripe", "tbi bank", "theMarketer", "TikTok (Events API)", "Trendyol", "UPS", "Woot",
 ] as const;

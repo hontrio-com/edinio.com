@@ -51,7 +51,7 @@ export type Canal = "emag" | "trendyol" | "aboutyou" | "gmc" | "olx";
  * ⚠ easySales (E4) vinde pe canalele lui, dar nu e în `Canal`: împingerea spre easySales o face
  * declanșatorul de pe `products` (`easysales_marcheaza_produsul`), la orice schimbare de stoc.
  */
-export type CanalVanzator = Canal | "pepita" | "easysales";
+export type CanalVanzator = Canal | "pepita" | "easysales" | "okazii" | "altex";
 
 const IMPINGERI: Record<Canal, (b: string, p: (string | null | undefined)[]) => Promise<unknown>> = {
   emag: enqueueEmagStocMany,

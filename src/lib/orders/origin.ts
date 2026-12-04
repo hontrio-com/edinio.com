@@ -42,6 +42,10 @@ export const MARKETPLACE_ORIGINI: Record<string, { label: string; badge: string 
   pepita: { label: "Pepita", badge: "bg-emerald-100 text-emerald-800 border-emerald-200" },
   /* easySales: comenzile altor canale aduse de bucla de stoc (E4), cu `marketplace: "easysales"`. */
   easysales: { label: "easySales", badge: "bg-sky-100 text-sky-800 border-sky-200" },
+  /* Okazii.ro (04.12.2026): portocaliul lor. Altex: rosul lor. Fara randuri aici, comenzile lor s-ar fi vazut in
+     tabel exact ca cele din magazinul propriu. */
+  okazii: { label: "Okazii.ro", badge: "bg-amber-100 text-amber-800 border-amber-200" },
+  altex: { label: "Altex", badge: "bg-red-100 text-red-800 border-red-200" },
 };
 
 /*
@@ -114,7 +118,15 @@ export function mementoulMarketplace(orderSource: unknown): string | null {
  * si revendica marfa — daca intre timp se vanduse, stocul intra pe minus si ramanea doar un
  * rand in jurnal.
  */
-export const MARKETPLACE_CU_CICLU_PROPRIU = new Set(["emag", "trendyol", "easysales"]);
+/*
+ * ═══ ⚠ SI OKAZII, SI ALTEX, DE PE 04.12.2026 ═══
+ *
+ * Amandoua ne spun starea (o citim la fiecare trecere), deci un buton de stare de aici ar fi sters la prima recitire.
+ * La Okazii, confirmarea si anularea se fac in contul lor (API-ul n-are nicio schimbare de stare). La Altex, starea o
+ * misca vanzatorul PRIN API, deci are butoanele ei adevarate, in panoul Altex al comenzii (acceptare, gata de
+ * expediere, anulare cu motiv), care trimit intai la ei si abia apoi scriu la noi.
+ */
+export const MARKETPLACE_CU_CICLU_PROPRIU = new Set(["emag", "trendyol", "easysales", "okazii", "altex"]);
 
 /**
  * Comanda VITRINEI se proceseaza in easySales? Stampila `order_source.easysales`, pusa de
@@ -164,7 +176,9 @@ export const MESAJ_STAREA_IN_EASYSALES =
  * pentru comenzile de dinainte de 08.09.2026, care n-au inca steagul.
  */
 export function livrareaEDusaDeMarketplace(orderSource: unknown): boolean {
-  const src = orderSource as { livrare_pepita?: unknown; pepita_delivery_mode?: unknown } | null;
+  const src = orderSource as { livrare_pepita?: unknown; pepita_delivery_mode?: unknown; livrare_marketplace?: unknown } | null;
+  /* ⚠ Steagul general (Okazii cu livrarea lor, Altex cu curierul lor), scris la ingest. Pepita ramane pe al ei. */
+  if (src?.livrare_marketplace === true) return true;
   if (src?.livrare_pepita === true) return true;
   if (src?.livrare_pepita === false) return false;
   const mod = src?.pepita_delivery_mode;
@@ -227,6 +241,20 @@ export function cineTineComanda(marketplace: string): { titlu: string; urmator: 
       urmator: "Expedierea o pornești din panoul „Expediere Trendyol” de mai jos, tot de acolo "
         + "trimiți AWB-ul dacă folosești curierul tău, și tot de acolo anulezi comanda dacă nu "
         + "o poți onora.",
+    };
+  }
+  if (marketplace === "okazii") {
+    return {
+      titlu,
+      urmator: "Confirmarea și anularea se fac în contul Okazii. AWB-ul și factura le emiți de aici și pleacă "
+        + "automat la Okazii; la livrarea prin Okazii, AWB-ul se cere din panoul „Okazii” de mai jos.",
+    };
+  }
+  if (marketplace === "altex") {
+    return {
+      titlu,
+      urmator: "Acceptarea, pregătirea și anularea comenzii le faci din panoul „Altex” de mai jos, care trimite "
+        + "întâi la Altex. AWB-ul și factura le emiți de aici și pleacă automat la Altex.",
     };
   }
   return { titlu, urmator: "AWB-ul și factura se fac de aici." };

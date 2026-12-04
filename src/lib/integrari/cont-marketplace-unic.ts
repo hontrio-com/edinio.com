@@ -30,10 +30,11 @@ import { logError } from "@/lib/error-logger";
  * amandoua.
  */
 
-export type Marketplace = "trendyol" | "emag" | "olx" | "aboutyou" | "easysales";
+export type Marketplace = "trendyol" | "emag" | "olx" | "aboutyou" | "easysales" | "okazii" | "altex";
 
 const NUME: Record<Marketplace, string> = {
   trendyol: "Trendyol", emag: "eMAG", olx: "OLX", aboutyou: "About You", easysales: "easySales",
+  okazii: "Okazii.ro", altex: "Altex",
 };
 
 export function mesajContFolosit(m: Marketplace): string {
@@ -111,6 +112,10 @@ const SELECTII: Record<Marketplace, { coloana: string; select: string }> = {
     coloana: "aboutyou_config",
     select: "business_id, id:aboutyou_config->>api_key_amprenta, cheie:aboutyou_config->>api_key",
   },
+  /* Okazii nu ne spune cine e vanzatorul: identitatea e amprenta cheii API (ca la About You). */
+  okazii: { coloana: "okazii_config", select: "business_id, id:okazii_config->>api_key_amprenta" },
+  /* Altex: cheia publica, data de echipa lor fiecarui vanzator. */
+  altex: { coloana: "altex_config", select: "business_id, id:altex_config->>public_key" },
   easysales: {
     coloana: "easysales_config",
     select: "business_id, id:easysales_config->>client_id, amprenta:easysales_config->>website_token_amprenta",

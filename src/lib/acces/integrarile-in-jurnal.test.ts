@@ -29,6 +29,7 @@ const R = "src/app/api/";
 /** Fisierul unei integrari si numele sub care apar faptele lui in jurnal. */
 const FISIERELE_INTEGRARILOR: Readonly<Record<string, IntegrareInJurnal>> = {
   [`${A}aboutyou.actions.ts`]: "About You",
+  [`${A}altex.actions.ts`]: "Altex",
   [`${A}brevo.actions.ts`]: "Brevo",
   [`${A}cargus.actions.ts`]: "Cargus",
   [`${A}colete.actions.ts`]: "Colete Online",
@@ -61,6 +62,7 @@ const FISIERELE_INTEGRARILOR: Readonly<Record<string, IntegrareInJurnal>> = {
   [`${A}netopia.actions.ts`]: "Netopia",
   [`${A}notice.actions.ts`]: "notice.ro",
   [`${A}oblio.actions.ts`]: "Oblio",
+  [`${A}okazii.actions.ts`]: "Okazii.ro",
   [`${A}olx.actions.ts`]: "OLX",
   [`${A}olx-cont.actions.ts`]: "OLX",
   [`${A}olx-mesaje.actions.ts`]: "OLX",

@@ -18,7 +18,7 @@ const viu = (cale: string) =>
 
 const RUTA = "src/app/api/cron/sincronizari-marketplace/route.ts";
 const CALE = "/api/cron/sincronizari-marketplace";
-const MEMBRI = ["emag-sync", "gmc-sync", "trendyol-sync"] as const;
+const MEMBRI = ["emag-sync", "gmc-sync", "trendyol-sync", "okazii-sync", "altex-sync"] as const;
 
 type Cron = { path: string; schedule: string };
 const cronuri = () => (JSON.parse(readFileSync("vercel.json", "utf8")) as { crons: Cron[] }).crons;

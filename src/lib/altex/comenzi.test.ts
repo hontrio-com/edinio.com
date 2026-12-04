@@ -200,7 +200,7 @@ test("notele spun livrarea, cardul cadou si liniile nelegate", () => {
   assert.match(note, /transfer bancar/);
   assert.match(note, /Card cadou Altex: 30\.00/);
   assert.match(note, /stocul lor NU s-a scăzut/);
-  assert.doesNotMatch(note, /—/, "fara linie de dialog");
+  assert.doesNotMatch(note, /\u2014/, "fara linie de dialog");
 });
 
 test("⚠ comparatia cu evidenta nu atarna de ordinea cheilor (jsonb le rearanjeaza)", () => {

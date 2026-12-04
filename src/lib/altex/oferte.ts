@@ -49,15 +49,16 @@ export async function contextAltex(admin: Db, businessId: string): Promise<Conte
   const config = await citesteConfigulAltex(admin, businessId);
   if (!config?.connected || !config.public_key || !config.private_key || config.needs_reconnect) return null;
   const [{ data: s, error: eS }, { data: b, error: eB }] = await Promise.all([
-    admin.from("store_settings").select("vat_enabled, vat_rate, prices_include_vat, page_content").eq("business_id", businessId).maybeSingle(),
+    /* ⚠ Numai prefixele adreselor, nu tot `page_content` (poate avea sute de KB), ca la Compari. */
+    admin.from("store_settings").select("vat_enabled, vat_rate, prices_include_vat, permalinks:page_content->permalinks").eq("business_id", businessId).maybeSingle(),
     admin.from("businesses").select("slug, custom_domain").eq("id", businessId).maybeSingle(),
   ]);
   if (eS) throw eS;
   if (eB) throw eB;
-  const st = (s ?? {}) as { vat_enabled?: boolean | null; vat_rate?: number | null; prices_include_vat?: boolean | null; page_content?: unknown };
+  const st = (s ?? {}) as { vat_enabled?: boolean | null; vat_rate?: number | null; prices_include_vat?: boolean | null; permalinks?: unknown };
   const biz = b as { slug?: string; custom_domain?: string | null } | null;
   const baza = biz?.slug ? storeBaseUrl({ slug: biz.slug, custom_domain: biz.custom_domain ?? null }) : null;
-  const prefix = permalinkuriDin(st.page_content).produs;
+  const prefix = permalinkuriDin({ permalinks: st.permalinks }).produs;
   return {
     businessId,
     chei: { publica: config.public_key, privata: config.private_key },
@@ -254,7 +255,12 @@ export async function trimiteProdusul(admin: Db, ctx: ContextAltex, productId: s
   let existente = new Map(((oferteExistente ?? []) as RandOferta[]).map((o) => [o.cod_vanzator, o]));
   const acum = () => new Date().toISOString();
 
-  /* ── Retragerea: produsul nu mai pleaca pe Altex. ── */
+  /*
+   * ── Retragerea: produsul nu mai pleaca pe Altex. ──
+   * ⚠ Hotaraste STAREA de acum, nu operatia: un produs scos si pus inapoi in cateva clipe are in coada si
+   * „retragere”, si „publicare”; retragerea ceruta inainte nu mai are de ce sa-i opreasca ofertele.
+   */
+  if (op === "retragere" && produs && ale?.inclus && produs.is_active !== false) return { verdict: "sarit" };
   if (!produs || !ale?.inclus || produs.is_active === false || op === "retragere") {
     const deOprit = [...existente.values()].filter((o) => o.altex_offer_id && o.stare !== "retras");
     if (deOprit.length === 0) return { verdict: "sarit" };

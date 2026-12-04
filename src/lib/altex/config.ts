@@ -32,7 +32,8 @@ export function citesteHarta(v: unknown): Record<string, CategorieMapata> {
     const o = obiect(x);
     const c = Number(o.categorie_id);
     const s = Number(o.set_atribute_id);
-    if (!nume.trim() || !Number.isSafeInteger(c) || c <= 0 || !Number.isSafeInteger(s) || s <= 0) continue;
+    /* Numele categoriei vine din browser: gol sau peste 200 de caractere nu e o categorie de-a magazinului. */
+    if (!nume.trim() || nume.length > 200 || !Number.isSafeInteger(c) || c <= 0 || !Number.isSafeInteger(s) || s <= 0) continue;
     out[nume] = { categorie_id: c, set_atribute_id: s, ...(typeof o.nume === "string" ? { nume: o.nume.slice(0, 200) } : {}) };
   }
   return out;

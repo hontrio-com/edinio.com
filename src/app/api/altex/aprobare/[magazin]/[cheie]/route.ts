@@ -1,8 +1,8 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logError } from "@/lib/error-logger";
-import { rateLimit } from "@/lib/utils/rate-limit";
+import { clientIpFromHeaders, rateLimit } from "@/lib/utils/rate-limit";
 import { altexGloballyEnabled, citesteConfigulAltex } from "@/lib/altex/config";
-import { cheiaSePotriveste, idProdusDinApel } from "@/lib/altex/aprobare";
+import { cheiaSePotriveste, formaCheii, idProdusDinApel } from "@/lib/altex/aprobare";
 import { contextAltex, verificaAprobarile } from "@/lib/altex/oferte";
 
 /**
@@ -41,8 +41,10 @@ async function produsulDinCorp(req: Request): Promise<string | null> {
 
 export async function POST(req: Request, { params }: { params: Promise<{ magazin: string; cheie: string }> }) {
   const { magazin, cheie } = await params;
-  if (!altexGloballyEnabled() || !UUID.test(magazin)) return raspuns(404, { error: "Not found" });
+  /* Forma cheii INAINTE de orice citire din baza: o cheie care nu e de-a noastra nu costa nimic. */
+  if (!altexGloballyEnabled() || !UUID.test(magazin) || !formaCheii(cheie)) return raspuns(404, { error: "Not found" });
   if (!rateLimit(`altex:aprobare:${magazin}:${cheie.slice(0, 24)}`, 60, 60_000)) return raspuns(429, { error: "Too many requests" });
+  if (!rateLimit(`altex:aprobare:ip:${clientIpFromHeaders(req.headers)}`, 120, 60_000)) return raspuns(429, { error: "Too many requests" });
 
   const admin = createAdminClient();
   let config;

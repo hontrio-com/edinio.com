@@ -85,6 +85,8 @@ comment on table public.baselinker_legaturi is
 
 create index if not exists baselinker_legaturi_bl_idx on public.baselinker_legaturi (business_id, bl_product_id, bl_variant_id);
 create index if not exists baselinker_legaturi_produs_idx on public.baselinker_legaturi (product_id);
+-- Citirea tuturor legaturilor unui magazin, pe pagini (`id > ultimul`), la fiecare trecere a stocului.
+create index if not exists baselinker_legaturi_pagini_idx on public.baselinker_legaturi (business_id, id);
 
 alter table public.baselinker_legaturi enable row level security;
 drop policy if exists owner_select_baselinker_legaturi on public.baselinker_legaturi;
@@ -135,6 +137,8 @@ create unique index if not exists baselinker_comenzi_bl_idx on public.baselinker
 create index if not exists baselinker_comenzi_de_lucru_idx on public.baselinker_comenzi (business_id, creat_la) where stare in ('de_trimis', 'in_curs');
 create index if not exists baselinker_comenzi_deschise_idx on public.baselinker_comenzi (business_id, ultima_citire) where stare = 'trimisa';
 create index if not exists baselinker_comenzi_comanda_idx on public.baselinker_comenzi (order_id) where order_id is not null;
+-- Starile pe magazin: ce n-a ajuns la ei (stocul, la cinci minute), cele trimise de curand, numaratorile din panou.
+create index if not exists baselinker_comenzi_stare_idx on public.baselinker_comenzi (business_id, stare, trimisa_la);
 
 alter table public.baselinker_comenzi enable row level security;
 drop policy if exists owner_select_baselinker_comenzi on public.baselinker_comenzi;
@@ -448,6 +452,13 @@ end $$;
 
 select privat.pune_regula_membri('public.baselinker_legaturi', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'produse.vede']))$r$);
 select privat.pune_regula_membri('public.baselinker_comenzi', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'comenzi.vede']))$r$);
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- 8. DREPTURILE PE TABELE: numai serverul scrie (ca la Okazii si Altex, ca la easySales)
+-- ═══════════════════════════════════════════════════════════════════════════
+
+revoke all on table public.baselinker_legaturi, public.baselinker_comenzi from anon, authenticated;
+grant select on table public.baselinker_legaturi, public.baselinker_comenzi to authenticated;
 
 commit;
 

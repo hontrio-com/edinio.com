@@ -622,6 +622,7 @@ export function OrderDetailClient({
   /* BaseLinker: la fel (stampila `hub_baselinker_stampileaza`). */
   const areStampilaBaseLinker = !!(order.order_source as { baselinker?: unknown } | null)?.baselinker;
   const inBaseLinker = procesataInBaseLinker(order.order_source);
+  const hubulFacturii = inEasySales ? "easySales" : inBaseLinker ? "BaseLinker" : null;
 
   const currentStatus = STATUS_OPTIONS.find(s => s.value === status) ?? STATUS_OPTIONS[0];
   const currentPayment = PAYMENT_OPTIONS.find(p => p.value === paymentStatus) ?? PAYMENT_OPTIONS[0];
@@ -2468,8 +2469,13 @@ export function OrderDetailClient({
                 </div>
               </div>
               <div className="p-5 pt-4">
-                {!poateFactura && <p className="mb-3 text-xs text-muted-foreground">Vezi documentele comenzii. Rolul tău nu îți dă voie să emiți sau să anulezi facturi.</p>}
-                <ZonaBlocata blocata={!poateFactura}>
+                {/*
+                  Comanda procesata intr-un hub: factura se face ACOLO (serverul refuza oricum a doua emitere). Se spune
+                  dinainte, si se spune unde, nu dupa o apasare care da eroare.
+                */}
+                {hubulFacturii && <p className="mb-3 text-xs text-muted-foreground">Factura comenzii se face în {hubulFacturii}. Ca s-o emiți de aici, folosește întâi „Preia în Edinio”.</p>}
+                {!poateFactura && !hubulFacturii && <p className="mb-3 text-xs text-muted-foreground">Vezi documentele comenzii. Rolul tău nu îți dă voie să emiți sau să anulezi facturi.</p>}
+                <ZonaBlocata blocata={!poateFactura || !!hubulFacturii}>
                 {activeProvider === "smartbill" && renderSmartbill()}
                 {activeProvider === "oblio" && renderOblio()}
                 {activeProvider === "fgo" && renderFgo()}

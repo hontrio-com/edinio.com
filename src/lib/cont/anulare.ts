@@ -4,6 +4,7 @@ import { parseNotificationsConfig, sendComandaAnulataDeClient, sendOrderStatusTo
 import { dupaRaspuns } from "@/lib/marketplace/dupa-raspuns";
 import { raporteazaRambursareaGa4 } from "@/lib/orders/ga4-comanda";
 import { procesataInBaseLinker } from "@/lib/orders/origin";
+import { numarCuDiez } from "@/lib/orders/numar";
 import type { MagazinDeCont } from "./magazinul-cererii";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://edinio.com";
@@ -86,7 +87,7 @@ export function cerereaDeAnulareProcesataExtern(magazin: MagazinDeCont, orderId:
     const { data: o } = await admin.from("orders").select("order_number, order_source")
       .eq("id", orderId).eq("business_id", magazin.id).maybeSingle();
     if (!o) return;
-    const titlu = `Clientul cere anularea comenzii #${o.order_number}`;
+    const titlu = `Clientul cere anularea comenzii ${numarCuDiez(o.order_number)}`;
     if (procesataInBaseLinker(o.order_source)) {
       const { anuntaBaseLinker } = await import("@/lib/baselinker/notificari");
       await anuntaBaseLinker(admin, magazin.id, {

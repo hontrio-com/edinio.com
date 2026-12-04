@@ -710,6 +710,19 @@ select privat.pune_regula_membri('public.altex_comenzi', 'select', $r$business_i
 select privat.pune_regula_membri('public.altex_retururi', 'select', $r$business_id in (select privat.magazinele_membrului(array['retururi.vede']))$r$);
 select privat.pune_regula_membri('public.altex_nomenclator', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede']))$r$);
 
+-- ═══════════════════════════════════════════════════════════════════════════
+-- 14. DREPTURILE PE TABELE: numai serverul scrie
+-- ═══════════════════════════════════════════════════════════════════════════
+--
+-- ⚠ Platforma (`ALTER DEFAULT PRIVILEGES`) da fiecarui tabel nou TOATE drepturile pentru `anon` si `authenticated`
+-- (masurat pe DEMO: INSERT, UPDATE, DELETE, TRUNCATE...). RLS opreste randurile, dar nu si TRUNCATE, iar tabelele
+-- astea le scrie numai serverul (cheia de serviciu). Ca la easySales: omul logat doar citeste, prin regulile RLS.
+
+revoke all on table public.okazii_listari, public.okazii_comenzi, public.altex_produse, public.altex_oferte,
+  public.altex_sync_queue, public.altex_comenzi, public.altex_retururi, public.altex_nomenclator from anon, authenticated;
+grant select on table public.okazii_listari, public.okazii_comenzi, public.altex_produse, public.altex_oferte,
+  public.altex_sync_queue, public.altex_comenzi, public.altex_retururi, public.altex_nomenclator to authenticated;
+
 commit;
 
 notify pgrst, 'reload schema';

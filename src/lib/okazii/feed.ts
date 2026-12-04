@@ -102,6 +102,16 @@ export interface PregatireFeedOkazii {
  */
 export async function pregatesteFeedul(admin: Db, businessId: string, cheie: string): Promise<PregatireFeedOkazii | null> {
   if (!/^[0-9a-f-]{36}$/i.test(businessId) || !formaCheiiFeed(cheie)) return null;
+  /*
+   * ⚠ CHEIA INTAI, CU O CITIRE MICA. Pregatirea (setarile, tot arborele de categorii, toate listarile) e grea; pornita
+   * inainte de cheie, o rafala de chei inventate pentru un magazin cunoscut ar fi rulat-o la fiecare cerere.
+   */
+  const { data: k, error: eK } = await admin.from("store_settings")
+    .select("activ:okazii_config->feed_activ, amprenta:okazii_config->>feed_amprenta")
+    .eq("business_id", businessId).maybeSingle();
+  if (eK) throw eK;
+  const cheiaMica = k as { activ?: unknown; amprenta?: string | null } | null;
+  if (!cheiaMica || cheiaMica.activ !== true || !cheiaSePotriveste(cheie, cheiaMica.amprenta ?? undefined)) return null;
   const pre = await pregatireaMagazinului(admin, businessId);
   if (!pre) return null;
   if (!pre.config.feed_activ || !cheiaSePotriveste(cheie, pre.config.feed_amprenta)) return null;

@@ -23,9 +23,11 @@ import { invoiceVat } from "@/lib/billing/invoice-vat";
 import { planulCotelor } from "@/lib/billing/cote-pe-linii";
 import { readBillingCompany } from "@/lib/billing/company";
 import { detaliileDeLaCheckout } from "@/lib/cont/detalii-checkout";
+import { randurileInstantaneului } from "@/lib/customization/comanda";
 import { liniaAdresei, type AdresaLivrare } from "@/lib/orders/adresa";
 import { esteIdExtra } from "@/lib/orders/extras";
 import { normalizePhone } from "@/lib/utils/phone";
+import { numarCuDiez } from "@/lib/orders/numar";
 import { LIMITE_BASELINKER } from "./types";
 
 export const COLOANE_COMANDA_BL =
@@ -194,7 +196,7 @@ export function construiesteComandaBL(
       name: taie(nume, 200),
       sku: taie(leg?.sku ?? t(l.sku), 50),
       ean: taie(leg?.ean ?? "", 32),
-      attributes: varianta ? taie(`Variantă: ${varianta}`, 150) : "",
+      attributes: taie([varianta ? `Variantă: ${varianta}` : "", randurileInstantaneului(l.customization).length ? "Personalizat (vezi comentariile)" : ""].filter(Boolean).join("; "), 150),
       ...(leg && setari.depozitIntern ? { warehouse_id: setari.depozitIntern } : {}),
       price_brutto: unitar,
       tax_rate: cota,
@@ -265,6 +267,23 @@ export function construiesteComandaBL(
   const strada = punct ? (t(sa.home_address) || liniaAdresei(sa as AdresaLivrare)) : liniaAdresei(sa as AdresaLivrare);
   const numeClient = t(o.customer_name) || firma?.company_name || "Client";
   const detalii = detaliileDeLaCheckout(o.notes).map((d) => `${d.eticheta}: ${d.valoare}`).join("\n");
+  /*
+   * ⚠ PERSONALIZARILE TEXT pleaca si ele (cele cu fisiere nu se stampileaza deloc: `baselinker_se_stampileaza`).
+   * Fara ele, operatorul din BaseLinker ar fi produs si trimis produsul fara inscriptia ceruta. Stau INAINTEA
+   * detaliilor de la checkout, iar daca nu incap intregi in campul lor (510), comanda NU pleaca taiata.
+   */
+  const personalizari = items
+    .map((l) => ({ nume: t(l.name) || "Produs", randuri: randurileInstantaneului(l.customization) }))
+    .filter((x) => x.randuri.length > 0)
+    .map((x) => `${x.nume}: ${x.randuri.map((p) => (p.eticheta ? `${p.eticheta} = ${p.text}` : p.text)).join("; ")}`)
+    .join("\n");
+  if (personalizari.length > LIMITE_BASELINKER.comentariiClient) {
+    return {
+      fel: "refuz", motiv: "personalizare",
+      mesaj: `Personalizările comenzii au ${personalizari.length} de caractere, iar câmpul de comentarii din BaseLinker primește ${LIMITE_BASELINKER.comentariiClient}. Comanda nu pleacă tăiată: preia-o în Edinio și procesează-o de aici.`,
+    };
+  }
+  const comentarii = [personalizari, detalii].filter(Boolean).join("\n");
   const curier = t(sa.courier_label) || t(sa.courier);
   const metodaLivrare = punct ? `${curier || "Livrare"} (punct)` : sa.courier === "pickup" ? "Ridicare personală" : curier || "Livrare";
   const numarEdinio = etichetaComenzii(o.order_number, setari.businessId);
@@ -277,7 +296,7 @@ export function construiesteComandaBL(
     payment_method: plata.nume,
     payment_method_cod: plata.cod,
     paid: o.payment_status === "paid",
-    user_comments: taie(detalii, LIMITE_BASELINKER.comentariiClient),
+    user_comments: taie(comentarii, LIMITE_BASELINKER.comentariiClient),
     admin_comments: taie(reduceriTopite > 0
       ? `${numarEdinio}. Trimisă din Edinio. Reduceri incluse în prețuri: ${reduceriTopite.toFixed(2)} ${(magazin.moneda || "RON").toUpperCase()}.`
       : `${numarEdinio}. Trimisă din Edinio.`, LIMITE_BASELINKER.comentariiVanzator),
@@ -323,7 +342,7 @@ export function construiesteComandaBL(
  */
 export function etichetaComenzii(orderNumber: string | number, businessId: string): string {
   const marca = businessId.replace(/-/g, "").slice(0, 8).toLowerCase();
-  return `Edinio #${String(orderNumber)} (${marca})`;
+  return `Edinio ${numarCuDiez(orderNumber)} (${marca})`;
 }
 
 /** Comanda gasita la ei e chiar a noastra? (dupa `extra_field_1`). */

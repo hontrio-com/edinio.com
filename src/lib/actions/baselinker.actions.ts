@@ -402,7 +402,8 @@ export async function legaturileBaseLinker(businessId: string, pagina: number, c
   let q = admin.from("baselinker_legaturi")
     .select("id, product_id, combinatie, sku, ean, bl_product_id, bl_variant_id, legat_prin, stoc_bl, stoc_aplicat, citit_la", { count: "exact" })
     .eq("business_id", businessId);
-  const text = (cautare ?? "").trim().slice(0, 60).replace(/[%,()*]/g, " ").trim();
+  /* Textul intra intr-un filtru `or` scris de mana: numai litere, cifre si cateva semne, nimic care sa-l rupa. */
+  const text = String(cautare ?? "").slice(0, 60).replace(/[^\p{L}\p{N} ._\-/]/gu, " ").replace(/\s+/g, " ").trim();
   if (text) q = q.or(`sku.ilike.%${text}%,ean.ilike.%${text}%,combinatie.ilike.%${text}%`);
   const { data, count, error } = await q.order("actualizat_la", { ascending: false }).range(p * PE_PAGINA, p * PE_PAGINA + PE_PAGINA - 1);
   if (error) return { error: "Legăturile nu s-au putut citi. Încearcă din nou." };

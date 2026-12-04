@@ -92,7 +92,7 @@ function fapte(stare: StareOkazii): FaptMarketplace[] {
   }
   return [
     { eticheta: "Feedul", valoare: c.feed_citit_la ? `Citit ${acumCatTimp(c.feed_citit_la)}` : "Încă necitit", detaliu: "Frecvența o alegi în contul Okazii." },
-    { eticheta: "Ce pleacă", valoare: c.mod_includere === "toate" ? "Toate produsele active" : "Doar cele alese", detaliu: c.mod_includere === "toate" ? "În afară de cele scoase." : pluralRo(stare.alese, "produs ales", "produse alese") },
+    { eticheta: "Ce pleacă", valoare: c.mod_includere === "toate" ? "Toate produsele active" : "Doar cele alese", detaliu: c.mod_includere === "toate" ? (stare.scoase ? `În afară de ${pluralRo(stare.scoase, "produs scos", "produse scoase")}.` : "Niciun produs scos.") : pluralRo(stare.alese, "produs ales", "produse alese") },
     { eticheta: "Comenzi", valoare: pluralRo(stare.comenziTotal, "comandă", "comenzi"), detaliu: stare.comenziProblema > 0 ? `${stare.comenziProblema} de verificat` : "Toate intrate întregi." },
     { eticheta: "Facturarea", valoare: c.factureaza_clientul ? "Automată" : "O emiți tu", detaliu: "Factura emisă pleacă la Okazii." },
   ];

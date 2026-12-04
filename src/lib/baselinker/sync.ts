@@ -11,6 +11,7 @@ import { applyStockPlan } from "@/lib/import/stock-feed/applier";
 import type { StockChange } from "@/lib/import/stock-feed/types";
 import { esteIdExtra } from "@/lib/orders/extras";
 import { monedaComenzii } from "@/lib/orders/origin";
+import { numarCuDiez } from "@/lib/orders/numar";
 import { pluralRo } from "@/lib/utils/format";
 import { combinatiiActiveUnice, comboStock, parseVariants } from "@/lib/storefront/variants";
 import { identitateCombinatie } from "@/lib/okazii/articole";
@@ -201,7 +202,7 @@ const CICLURI_NESIGURE_MAXIM = 6;
 
 async function anuntaComandaRefuzata(admin: Db, ctx: ContextBaseLinker, orderId: string, numar: string | number, motiv: string): Promise<void> {
   await anuntaBaseLinker(admin, ctx.businessId, {
-    titlu: `Comanda #${numar} n-a plecat în BaseLinker`,
+    titlu: `Comanda ${numarCuDiez(numar)} n-a plecat în BaseLinker`,
     mesaj: `${motiv} Corecteaz-o și apasă „Retrimite”, sau preia-o în Edinio, din pagina comenzii.`,
     detalii: { orderId },
   });
@@ -266,7 +267,7 @@ export async function trimiteComenzile(admin: Db, ctx: ContextBaseLinker, limita
         .update({ stare: "eroare", eroare: `N-a putut pleca după ${d.incercari} încercări fără răspuns sigur de la BaseLinker. Verifică dacă e acolo, apoi retrimite-o sau preia-o în Edinio.`, actualizat_la: acum() })
         .eq("id", d.id).eq("stare", "de_trimis").select("id");
       if (oprita?.length) {
-        const { data: o } = await admin.from("orders").select("order_number").eq("id", d.order_id).maybeSingle();
+        const { data: o } = await admin.from("orders").select("order_number").eq("id", d.order_id).eq("business_id", ctx.businessId).maybeSingle();
         await anuntaComandaRefuzata(admin, ctx, d.order_id, (o as { order_number?: string } | null)?.order_number ?? "?", "BaseLinker n-a răspuns sigur la mai multe trimiteri.");
       }
       rez.refuzate++;
@@ -407,7 +408,7 @@ export async function aplicaComandaCitita(
       .eq("id", rand.id).eq("stare", rand.stare).select("id");
     if (prinsa?.length) {
       await anuntaBaseLinker(admin, ctx.businessId, {
-        titlu: `Comanda #${comandaEdinio.order_number} nu mai există în BaseLinker`,
+        titlu: `Comanda ${numarCuDiez(comandaEdinio.order_number)} nu mai există în BaseLinker`,
         mesaj: MESAJ_DISPARUTA, detalii: { orderId: rand.order_id, bl: rand.bl_order_id },
       });
     }
@@ -473,7 +474,7 @@ export async function aplicaComandaCitita(
     const ramburs = ["cash_on_delivery", "ramburs"].includes((comandaEdinio.payment_method ?? "").toLowerCase());
     if (comandaEdinio.payment_status === "paid" && !ramburs) {
       await anuntaBaseLinker(admin, ctx.businessId, {
-        titlu: `Comanda #${comandaEdinio.order_number} a fost anulată în BaseLinker`,
+        titlu: `Comanda ${numarCuDiez(comandaEdinio.order_number)} a fost anulată în BaseLinker`,
         mesaj: "Comanda era plătită online: banii NU s-au întors automat. Rambursează plata din procesatorul de plăți.",
         severitate: "error", detalii: { orderId: rand.order_id },
       });

@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils/cn";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -254,7 +255,7 @@ function Setari({ businessId, stare }: { businessId: string; stare: StareAltex }
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label="Prețul pe Altex" hint="Ajustarea se aplică peste prețul de vânzare din magazin. Prețul tăiat nu se trimite: Altex cere promoții cu dată de cel mult 30 de zile.">
           <div className="flex gap-2">
-            <select className={`${camp} w-40`} value={f.fel} onChange={(e) => setF({ ...f, fel: e.target.value as typeof f.fel })}>
+            <select className={cn(camp, "w-40")} value={f.fel} onChange={(e) => setF({ ...f, fel: e.target.value as typeof f.fel })}>
               <option value="identic">Ca în magazin</option>
               <option value="procent">Plus procent</option>
               <option value="fix">Plus sumă fixă</option>

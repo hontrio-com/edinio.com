@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils/cn";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -26,6 +27,7 @@ import {
   type OptiuniBaseLinker, type RandComandaBL, type RandLegaturaBL, type StareBaseLinker,
 } from "@/lib/actions/baselinker.actions";
 import { acumCatTimp, pluralRo } from "@/lib/utils/format";
+import { numarCuDiez } from "@/lib/orders/numar";
 
 export type ParteBaseLinker = "prezentare" | "produse" | "comenzi" | "setari";
 
@@ -286,7 +288,7 @@ function ComenziDeschise({ businessId }: { businessId: string }) {
           Comenzile plasate înainte de pornirea trimiterii, încă deschise, fără factură și fără AWB în Edinio, pot pleca și ele în BaseLinker.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <select className={`${CAMP} w-44`} value={zile} onChange={(e) => setZile(Number(e.target.value))} aria-label="Din ultimele zile">
+          <select className={cn(CAMP, "w-44")} value={zile} onChange={(e) => setZile(Number(e.target.value))} aria-label="Din ultimele zile">
             {[3, 7, 14, 30].map((z) => <option key={z} value={z}>Din ultimele {z} zile</option>)}
           </select>
           <Button type="button" size="sm" disabled={trimit || !cate} onClick={() => void trimite()}>
@@ -326,7 +328,7 @@ function Comenzi({ businessId }: { businessId: string }) {
     <Panel className="p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-sm font-semibold text-foreground">Comenzile trimise în BaseLinker</h2>
-        <select className={`${CAMP} w-48`} value={filtru} onChange={(e) => { setFiltru(e.target.value); setPagina(1); }} aria-label="Starea trimiterii">
+        <select className={cn(CAMP, "w-48")} value={filtru} onChange={(e) => { setFiltru(e.target.value); setPagina(1); }} aria-label="Starea trimiterii">
           <option value="">Toate</option>
           {Object.entries(NUME_STARE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
@@ -338,7 +340,7 @@ function Comenzi({ businessId }: { businessId: string }) {
           <div key={o.orderId} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium text-foreground">#{o.numar}</span>
+                <span className="text-sm font-medium text-foreground">{numarCuDiez(o.numar)}</span>
                 <EtichetaStare ton={TON_STARE[o.stare] ?? "neutru"} marime="mic">{NUME_STARE[o.stare] ?? o.stare}</EtichetaStare>
                 {o.statusBl && <EtichetaStare ton="neutru" marime="mic">La ei: {o.statusBl}</EtichetaStare>}
                 <span className="text-xs text-muted-foreground"><CalendarClock className="mr-1 inline h-3 w-3" />{acumCatTimp(o.actualizatLa)}</span>
@@ -425,7 +427,7 @@ function Produse({ businessId, stare }: { businessId: string; stare: StareBaseLi
             {raport && (
               <p className="mt-2 text-xs text-muted-foreground">
                 Ultima legare{c.legare_la ? ` (${acumCatTimp(c.legare_la)})` : ""}: {pluralRo(raport.legate, "articol legat", "articole legate")},
-                {" "}{pluralRo(raport.nepotrivite, "fără pereche", "fără pereche")}, {pluralRo(raport.ambigue, "cod găsit de mai multe ori", "coduri găsite de mai multe ori")},
+                {" "}{pluralRo(raport.nepotrivite, "articol fără pereche", "articole fără pereche")}, {pluralRo(raport.ambigue, "cod găsit de mai multe ori", "coduri găsite de mai multe ori")},
                 {" "}{pluralRo(raport.faraCod, "articol fără SKU și EAN", "articole fără SKU și EAN")}.
                 {!raport.complet && " Catalogul lor e prea mare pentru o singură citire: legăturile vechi n-au fost curățate."}
               </p>
@@ -497,17 +499,27 @@ function Produse({ businessId, stare }: { businessId: string; stare: StareBaseLi
 function Setari({ businessId, stare }: { businessId: string; stare: StareBaseLinker }) {
   const [optiuni, setOptiuni] = useState<OptiuniBaseLinker | null>(null);
   const [eroare, setEroare] = useState<string | null>(null);
+  const [incercare, setIncercare] = useState(0);
 
   useEffect(() => {
     let viu = true;
     optiuniBaseLinker(businessId).then((r) => {
       if (!viu) return;
       if ("error" in r) setEroare(r.error); else setOptiuni(r.optiuni);
-    }).catch(() => { if (viu) setEroare("Cererea nu a ajuns. Reîncarcă pagina."); });
+    }).catch(() => { if (viu) setEroare("Cererea nu a ajuns."); });
     return () => { viu = false; };
-  }, [businessId]);
+  }, [businessId, incercare]);
 
-  if (eroare) return <Callout variant="danger" icon={AlertTriangle}>{eroare}</Callout>;
+  if (eroare) {
+    return (
+      <Callout variant="danger" icon={AlertTriangle}>
+        {eroare}
+        <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => { setEroare(null); setIncercare((x) => x + 1); }}>
+          <RefreshCw /> Reîncearcă
+        </Button>
+      </Callout>
+    );
+  }
   if (!optiuni) return <Panel className="p-5"><p className="text-sm text-muted-foreground">Citesc cataloagele și stările din BaseLinker...</p></Panel>;
   return <FormularSetari businessId={businessId} stare={stare} optiuni={optiuni} />;
 }
@@ -611,7 +623,7 @@ function FormularSetari({ businessId, stare, optiuni }: { businessId: string; st
           {optiuni.stari.map((x) => (
             <div key={x.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
               <span className="min-w-0 text-sm text-foreground">{x.nume}</span>
-              <select className={`${CAMP} w-48`} value={f.harta[String(x.id)] ?? ""} aria-label={`În Edinio, pentru ${x.nume}`}
+              <select className={cn(CAMP, "w-48")} value={f.harta[String(x.id)] ?? ""} aria-label={`În Edinio, pentru ${x.nume}`}
                 onChange={(e) => setF({ ...f, harta: { ...f.harta, [String(x.id)]: e.target.value } })}>
                 {TINTE.map((t) => <option key={t.valoare} value={t.valoare}>{t.nume}</option>)}
               </select>

@@ -215,6 +215,16 @@ test("liniile stricate nu pleaca: cantitate zero sau cu zecimale, pret negativ, 
   assert.equal(construiesteComandaBL(comanda({ items: [], total: 15 }), MAGAZIN, [], SETARI).fel, "refuz");
 });
 
+test("personalizarile text pleaca in comentarii, inaintea detaliilor; prea lungi, comanda NU pleaca taiata", () => {
+  const cana = { product_id: P1, name: "Cana", price: 50, quantity: 1, customization: { t1: { label: "Text", value: "La multi ani, Ana!" } } };
+  const r = gata(construiesteComandaBL(comanda({ items: [cana], total: 65, notes: "Sunati inainte" }), MAGAZIN, [null], SETARI));
+  assert.equal(r.parametri.user_comments, "Cana: Text = La multi ani, Ana!\nMentiuni: Sunati inainte");
+  assert.equal(liniile(r.parametri)[0].attributes, "Personalizat (vezi comentariile)");
+  const lunga = { ...cana, customization: { t1: { label: "Text", value: "x".repeat(600) } } };
+  const refuz = construiesteComandaBL(comanda({ items: [lunga], total: 65 }), MAGAZIN, [null], SETARI);
+  assert.equal(refuz.fel === "refuz" && refuz.motiv, "personalizare");
+});
+
 test("extraoptiunea pleaca drept linie fara catalog", () => {
   const o = comanda({
     items: [{ product_id: P1, name: "Husa", price: 50, quantity: 1 }, { product_id: `${PREFIX_EXTRA}gravura`, name: "Gravura", price: 10, quantity: 1 }],
@@ -261,6 +271,8 @@ test("plata cu cardul, incasata: `paid` si nu e ramburs", () => {
 
 test("eticheta comenzii are marca magazinului: aceeasi comanda a altui magazin nu e a noastra", () => {
   assert.equal(etichetaComenzii("1042", BIZ), "Edinio #1042 (0f3a2b1c)");
+  assert.equal(etichetaComenzii("#1042", BIZ), "Edinio #1042 (0f3a2b1c)", "numarul din baza are deja „#”: nu iese „##”");
+  assert.equal(eComandaNoastra("Edinio #1042 (0f3a2b1c)", "#1042", BIZ), true);
   assert.equal(eComandaNoastra("Edinio #1042 (0f3a2b1c)", "1042", BIZ), true);
   assert.equal(eComandaNoastra("Edinio #1042 (99999999)", "1042", BIZ), false);
   assert.equal(eComandaNoastra("Edinio #1042", "1042", BIZ), false);

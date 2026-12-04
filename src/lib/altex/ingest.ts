@@ -56,8 +56,9 @@ export interface LinieLegataAltex {
 
 export async function leagaLiniile(admin: Db, businessId: string, linii: LinieAltex[]): Promise<LinieLegataAltex[]> {
   /* Ofertele legate de mana (sau create de noi): oferta lor -> produsul si combinatia noastra. */
-  const oferte = [...new Set(linii.map((l) => l.offerId).filter((x): x is number => x != null))];
-  const coduri = [...new Set(linii.map((l) => l.cod).filter(Boolean))];
+  const oferte = [...new Set(linii.map((l) => l.offerId).filter((x): x is number => Number.isSafeInteger(x)))];
+  /* Codurile intra intr-un filtru scris de mana (`or`): numai forma unui cod de articol, nimic care sa-l rupa. */
+  const coduri = [...new Set(linii.map((l) => l.cod).filter((c): c is string => typeof c === "string" && /^[A-Za-z0-9._-]{1,100}$/.test(c)))];
   const dinOferte = new Map<string, { product_id: string | null; combinatie: string }>();
   if (oferte.length || coduri.length) {
     let q = admin.from("altex_oferte").select("product_id, combinatie, cod_vanzator, altex_offer_id").eq("business_id", businessId);

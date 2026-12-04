@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils/cn";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -122,7 +123,10 @@ export function OkaziiClient({ businessId, stare, parte }: { businessId: string;
 
   /* Prezentarea. */
   const cifre = [
-    { label: "Produse alese", value: String(stare.alese), icon: Package, explicatie: "Produsele bifate pentru Okazii. Pe „toate produsele active”, pleacă toate cele active, în afară de cele scoase.", gol: stare.alese === 0 && c.mod_includere === "alese" },
+    /* Pe „toate produsele active”, alegerea care conteaza e ce s-a SCOS; bifatele nu mai spun nimic acolo. */
+    c.mod_includere === "toate"
+      ? { label: "Scoase din feed", value: String(stare.scoase), icon: Package, explicatie: "Pe „toate produsele active”, pleacă toate cele active, în afară de acestea. Le scoți din fila Produse.", gol: stare.scoase === 0 }
+      : { label: "Produse alese", value: String(stare.alese), icon: Package, explicatie: "Produsele bifate pentru Okazii: numai ele pleacă în feed.", gol: stare.alese === 0 },
     { label: "În ultimul feed", value: c.feed_articole != null ? String(c.feed_articole) : "-", icon: ClipboardCheck, explicatie: "Câte produse (și variante) a avut feedul ultima dată când l-a citit Okazii. „-” înseamnă că nu l-a citit încă.", gol: !c.feed_articole },
     { label: "Comenzi Okazii", value: String(stare.comenziTotal), icon: ShoppingCart, explicatie: "Toate comenzile Okazii aduse în Edinio.", gol: stare.comenziTotal === 0 },
     { label: "Cu probleme", value: String(stare.comenziProblema), icon: AlertTriangle, explicatie: "Comenzi care n-au intrat întregi (o linie fără produs în catalog, monedă necitită). Le vezi în fila Comenzi.", gol: stare.comenziProblema === 0 },
@@ -347,7 +351,7 @@ function Setari({ businessId, stare }: { businessId: string; stare: StareOkazii 
         </Field>
         <Field label="Prețul pe Okazii" hint="Ajustarea se aplică peste prețul din magazin, de exemplu ca să acopere comisionul.">
           <div className="flex gap-2">
-            <select className={`${camp} w-40`} value={fel} onChange={(e) => setFel(e.target.value as typeof fel)}>
+            <select className={cn(camp, "w-40")} value={fel} onChange={(e) => setFel(e.target.value as typeof fel)}>
               <option value="identic">Ca în magazin</option>
               <option value="procent">Plus procent</option>
               <option value="fix">Plus sumă fixă</option>

@@ -68,8 +68,9 @@ async function poarta(cerinta: Cerinta, businessId: string): Promise<{ ok: true 
 export interface StareOkazii {
   config: ReturnType<typeof configFaraSecrete>;
   disponibila: boolean;
-  /** Cate produse au abatere aleasa in `okazii_listari`. */
+  /** Cate produse au abatere aleasa in `okazii_listari`: bifate (pe „alese”) si scoase (pe „toate”). */
   alese: number;
+  scoase: number;
   comenziProblema: number;
   comenziTotal: number;
 }
@@ -81,8 +82,9 @@ export async function getStareOkazii(businessId: string): Promise<Rezultat<{ sta
   try {
     const config = await citesteConfigulMagazinului(admin, businessId);
     if (!config) return { error: "Setările magazinului nu există." };
-    const [alese, probleme, total] = await Promise.all([
+    const [alese, scoase, probleme, total] = await Promise.all([
       admin.from("okazii_listari").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("inclus", true),
+      admin.from("okazii_listari").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("inclus", false),
       admin.from("okazii_comenzi").select("id", { count: "exact", head: true }).eq("business_id", businessId).neq("stare", "importata"),
       admin.from("okazii_comenzi").select("id", { count: "exact", head: true }).eq("business_id", businessId),
     ]);
@@ -92,6 +94,7 @@ export async function getStareOkazii(businessId: string): Promise<Rezultat<{ sta
         config: configFaraSecrete(config),
         disponibila: okaziiGloballyEnabled(),
         alese: alese.count ?? 0,
+        scoase: scoase.count ?? 0,
         comenziProblema: probleme.count ?? 0,
         comenziTotal: total.count ?? 0,
       },

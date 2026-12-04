@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logError } from "@/lib/error-logger";
-import { rateLimit } from "@/lib/utils/rate-limit";
+import { clientIpFromHeaders, rateLimit } from "@/lib/utils/rate-limit";
 import { patchOkaziiConfig } from "@/lib/okazii/config";
 import { PLAFON_OCTETI, pregatesteFeedul, scrieFeedulOkazii, type BucataFeed } from "@/lib/okazii/feed";
 
@@ -45,6 +45,10 @@ async function raspunde(req: Request, magazin: string, cheieBruta: string): Prom
   /* ⚠ Pe magazin SI pe inceputul cheii: o rafala de chei inventate pentru acelasi magazin nu poate consuma tura
      cererilor bune, care vin cu cheia adevarata. */
   if (!rateLimit(`okazii:feed:${magazin.slice(0, 36)}:${cheie.slice(0, 24)}`, 30, 60_000)) {
+    return text("prea multe cereri", 429, { "retry-after": "60" });
+  }
+  /* Si pe adresa: o rafala de chei mereu altele nu trece de limita de mai sus, dar trece prin aceeasi adresa. */
+  if (!rateLimit(`okazii:feed:ip:${clientIpFromHeaders(req.headers)}`, 120, 60_000)) {
     return text("prea multe cereri", 429, { "retry-after": "60" });
   }
 

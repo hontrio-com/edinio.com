@@ -74,7 +74,7 @@ export const CE_RAMANE = [
   "dezabonarea lui de la emailuri și SMS-uri, ca să nu ajungă din nou pe listă",
   "IBAN-ul din retururile încă deschise, ca să poți face rambursarea",
   "sursa comenzii la nivel de campanie (de exemplu „Facebook”), ca rapoartele pe canale să rămână corecte",
-  "etichetele de curier deja generate și datele primite de la marketplace-uri (eMAG, Trendyol, Pepita, About You), în forma în care au venit",
+  "etichetele de curier deja generate și datele primite de la marketplace-uri (eMAG, Trendyol, Pepita, About You, Okazii.ro, Altex), în forma în care au venit",
   "textele de personalizare ale produselor comandate și folosirile codurilor de reducere",
 ] as const;
 

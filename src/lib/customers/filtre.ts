@@ -121,6 +121,8 @@ const NUMELE_CANALELOR: Record<string, string> = {
   pepita: "Pepita",
   olx: "OLX",
   easysales: "easySales",
+  okazii: "Okazii.ro",
+  altex: "Altex",
 };
 
 export function numeleCanalului(slug: string): string {

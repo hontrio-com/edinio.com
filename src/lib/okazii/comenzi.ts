@@ -23,7 +23,8 @@
 import { parseBillingCompany, type BillingCompany } from "@/lib/billing/company";
 import type { OkaziiBid, OkaziiComanda, OkaziiPret } from "./types";
 
-export type StareEdinio = "pending" | "confirmed" | "processing" | "shipped" | "delivered" | "cancelled" | "refunded";
+import type { StareComanda } from "@/lib/marketplace/stare-fara-intoarcere";
+export type StareEdinio = StareComanda;
 
 /* ═══════════════════════════════════════════════════════════════════════════
    NUMERELE SI BANII
@@ -102,27 +103,8 @@ export function stareaComenzii(c: OkaziiComanda): StareEdinio {
   return "delivered";
 }
 
-const RANG_EDINIO: Record<string, number> = { pending: 0, confirmed: 1, processing: 2, shipped: 3, delivered: 4 };
-
-/**
- * Starea pe care o aplica recitirea, sau `null` cand nu e de schimbat nimic.
- *
- * ⚠ NU COBOARA NICIODATA. „confirmed” de la ei peste „shipped” de la noi e doar lipsa lor de stare intermediara.
- * ⚠ ANULAREA SI RESTITUIREA trec mereu (sunt finale), dar nu peste ele insele.
- */
-export function stareaDeAplicat(curenta: string | null | undefined, dinOkazii: StareEdinio): StareEdinio | null {
-  const c = String(curenta ?? "pending");
-  if (dinOkazii === c) return null;
-  if (dinOkazii === "cancelled" || dinOkazii === "refunded") {
-    /* O comanda deja anulata nu devine restituita (si invers) din recitire: amandoua sunt capat de drum. */
-    if (c === "cancelled" || c === "refunded") return null;
-    return dinOkazii;
-  }
-  if (c === "cancelled" || c === "refunded") return null;
-  const rc = RANG_EDINIO[c] ?? 0;
-  const rn = RANG_EDINIO[dinOkazii] ?? 0;
-  return rn > rc ? dinOkazii : null;
-}
+/** Regula „starea nu coboara”, comuna marketplace-urilor: vezi `marketplace/stare-fara-intoarcere.ts`. */
+export { stareaDeAplicat } from "@/lib/marketplace/stare-fara-intoarcere";
 
 /* ═══════════════════════════════════════════════════════════════════════════
    PLATA

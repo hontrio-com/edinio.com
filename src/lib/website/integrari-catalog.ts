@@ -393,16 +393,18 @@ export const INTEGRARI: Integrare[] = [
     stare: "activa",
     descriere: "Listezi produsele în Compari.ro și aduci vizitatorii interesați direct în magazin.",
   },
+  /* Altex si Okazii.ro (04.12.2026): livrate, deci urca din „În curând” lângă Compari.ro. Textele sunt cele din
+     lista clientului, neschimbate. */
   {
     cheie: "altex",
     categorie: "marketplace",
-    stare: "in-curand",
+    stare: "activa",
     descriere: "Listezi produsele pe Altex Marketplace și gestionezi comenzile mai ușor din Edinio.",
   },
   {
     cheie: "okazii",
     categorie: "marketplace",
-    stare: "in-curand",
+    stare: "activa",
     descriere: "Conectezi catalogul magazinului cu Okazii.ro pentru listarea produselor.",
   },
   {

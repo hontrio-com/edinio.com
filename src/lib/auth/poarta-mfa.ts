@@ -288,6 +288,13 @@ const API_FARA_POARTA = [
    */
   "/api/pepita/",
   /*
+   * Okazii.ro si Altex (04.12.2026): feedul pe care il CITESTE Okazii si anuntul aprobarilor pe care il TRIMITE Altex.
+   * Le cheama masinile lor, fara cookie, cu cheia in cale; aceeasi socoteala ca la Pepita. ⚠ NUMAI aceste doua cai:
+   * eticheta Okazii (`/api/okazii/eticheta`) e o descarcare a comerciantului, cu sesiune, deci trece prin poarta.
+   */
+  "/api/okazii/feed/",
+  "/api/altex/aprobare/",
+  /*
    * Hontrio: intrarea in autorizare, schimbul codului si rutele de citire. Le cheama serverul
    * Hontrio, cu jetonul lui, fara cookie; o sincronizare citeste zeci de pagini la rand, deci aceeasi
    * socoteala ca la Pepita. Intrarea in autorizare (`/autorizare`) e o navigare de browser, dar nu

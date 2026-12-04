@@ -129,6 +129,20 @@ export function mementoulMarketplace(orderSource: unknown): string | null {
 export const MARKETPLACE_CU_CICLU_PROPRIU = new Set(["emag", "trendyol", "easysales", "okazii", "altex"]);
 
 /**
+ * ═══ ⚠ LA OKAZII SI ALTEX, PLATA O CONFIRMA COMERCIANTUL (04.12.2026) ═══
+ *
+ * Starea comenzii e a lor (o citim la fiecare trecere), dar PLATA nu: recitirea nu scrie niciodata `payment_status`
+ * pe o comanda deja intrata (`okazii/ingest.ts`, `altex/ingest.ts`), iar la plata in avans (Okazii, transfer direct
+ * la comerciant) si prin transfer (Altex) numai comerciantul vede banii. Blocata ca la eMAG, plata n-ar fi putut fi
+ * marcata niciodata, iar AWB-ul propriu, care o asteapta (`deCeNuSePoateAwbPropriu`), ar fi ramas oprit pe veci.
+ */
+export const MARKETPLACE_CU_PLATA_DE_AICI = new Set(["okazii", "altex"]);
+
+export function plataSeSchimbaDeAici(marketplace: string | null | undefined): boolean {
+  return !!marketplace && MARKETPLACE_CU_PLATA_DE_AICI.has(marketplace);
+}
+
+/**
  * Comanda VITRINEI se proceseaza in easySales? Stampila `order_source.easysales`, pusa de
  * declansatorul `easysales_stampileaza_comanda` la inserare (migratia comenzilor easySales).
  *
@@ -230,8 +244,10 @@ export function deCeNuDeAici(marketplace: string, ce: "starea" | "plata" | "ster
  */
 export function cineTineComanda(marketplace: string): { titlu: string; urmator: string } {
   const nume = MARKETPLACE_ORIGINI[marketplace]?.label ?? marketplace;
-  const titlu = `Starea și plata acestei comenzi le ține ${nume}. Se schimbă în contul ${nume}, `
-    + "iar noi le citim de acolo la fiecare trecere.";
+  const titlu = plataSeSchimbaDeAici(marketplace)
+    ? `Starea acestei comenzi o ține ${nume}, iar noi o citim de acolo la fiecare trecere. Plata o marchezi tu, după ce vezi banii.`
+    : `Starea și plata acestei comenzi le ține ${nume}. Se schimbă în contul ${nume}, `
+      + "iar noi le citim de acolo la fiecare trecere.";
   if (marketplace === "easysales") {
     return { titlu, urmator: "AWB-ul și factura se fac în easySales." };
   }

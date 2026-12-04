@@ -98,3 +98,18 @@ test("⚠ marcajul se citeste STRICT, ca un sir „true” sa nu treaca drept ad
     );
   }
 });
+
+test("partea platita deja (card cadou Altex) nu se mai cere la usa", () => {
+  // Total facturat 500, din care 120 platiti cu cardul cadou: curierul cere 380.
+  assert.equal(rambursDeIncasat({ payment_status: "unpaid", total: 500, order_source: { deja_achitat: 120 } }), 380);
+  // Acoperita toata, sau peste: la usa nu se cere nimic (nici negativ).
+  assert.equal(rambursDeIncasat({ payment_status: "unpaid", total: 500, order_source: { deja_achitat: 500 } }), 0);
+  assert.equal(rambursDeIncasat({ payment_status: "unpaid", total: 500, order_source: { deja_achitat: 650 } }), 0);
+  // Valori care nu sunt numere nu schimba nimic.
+  for (const v of [null, undefined, "", "abc", -20, 0]) {
+    assert.equal(rambursDeIncasat({ payment_status: "unpaid", total: 500, order_source: { deja_achitat: v } }), 500, `valoare: ${String(v)}`);
+  }
+  // Ordinea regulilor ramane: comanda platita sau cu nimic la usa tot zero da.
+  assert.equal(rambursDeIncasat({ payment_status: "paid", total: 500, order_source: { deja_achitat: 120 } }), 0);
+  assert.equal(rambursDeIncasat({ payment_status: "unpaid", total: 500, order_source: { deja_achitat: 120, incaseaza_marketplace: true } }), 0);
+});

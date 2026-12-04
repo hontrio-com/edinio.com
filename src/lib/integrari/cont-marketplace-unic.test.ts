@@ -107,7 +107,8 @@ test("OLX intreaba paza dupa ce afla contul si inainte sa scrie ceva", () => {
 test("paza nu citeste configurile intregi ale altor magazine, doar identificatorii", () => {
   const sursa = readFileSync("src/lib/integrari/cont-marketplace-unic.ts", "utf8");
   const selectii = [...sursa.matchAll(/select: "([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(selectii.length, 5);
+  /* 5 pana la 04.12.2026, plus Okazii.ro (amprenta cheii) si Altex (cheia publica). */
+  assert.equal(selectii.length, 7);
   for (const sel of selectii) {
     for (const bucata of sel.split(",").map((b) => b.trim())) {
       // fie `business_id`, fie `alias:coloana->>cheie`: niciodata o coloana de config intreaga

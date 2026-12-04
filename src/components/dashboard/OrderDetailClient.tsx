@@ -10,7 +10,7 @@ import {
   RotateCcw, AlertTriangle, XCircle, ArrowRight, FileCheck, Trash2,
   ExternalLink, Pencil, Check, ChevronDown, Info, X,
 } from "lucide-react";
-import { marketplaceCareTineComanda, cineTineComanda, mementoulMarketplace, procesataInEasySales, MESAJ_STAREA_IN_EASYSALES } from "@/lib/orders/origin";
+import { marketplaceCareTineComanda, cineTineComanda, mementoulMarketplace, plataSeSchimbaDeAici, procesataInEasySales, MESAJ_STAREA_IN_EASYSALES } from "@/lib/orders/origin";
 import { EasySalesComandaPanel } from "@/components/dashboard/easysales/EasySalesComandaPanel";
 import { TbiComandaPanel } from "@/components/dashboard/tbi/TbiComandaPanel";
 import { PAYMENT_METHOD_DEFAULT_LABELS, type PaymentMethodType } from "@/lib/payment-methods";
@@ -75,6 +75,8 @@ import { InnoshipAwbModal } from "@/components/dashboard/InnoshipAwbModal";
 import { EmagFulfillmentPanel } from "@/components/dashboard/EmagFulfillmentPanel";
 import { OrderEditModal } from "@/components/dashboard/OrderEditModal";
 import TrendyolFulfillmentPanel from "@/components/dashboard/TrendyolFulfillmentPanel";
+import { OkaziiComandaPanel } from "@/components/dashboard/OkaziiComandaPanel";
+import { AltexComandaPanel } from "@/components/dashboard/AltexComandaPanel";
 import { OperatiiAtarnate } from "@/components/dashboard/OperatiiAtarnate";
 import { ReturDePrimit } from "@/components/dashboard/ReturDePrimit";
 import { Input } from "@/components/ui/input";
@@ -601,11 +603,14 @@ export function OrderDetailClient({
    * sa plateasca transportul lor.
    */
   const isEmag = (order.order_source as { marketplace?: string } | null)?.marketplace === "emag";
+  const marketplaceulComenzii = (order.order_source as { marketplace?: string } | null)?.marketplace ?? null;
 
   /* ⚠ Aceeasi regula ca pe server, din acelasi loc — nu o a doua copie. Vezi
      `marketplaceCareTineComanda`: cine tine ciclul comenzii, tine si starea. */
   const cineTine = marketplaceCareTineComanda(order.order_source);
   const tinutaDeEi = cineTine != null;
+  /* ⚠ Plata e blocata numai unde chiar o tin ei; la Okazii si Altex o confirma comerciantul (`plataSeSchimbaDeAici`). */
+  const plataTinutaDeEi = tinutaDeEi && !plataSeSchimbaDeAici(cineTine);
   /* ⚠ Alta intrebare decat cea de mai sus: „mai trebuie facut ceva si la ei?". Vezi
      `MEMENTO_LA_MARKETPLACE`. */
   const memento = mementoulMarketplace(order.order_source);
@@ -2340,17 +2345,17 @@ export function OrderDetailClient({
               </div>
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  disabled={tinutaDeEi || platiDeAles.length < 2}
+                  disabled={plataTinutaDeEi || platiDeAles.length < 2}
                   aria-label={`Starea plății: ${currentPayment.label}. Schimbă starea plății`}
                   className={cn(
                     "-mr-2 inline-flex h-8 flex-shrink-0 items-center gap-2 rounded-lg px-2 text-[13px] text-foreground transition max-lg:h-10",
-                    tinutaDeEi || platiDeAles.length < 2 ? "cursor-default" : "hover:bg-muted",
+                    plataTinutaDeEi || platiDeAles.length < 2 ? "cursor-default" : "hover:bg-muted",
                     INEL,
                   )}
                 >
                   <PunctStare ton={currentPayment.ton} />
                   {currentPayment.label}
-                  {!tinutaDeEi && platiDeAles.length > 1 && <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
+                  {!plataTinutaDeEi && platiDeAles.length > 1 && <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
                   <p className="px-2 pb-1 pt-1.5 text-xs font-medium text-muted-foreground">Schimbă plata în</p>
@@ -2517,6 +2522,9 @@ export function OrderDetailClient({
 
           {/* Expediere */}
           {isEmag && <EmagFulfillmentPanel businessId={businessId} order={order} />}
+          {/* Okazii si Altex (04.12.2026): ce a plecat la ei (AWB, factura) si actiunile lor. Panoul isi citeste singur starea. */}
+          {marketplaceulComenzii === "okazii" && <OkaziiComandaPanel businessId={businessId} orderId={order.id} />}
+          {marketplaceulComenzii === "altex" && <AltexComandaPanel businessId={businessId} orderId={order.id} />}
           {isTrendyol ? (
             <TrendyolFulfillmentPanel businessId={businessId} orderId={order.id} />
           ) : enabledCouriers.length > 0 ? (

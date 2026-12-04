@@ -207,6 +207,11 @@ export const MOTIV_PLATA_NECONFIRMATA =
   + "vin înainte, direct la tine. Verifică încasarea, marchează comanda ca plătită, și atunci "
   + "se poate emite AWB.";
 
+/** Altex, plata prin transfer: banii nu vin neaparat direct la comerciant, deci mesajul spune unde se vad. */
+export const MOTIV_TRANSFER_ALTEX_NECONFIRMAT =
+  "Comanda Altex e plătită prin transfer bancar, iar plata nu e confirmată încă. La livrare nu se încasează nimic, "
+  + "deci verifică plata în contul Altex, marchează comanda ca plătită, și atunci se poate emite AWB.";
+
 /**
  * Modurile de plata Pepita la care banii TREBUIE sa fie deja veniti.
  *
@@ -289,13 +294,17 @@ export function deCeNuSePoateAwbPropriu(o: ComandaLaPoartaAwb, curier?: CurierPr
       + "din fereastra de editare a comenzii.";
   }
 
-  const src = o.order_source as { marketplace?: unknown; pepita_payment_mode?: unknown; okazii_plata?: unknown } | null;
+  const src = o.order_source as { marketplace?: unknown; pepita_payment_mode?: unknown; okazii_plata?: unknown; altex_transfer?: unknown } | null;
   /*
    * ⚠ OKAZII, PLATA IN AVANS (transfer bancar direct la comerciant): aceeasi regula ca la Pepita. La usa nu se
    * incaseaza nimic, deci un colet plecat inainte de bani e marfa data pe nimic.
    */
   if (src?.marketplace === "okazii" && src.okazii_plata === "avans") {
     return o.payment_status === "paid" ? null : MOTIV_PLATA_NECONFIRMATA;
+  }
+  /* ⚠ ALTEX, PLATA PRIN TRANSFER: aceeasi regula. Comanda intra „neplatita”, iar plata se vede in contul Altex. */
+  if (src?.marketplace === "altex" && src.altex_transfer === true) {
+    return o.payment_status === "paid" ? null : MOTIV_TRANSFER_ALTEX_NECONFIRMAT;
   }
   if (src?.marketplace !== "pepita") return null;
 

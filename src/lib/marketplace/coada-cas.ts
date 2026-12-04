@@ -47,7 +47,9 @@ export type NumeCoada =
      impresia ca s-a rezolvat". Apararea acoperea doua. */
   | "gmc_sync_queue" | "olx_sync_queue"
   /* easySales (13.10.2026): coada are `generation` si `trg_generatie` din nascare (migratia fundatiei). */
-  | "easysales_sync_queue";
+  | "easysales_sync_queue"
+  /* Altex (04.12.2026): la fel, din nascare (migratia `2027-02-23-okazii-si-altex`). */
+  | "altex_sync_queue";
 
 /** Ce trebuie sa poarte un element ca sa poata fi scris in siguranta. */
 export interface ElementRevendicat {

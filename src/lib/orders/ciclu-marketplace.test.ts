@@ -6,6 +6,7 @@ import {
   deCeNuDeAici,
   MARKETPLACE_CU_CICLU_PROPRIU,
   cineTineComanda,
+  plataSeSchimbaDeAici,
 } from "./origin";
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -61,7 +62,33 @@ test("⚠ Trendyol E in lista, si numai fiindca are iesire adevarata", () => {
      Inlocuitorul e chiar easySales: acolo traieste comanda si acolo se anuleaza. Comenzile
      vitrinei trimise in easySales nu trec pe aici: le pazeste `procesataInEasySales`. */
   assert.equal(marketplaceCareTineComanda({ marketplace: "easysales" }), "easysales");
-  assert.deepEqual([...MARKETPLACE_CU_CICLU_PROPRIU], ["emag", "trendyol", "easysales"]);
+  /*
+   * Okazii.ro si Altex (04.12.2026): starea o citim de la ei la fiecare trecere, deci un „Anulat” pus de aici ar fi
+   * eliberat stocul unei comenzi vii la ei. Iesirea fiecaruia e adevarata, si o probeaza testul de mai jos: la Altex,
+   * butoanele din panoul comenzii (acceptare, gata de expediere, anulare cu motiv), care trimit intai la ei; la
+   * Okazii, contul lor (API-ul n-are nicio schimbare de stare), iar recitirea aduce anularea si elibereaza stocul.
+   */
+  assert.equal(marketplaceCareTineComanda({ marketplace: "okazii" }), "okazii");
+  assert.equal(marketplaceCareTineComanda({ marketplace: "altex" }), "altex");
+  assert.deepEqual([...MARKETPLACE_CU_CICLU_PROPRIU], ["emag", "trendyol", "easysales", "okazii", "altex"]);
+});
+
+test("⚠ Okazii si Altex: iesirea exista, iar plata ramane a comerciantului", () => {
+  const panou = readFileSync("src/components/dashboard/AltexComandaPanel.tsx", "utf8");
+  assert.match(panou, /schimbaStareaComenziiAltex\(businessId, orderId, status, status === 7 \? motiv \?\? 0 : undefined\)/);
+  assert.match(panou, /Anulează la Altex/);
+  assert.match(cineTineComanda("okazii").urmator, /contul Okazii/);
+  assert.match(cineTineComanda("altex").urmator, /panoul „Altex”/);
+  /* ⚠ Plata o confirma comerciantul (avans la Okazii, transfer la Altex): recitirea n-o rescrie, deci nu se blocheaza. */
+  assert.equal(plataSeSchimbaDeAici("okazii"), true);
+  assert.equal(plataSeSchimbaDeAici("altex"), true);
+  assert.equal(plataSeSchimbaDeAici("emag"), false);
+  assert.equal(plataSeSchimbaDeAici("trendyol"), false);
+  assert.equal(plataSeSchimbaDeAici(null), false);
+  assert.match(cineTineComanda("altex").titlu, /Plata o marchezi tu/);
+  assert.doesNotMatch(cineTineComanda("emag").titlu, /Plata o marchezi tu/);
+  const actiuni = readFileSync("src/lib/actions/order.actions.ts", "utf8");
+  assert.match(actiuni, /data\.payment_status !== order\.payment_status && !plataSeSchimbaDeAici\(tineEl\)/);
 });
 
 test("⚠ blocarea vine cu inlocuitor: butonul de anulare exista in panou", () => {
@@ -104,7 +131,8 @@ test("⚠ updateOrder refuza starea si plata, dar NU si AWB-ul singur", () => {
   const cod = faraComentarii(fisier("src/lib/actions/order.actions.ts"));
   assert.match(cod, /const tineEl = marketplaceCareTineComanda\(order\.order_source\);/);
   assert.match(cod, /if \(data\.status !== order\.status\) return \{ error: deCeNuDeAici\(tineEl, "starea"\) \};/);
-  assert.match(cod, /if \(data\.payment_status !== order\.payment_status\) return \{ error: deCeNuDeAici\(tineEl, "plata"\) \};/);
+  /* ⚠ Plata se refuza unde o tin ei; la Okazii si Altex o confirma comerciantul (`plataSeSchimbaDeAici`, 04.12.2026). */
+  assert.match(cod, /if \(data\.payment_status !== order\.payment_status && !plataSeSchimbaDeAici\(tineEl\)\) return \{ error: deCeNuDeAici\(tineEl, "plata"\) \};/);
   /* ⚠ NU e un refuz pe toata functia. */
   assert.doesNotMatch(cod, /if \(tineEl\) return \{ error: deCeNuDeAici\(tineEl, "starea"\) \}/);
 });
@@ -152,7 +180,9 @@ test("⚠ si selectoarele din pagina comenzii sunt inchise", () => {
   const fara = faraComentarii(ui);
   /* Din E8 (magazine si roluri) selectorul se inchide si cand rolul omului nu-i lasa nicio alta stare de ales. */
   assert.match(fara, /disabled=\{tinutaDeEi \|\| stariDeAles\.length < 2\}/);
-  assert.match(fara, /disabled=\{tinutaDeEi \|\| platiDeAles\.length < 2\}/);
+  /* Plata: inchisa unde o tin ei (`plataTinutaDeEi`), deschisa la Okazii si Altex, unde o confirma comerciantul. */
+  assert.match(ui, /const plataTinutaDeEi = tinutaDeEi && !plataSeSchimbaDeAici\(cineTine\);/);
+  assert.match(fara, /disabled=\{plataTinutaDeEi \|\| platiDeAles\.length < 2\}/);
   /* ⚠ Butoanele raman VIZIBILE — omul trebuie sa vada in ce stare e comanda. */
   assert.match(fara, /const stariDeAles = STATUS_OPTIONS\.filter/);
   assert.match(fara, /stariDeAles\.map/);

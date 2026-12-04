@@ -34,6 +34,8 @@ const EXCEPTII = [
   /^src\/lib\/storefront\/permalinkuri\.ts$/,
   /^src\/lib\/trendyol\//,
   /^src\/lib\/aboutyou\//,
+  /* Altex (04.12.2026): `/catalog/product/${id}/` e calea API-ului lor, nu o adresa de vitrina. */
+  /^src\/lib\/altex\//,
   /^src\/lib\/website\//,
   /^src\/components\/website\//,
 ];

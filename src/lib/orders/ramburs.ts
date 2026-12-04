@@ -126,5 +126,13 @@ export function rambursDeIncasat(o: ComandaCuRamburs): number {
    */
   if (monedaNeincasabila(o.order_source)) return 0;
   const total = round2(Number(o.total));
-  return total > 0 ? total : 0;
+  /*
+   * ⚠ SI FARA CE S-A PLATIT DEJA PE ALT DRUM. O comanda Altex poate fi platita IN PARTE cu un card cadou Altex
+   * (`gift_card_amount`), iar restul la usa. Totalul ramane cel facturat (cardul cadou e un mijloc de plata, nu o
+   * reducere), dar curierul trebuie sa ceara numai diferenta; cerut tot, clientul ar plati de doua ori partea
+   * acoperita de card. Cheia se scrie la ingest (`order_source.deja_achitat`); lipsa ei nu schimba nimic.
+   */
+  const achitat = round2(Number((o.order_source as { deja_achitat?: unknown } | null)?.deja_achitat));
+  const deIncasat = achitat > 0 ? round2(total - achitat) : total;
+  return deIncasat > 0 ? deIncasat : 0;
 }

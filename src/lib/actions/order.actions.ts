@@ -3,7 +3,7 @@
 import { etichetaFacturiiEmise } from "@/lib/billing/factura-pe-comanda";
 import { codPostalRoCurat } from "@/lib/orders/cod-postal-checkout";
 import { after } from "next/server";
-import { livrareaEDusaDeMarketplace, marketplaceCareTineComanda, deCeNuDeAici } from "@/lib/orders/origin";
+import { livrareaEDusaDeMarketplace, marketplaceCareTineComanda, deCeNuDeAici, plataSeSchimbaDeAici } from "@/lib/orders/origin";
 import { refuzaModificareaEasySales, refuzaStareaEasySales } from "@/lib/easysales/paza";
 import { dupaRaspuns } from "@/lib/marketplace/dupa-raspuns";
 import { produsulComenzii, programeazaCumparareaInPalnie } from "@/lib/analitice/cumparare";
@@ -2689,7 +2689,8 @@ export async function updateOrder(orderId: string, data: { status: string; payme
   const tineEl = marketplaceCareTineComanda(order.order_source);
   if (tineEl) {
     if (data.status !== order.status) return { error: deCeNuDeAici(tineEl, "starea") };
-    if (data.payment_status !== order.payment_status) return { error: deCeNuDeAici(tineEl, "plata") };
+    /* ⚠ La Okazii si Altex plata o confirma comerciantul (`plataSeSchimbaDeAici`): recitirea n-o rescrie. */
+    if (data.payment_status !== order.payment_status && !plataSeSchimbaDeAici(tineEl)) return { error: deCeNuDeAici(tineEl, "plata") };
   }
   /* easySales: dupa trimitere starea vine de la ei; inainte, numai anularea (vezi `easysales/paza.ts`). */
   const refuzEasySales = await refuzaStareaEasySales(order.order_source, orderId, data.status, order.status);

@@ -99,5 +99,7 @@ export const SIGLE_MARKETPLACE: Record<string, string> = {
   trendyol: "/integrations/trendyol.svg",
   aboutyou: "/integrations/aboutyou.png",
   pepita: "/integrations/pepita.svg",
+  okazii: "/integrations/okazii.ro.svg",
+  altex: "/integrations/altex.webp",
   easysales: "/integrations/easysales.webp",
 };

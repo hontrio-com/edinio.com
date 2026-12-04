@@ -115,6 +115,8 @@ export const RUTE_EXCEPTATE: ReadonlyArray<{ tipar: RegExp; fel: NumeFel; nota?:
   { tipar: /^src\/app\/api\/hontrio\/v1\//, fel: "furnizor", nota: "API-ul pentru Hontrio: jetonul lui" },
   { tipar: /^src\/app\/api\/pepita\/(comenzi|produse|stoc)\//, fel: "furnizor", nota: "feedurile si comenzile Pepita: cheia din adresa" },
   { tipar: /^src\/app\/api\/themarketer\/\[cheie\]\//, fel: "furnizor", nota: "feedurile theMarketer: cheia din adresa" },
+  { tipar: /^src\/app\/api\/okazii\/feed\/\[magazin\]\/\[cheie\]\//, fel: "furnizor", nota: "feedul Okazii.ro: cheia din adresa, comparata dupa amprenta" },
+  { tipar: /^src\/app\/api\/altex\/aprobare\/\[magazin\]\/\[cheie\]\//, fel: "furnizor", nota: "anuntul aprobarilor Altex: cheia din adresa; continutul doar porneste o recitire autentificata" },
   { tipar: /^src\/app\/api\/innoship\/track\//, fel: "furnizor", nota: "urmarirea Innoship: secretul din adresa" },
   { tipar: /^src\/app\/api\/(analitice\/eveniment|meta\/eveniment|tiktok\/eveniment|consimtamant|recovery\/unsubscribe|img|upload-customization|woot\/(cities|counties))\//, fel: "vitrina" },
   { tipar: /^src\/app\/api\/(anaf\/lookup|domains\/lookup|domains\/pricing|notifications\/test|upload)\//, fel: "cont", nota: "orice om logat, fara magazin" },

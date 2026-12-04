@@ -169,6 +169,8 @@ const CITIRI: readonly string[] = [
   "src/lib/actions/fedex.actions.ts::coteazaFedexAction",
   "src/lib/actions/innoship.actions.ts::coteazaInnoshipAction",
   "src/lib/actions/sameday.actions.ts::optiuniSamedayAction",
+  /* Altex (04.12.2026): curierii si locatiile lor, pentru fereastra AWB-ului prin Altex. Nu emite nimic. */
+  "src/lib/actions/altex.actions.ts::optiuniAwbAltex",
   "src/lib/actions/emag.actions.ts::pregatireAwbEmag",
   // incarcarea datelor unui cont de la furnizor (liste, sedii, serii): se intreaba, nu se schimba nimic
   "src/lib/actions/cargus.actions.ts::loadCargusAccountAction",

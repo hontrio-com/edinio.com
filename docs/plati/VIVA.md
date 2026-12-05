@@ -1,10 +1,11 @@
 # Viva.com: evidenta integrarii (card online, Smart Checkout, contul fiecarui magazin)
 
-**Stare la 05.12.2026: CONSTRUITA si PROBATA CAP-COADA PE MEDIUL DEMO VIVA, NELANSATA.** Codul sta pe ramura
-`integrare-payu`, necomis. Migratia `docs/plati/2027-02-28-viva.sql` asteapta (`IN_ASTEPTARE` in
-`scripts/verifica-tipuri-db.mjs`); pe baza DEMO e aplicata. Se aplica DUPA migratia PayU
-(`2027-02-26-payu.sql`): adauga furnizorul `viva` in registrul de operatii pornind de la forma care il are deja pe
-`payu`, si se opreste singura daca n-o gaseste. Proba cu contul demo al proprietarului: mai jos, la „Proba cap-coada”.
+**Stare la 05.12.2026: LANSATA** (construita si probata cap-coada pe mediul demo Viva, apoi urcata in aceeasi zi, la
+cererea proprietarului). Migratia `migrations/2027-02-28-viva.sql` e in productie, codul pe `main`; pe baza DEMO e
+aplicata la fel. S-a aplicat DUPA migratia PayU (`2027-02-26-payu.sql`): adauga furnizorul `viva` in registrul de
+operatii pornind de la forma care il are deja pe `payu`, si se opreste singura daca n-o gaseste. ⚠ Notificarile REALE
+ale Viva sunt inca NEPROBATE si niciun magazin n-a incasat bani reali prin ea: vezi „Lansarea”. Proba cu contul demo
+al proprietarului: mai jos, la „Proba cap-coada”.
 
 Clientul alege „Card online (Viva)”, comanda se scrie neplatita, iar el e trimis pe pagina Smart Checkout a Viva
 (card, Apple Pay, Google Pay, ce are contul pornit). Starea platii se CITESTE din API-ul Viva, cu cheile magazinului,
@@ -284,18 +285,24 @@ Server local legat de baza demo, magazinul „Casa Lumen”, carduri de test pub
 * **Metodele asincrone** (starea „in curs”) si **contestatiile**: cardurile de test nu le produc. Probate in memorie.
 * **Mediul real Viva**: neatins.
 
-## Lansarea (in ordine, cu acordul proprietarului)
+## Lansarea (facuta pe 05.12.2026, impreuna cu PayU)
 
-1. Migratia PayU (`2027-02-26-payu.sql`) intai, apoi migratia Viva, in productie, INAINTE de deploy (`viva_config`
-   intra in acelasi select cu ceilalti procesatori; o coloana lipsa rupe checkoutul tuturor). Apoi: schema de referinta
-   regenerata, fisierul mutat in `migrations/`, scos din `IN_ASTEPTARE`.
-2. `permisiuni-baza.ts`: `viva_config: ["integrari.administreaza"]` in `COLOANE_SETARI` si
-   `viva_plati: { citeste: COMENZI_DIN_AFARA }`; `npm run roluri-baza -- --scrie`, bucata tiparita rulata pe baza,
-   amprentele noi in `permisiuni.test.ts`.
-3. Cele doua randuri Viva din `SCRIERI_REVAZUTE` (`permisiuni-pe-functii.test.ts`) se scot: proba le cere singura.
-4. Abia apoi codul (`coloane-cerute-exista.mjs` trebuie sa nu mai arate `viva_config` si `viva_order_code`).
-5. Inainte de bani reali: un cont Viva REAL (al lui ori al unui magazin), o plata reala mica, cu notificarile pornite
-   in contul Viva (asa se probeaza si drumul lor), rambursata apoi din pagina comenzii.
+1. Migratia PayU (`2027-02-26-payu.sql`) intai, apoi generatorul schemei de referinta, apoi migratia Viva, in
+   productie, INAINTE de deploy (`viva_config` intra in acelasi select cu ceilalti procesatori; o coloana lipsa rupe
+   checkoutul tuturor). Fiecare a plecat intr-un bloc de paza care ii compara amprenta (md5) cu a fisierului: baza a
+   rulat numai textul din Git, octet cu octet. Inainte, cele trei repetate in ordinea asta pe o baza goala.
+2. Verificata acolo: `viva_config` pe tabel si pe vedere, `orders.viva_order_code`, tabelul `viva_plati` cu RLS si
+   doua reguli (proprietar si membri), browserul citeste numai coloanele date (fara `adresa_plata`), 2 campuri
+   criptate, `viva` in registrul operatiilor externe, coloana deschisa membrilor cu `integrari.administreaza`.
+   Obiectele lucrarii au aceleasi amprente in productie, pe demo si pe baza goala refacuta din fisiere.
+3. Fisierul mutat in `migrations/` si scos din `IN_ASTEPTARE`; schema de referinta refacuta din productie.
+4. `permisiuni-baza.ts`: `viva_config` in `COLOANE_SETARI` si `viva_plati: { citeste: COMENZI_DIN_AFARA }`; bucata
+   generata a rolurilor refacuta, amprentele rolurilor egale in cod, in productie si pe demo.
+5. Cele doua randuri Viva din `SCRIERI_REVAZUTE` (`permisiuni-pe-functii.test.ts`) scoase.
+6. Suita intreaga si portile, pe rand, apoi codul pe `main`.
+
+⚠ RAMAS, inainte de bani reali: un cont Viva REAL (al lui ori al unui magazin), o plata reala mica, cu notificarile
+pornite in contul Viva (asa se probeaza si drumul lor), rambursata apoi din pagina comenzii.
 
 ## Ce ramane de stiut
 

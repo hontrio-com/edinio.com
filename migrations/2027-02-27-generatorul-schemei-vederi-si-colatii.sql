@@ -25,14 +25,17 @@
 -- ⚠ PESTE CORPUL DIN PRODUCTIE, ca `2027-02-25-generatorul-schemei-granturi-pe-coloana.sql`: se lipeste dupa doua
 -- randuri-ancora, cu oprire daca vreunul nu apare exact o data, si fara nimic de facut daca peticul e deja pus.
 --
--- ⚠ DUPA APLICARE, in acelasi commit:
---   1. baseline-ul se regenereaza (`bash scripts/schema-baseline.sh`), altfel `--check` din CI vede deriva;
---   2. fisierul asta se muta in `migrations/` (probele din `src/lib/supabase/baza-se-poate-reface.test.ts` trec
---      singure pe ramura de dupa lansare si cer atunci golul ZERO);
+-- APLICATA IN PRODUCTIE pe 05.12.2026, la cererea proprietarului (intre migratia PayU si cea Viva). In acelasi comit:
+--   1. baseline-ul s-a regenerat (`bash scripts/schema-baseline.sh`), altfel `--check` din CI ar fi vazut deriva;
+--   2. fisierul asta s-a mutat din `docs/schema/` in `migrations/` (probele din
+--      `src/lib/supabase/baza-se-poate-reface.test.ts` trec singure pe ramura de dupa lansare si cer golul ZERO);
 --   3. `.github/workflows/ci.yml`, jobul de restaurare: `asteptate=19`; COLATII e fisierul 02, deci pasul 1 ia
---      00..04, FUNCTII devine 05, TABELE 06, CONSTRANGERI 07, CAMPURI CRIPTATE 08, INDEXURI 09, pasul VEDERI ia 10 SI
+--      00..04, FUNCTII e 05, TABELE 06, CONSTRANGERI 07, CAMPURI CRIPTATE 08, INDEXURI 09, pasul VEDERI ia 10 SI
 --      11 (valorile implicite, dupa vedere), DECLANSATOARE 12, RLS 13, pasul 10 ia 14..16, granturile pe functii 17,
---      revocarile 18. Proba citeste `asteptate` din ci.yml si cade pe masina daca pasul 3 se uita.
+--      revocarile 18. Proba citeste `asteptate` din ci.yml si cade pe masina daca pasii raman in urma.
+--
+-- ⚠ Corpul de mai jos e cel aplicat si NU se mai atinge: comentariile lipite in functie numesc `docs/schema/`, locul
+-- in care a asteptat fisierul (asa au ajuns in productie si in baseline).
 --
 -- Probat pe demo (05.12.2026), unde generatorul era octet cu octet cel din productie (md5 e795e5f8...): iesirea
 -- veche reconstituita din cea noua are aceeasi amprenta (89d71db7...), adica peticul doar ADAUGA cele doua

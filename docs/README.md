@@ -14,7 +14,7 @@ Git pastrata (`git mv`).
 | --- | --- |
 | `curieri/` | Cei 19 curieri, cate un fisier: CARGUS, COLETE-ONLINE, CURIERA, DHL, DPD, ECOLET, EPACKET (+ `EPACKET-openapi.json`, specificatia lor), FAN, FEDEX, GLS, INNOSHIP, PACKETA, PALLEX, POSTA, SAMEDAY, SHIPO, SMARTSHIP, UPS, WOOT |
 | `facturare/` | SmartBill, Oblio, fGO |
-| `plati/` | Netopia, Stripe, Revolut, Klarna, iPay, tbi bank (plata in rate), PayU (`PAYU.md`, plus migratia in asteptare `2027-02-26-payu.sql`), Viva.com (`VIVA.md`, plus migratia in asteptare `2027-02-28-viva.sql`, care se aplica DUPA cea PayU); `REINCERCAREA-PLATII.md`: butonul „Incearca din nou” de pe pagina de esec si garzile din rutele de pornire (05.12.2026) |
+| `plati/` | Netopia, Stripe, Revolut, Klarna, iPay, tbi bank (plata in rate), PayU (`PAYU.md`) si Viva.com (`VIVA.md`), lansate pe 05.12.2026 (migratiile lor, `2027-02-26-payu.sql` si `2027-02-28-viva.sql`, sunt in productie si in `migrations/`); `REINCERCAREA-PLATII.md`: butonul „Incearca din nou” de pe pagina de esec si garzile din rutele de pornire (05.12.2026) |
 | `marketing/` | Integrarile de marketing ale COMERCIANTILOR: Facebook (Meta Pixel, CAPI, catalog), TikTok, Google Ads, Google Analytics, Google Merchant, email marketing (Mailchimp, Brevo, Klaviyo), SMS (notice.ro, SMSO), Compari.ro (feedul de produse, `COMPARI.md`) |
 | `pepita/` | Integrarea Pepita (`PEPITA-INTEGRARE.md`) si documentatia lor oficiala pastrata local (PDF + text). `README.md` spune care versiune e cea buna |
 | `marketplace/` | easySales: planul (`EASYSALES-PLAN.md`, fiecare afirmatie cu sursa ei), documentul integrarii (`EASYSALES.md`) si schema derivata a colectiei lor (`easysales-api-schema-2026-10-12.json`, fara exemple; o proba cere amprenta) |
@@ -60,7 +60,7 @@ Git pastrata (`git mv`).
 
 | Fisier | Ce contine |
 | --- | --- |
-| `schema/2027-02-27-generatorul-schemei-vederi-si-colatii.sql` | Migratie IN ASTEPTARE (05.12.2026): generatorul baseline-ului scoate si colatiile (`public.ro_numeric`, fara de care `catalog_pagina` cade pe o baza refacuta) si valorile implicite ale vederii `store_settings`. Probata pe demo; la lansare: regenerat baseline-ul, mutat fisierul in `migrations/`, pasii din `ci.yml` renumerotati (antetul fisierului spune exact cum) |
+| `../migrations/2027-02-27-generatorul-schemei-vederi-si-colatii.sql` | A asteptat aici, in `schema/`, pana la lansarea din 05.12.2026; acum e in productie si in `migrations/`. Generatorul baseline-ului scoate si colatiile (`public.ro_numeric`, fara de care `catalog_pagina` cadea pe o baza refacuta) si valorile implicite ale vederii `store_settings`; baseline-ul s-a regenerat, iar pasii din `ci.yml` s-au renumerotat (antetul fisierului spune exact cum) |
 
 ---
 

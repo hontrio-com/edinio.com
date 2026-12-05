@@ -70,12 +70,9 @@ const IN_ASTEPTARE = [
   // `invoices` si `email_automations`) a intrat in productie pe 01.12.2026, la lansarea lucrarii: mutate in
   // `migrations/`, cuprinse de baseline.
   //
-  // PayU (05.12.2026): `orders.payu_order_id`, `payu_config` pe setari si tabelul `payu_plati`. Se aplica in
-  // productie la lansarea integrarii; atunci fisierul se muta in `migrations/` si intrarea de aici se scoate.
-  "docs/plati/2027-02-26-payu.sql",
-  // Viva (05.12.2026): `orders.viva_order_code`, `viva_config` pe setari si tabelul `viva_plati`. Se aplica in productie
-  // la lansarea integrarii; atunci fisierul se muta in `migrations/` si intrarea de aici se scoate.
-  "docs/plati/2027-02-28-viva.sql",
+  // PayU (`orders.payu_order_id`, `payu_config` pe setari, tabelul `payu_plati`) si Viva (`orders.viva_order_code`,
+  // `viva_config` pe setari, tabelul `viva_plati`) au intrat in productie pe 05.12.2026, la lansarea lor: mutate in
+  // `migrations/`, cuprinse de baseline.
 ];
 
 /** `tabela.coloana` pentru fiecare `alter table ... add column` din migratiile in asteptare. */

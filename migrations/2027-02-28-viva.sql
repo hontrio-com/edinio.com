@@ -5,11 +5,10 @@
 -- se CITESTE din API-ul Viva (intoarcerea clientului, notificarile comerciantului, cronul `viva-reconciliere`); plata
 -- incasata marcheaza comanda platita prin aceeasi regula ca la ceilalti procesatori. Fisa: `docs/plati/VIVA.md`.
 --
--- ⚠ MIGRATIE IN ASTEPTARE: sta in `docs/plati/` pana se aplica in productie (vezi
--- `scripts/verifica-tipuri-db.mjs`, `IN_ASTEPTARE`). La lansare: aplicata in productie, mutata in
--- `migrations/`, schema de referinta regenerata, scoasa din `IN_ASTEPTARE`.
+-- Aplicata in productie pe 05.12.2026, la cererea proprietarului, DUPA migratia PayU si INAINTEA codului care o
+-- foloseste (vezi `docs/plati/VIVA.md`, „Lansarea”); schema de referinta s-a regenerat in acelasi comit.
 --
--- ⚠ SE APLICA INAINTE DE DEPLOY. `viva_config` intra in ACELASI select cu ceilalti procesatori (checkoutul,
+-- ⚠ S-A APLICAT INAINTE DE DEPLOY. `viva_config` intra in ACELASI select cu ceilalti procesatori (checkoutul,
 -- plasarea comenzii, Setari). PostgREST respinge INTREAGA interogare cand o coloana lipseste: codul urcat inaintea
 -- migratiei ar rupe checkoutul pe toate magazinele (incidentul din 03.09, cu Posta si Innoship).
 --

@@ -19,7 +19,7 @@ import { modulDePlata } from "@/lib/easysales/mapare-comanda";
  */
 
 const viu = (f: string) => faraComentarii(readFileSync(f, "utf8"));
-const MIGRATIE = "docs/plati/2027-02-26-payu.sql";
+const MIGRATIE = "migrations/2027-02-26-payu.sql";
 
 describe("modelul comun si regulile despre bani", () => {
   test("PayU e procesator, are eticheta de vitrina (fara diacritice), ruta de pornire si e plata online", () => {
@@ -79,8 +79,15 @@ describe("rutele publice, secretele, migratia", () => {
     assert.ok(m.includes("replace(v_def, '''revolut''::text', '''revolut''::text, ''payu''::text')"), "migratia nu adauga `payu` in constrangerea registrului");
   });
 
-  test("⚠ migratia e IN ASTEPTARE pana intra in productie (verificarea tipurilor stie de ea)", () => {
-    assert.match(readFileSync("scripts/verifica-tipuri-db.mjs", "utf8"), /"docs\/plati\/2027-02-26-payu\.sql"/);
+  test("⚠ migratia e in productie (05.12.2026): nu mai asteapta, iar schema de referinta o cuprinde", () => {
+    assert.doesNotMatch(readFileSync("scripts/verifica-tipuri-db.mjs", "utf8"), /2027-02-26-payu\.sql/, "a ramas in `IN_ASTEPTARE` dupa lansare");
+    const baseline = readFileSync("migrations/000-schema-baseline.sql", "utf8");
+    assert.ok(baseline.includes("create table if not exists public.payu_plati ("), "tabelul platilor PayU lipseste din schema de referinta");
+    const comenzi = /create table if not exists public\.orders \(\n([\s\S]*?)\);\n/.exec(baseline)?.[1] ?? "";
+    assert.match(comenzi, /^ {2}payu_order_id text,?$/m, "`orders.payu_order_id` lipseste din schema de referinta");
+    assert.ok(baseline.includes("privat.decripteaza_config(payu_config, '{client_secret,second_key}'::text[]) AS payu_config"),
+      "vederea setarilor nu decripteaza secretele PayU");
+    assert.ok(baseline.includes("    when 'payu_config' then array['integrari.administreaza']"), "coloana nu e deschisa membrilor in harta din baza");
   });
 });
 

@@ -19,7 +19,7 @@ import { sursaPentru } from "./config";
  */
 
 const viu = (f: string) => faraComentarii(readFileSync(f, "utf8"));
-const MIGRATIE = "docs/plati/2027-02-28-viva.sql";
+const MIGRATIE = "migrations/2027-02-28-viva.sql";
 
 describe("modelul comun si regulile despre bani", () => {
   test("Viva e procesator, are eticheta de vitrina (fara diacritice), ruta de pornire si e plata online", () => {
@@ -84,8 +84,15 @@ describe("rutele publice, secretele, migratia", () => {
     assert.ok(m.includes("replace(v_def, '''payu''::text', '''payu''::text, ''viva''::text')"), "migratia nu adauga `viva` in constrangerea registrului");
   });
 
-  test("⚠ migratia e IN ASTEPTARE pana intra in productie (verificarea tipurilor stie de ea)", () => {
-    assert.match(readFileSync("scripts/verifica-tipuri-db.mjs", "utf8"), /"docs\/plati\/2027-02-28-viva\.sql"/);
+  test("⚠ migratia e in productie (05.12.2026): nu mai asteapta, iar schema de referinta o cuprinde", () => {
+    assert.doesNotMatch(readFileSync("scripts/verifica-tipuri-db.mjs", "utf8"), /2027-02-28-viva\.sql/, "a ramas in `IN_ASTEPTARE` dupa lansare");
+    const baseline = readFileSync("migrations/000-schema-baseline.sql", "utf8");
+    assert.ok(baseline.includes("create table if not exists public.viva_plati ("), "tabelul platilor Viva lipseste din schema de referinta");
+    const comenzi = /create table if not exists public\.orders \(\n([\s\S]*?)\);\n/.exec(baseline)?.[1] ?? "";
+    assert.match(comenzi, /^ {2}viva_order_code text,?$/m, "`orders.viva_order_code` lipseste din schema de referinta");
+    assert.ok(baseline.includes("privat.decripteaza_config(viva_config, '{api_key,client_secret}'::text[]) AS viva_config"),
+      "vederea setarilor nu decripteaza secretele Viva");
+    assert.ok(baseline.includes("    when 'viva_config' then array['integrari.administreaza']"), "coloana nu e deschisa membrilor in harta din baza");
   });
 });
 

@@ -1,9 +1,9 @@
 # PayU: evidenta integrarii (card online, platforma GPO Europe)
 
-**Stare la 05.12.2026: CONSTRUITA si PROBATA CAP-COADA PE MEDIUL DE TEST PAYU, NELANSATA.** Codul sta pe ramura
-`integrare-payu`, necomis. Migratia `docs/plati/2027-02-26-payu.sql` asteapta (`IN_ASTEPTARE` in
-`scripts/verifica-tipuri-db.mjs`); pe baza DEMO e aplicata intreaga (bucata 4 cu confirmarea lui). Proba cu punctul
-lui de test in lei: mai jos, la „Proba cap-coada”.
+**Stare la 05.12.2026: LANSATA** (construita si probata cap-coada pe mediul de test PayU, apoi urcata in aceeasi zi, la
+cererea proprietarului). Migratia `migrations/2027-02-26-payu.sql` e in productie, codul pe `main`; pe baza DEMO e
+aplicata la fel. ⚠ Niciun magazin n-a incasat inca bani reali prin ea: inaintea primului, plata reala mica de la
+„Lansarea”. Proba cu punctul de test al proprietarului, in lei: mai jos, la „Proba cap-coada”.
 
 Clientul alege „Card online (PayU)”, comanda se scrie neplatita, iar el e trimis pe pagina securizata PayU (card,
 BLIK/transfer, ce are punctul pornit). PayU ne anunta fiecare schimbare de stare prin notificari semnate cu „second
@@ -241,18 +241,25 @@ care nu se putea intreba ramanea in capul listei.
 dupa-amiaza (fara tunel: drumul lor e acelasi cod ca intoarcerea si cronul, probat dimineata prin tunel si acum pe
 baza in memorie).
 
-## Lansarea (in ordine, cu acordul proprietarului)
+## Lansarea (facuta pe 05.12.2026, impreuna cu Viva)
 
-1. ~~Contul lui de test PayU in lei~~ si ~~bucata 4 pe demo~~: facute pe 05.12 (vezi „Proba cap-coada”).
-2. Inainte de bani reali: o plata reala mica, de catre el, pe mediul real (Real in panou), rambursata apoi din
-   pagina comenzii.
-3. Migratia in productie, apoi: schema de referinta regenerata, fisierul mutat in `migrations/`, scos din
-   `IN_ASTEPTARE`.
-4. `permisiuni-baza.ts`: `payu_config: ["integrari.administreaza"]` in `COLOANE_SETARI` si
-   `payu_plati: { citeste: COMENZI_DIN_AFARA }`; `npm run roluri-baza -- --scrie`, bucata tiparita rulata pe baza,
-   amprentele noi in `permisiuni.test.ts`. Probele cad pana se face asta (schema regenerata o cere).
-5. Cele doua randuri PayU din `SCRIERI_REVAZUTE` (`permisiuni-pe-functii.test.ts`) se scot: proba le cere singura.
-6. Abia apoi codul (`coloane-cerute-exista.mjs` trebuie sa nu mai arate `payu_config` si `payu_order_id`).
+1. Migratia in productie, INAINTEA codului. Ordinea: PayU, generatorul schemei de referinta
+   (`2027-02-27-generatorul-schemei-vederi-si-colatii.sql`), Viva. Fiecare a plecat intr-un bloc de paza care ii
+   compara amprenta (md5) cu a fisierului: baza a rulat numai textul din Git, octet cu octet. Inainte, cele trei
+   repetate in ordinea asta pe o baza goala, de doua ori (fisierele brute si chiar textele trimise), cu acelasi inventar.
+2. Verificata acolo: `payu_config` pe tabel si pe vedere, `orders.payu_order_id`, tabelul `payu_plati` cu RLS si doua
+   reguli (proprietar si membri), browserul citeste numai coloanele date (fara `adresa_plata`), 2 campuri criptate,
+   `payu` in registrul operatiilor externe, coloana deschisa membrilor cu `integrari.administreaza`. Obiectele lucrarii
+   au aceleasi amprente in productie, pe demo si pe baza goala refacuta din fisiere (9 feluri din 9).
+3. Fisierul mutat in `migrations/` si scos din `IN_ASTEPTARE`; schema de referinta refacuta din productie.
+4. `permisiuni-baza.ts`: `payu_config` in `COLOANE_SETARI` si `payu_plati: { citeste: COMENZI_DIN_AFARA }`. Bucata
+   generata a rolurilor refacuta; pe baza n-a mai fost nimic de rulat (harta coloanelor si regula membrilor le pune
+   chiar migratia). Amprentele rolurilor, socotite pe productie si pe demo, egale cu cele din cod.
+5. Cele doua randuri PayU din `SCRIERI_REVAZUTE` (`permisiuni-pe-functii.test.ts`) scoase.
+6. Suita intreaga si portile, pe rand, apoi codul pe `main`.
+
+⚠ RAMAS, inainte de bani reali: o plata reala mica, de catre proprietar, pe mediul real (Real in panou), rambursata
+apoi din pagina comenzii.
 
 ## Ce ramane de stiut
 
@@ -268,8 +275,8 @@ baza in memorie).
 * **La procesatorii mai vechi** (iPay, Stripe, Klarna, Revolut, Netopia) paza rambursarilor din cron e in continuare
   taiata la cele mai noi 100-120 de comenzi platite, iar regula „banii intorsi nu mai incaseaza o comanda” nu exista.
   N-am umblat la ei; de hotarat cu el.
-* Gasite pe drum, DINAINTE, si REPARATE in aceeasi zi, la cererea lui (necomise, langa PayU): vestea rambursarii
+* Gasite pe drum, DINAINTE, si REPARATE in aceeasi zi, la cererea lui (urcate odata cu PayU): vestea rambursarii
   partiale repetata la fiecare rulare la Klarna, Revolut si iPay (acum o data); transportul scris altfel decat cel
   aratat (cauza reala: codul postal intra in amprenta semnaturii cotatiei); campul obligatoriu necompletat din comanda
   rapida, care oprea trimiterea fara sa duca privirea la el; valorile implicite ale vederii `store_settings` care
-  lipseau din schema de referinta (migratia generatorului, `docs/schema/`, in asteptare).
+  lipseau din schema de referinta (migratia generatorului, in productie si in `migrations/` din 05.12).

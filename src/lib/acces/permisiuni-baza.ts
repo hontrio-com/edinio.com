@@ -44,6 +44,9 @@ export const TABELE_ALE_MAGAZINULUI: Readonly<Record<string, AccesTabel>> = {
   return_requests: { citeste: ["retururi.vede"], modifica: ["retururi.gestioneaza"], sterge: ["retururi.gestioneaza"] },
   courier_settlements: { citeste: ["decontari.vede"] },
   tbi_cereri: { citeste: COMENZI_DIN_AFARA },
+  /* Platile PayU si Viva (05.12.2026), cate una pe incercare: se citesc ca cererile tbi; scrie numai serverul. */
+  payu_plati: { citeste: COMENZI_DIN_AFARA },
+  viva_plati: { citeste: COMENZI_DIN_AFARA },
   saga_exporturi: { citeste: COMENZI_DIN_AFARA },
 
   // ── produse
@@ -251,7 +254,8 @@ export const COLOANE_SETARI: Readonly<Record<string, readonly Permisiune[]>> = {
   easybill_config: CHEI, factureaza_config: CHEI, facturis_config: CHEI, fgo_config: CHEI, oblio_config: CHEI,
   saga_config: CHEI, smartbill_config: CHEI,
   // integrari: plati
-  ipay_config: CHEI, klarna_config: CHEI, netopia_config: CHEI, revolut_config: CHEI, stripe_config: CHEI, tbi_config: CHEI,
+  ipay_config: CHEI, klarna_config: CHEI, netopia_config: CHEI, payu_config: CHEI, revolut_config: CHEI, stripe_config: CHEI,
+  tbi_config: CHEI, viva_config: CHEI,
   // integrari: marketplace-uri si feeduri
   aboutyou_config: CHEI, altex_config: CHEI, baselinker_config: CHEI, easysales_config: CHEI, emag_config: CHEI,
   facebook_feeds: CHEI, google_merchant_config: CHEI, okazii_config: CHEI, olx_config: CHEI, pepita_config: CHEI,

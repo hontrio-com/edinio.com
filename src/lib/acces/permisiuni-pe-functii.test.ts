@@ -435,16 +435,6 @@ const SCRIERI_REVAZUTE: Readonly<Record<string, string>> = {
   [`${A}epacket.actions.ts::disconnectEpacket|store_settings.update`]: "o singura coloana, `epacket_config`, numita printr-o constanta",
   [`${A}store.actions.ts::updateVatSettings|store_settings.update`]: "coloanele de TVA, adunate intr-un obiect: toate cer `setari.vanzare.editeaza`",
   [`${A}store.actions.ts::updateShippingConfig|store_settings.update`]: "coloanele de livrare, adunate intr-un obiect: toate cer `setari.vanzare.editeaza`",
-  /* PayU (05.12.2026), IN ASTEPTARE: `payu_config` nu e inca in schema de referinta, deci nici in `COLOANE_SETARI`.
-     O deschide pentru `integrari.administreaza` chiar migratia `docs/plati/2027-02-26-payu.sql` (peticeste
-     `setari_permisiunile_coloanei`); fara ea, declansatorul `setari_pazeste_coloanele` arunca 42501, nu tace. La
-     lansare coloana intra in harta, randurile astea raman nefolosite si proba de mai jos cere scoaterea lor. */
-  [`${A}payu.actions.ts::salveazaConfigPayu|store_settings.update`]: "`payu_config`, deschisa membrilor cu `integrari.administreaza` de migratia PayU in asteptare",
-  [`${A}payu.actions.ts::deconecteazaPayu|store_settings.update`]: "`payu_config`, deschisa membrilor cu `integrari.administreaza` de migratia PayU in asteptare",
-  /* Viva (05.12.2026), IN ASTEPTARE, ca PayU: `viva_config` o deschide pentru `integrari.administreaza` migratia
-     `docs/plati/2027-02-28-viva.sql`. La lansare coloana intra in harta, iar randurile astea se scot. */
-  [`${A}viva.actions.ts::salveazaConfigViva|store_settings.update`]: "`viva_config`, deschisa membrilor cu `integrari.administreaza` de migratia Viva in asteptare",
-  [`${A}viva.actions.ts::deconecteazaViva|store_settings.update`]: "`viva_config`, deschisa membrilor cu `integrari.administreaza` de migratia Viva in asteptare",
 };
 
 test("⚠⚠ poarta si baza spun acelasi lucru: o scriere cu drepturile omului e deschisa membrilor pentru aceeasi permisiune", () => {

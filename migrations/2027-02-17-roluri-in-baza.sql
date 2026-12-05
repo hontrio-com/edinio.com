@@ -489,6 +489,7 @@ as $g$
     when 'page_content' then array['design.editeaza', 'pagini.editeaza', 'setari.magazin.editeaza', 'setari.vanzare.editeaza', 'setari.legal.editeaza', 'setari.clienti.editeaza', 'comenzi.editeaza', 'comenzi.exporta', 'integrari.administreaza']
     when 'pallex_config' then array['integrari.administreaza']
     when 'payment_methods' then array['setari.vanzare.editeaza']
+    when 'payu_config' then array['integrari.administreaza']
     when 'pepita_config' then array['integrari.administreaza']
     when 'posta_config' then array['integrari.administreaza']
     when 'prices_include_vat' then array['setari.vanzare.editeaza']
@@ -519,6 +520,7 @@ as $g$
     when 'ups_config' then array['integrari.administreaza']
     when 'vat_enabled' then array['setari.vanzare.editeaza']
     when 'vat_rate' then array['setari.vanzare.editeaza']
+    when 'viva_config' then array['integrari.administreaza']
     when 'woot_config' then array['integrari.administreaza']
     else '{}'::text[]
   end
@@ -553,6 +555,8 @@ select privat.pune_regula_membri('public.return_requests', 'update', $r$business
 select privat.pune_regula_membri('public.return_requests', 'delete', $r$business_id in (select privat.magazinele_membrului(array['retururi.gestioneaza']))$r$);
 select privat.pune_regula_membri('public.courier_settlements', 'select', $r$business_id in (select privat.magazinele_membrului(array['decontari.vede']))$r$);
 select privat.pune_regula_membri('public.tbi_cereri', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'comenzi.vede']))$r$);
+select privat.pune_regula_membri('public.payu_plati', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'comenzi.vede']))$r$);
+select privat.pune_regula_membri('public.viva_plati', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'comenzi.vede']))$r$);
 select privat.pune_regula_membri('public.saga_exporturi', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'comenzi.vede']))$r$);
 select privat.pune_regula_membri('public.products', 'select', $r$business_id in (select privat.magazinele_membrului(array['produse.vede']))$r$);
 select privat.pune_regula_membri('public.products', 'insert', $r$business_id in (select privat.magazinele_membrului(array['produse.editeaza', 'produse.import']))$r$);

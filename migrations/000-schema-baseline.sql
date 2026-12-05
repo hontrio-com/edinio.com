@@ -19,6 +19,9 @@ create extension if not exists supabase_vault with schema vault;
 create extension if not exists unaccent with schema public;
 create extension if not exists "uuid-ossp" with schema extensions;
 
+-- ── COLATII ───────────────────────────────────────────────
+create collation if not exists public.ro_numeric (provider = icu, locale = 'ro-RO-u-kn');
+
 -- ── TIPURI ────────────────────────────────────────────────
 create type public.difficulty_level as enum ('incepator', 'intermediar', 'avansat');
 create type public.pricing_type as enum ('gratuit', 'freemium', 'platit');
@@ -1024,6 +1027,8 @@ AS $function$
     when 'altex_config' then array['integrari.administreaza']
     when 'okazii_config' then array['integrari.administreaza']
     when 'baselinker_config' then array['integrari.administreaza']
+    when 'payu_config' then array['integrari.administreaza']
+    when 'viva_config' then array['integrari.administreaza']
     else '{}'::text[]
   end
 $function$
@@ -1063,7 +1068,7 @@ AS $function$
     begin
       j := privat.cripteaza_rand(to_jsonb(new));
       update privat.store_settings s
-         set (id, business_id, currency, shipping_enabled, free_shipping_threshold, default_shipping_cost, shipping_zones, payment_methods, min_order_amount, store_policies, created_at, updated_at, page_content, order_number_format, order_counter, vat_enabled, vat_rate, prices_include_vat, show_vat_breakdown, notifications_config, smso_config, smartbill_config, stripe_config, netopia_config, woot_config, colete_config, oblio_config, fgo_config, cargus_config, dpd_config, fan_courier_config, sameday_config, marketing_config, ipay_config, abandoned_cart_enabled, abandoned_cart_automation, google_merchant_config, card_discount_config, cookie_banner_config, notice_config, google_analytics_config, mailchimp_config, brevo_config, klaviyo_config, returns_config, klarna_config, revolut_config, olx_config, aboutyou_config, trendyol_config, email_config, cod_discount_config, shipping_classes, shipping_rules, storefront_design, storefront_design_draft, storefront_design_pub_at, cod_fee_config, show_vat_label, gls_config, pallex_config, ecolet_config, facebook_feeds, posta_config, innoship_config, packeta_config, smartship_config, shipo_config, fedex_config, ups_config, dhl_config, emag_config, gpsr_config, pepita_config, meta_capi_config, tiktok_capi_config, cont_client_config, curiera_config, epacket_config, easysales_config, tbi_config, facturis_config, factureaza_config, easybill_config, saga_config, themarketer_config, suport_config, okazii_config, altex_config, baselinker_config) = (select r.* from jsonb_populate_record(null::privat.store_settings, j) r)
+         set (id, business_id, currency, shipping_enabled, free_shipping_threshold, default_shipping_cost, shipping_zones, payment_methods, min_order_amount, store_policies, created_at, updated_at, page_content, order_number_format, order_counter, vat_enabled, vat_rate, prices_include_vat, show_vat_breakdown, notifications_config, smso_config, smartbill_config, stripe_config, netopia_config, woot_config, colete_config, oblio_config, fgo_config, cargus_config, dpd_config, fan_courier_config, sameday_config, marketing_config, ipay_config, abandoned_cart_enabled, abandoned_cart_automation, google_merchant_config, card_discount_config, cookie_banner_config, notice_config, google_analytics_config, mailchimp_config, brevo_config, klaviyo_config, returns_config, klarna_config, revolut_config, olx_config, aboutyou_config, trendyol_config, email_config, cod_discount_config, shipping_classes, shipping_rules, storefront_design, storefront_design_draft, storefront_design_pub_at, cod_fee_config, show_vat_label, gls_config, pallex_config, ecolet_config, facebook_feeds, posta_config, innoship_config, packeta_config, smartship_config, shipo_config, fedex_config, ups_config, dhl_config, emag_config, gpsr_config, pepita_config, meta_capi_config, tiktok_capi_config, cont_client_config, curiera_config, epacket_config, easysales_config, tbi_config, facturis_config, factureaza_config, easybill_config, saga_config, themarketer_config, suport_config, okazii_config, altex_config, baselinker_config, payu_config, viva_config) = (select r.* from jsonb_populate_record(null::privat.store_settings, j) r)
        where s.id = old.id;
       return new;
     end $function$
@@ -9459,6 +9464,25 @@ begin
     into p from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname <> 'plpgsql';
   o := o || E'-- ── EXTENSII ──────────────────────────────────────────────\n' || p || E'\n\n';
 
+  /*
+   * ⚠ COLATIILE din schemele aplicatiei (05.12.2026). `public.ro_numeric` (ordinea alfabetica romaneasca, cu numerele
+   * in ordinea lor) o numesc `catalog_pagina` si inca doua functii, dar o crease doar o migratie veche, iar generatorul
+   * nu scotea colatii: pe o baza refacuta din baseline, `catalog_pagina` cadea la PRIMA cerere (`get_collation_oid`).
+   * Se emit inaintea functiilor si a tabelelor, ca orice `collate` sa gaseasca ce numeste.
+   * Vezi `docs/schema/2027-02-27-generatorul-schemei-vederi-si-colatii.sql`.
+   */
+  select coalesce(string_agg(format('create collation if not exists %I.%I (%s);', n.nspname, co.collname,
+           case co.collprovider
+             when 'i' then format('provider = icu, locale = %L', co.colllocale)
+                           || case when co.collicurules is null then '' else format(', rules = %L', co.collicurules) end
+             when 'b' then format('provider = builtin, locale = %L', co.colllocale)
+             else format('provider = libc, lc_collate = %L, lc_ctype = %L', co.collcollate, co.collctype)
+           end || case when co.collisdeterministic then '' else ', deterministic = false' end),
+           E'\n' order by n.nspname, co.collname), '')
+    into p from pg_collation co join pg_namespace n on n.oid = co.collnamespace
+   where n.nspname = any(c_scheme);
+  o := o || E'-- ── COLATII ───────────────────────────────────────────────\n' || p || E'\n\n';
+
   select coalesce(string_agg(format('create type %I.%I as enum (%s);', n.nspname, t.typname, vals), E'\n' order by n.nspname, t.typname), '')
     into p from pg_type t join pg_namespace n on n.oid = t.typnamespace
     cross join lateral (select string_agg(quote_literal(e.enumlabel), ', ' order by e.enumsortorder) as vals from pg_enum e where e.enumtypid = t.oid) v
@@ -9561,6 +9585,20 @@ begin
            case when viewname = 'store_settings' then ' with (security_invoker = true)' else '' end, E'\n', definition), E'\n\n' order by schemaname, viewname), '')
     into p from pg_views where schemaname = any(c_scheme);
   o := o || E'-- ── VEDERI ────────────────────────────────────────────────\n-- ATENTIE: `security_invoker` pe store_settings NU e optional.\n' || p || E'\n\n';
+
+  /*
+   * ⚠ VALORILE IMPLICITE ALE VEDERILOR (05.12.2026). Nu se mostenesc din tabel si `pg_views` nu le arata: in productie
+   * le pune `privat.reconstruieste_store_settings()` (`alter view ... set default`). Fara ele, pe o baza refacuta din
+   * baseline, un insert prin `public.store_settings` care nu numeste `currency` (si inca 39 de coloane) trimitea NULL
+   * declansatorului, adica in coloane NOT NULL ori peste valorile implicite ale tabelului.
+   * Vezi `docs/schema/2027-02-27-generatorul-schemei-vederi-si-colatii.sql`.
+   */
+  select coalesce(string_agg(format('alter view %I.%I alter column %I set default %s;', n.nspname, c.relname, a.attname,
+           pg_get_expr(ad.adbin, ad.adrelid)), E'\n' order by n.nspname, c.relname, a.attnum), '')
+    into p from pg_attrdef ad join pg_class c on c.oid = ad.adrelid join pg_namespace n on n.oid = c.relnamespace
+    join pg_attribute a on a.attrelid = ad.adrelid and a.attnum = ad.adnum
+   where n.nspname = any(c_scheme) and c.relkind = 'v' and not a.attisdropped;
+  o := o || E'-- ── VALORI IMPLICITE PE VEDERI ────────────────────────────\n' || p || E'\n\n';
 
   select coalesce(string_agg(pg_get_triggerdef(t.oid) || ';', E'\n' order by n.nspname, c.relname, t.tgname), '')
     into p from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
@@ -13331,7 +13369,9 @@ create table if not exists privat.store_settings (
   suport_config jsonb,
   okazii_config jsonb default '{}'::jsonb not null,
   altex_config jsonb default '{}'::jsonb not null,
-  baselinker_config jsonb default '{}'::jsonb not null);
+  baselinker_config jsonb default '{}'::jsonb not null,
+  payu_config jsonb,
+  viva_config jsonb);
 
 create table if not exists privat.suporti_numar_20261117_speckless_inainte (
   id uuid,
@@ -15299,7 +15339,9 @@ create table if not exists public.orders (
   easybill_storno_key text,
   easybill_storno_series text,
   easybill_storno_number text,
-  curiera_servicii_extra text[]);
+  curiera_servicii_extra text[],
+  payu_order_id text,
+  viva_order_code text);
 
 create table if not exists public.page_form_submissions (
   id uuid default gen_random_uuid() not null,
@@ -15310,6 +15352,31 @@ create table if not exists public.page_form_submissions (
   is_read boolean default false not null,
   created_at timestamp with time zone default now() not null,
   form_id uuid);
+
+create table if not exists public.payu_plati (
+  id uuid default gen_random_uuid() not null,
+  business_id uuid not null,
+  order_id uuid,
+  order_number text not null,
+  mediu text not null,
+  pos_id text not null,
+  ext_order_id text not null,
+  payu_order_id text,
+  suma_bani bigint not null,
+  moneda text default 'RON'::text not null,
+  stare text default 'creata'::text not null,
+  status_payu text,
+  adresa_plata text,
+  valabila_pana timestamp with time zone,
+  motiv text,
+  ultima_notificare_la timestamp with time zone,
+  interogata_la timestamp with time zone,
+  captura_ceruta_la timestamp with time zone,
+  anulare_ceruta_la timestamp with time zone,
+  rambursat_bani bigint default 0 not null,
+  istoric jsonb default '[]'::jsonb not null,
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null);
 
 create table if not exists public.pepita_articole (
   id uuid default gen_random_uuid() not null,
@@ -15858,6 +15925,31 @@ create table if not exists public.users_profile (
   mfa_confirmat_la timestamp with time zone,
   mfa_sesiuni_confirmate jsonb default '[]'::jsonb not null);
 
+create table if not exists public.viva_plati (
+  id uuid default gen_random_uuid() not null,
+  business_id uuid not null,
+  order_id uuid,
+  order_number text not null,
+  mediu text not null,
+  merchant_id text not null,
+  cod_sursa text not null,
+  order_code text,
+  transaction_id text,
+  suma_bani bigint not null,
+  moneda text default 'RON'::text not null,
+  stare text default 'creata'::text not null,
+  stare_viva text,
+  adresa_plata text,
+  valabila_pana timestamp with time zone,
+  motiv text,
+  ultima_notificare_la timestamp with time zone,
+  interogata_la timestamp with time zone,
+  anulare_ceruta_la timestamp with time zone,
+  rambursat_bani bigint default 0 not null,
+  istoric jsonb default '[]'::jsonb not null,
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null);
+
 create table if not exists public.zz_backup_anunturi_stinse_20260920 (
   id uuid,
   title text,
@@ -16088,6 +16180,7 @@ alter table public.olx_sync_queue add constraint olx_sync_queue_pkey PRIMARY KEY
 alter table public.operatii_externe add constraint operatii_externe_pkey PRIMARY KEY (id);
 alter table public.orders add constraint orders_pkey PRIMARY KEY (id);
 alter table public.page_form_submissions add constraint page_form_submissions_pkey PRIMARY KEY (id);
+alter table public.payu_plati add constraint payu_plati_pkey PRIMARY KEY (id);
 alter table public.pepita_articole add constraint pepita_articole_pkey PRIMARY KEY (id);
 alter table public.pepita_chei add constraint pepita_chei_pkey PRIMARY KEY (id);
 alter table public.pepita_comenzi add constraint pepita_comenzi_pkey PRIMARY KEY (id);
@@ -16128,6 +16221,7 @@ alter table public.trendyol_sync_queue add constraint trendyol_sync_queue_pkey P
 alter table public.trendyol_variants add constraint trendyol_variants_pkey PRIMARY KEY (id);
 alter table public.ups_etichete add constraint ups_etichete_pkey PRIMARY KEY (order_id);
 alter table public.users_profile add constraint users_profile_pkey PRIMARY KEY (id);
+alter table public.viva_plati add constraint viva_plati_pkey PRIMARY KEY (id);
 alter table privat.cont_cumparator add constraint cont_cumparator_id_business_id_key UNIQUE (id, business_id);
 alter table privat.cont_dispozitiv add constraint cont_dispozitiv_jeton_hash_key UNIQUE (jeton_hash);
 alter table privat.cont_sesiune add constraint cont_sesiune_jeton_hash_key UNIQUE (jeton_hash);
@@ -16184,6 +16278,7 @@ alter table public.okazii_listari add constraint okazii_listari_business_id_prod
 alter table public.olx_adverts add constraint olx_adverts_business_id_offer_id_key UNIQUE (business_id, offer_id);
 alter table public.olx_sync_queue add constraint olx_sync_queue_business_id_offer_id_op_key UNIQUE (business_id, offer_id, op);
 alter table public.orders add constraint orders_order_number_business_unique UNIQUE (business_id, order_number);
+alter table public.payu_plati add constraint payu_plati_ext_unic UNIQUE (ext_order_id);
 alter table public.pepita_articole add constraint pepita_articole_business_id_articol_id_key UNIQUE (business_id, articol_id);
 alter table public.pepita_articole add constraint pepita_articole_business_id_product_id_combinatie_key UNIQUE (business_id, product_id, combinatie);
 alter table public.pepita_comenzi add constraint pepita_comenzi_business_id_external_order_id_key UNIQUE (business_id, external_order_id);
@@ -16285,10 +16380,15 @@ alter table public.okazii_listari add constraint okazii_listari_safety_stock_che
 alter table public.olx_adverts add constraint olx_adverts_dezactivat_de_check CHECK (((dezactivat_de IS NULL) OR (dezactivat_de = ANY (ARRAY['om'::text, 'stoc'::text, 'produs-inactiv'::text, 'inainte-de-stergere'::text]))));
 alter table public.olx_sync_queue add constraint olx_sync_queue_op_check CHECK ((op = ANY (ARRAY['upsert'::text, 'delete'::text, 'deactivate'::text, 'activate'::text])));
 alter table public.operatii_externe add constraint operatii_externe_fel_check CHECK ((fel = ANY (ARRAY['awb'::text, 'anulare_awb'::text, 'ridicare'::text, 'factura'::text, 'proforma'::text, 'storno'::text, 'anulare_document'::text, 'plata'::text, 'incasare'::text, 'rambursare'::text, 'publicare'::text, 'retragere'::text, 'expediere'::text, 'export'::text, 'proba'::text])));
-alter table public.operatii_externe add constraint operatii_externe_furnizor_check CHECK ((furnizor = ANY (ARRAY['cargus'::text, 'sameday'::text, 'fancourier'::text, 'dpd'::text, 'woot'::text, 'colete'::text, 'gls'::text, 'pallex'::text, 'ecolet'::text, 'posta'::text, 'innoship'::text, 'packeta'::text, 'smartship'::text, 'shipo'::text, 'fedex'::text, 'ups'::text, 'dhl'::text, 'curiera'::text, 'epacket'::text, 'smartbill'::text, 'oblio'::text, 'fgo'::text, 'facturis'::text, 'factureaza'::text, 'easybill'::text, 'saga'::text, 'stripe'::text, 'netopia'::text, 'ipay'::text, 'klarna'::text, 'revolut'::text, 'trendyol'::text, 'aboutyou'::text, 'olx'::text, 'gmc'::text, 'emag'::text, 'okazii'::text, 'altex'::text, 'proba'::text])));
+alter table public.operatii_externe add constraint operatii_externe_furnizor_check CHECK ((furnizor = ANY (ARRAY['cargus'::text, 'sameday'::text, 'fancourier'::text, 'dpd'::text, 'woot'::text, 'colete'::text, 'gls'::text, 'pallex'::text, 'ecolet'::text, 'posta'::text, 'innoship'::text, 'packeta'::text, 'smartship'::text, 'shipo'::text, 'fedex'::text, 'ups'::text, 'dhl'::text, 'curiera'::text, 'epacket'::text, 'smartbill'::text, 'oblio'::text, 'fgo'::text, 'facturis'::text, 'factureaza'::text, 'easybill'::text, 'saga'::text, 'stripe'::text, 'netopia'::text, 'ipay'::text, 'klarna'::text, 'revolut'::text, 'payu'::text, 'viva'::text, 'trendyol'::text, 'aboutyou'::text, 'olx'::text, 'gmc'::text, 'emag'::text, 'okazii'::text, 'altex'::text, 'proba'::text])));
 alter table public.operatii_externe add constraint operatii_externe_stare_check CHECK ((stare = ANY (ARRAY['in_curs'::text, 'reusit'::text, 'esuat'::text, 'necunoscut'::text, 'anulat'::text])));
 alter table public.orders add constraint orders_payment_status_check CHECK ((payment_status = ANY (ARRAY['unpaid'::text, 'paid'::text, 'refunded'::text])));
 alter table public.orders add constraint orders_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text, 'delivered'::text, 'cancelled'::text, 'refunded'::text])));
+alter table public.payu_plati add constraint payu_plati_istoric_check CHECK ((jsonb_typeof(istoric) = 'array'::text));
+alter table public.payu_plati add constraint payu_plati_mediu_check CHECK ((mediu = ANY (ARRAY['test'::text, 'live'::text])));
+alter table public.payu_plati add constraint payu_plati_rambursat_check CHECK ((rambursat_bani >= 0));
+alter table public.payu_plati add constraint payu_plati_stare_check CHECK ((stare = ANY (ARRAY['creata'::text, 'trimisa'::text, 'in_curs'::text, 'asteapta_confirmare'::text, 'platita'::text, 'anulata'::text, 'eroare'::text])));
+alter table public.payu_plati add constraint payu_plati_suma_check CHECK ((suma_bani > 0));
 alter table public.pepita_chei add constraint pepita_chei_fel_check CHECK ((fel = ANY (ARRAY['feed'::text, 'comenzi'::text])));
 alter table public.pepita_comenzi add constraint pepita_comenzi_eticheta_stare_check CHECK (((eticheta_stare IS NULL) OR (eticheta_stare = ANY (ARRAY['lipsa'::text, 'salvata'::text, 'nevalida'::text, 'depozit-cazut'::text]))));
 alter table public.pepita_comenzi add constraint pepita_comenzi_stare_check CHECK ((stare = ANY (ARRAY['importata'::text, 'carantina'::text, 'respinsa'::text])));
@@ -16335,6 +16435,12 @@ alter table public.trendyol_sync_queue add constraint trendyol_sync_queue_op_che
 alter table public.users_profile add constraint users_profile_plan_check CHECK ((plan = ANY (ARRAY['free'::text, 'basic'::text, 'premium'::text, 'ultra'::text])));
 alter table public.users_profile add constraint users_profile_plan_interval_check CHECK (((plan_interval IS NULL) OR (plan_interval = ANY (ARRAY['monthly'::text, 'annual'::text]))));
 alter table public.users_profile add constraint users_profile_role_check CHECK ((role = ANY (ARRAY['user'::text, 'admin'::text, 'moderator'::text, 'editor'::text])));
+alter table public.viva_plati add constraint viva_plati_cod_check CHECK (((order_code IS NULL) OR (order_code ~ '^[0-9]{6,20}$'::text)));
+alter table public.viva_plati add constraint viva_plati_istoric_check CHECK ((jsonb_typeof(istoric) = 'array'::text));
+alter table public.viva_plati add constraint viva_plati_mediu_check CHECK ((mediu = ANY (ARRAY['test'::text, 'live'::text])));
+alter table public.viva_plati add constraint viva_plati_rambursat_check CHECK ((rambursat_bani >= 0));
+alter table public.viva_plati add constraint viva_plati_stare_check CHECK ((stare = ANY (ARRAY['creata'::text, 'trimisa'::text, 'in_curs'::text, 'platita'::text, 'anulata'::text, 'eroare'::text])));
+alter table public.viva_plati add constraint viva_plati_suma_check CHECK ((suma_bani >= 30));
 alter table privat.cont_cod add constraint cont_cod_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table privat.cont_cod add constraint cont_cod_cont_id_business_id_fkey FOREIGN KEY (cont_id, business_id) REFERENCES privat.cont_cumparator(id, business_id) ON DELETE CASCADE;
 alter table privat.cont_comanda add constraint cont_comanda_cont_id_business_id_fkey FOREIGN KEY (cont_id, business_id) REFERENCES privat.cont_cumparator(id, business_id) ON DELETE CASCADE;
@@ -16513,6 +16619,8 @@ alter table public.orders add constraint orders_discount_use_id_fkey FOREIGN KEY
 alter table public.page_form_submissions add constraint page_form_submissions_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.page_form_submissions add constraint page_form_submissions_form_id_fkey FOREIGN KEY (form_id) REFERENCES forms(id) ON DELETE SET NULL;
 alter table public.page_form_submissions add constraint page_form_submissions_page_id_fkey FOREIGN KEY (page_id) REFERENCES custom_pages(id) ON DELETE SET NULL;
+alter table public.payu_plati add constraint payu_plati_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.payu_plati add constraint payu_plati_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL;
 alter table public.pepita_articole add constraint pepita_articole_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.pepita_articole add constraint pepita_articole_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL;
 alter table public.pepita_chei add constraint pepita_chei_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
@@ -16578,6 +16686,8 @@ alter table public.trendyol_variants add constraint trendyol_variants_product_id
 alter table public.ups_etichete add constraint ups_etichete_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.ups_etichete add constraint ups_etichete_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE;
 alter table public.users_profile add constraint users_profile_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table public.viva_plati add constraint viva_plati_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.viva_plati add constraint viva_plati_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL;
 
 -- ── CAMPURI CRIPTATE ──────────────────────────────────────
 -- Randuri, nu date: fara ele, prima reconstruire a vederii o lasa FARA decriptare.
@@ -16637,6 +16747,8 @@ insert into privat.campuri_secrete (coloana, cale) values ('olx_config', 'refres
 insert into privat.campuri_secrete (coloana, cale) values ('packeta_config', 'api_key') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('packeta_config', 'api_password') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('pallex_config', 'password') on conflict do nothing;
+insert into privat.campuri_secrete (coloana, cale) values ('payu_config', 'client_secret') on conflict do nothing;
+insert into privat.campuri_secrete (coloana, cale) values ('payu_config', 'second_key') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('pepita_config', 'feed_token') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('pepita_config', 'order_key') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('posta_config', 'password') on conflict do nothing;
@@ -16661,6 +16773,8 @@ insert into privat.campuri_secrete (coloana, cale) values ('trendyol_config', 'a
 insert into privat.campuri_secrete (coloana, cale) values ('trendyol_config', 'api_secret') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('trendyol_config', 'webhook_secret') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('ups_config', 'client_secret') on conflict do nothing;
+insert into privat.campuri_secrete (coloana, cale) values ('viva_config', 'api_key') on conflict do nothing;
+insert into privat.campuri_secrete (coloana, cale) values ('viva_config', 'client_secret') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('woot_config', 'public_key') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('woot_config', 'secret_key') on conflict do nothing;
 
@@ -16991,15 +17105,21 @@ CREATE INDEX orders_gls_urmarire_idx ON public.orders USING btree (gls_status_ch
 CREATE INDEX orders_innoship_urmarire_idx ON public.orders USING btree (innoship_status_checked_at NULLS FIRST) WHERE ((innoship_awb_number IS NOT NULL) AND (status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text])));
 CREATE INDEX orders_packeta_urmarire_idx ON public.orders USING btree (packeta_status_checked_at NULLS FIRST) WHERE ((packeta_packet_id IS NOT NULL) AND (status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text])));
 CREATE INDEX orders_pallex_urmarire_idx ON public.orders USING btree (pallex_status_checked_at NULLS FIRST) WHERE ((pallex_consignment_id IS NOT NULL) AND (status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text])));
+CREATE INDEX orders_payu_order_id_idx ON public.orders USING btree (payu_order_id) WHERE (payu_order_id IS NOT NULL);
 CREATE INDEX orders_posta_urmarire_idx ON public.orders USING btree (posta_status_checked_at NULLS FIRST) WHERE ((posta_awb_number IS NOT NULL) AND (status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text])));
 CREATE INDEX orders_sameday_de_urmarit_idx ON public.orders USING btree (sameday_status_checked_at NULLS FIRST) WHERE (sameday_awb_number IS NOT NULL);
 CREATE INDEX orders_sameday_retur_urmarire_idx ON public.orders USING btree (sameday_return_status_checked_at NULLS FIRST) WHERE ((sameday_return_awb_number IS NOT NULL) AND (sameday_return_incheiat_la IS NULL));
 CREATE INDEX orders_shipo_urmarire_idx ON public.orders USING btree (shipo_status_checked_at NULLS FIRST) WHERE ((shipo_awb_number IS NOT NULL) AND (status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text])));
 CREATE INDEX orders_smartship_urmarire_idx ON public.orders USING btree (smartship_status_checked_at NULLS FIRST) WHERE ((smartship_awb_number IS NOT NULL) AND (status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text])));
 CREATE INDEX orders_ups_urmarire_idx ON public.orders USING btree (ups_status_checked_at NULLS FIRST) WHERE ((ups_awb_number IS NOT NULL) AND (status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text])));
+CREATE INDEX orders_viva_order_code_idx ON public.orders USING btree (viva_order_code) WHERE (viva_order_code IS NOT NULL);
 CREATE INDEX orders_woot_cod_idx ON public.orders USING btree (business_id, woot_cod_status_id) WHERE (woot_cod_status_id IS NOT NULL);
 CREATE INDEX orders_woot_urmarire_idx ON public.orders USING btree (woot_status_checked_at NULLS FIRST) WHERE ((woot_order_id IS NOT NULL) AND (status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text])));
 CREATE INDEX page_form_submissions_business_idx ON public.page_form_submissions USING btree (business_id, created_at DESC);
+CREATE INDEX payu_plati_business_idx ON public.payu_plati USING btree (business_id, created_at DESC);
+CREATE INDEX payu_plati_deschise_idx ON public.payu_plati USING btree (updated_at) WHERE (stare = ANY (ARRAY['creata'::text, 'trimisa'::text, 'in_curs'::text, 'asteapta_confirmare'::text]));
+CREATE INDEX payu_plati_order_idx ON public.payu_plati USING btree (order_id);
+CREATE UNIQUE INDEX payu_plati_payu_order_idx ON public.payu_plati USING btree (payu_order_id) WHERE (payu_order_id IS NOT NULL);
 CREATE INDEX pepita_articole_produs_idx ON public.pepita_articole USING btree (product_id);
 CREATE INDEX pepita_chei_active_idx ON public.pepita_chei USING btree (business_id, fel) WHERE (revocat_la IS NULL);
 CREATE UNIQUE INDEX pepita_chei_amprenta_idx ON public.pepita_chei USING btree (amprenta);
@@ -17072,6 +17192,10 @@ CREATE INDEX trendyol_sync_queue_ordine_idx ON public.trendyol_sync_queue USING 
 CREATE INDEX ups_etichete_business_idx ON public.ups_etichete USING btree (business_id, creat_la DESC);
 CREATE INDEX ups_etichete_order_id_idx ON public.ups_etichete USING btree (order_id) WHERE (order_id IS NOT NULL);
 CREATE INDEX users_profile_role_idx ON public.users_profile USING btree (role);
+CREATE INDEX viva_plati_business_idx ON public.viva_plati USING btree (business_id, created_at DESC);
+CREATE INDEX viva_plati_deschise_idx ON public.viva_plati USING btree (updated_at) WHERE (stare = ANY (ARRAY['creata'::text, 'trimisa'::text, 'in_curs'::text]));
+CREATE UNIQUE INDEX viva_plati_order_code_idx ON public.viva_plati USING btree (order_code) WHERE (order_code IS NOT NULL);
+CREATE INDEX viva_plati_order_idx ON public.viva_plati USING btree (order_id);
 
 -- ── VEDERI ────────────────────────────────────────────────
 -- ATENTIE: `security_invoker` pe store_settings NU e optional.
@@ -17165,8 +17289,52 @@ create or replace view public.store_settings with (security_invoker = true) as
     privat.decripteaza_config(suport_config, '{tawkto_cheie_api,intercom_secret,zendesk_secret}'::text[]) AS suport_config,
     privat.decripteaza_config(okazii_config, '{api_key,feed_token}'::text[]) AS okazii_config,
     privat.decripteaza_config(altex_config, '{private_key,callback_token}'::text[]) AS altex_config,
-    privat.decripteaza_config(baselinker_config, '{token}'::text[]) AS baselinker_config
+    privat.decripteaza_config(baselinker_config, '{token}'::text[]) AS baselinker_config,
+    privat.decripteaza_config(payu_config, '{client_secret,second_key}'::text[]) AS payu_config,
+    privat.decripteaza_config(viva_config, '{api_key,client_secret}'::text[]) AS viva_config
    FROM privat.store_settings;
+
+-- ── VALORI IMPLICITE PE VEDERI ────────────────────────────
+alter view public.store_settings alter column id set default gen_random_uuid();
+alter view public.store_settings alter column currency set default 'RON'::text;
+alter view public.store_settings alter column shipping_enabled set default true;
+alter view public.store_settings alter column default_shipping_cost set default 20;
+alter view public.store_settings alter column shipping_zones set default '[]'::jsonb;
+alter view public.store_settings alter column payment_methods set default '[{"type": "cash_on_delivery", "label": "Ramburs la curier", "enabled": true}]'::jsonb;
+alter view public.store_settings alter column store_policies set default '{}'::jsonb;
+alter view public.store_settings alter column created_at set default now();
+alter view public.store_settings alter column updated_at set default now();
+alter view public.store_settings alter column page_content set default '{}'::jsonb;
+alter view public.store_settings alter column order_number_format set default 'sequential'::text;
+alter view public.store_settings alter column order_counter set default 0;
+alter view public.store_settings alter column vat_enabled set default false;
+alter view public.store_settings alter column vat_rate set default 19;
+alter view public.store_settings alter column prices_include_vat set default true;
+alter view public.store_settings alter column show_vat_breakdown set default true;
+alter view public.store_settings alter column notifications_config set default '{}'::jsonb;
+alter view public.store_settings alter column abandoned_cart_enabled set default false;
+alter view public.store_settings alter column abandoned_cart_automation set default '{}'::jsonb;
+alter view public.store_settings alter column google_merchant_config set default '{}'::jsonb;
+alter view public.store_settings alter column card_discount_config set default '{}'::jsonb;
+alter view public.store_settings alter column google_analytics_config set default '{}'::jsonb;
+alter view public.store_settings alter column returns_config set default '{}'::jsonb;
+alter view public.store_settings alter column olx_config set default '{}'::jsonb;
+alter view public.store_settings alter column aboutyou_config set default '{}'::jsonb;
+alter view public.store_settings alter column trendyol_config set default '{}'::jsonb;
+alter view public.store_settings alter column email_config set default '{}'::jsonb;
+alter view public.store_settings alter column cod_discount_config set default '{}'::jsonb;
+alter view public.store_settings alter column shipping_classes set default '[]'::jsonb;
+alter view public.store_settings alter column shipping_rules set default '[]'::jsonb;
+alter view public.store_settings alter column storefront_design set default '{}'::jsonb;
+alter view public.store_settings alter column show_vat_label set default true;
+alter view public.store_settings alter column emag_config set default '{}'::jsonb;
+alter view public.store_settings alter column gpsr_config set default '{}'::jsonb;
+alter view public.store_settings alter column pepita_config set default '{}'::jsonb;
+alter view public.store_settings alter column cont_client_config set default '{}'::jsonb;
+alter view public.store_settings alter column easysales_config set default '{}'::jsonb;
+alter view public.store_settings alter column okazii_config set default '{}'::jsonb;
+alter view public.store_settings alter column altex_config set default '{}'::jsonb;
+alter view public.store_settings alter column baselinker_config set default '{}'::jsonb;
 
 -- ── DECLANSATOARE ─────────────────────────────────────────
 CREATE TRIGGER cont_goleste_profilul BEFORE UPDATE OF sters_la ON privat.cont_cumparator FOR EACH ROW EXECUTE FUNCTION privat.cont_goleste_profilul();
@@ -17211,6 +17379,7 @@ CREATE TRIGGER email_marketing_la_schimbare AFTER UPDATE OF status, payment_stat
 CREATE TRIGGER hub_baselinker_marcheaza AFTER INSERT OR UPDATE OF status, payment_status ON public.orders FOR EACH ROW EXECUTE FUNCTION baselinker_marcheaza_comanda();
 CREATE TRIGGER hub_baselinker_stampileaza BEFORE INSERT ON public.orders FOR EACH ROW EXECUTE FUNCTION baselinker_stampileaza_comanda();
 CREATE TRIGGER set_orders_updated_at BEFORE UPDATE ON public.orders FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER set_payu_plati_updated_at BEFORE UPDATE ON public.payu_plati FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER pepita_listari_stampileaza_clipa BEFORE UPDATE ON public.pepita_listari FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION pepita_stampileaza_listarea();
 CREATE TRIGGER aboutyou_marcheaza_modificarea AFTER UPDATE OF name, description, price, compare_at_price, images, category, sku, weight_grams, page_sections, is_active, track_inventory, stock_quantity ON public.products FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION aboutyou_marcheaza_modificarea();
 CREATE TRIGGER altex_marcheaza_produsul AFTER UPDATE OF name, description, price, compare_at_price, images, page_sections, is_active, track_inventory, stock_quantity ON public.products FOR EACH ROW EXECUTE FUNCTION altex_marcheaza_produsul();
@@ -17233,6 +17402,7 @@ CREATE TRIGGER set_tbi_cereri_updated_at BEFORE UPDATE ON public.tbi_cereri FOR 
 CREATE TRIGGER trg_generatie BEFORE UPDATE ON public.trendyol_sync_queue FOR EACH ROW EXECUTE FUNCTION trg_generatia_cozii();
 CREATE TRIGGER set_users_profile_updated_at BEFORE UPDATE ON public.users_profile FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER users_profile_blocheaza_escaladare BEFORE UPDATE ON public.users_profile FOR EACH ROW EXECUTE FUNCTION blocheaza_escaladare_users_profile();
+CREATE TRIGGER set_viva_plati_updated_at BEFORE UPDATE ON public.viva_plati FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- ── RLS ───────────────────────────────────────────────────
 alter table privat.esafe_20261123_categorii_inainte enable row level security;
@@ -17348,6 +17518,7 @@ alter table public.olx_sync_queue enable row level security;
 alter table public.operatii_externe enable row level security;
 alter table public.orders enable row level security;
 alter table public.page_form_submissions enable row level security;
+alter table public.payu_plati enable row level security;
 alter table public.pepita_articole enable row level security;
 alter table public.pepita_chei enable row level security;
 alter table public.pepita_comenzi enable row level security;
@@ -17388,6 +17559,7 @@ alter table public.trendyol_sync_queue enable row level security;
 alter table public.trendyol_variants enable row level security;
 alter table public.ups_etichete enable row level security;
 alter table public.users_profile enable row level security;
+alter table public.viva_plati enable row level security;
 alter table public.zz_backup_anunturi_stinse_20260920 enable row level security;
 alter table public.zz_backup_categorii_okxi_20260812 enable row level security;
 alter table public.zz_backup_emag_autosync_20260826 enable row level security;
@@ -17799,6 +17971,10 @@ create policy "Owners can update own submissions" on public.page_form_submission
   WHERE ((b.id = page_form_submissions.business_id) AND (b.user_id = auth.uid())))));
 create policy membri_citesc on public.page_form_submissions as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['mesaje.vede'::text]) AS magazinele_membrului)));
 create policy membri_modifica on public.page_form_submissions as PERMISSIVE for UPDATE to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['mesaje.raspunde'::text]) AS magazinele_membrului))) with check ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['mesaje.raspunde'::text]) AS magazinele_membrului)));
+create policy membri_citesc on public.payu_plati as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
+create policy owner_select_payu_plati on public.payu_plati as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
+   FROM businesses
+  WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
 create policy membri_citesc on public.pepita_articole as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'produse.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_pepita_articole on public.pepita_articole as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
@@ -17940,6 +18116,10 @@ create policy owner_select_trendyol_variants on public.trendyol_variants as PERM
 create policy "Users can update own profile" on public.users_profile as PERMISSIVE for UPDATE to authenticated using ((auth.uid() = id)) with check ((auth.uid() = id));
 create policy "Users can view own profile" on public.users_profile as PERMISSIVE for SELECT to public using ((auth.uid() = id));
 create policy admins_read_all_profiles on public.users_profile as PERMISSIVE for SELECT to public using ((is_admin() OR (auth.uid() = id)));
+create policy membri_citesc on public.viva_plati as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
+create policy owner_select_viva_plati on public.viva_plati as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
+   FROM businesses
+  WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
 
 -- ── ACCES LA SCHEME ───────────────────────────────────────
 grant usage on schema privat to anon;
@@ -19730,6 +19910,13 @@ grant SELECT on table public.page_form_submissions to service_role;
 grant TRIGGER on table public.page_form_submissions to service_role;
 grant TRUNCATE on table public.page_form_submissions to service_role;
 grant UPDATE on table public.page_form_submissions to service_role;
+grant DELETE on table public.payu_plati to service_role;
+grant INSERT on table public.payu_plati to service_role;
+grant REFERENCES on table public.payu_plati to service_role;
+grant SELECT on table public.payu_plati to service_role;
+grant TRIGGER on table public.payu_plati to service_role;
+grant TRUNCATE on table public.payu_plati to service_role;
+grant UPDATE on table public.payu_plati to service_role;
 grant DELETE on table public.pepita_articole to anon;
 grant INSERT on table public.pepita_articole to anon;
 grant REFERENCES on table public.pepita_articole to anon;
@@ -20411,6 +20598,13 @@ grant SELECT on table public.users_profile to service_role;
 grant TRIGGER on table public.users_profile to service_role;
 grant TRUNCATE on table public.users_profile to service_role;
 grant UPDATE on table public.users_profile to service_role;
+grant DELETE on table public.viva_plati to service_role;
+grant INSERT on table public.viva_plati to service_role;
+grant REFERENCES on table public.viva_plati to service_role;
+grant SELECT on table public.viva_plati to service_role;
+grant TRIGGER on table public.viva_plati to service_role;
+grant TRUNCATE on table public.viva_plati to service_role;
+grant UPDATE on table public.viva_plati to service_role;
 grant DELETE on table public.zz_backup_anunturi_stinse_20260920 to service_role;
 grant INSERT on table public.zz_backup_anunturi_stinse_20260920 to service_role;
 grant REFERENCES on table public.zz_backup_anunturi_stinse_20260920 to service_role;
@@ -20577,6 +20771,28 @@ grant UPDATE (website) on table public.businesses to authenticated;
 grant SELECT (whatsapp) on table public.businesses to anon;
 grant UPDATE (whatsapp) on table public.businesses to authenticated;
 grant UPDATE (is_read) on table public.notifications to authenticated;
+grant SELECT (anulare_ceruta_la) on table public.payu_plati to authenticated;
+grant SELECT (business_id) on table public.payu_plati to authenticated;
+grant SELECT (captura_ceruta_la) on table public.payu_plati to authenticated;
+grant SELECT (created_at) on table public.payu_plati to authenticated;
+grant SELECT (ext_order_id) on table public.payu_plati to authenticated;
+grant SELECT (id) on table public.payu_plati to authenticated;
+grant SELECT (interogata_la) on table public.payu_plati to authenticated;
+grant SELECT (istoric) on table public.payu_plati to authenticated;
+grant SELECT (mediu) on table public.payu_plati to authenticated;
+grant SELECT (moneda) on table public.payu_plati to authenticated;
+grant SELECT (motiv) on table public.payu_plati to authenticated;
+grant SELECT (order_id) on table public.payu_plati to authenticated;
+grant SELECT (order_number) on table public.payu_plati to authenticated;
+grant SELECT (payu_order_id) on table public.payu_plati to authenticated;
+grant SELECT (pos_id) on table public.payu_plati to authenticated;
+grant SELECT (rambursat_bani) on table public.payu_plati to authenticated;
+grant SELECT (stare) on table public.payu_plati to authenticated;
+grant SELECT (status_payu) on table public.payu_plati to authenticated;
+grant SELECT (suma_bani) on table public.payu_plati to authenticated;
+grant SELECT (ultima_notificare_la) on table public.payu_plati to authenticated;
+grant SELECT (updated_at) on table public.payu_plati to authenticated;
+grant SELECT (valabila_pana) on table public.payu_plati to authenticated;
 grant SELECT (adresa_cerere) on table public.tbi_cereri to authenticated;
 grant SELECT (anulare_ceruta_la) on table public.tbi_cereri to authenticated;
 grant SELECT (business_id) on table public.tbi_cereri to authenticated;
@@ -20617,6 +20833,28 @@ grant SELECT (stripe_customer_id) on table public.users_profile to authenticated
 grant SELECT (suspended_until) on table public.users_profile to authenticated;
 grant SELECT (updated_at) on table public.users_profile to authenticated;
 grant UPDATE (updated_at) on table public.users_profile to authenticated;
+grant SELECT (anulare_ceruta_la) on table public.viva_plati to authenticated;
+grant SELECT (business_id) on table public.viva_plati to authenticated;
+grant SELECT (cod_sursa) on table public.viva_plati to authenticated;
+grant SELECT (created_at) on table public.viva_plati to authenticated;
+grant SELECT (id) on table public.viva_plati to authenticated;
+grant SELECT (interogata_la) on table public.viva_plati to authenticated;
+grant SELECT (istoric) on table public.viva_plati to authenticated;
+grant SELECT (mediu) on table public.viva_plati to authenticated;
+grant SELECT (merchant_id) on table public.viva_plati to authenticated;
+grant SELECT (moneda) on table public.viva_plati to authenticated;
+grant SELECT (motiv) on table public.viva_plati to authenticated;
+grant SELECT (order_code) on table public.viva_plati to authenticated;
+grant SELECT (order_id) on table public.viva_plati to authenticated;
+grant SELECT (order_number) on table public.viva_plati to authenticated;
+grant SELECT (rambursat_bani) on table public.viva_plati to authenticated;
+grant SELECT (stare) on table public.viva_plati to authenticated;
+grant SELECT (stare_viva) on table public.viva_plati to authenticated;
+grant SELECT (suma_bani) on table public.viva_plati to authenticated;
+grant SELECT (transaction_id) on table public.viva_plati to authenticated;
+grant SELECT (ultima_notificare_la) on table public.viva_plati to authenticated;
+grant SELECT (updated_at) on table public.viva_plati to authenticated;
+grant SELECT (valabila_pana) on table public.viva_plati to authenticated;
 
 -- ── GRANTURI PE FUNCTII ───────────────────────────────────
 grant execute on function privat.cheie_integrari() to service_role;

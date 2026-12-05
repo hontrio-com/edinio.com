@@ -346,6 +346,58 @@ export function resolveIpayStatus(orderStatus: number | undefined): IPayResolved
 }
 
 /**
+ * Cat poate fi platita pagina unei incercari vechi. Banca o tine deschisa 20 de minute daca `register.do` nu
+ * cere altceva (noi nu cerem); se lasa o margine, fiindca o incercare noua pe langa una vie e chiar raul de evitat.
+ */
+export const IPAY_PAGINA_VECHE_MS = 30 * 60_000;
+
+export type VerdictIncercareNoua = { ok: true } | { ok: false; status: number; mesaj: string };
+
+/**
+ * Se poate porni o incercare NOUA de plata pentru o comanda care a mai avut una? (05.12.2026)
+ *
+ * ═══ ⚠⚠ DE CE E NEVOIE DE INTREBARE ═══
+ *
+ * Fiecare incercare SUPRASCRIE `ipay_order_id` si `ipay_order_number`, iar intoarcerea si cronul intreaba
+ * NUMAI de ultima. Pornita langa o incercare inca platibila (pagina ei deschisa in alt tab, 3DS in curs),
+ * cea veche putea incasa bani pe care nu-i mai cauta nimeni: plata facuta, comanda „neplatita”, apoi anulata.
+ * De azi exista si butonul „Incearca din nou” de pe pagina de esec, deci drumul nu mai e o raritate.
+ *
+ * Se porneste numai dupa un deznodamant FARA bani (6 refuzata, 3 anulata) ori dupa ce pagina veche a expirat.
+ * Orice „nu stim” (citire cazuta, stare necunoscuta) inseamna „nu acum”: o initiere amanata se reia intr-un
+ * minut, o plata dubla nu.
+ */
+export function incercareNouaIpay(s: IPayStatus, acum: number): VerdictIncercareNoua {
+  const nu = (status: number, mesaj: string) => ({ ok: false as const, status, mesaj });
+  if (s.orderStatus === undefined || (s.errorCode !== "" && s.errorCode !== "0")) {
+    return nu(503, "Nu am putut verifica plata incercata mai devreme. Reincearca peste cateva momente.");
+  }
+  switch (s.orderStatus) {
+    case 6:
+    case 3:
+      return { ok: true };
+    case 2:
+      return nu(409, "Plata pentru aceasta comanda a fost deja facuta. Confirmarea apare in cateva minute; daca nu, scrie magazinului.");
+    case 1:
+    case 5:
+      return nu(409, "Plata incercata mai devreme este inca in curs la banca. Asteapta cateva minute inainte sa incerci din nou.");
+    case 4:
+    case 7:
+      return nu(409, "Plata acestei comenzi a fost rambursata. Te rugam scrie magazinului.");
+    case 0: {
+      /* `date` = clipa inregistrarii la banca, in milisecunde. Fara ea nu stim cand expira pagina, deci asteptam. */
+      const inregistrata = Number((s.raw as { date?: unknown }).date);
+      if (Number.isFinite(inregistrata) && inregistrata > 0 && acum - inregistrata > IPAY_PAGINA_VECHE_MS) {
+        return { ok: true };
+      }
+      return nu(409, "Pagina de plata deschisa mai devreme pentru aceasta comanda este inca activa la banca. Daca ai inchis-o fara sa platesti, incearca din nou peste cel mult 30 de minute.");
+    }
+    default:
+      return nu(409, "Plata incercata mai devreme nu s-a incheiat inca la banca. Asteapta cateva minute sau scrie magazinului.");
+  }
+}
+
+/**
  * Friendly RO messages for the most common actionCodes ("returnUrl si cele 22 erori").
  * Anything else => generic message.
  */

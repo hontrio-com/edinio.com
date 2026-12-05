@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
-import { createOrder, revolutReady, toMinor, type RevolutConfig } from "@/lib/revolut";
+import { createOrder, getOrder, incercareNouaRevolut, revolutReady, toMinor, type RevolutConfig } from "@/lib/revolut";
 import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { consumaLimita } from "@/lib/utils/limita-durabila";
 import { logError } from "@/lib/error-logger";
@@ -69,6 +69,18 @@ export async function POST(request: NextRequest) {
       { error: "Ai incercat de prea multe ori sa platesti aceasta comanda. Incearca din nou peste o ora sau scrie magazinului." },
       { status: 429 },
     );
+  }
+
+  /*
+   * ⚠⚠ INCERCAREA VECHE SE INTREABA INAINTE SA SE NASCA ALTA (05.12.2026). Vezi `incercareNouaRevolut`:
+   * pagina inca neplatita se refoloseste, banii pe drum opresc totul, iar numai un deznodamant fara bani
+   * (ori o comanda veche disparuta) lasa sa se creeze una noua.
+   */
+  const incercareVeche = order.revolut_order_id as string | null;
+  if (incercareVeche) {
+    const verdict = incercareNouaRevolut(await getOrder(cfg!, incercareVeche), toMinor(Number(order.total) || 0));
+    if (verdict.fel === "refoloseste") return NextResponse.json({ redirectUrl: verdict.url });
+    if (verdict.fel === "refuz") return NextResponse.json({ error: verdict.mesaj }, { status: verdict.status });
   }
 
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://www.edinio.com";

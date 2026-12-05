@@ -59,6 +59,22 @@ export async function POST(request: NextRequest) {
   }
 
   /*
+   * ⚠⚠ O COMANDA DEJA PLASATA LA KLARNA NU MAI PORNESTE ALTA PLATA (05.12.2026).
+   *
+   * La Klarna banii se misca abia dupa `placeOrder`, iar o autorizare veche nu se mai poate plasa (intoarcerea
+   * si callbackul refuza sesiunea straina comenzii), deci o sesiune noua e de obicei fara risc. Dar odata scris
+   * `klarna_order_id`, comanda EXISTA la ei: verificare antifrauda in curs, captura cazuta ori incasare pe care
+   * baza n-a putut-o marca. O sesiune noua ar fi dus la a doua comanda Klarna, adica a doua plata. De azi exista
+   * si butonul „Incearca din nou” de pe pagina de esec, deci drumul nu mai e o raritate.
+   */
+  if (order.klarna_order_id) {
+    return NextResponse.json(
+      { error: "Klarna a primit deja o plata pentru aceasta comanda, asa ca nu o putem porni inca o data. Te rugam scrie magazinului." },
+      { status: 409 },
+    );
+  }
+
+  /*
    * Plafon DURABIL pe COMANDA, nu pe magazin: o comanda reala are nevoie de
    * cateva reincercari de plata, nu de mii, iar o cheie pe businessId ar fi
    * lasat un atacator sa blocheze plata pentru toti ceilalti cumparatori ai

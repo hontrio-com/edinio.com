@@ -109,6 +109,18 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ url: veche.url });
       }
       /*
+       * ⚠⚠ SESIUNE INCHEIATA = PLATA FACUTA (ori pe drum, la metodele cu decontare tarzie), chiar daca webhook-ul
+       * n-a marcat-o inca (05.12.2026). Pana azi se cadea mai jos pe `sessions.create`: o intoarcere cu scrierea
+       * cazuta ducea omul pe pagina de esec, iar de acolo (de azi, si din butonul „Incearca din nou”) o sesiune
+       * noua i-ar fi luat banii a doua oara.
+       */
+      if (veche.status === "complete") {
+        return NextResponse.json(
+          { error: "Plata pentru aceasta comanda a fost deja facuta. Confirmarea apare in cateva minute; daca nu, scrie magazinului." },
+          { status: 409 },
+        );
+      }
+      /*
        * Sesiune inca DESCHISA, dar pe alta suma: comanda a fost editata intre timp.
        * Refolosirea o refuza deja (conditia de mai sus), dar pana acum sesiunea
        * veche ramanea platibila 24 de ore — deci clientul putea plati vechiul total

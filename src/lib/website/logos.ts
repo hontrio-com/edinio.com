@@ -281,7 +281,6 @@ export const PROVIDER_LOGOS = {
   viva: { name: "Viva.com", src: `${I}/viva-mic.webp`, ratio: 3.19, ink: 0.93 },
   libraPay: { name: "Libra Pay", src: `${I}/librapay-mic.webp`, ratio: 3.57 },
   bcr: { name: "BCR", src: `${I}/bcr-mic.webp`, ratio: 2.73 },
-  saltBank: { name: "Salt Bank", src: `${I}/saltbank.svg`, ratio: 2.15 },
 
   /* ── Marketplace ───────────────────────────────────────────────────────── */
   emag: { name: "eMAG", src: `${I}/emag-mic.webp`, ratio: 3.73, ink: 0.99 },

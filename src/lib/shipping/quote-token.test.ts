@@ -122,9 +122,27 @@ test("destinatie interna doar cu judet si oras: semneaza si verifica identic", (
   assert.equal(verifica(BIZ, dest, 19.99, t, OPT), true);
 });
 
-test("codul postal adaugat pe o singura parte rupe verificarea", () => {
+/*
+ * ⚠⚠ 05.12.2026: in Romania codul postal NU mai intra in amprenta. Checkout-ul coteaza intern fara el (pretul
+ * intern nu depinde de el), dar din 07.10.2026 comanda il trimite cand magazinul a pornit campul: legat, rupea
+ * semnatura la FIECARE comanda interna a acelor magazine (transportul cadea pe tariful implicit). Vezi `amprenta`.
+ */
+test("⚠⚠ livrare INTERNA: codul postal trimis doar de comanda NU rupe verificarea (cotatia nu-l foloseste)", () => {
   const t = semneaza(BIZ, { county: "Cluj", city: "Cluj-Napoca" }, 19.99, OPT);
-  assert.equal(verifica(BIZ, { county: "Cluj", city: "Cluj-Napoca", postCode: "400000" }, 19.99, t, OPT), false);
+  assert.equal(verifica(BIZ, { county: "Cluj", city: "Cluj-Napoca", postCode: "400000" }, 19.99, t, OPT), true);
+  /* Exact cazul prins pe demo: cotare din checkout (tara „RO”, fara cod), comanda cu tara lipsa si cod postal. */
+  const din = semneaza(BIZ, { county: "Municipiul Bucuresti", city: "Sector 1", country: "RO" }, 17, OPT);
+  assert.equal(verifica(BIZ, { county: "Municipiul Bucuresti", city: "Sector 1", country: undefined, postCode: "010101" }, 17, din, OPT), true);
+  /* Restul destinatiei ramane legat: alt oras ori alt pret tot cad. */
+  assert.equal(verifica(BIZ, { county: "Cluj", city: "Turda", postCode: "400000" }, 19.99, t, OPT), false);
+  assert.equal(verifica(BIZ, { county: "Cluj", city: "Cluj-Napoca", postCode: "400000" }, 9.99, t, OPT), false);
+});
+
+test("livrare INTERNATIONALA: codul postal ramane legat (de el depinde pretul)", () => {
+  const t = semneaza(BIZ, { county: "", city: "Berlin", country: "DE", postCode: "10115" }, 95.84, OPT);
+  assert.equal(verifica(BIZ, { county: "", city: "Berlin", country: "DE", postCode: "10115" }, 95.84, t, OPT), true);
+  assert.equal(verifica(BIZ, { county: "", city: "Berlin", country: "DE", postCode: "80331" }, 95.84, t, OPT), false);
+  assert.equal(verifica(BIZ, { county: "", city: "Berlin", country: "DE" }, 95.84, t, OPT), false);
 });
 
 /*

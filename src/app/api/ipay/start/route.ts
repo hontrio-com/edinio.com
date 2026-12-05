@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import {
   ipayRegister, ipayReady, toBani, buildOrderBundle,
-  ipayOrderNumber, urmatoareaIncercareIpay,
+  ipayOrderNumber, urmatoareaIncercareIpay, ipayGetOrderStatus, incercareNouaIpay,
   type IPayConfig,
 } from "@/lib/ipay";
 import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
@@ -68,6 +68,19 @@ export async function POST(request: NextRequest) {
       { error: "Ai incercat de prea multe ori sa platesti aceasta comanda. Incearca din nou peste o ora sau scrie magazinului." },
       { status: 429 },
     );
+  }
+
+  /*
+   * ⚠⚠ O INCERCARE NOUA NUMAI DUPA CE CEA VECHE NU MAI POATE ADUCE BANI (05.12.2026). Vezi `incercareNouaIpay`.
+   *
+   * `ipay_order_id` se scrie abia dupa `register.do` si inainte ca omul sa primeasca pagina, deci el arata
+   * mereu spre ultima pagina care chiar a ajuns la cineva. Fara el, nicio pagina n-a plecat: nimic de intrebat.
+   */
+  const incercareVeche = (order as { ipay_order_id?: string | null }).ipay_order_id;
+  if (incercareVeche) {
+    const veche = await ipayGetOrderStatus(cfg!, { orderId: incercareVeche });
+    const verdict = incercareNouaIpay(veche, Date.now());
+    if (!verdict.ok) return NextResponse.json({ error: verdict.mesaj }, { status: verdict.status });
   }
 
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://www.edinio.com";

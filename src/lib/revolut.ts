@@ -172,6 +172,45 @@ export function getOrder(c: RevolutConfig, orderId: string) {
   return revolutCall<RevolutOrder>(c, "GET", `orders/${encodeURIComponent(orderId)}`);
 }
 
+export type VerdictIncercareRevolut =
+  | { fel: "noua" }
+  | { fel: "refoloseste"; url: string }
+  | { fel: "refuz"; status: number; mesaj: string };
+
+/**
+ * Ce facem cu incercarea veche cand comanda cere din nou plata? (05.12.2026)
+ *
+ * ═══ ⚠⚠ DE CE ═══
+ *
+ * Fiecare `/api/revolut/start` crea o comanda Revolut NOUA si suprascria `revolut_order_id`, iar intoarcerea si
+ * cronul o urmaresc NUMAI pe ultima. Cea veche ramanea platibila (pagina ei deschisa in alt tab): doua plati pe
+ * aceeasi comanda. De azi exista si butonul „Incearca din nou” de pe pagina de esec, deci drumul nu mai e rar.
+ *
+ * - `pending` (pagina inca neplatita): se REFOLOSESTE pagina ei, ca la Stripe si PayU. Doar pe aceeasi suma:
+ *   o comanda editata intre timp n-are voie sa se plateasca pe totalul vechi.
+ * - `cancelled` / `failed`: deznodamant fara bani, se porneste una noua.
+ * - `processing` / `authorised` / `completed`: banii sunt pe drum ori incasati; nu se porneste nimic.
+ * - 404 dovedit: comanda veche nu exista la ei, se porneste una noua. Orice alt „nu stim” = „nu acum”.
+ */
+export function incercareNouaRevolut(veche: RevolutResult<RevolutOrder>, sumaMinor: number): VerdictIncercareRevolut {
+  const refuz = (status: number, mesaj: string) => ({ fel: "refuz" as const, status, mesaj });
+  if (!veche.ok) {
+    if (veche.status === 404) return { fel: "noua" };
+    return refuz(503, "Nu am putut verifica plata incercata mai devreme. Reincearca peste cateva momente.");
+  }
+  const stare = String(veche.data?.state ?? "").toLowerCase();
+  if (stare === "cancelled" || stare === "failed") return { fel: "noua" };
+  if (stare === "pending") {
+    const url = veche.data?.checkout_url;
+    if (url && veche.data?.amount === sumaMinor) return { fel: "refoloseste", url };
+    return refuz(409, "Pagina de plata deschisa mai devreme pentru aceasta comanda este inca activa. Te rugam scrie magazinului.");
+  }
+  if (stare === "completed") {
+    return refuz(409, "Plata pentru aceasta comanda a fost deja facuta. Confirmarea apare in cateva minute; daca nu, scrie magazinului.");
+  }
+  return refuz(409, "Plata incercata mai devreme este inca in curs la Revolut. Asteapta cateva minute inainte sa incerci din nou.");
+}
+
 /** POST /api/orders/{id}/refund — partial or full refund (minor units). Parity helper. */
 export function refundOrder(c: RevolutConfig, orderId: string, amountMinor: number) {
   return revolutCall(c, "POST", `orders/${encodeURIComponent(orderId)}/refund`, {

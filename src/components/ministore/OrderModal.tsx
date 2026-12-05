@@ -1070,12 +1070,39 @@ export function OrderModal({ open, onClose, product, business, shippingCost, fre
      */
     const persOk = personalizare ? personalizare.verifica() : true;
     setErrors(e);
-    return Object.keys(e).length === 0 && persOk;
+    /* Cheile sunt in ordinea campurilor (`Object.keys` o pastreaza): prima e primul camp gresit. */
+    return { ok: Object.keys(e).length === 0 && persOk, primul: Object.keys(e)[0] ?? null };
+  }
+
+  /*
+   * ⚠ LA O EROARE, PRIVIREA SI FOCUSUL MERG LA PRIMUL CAMP GRESIT, ca in `checkout-core.ts` (05.12.2026).
+   *
+   * Pana azi fereastra doar aprindea mesajul sub camp. O bifa obligatorie („Termeni”) lasata goala la mijlocul
+   * unei ferestre lungi oprea trimiterea in tacere: clientul apasa butonul de jos si nu se intampla nimic vizibil.
+   * Campurile poarta `name` egal cu cheia erorii; selectorul de curier nu e un camp, deci acolo privirea merge la
+   * mesajul lui (`data-eroare`), dupa ce se randeaza.
+   */
+  function duLaPrimaEroare(formular: HTMLFormElement, cheie: string | null) {
+    if (!cheie) return;
+    const camp = formular.elements.namedItem(cheie);
+    if (camp instanceof HTMLElement) {
+      camp.scrollIntoView({ block: "center", behavior: "smooth" });
+      camp.focus({ preventScroll: true });
+      return;
+    }
+    requestAnimationFrame(() => {
+      const mesaj = formular.querySelector<HTMLElement>(`[data-eroare="${cheie}"]`) ?? formular.querySelector<HTMLElement>("p.text-red-500");
+      mesaj?.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
   }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!validate()) return;
+    const verdict = validate();
+    if (!verdict.ok) {
+      duLaPrimaEroare(e.currentTarget as HTMLFormElement, verdict.primul);
+      return;
+    }
     const unitPrice = treapta.unitPrice;
     startTransition(async () => {
       /* ⚠ Ca in `checkout-core.ts`: pasul de intrare deschis opreste trimiterea AICI,
@@ -1590,7 +1617,7 @@ export function OrderModal({ open, onClose, product, business, shippingCost, fre
                   Nume complet <span className="text-red-500">*</span>
                 </label>
                 <IconInput icon={User} error={!!errors.name}>
-                  <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+                  <input name="name" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
                     placeholder="Prenume Nume" className={inputCls} />
                 </IconInput>
                 {errors.name && <p className="text-xs text-red-500 mt-0.5">{errors.name}</p>}
@@ -1601,7 +1628,7 @@ export function OrderModal({ open, onClose, product, business, shippingCost, fre
                   Numar de telefon <span className="text-red-500">*</span>
                 </label>
                 <IconInput icon={Phone} error={!!errors.phone}>
-                  <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
+                  <input name="phone" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
                     placeholder="07XXXXXXXX" type="tel" className={inputCls} />
                 </IconInput>
                 {errors.phone && <p className="text-xs text-red-500 mt-0.5">{errors.phone}</p>}
@@ -1613,7 +1640,7 @@ export function OrderModal({ open, onClose, product, business, shippingCost, fre
                     Email {(emailField.required || isIntl) ? <span className="text-red-500">*</span> : <span className="text-muted-foreground font-normal">(optional)</span>}
                   </label>
                   <IconInput icon={Mail} error={!!errors.email}>
-                    <input value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                    <input name="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
                       placeholder="adresa@email.com" type="email" className={inputCls} />
                   </IconInput>
                   {errors.email && <p className="text-xs text-red-500 mt-0.5">{errors.email}</p>}
@@ -1648,7 +1675,7 @@ export function OrderModal({ open, onClose, product, business, shippingCost, fre
                     Cod postal <span className="text-red-500">*</span>
                   </label>
                   <IconInput icon={MapPin} error={!!errors.postCode}>
-                    <input value={form.postCode} onChange={e => setForm(f => ({ ...f, postCode: e.target.value }))}
+                    <input name="postCode" value={form.postCode} onChange={e => setForm(f => ({ ...f, postCode: e.target.value }))}
                       placeholder="Cod postal" className={inputCls} />
                   </IconInput>
                   {errors.postCode && <p className="text-xs text-red-500 mt-0.5">{errors.postCode}</p>}
@@ -1659,7 +1686,7 @@ export function OrderModal({ open, onClose, product, business, shippingCost, fre
                     Judet <span className="text-red-500">*</span>
                   </label>
                   <IconInput icon={MapPin} error={!!errors.county}>
-                    <select value={form.county} onChange={e => schimbaJudetul(e.target.value)}
+                    <select name="county" value={form.county} onChange={e => schimbaJudetul(e.target.value)}
                       className={`${inputCls} bg-surface`}>
                       <option value="">Selecteaza judetul</option>
                       {JUDETE.map(j => <option key={j} value={j}>{j}</option>)}
@@ -1677,13 +1704,13 @@ export function OrderModal({ open, onClose, product, business, shippingCost, fre
                   {/* ⚠ In Bucuresti se ALEGE sectorul — vezi nota lunga din
                       `CheckoutForm.tsx`. Sameday nu stie orasul „Bucuresti". */}
                   {inBucuresti ? (
-                    <select value={sectorAles} onChange={e => setForm(f => ({ ...f, city: e.target.value }))}
+                    <select name="city" value={sectorAles} onChange={e => setForm(f => ({ ...f, city: e.target.value }))}
                       className={`${inputCls} bg-surface`}>
                       <option value="">Alege sectorul</option>
                       {[1, 2, 3, 4, 5, 6].map(n => <option key={n} value={`Sector ${n}`}>{`Sector ${n}`}</option>)}
                     </select>
                   ) : (
-                    <input value={form.city} onChange={e => setForm(f => ({ ...f, city: e.target.value }))}
+                    <input name="city" value={form.city} onChange={e => setForm(f => ({ ...f, city: e.target.value }))}
                       placeholder="Oras / Localitate" className={inputCls} />
                   )}
                 </IconInput>
@@ -1695,7 +1722,7 @@ export function OrderModal({ open, onClose, product, business, shippingCost, fre
                   Adresa <span className="text-red-500">*</span>
                 </label>
                 <IconInput icon={Home} error={!!errors.address}>
-                  <input value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))}
+                  <input name="address" value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))}
                     placeholder="Strada, nr., bloc, ap." className={inputCls} />
                 </IconInput>
                 {errors.address && <p className="text-xs text-red-500 mt-0.5">{errors.address}</p>}
@@ -1708,7 +1735,7 @@ export function OrderModal({ open, onClose, product, business, shippingCost, fre
                     Cod postal {campCodPostal.required && <span className="text-red-500">*</span>}
                   </label>
                   <IconInput icon={MapPin} error={!!errors.postCode}>
-                    <input value={form.postCode} onChange={e => setForm(f => ({ ...f, postCode: e.target.value }))}
+                    <input name="postCode" value={form.postCode} onChange={e => setForm(f => ({ ...f, postCode: e.target.value }))}
                       inputMode="numeric" maxLength={7} autoComplete="postal-code" placeholder="6 cifre" className={inputCls} />
                   </IconInput>
                   {errors.postCode && <p className="text-xs text-red-500 mt-0.5">{errors.postCode}</p>}
@@ -1756,7 +1783,7 @@ export function OrderModal({ open, onClose, product, business, shippingCost, fre
                   onSelect={setCourierSelection}
                 />
               )}
-              {errors.courier && <p className="text-xs text-red-500 mt-0.5">{errors.courier}</p>}
+              {errors.courier && <p data-eroare="courier" className="text-xs text-red-500 mt-0.5">{errors.courier}</p>}
 
               {/* Custom fields */}
               {customFields.map(field => (
@@ -1766,20 +1793,20 @@ export function OrderModal({ open, onClose, product, business, shippingCost, fre
                   </label>
                   {field.type === "text" && (
                     <IconInput icon={Package} error={!!errors[field.id]}>
-                      <input value={customValues[field.id] ?? ""} placeholder={field.placeholder ?? ""}
+                      <input name={field.id} value={customValues[field.id] ?? ""} placeholder={field.placeholder ?? ""}
                         onChange={e => setCustomValues(v => ({ ...v, [field.id]: e.target.value }))}
                         className={inputCls} />
                     </IconInput>
                   )}
                   {field.type === "textarea" && (
-                    <textarea value={customValues[field.id] ?? ""} rows={3}
+                    <textarea name={field.id} value={customValues[field.id] ?? ""} rows={3}
                       placeholder={field.placeholder ?? ""}
                       onChange={e => setCustomValues(v => ({ ...v, [field.id]: e.target.value }))}
                       className="w-full px-3 py-2.5 text-sm text-foreground bg-surface border border-border rounded-lg focus:outline-none focus:border-foreground/40 resize-none" />
                   )}
                   {field.type === "select" && (
                     <IconInput icon={Package} error={!!errors[field.id]}>
-                      <select aria-label={field.label} value={customValues[field.id] ?? ""}
+                      <select name={field.id} aria-label={field.label} value={customValues[field.id] ?? ""}
                         onChange={e => setCustomValues(v => ({ ...v, [field.id]: e.target.value }))}
                         className={`${inputCls} bg-surface`}>
                         <option value="">Selecteaza...</option>
@@ -1791,7 +1818,7 @@ export function OrderModal({ open, onClose, product, business, shippingCost, fre
                   )}
                   {field.type === "checkbox" && (
                     <label className="flex items-center gap-2.5 cursor-pointer">
-                      <input type="checkbox" checked={customValues[field.id] === "da"}
+                      <input name={field.id} type="checkbox" checked={customValues[field.id] === "da"}
                         onChange={e => setCustomValues(v => ({ ...v, [field.id]: e.target.checked ? "da" : "nu" }))}
                         className="w-4 h-4 rounded" style={{ accentColor: color }} />
                       <span className="text-sm text-foreground">{field.placeholder || field.label}</span>

@@ -73,6 +73,35 @@ export interface ComandaAtinsa {
 const lei = (bani: number, moneda: string) =>
   `${(bani / 100).toFixed(2)} ${String(moneda || "ron").toUpperCase()}`;
 
+/*
+ * ═══ ⚠⚠ O VESTE CARE NU SCRIE NIMIC PE COMANDA SE SPUNE O SINGURA DATA (05.12.2026) ═══
+ *
+ * Rambursarea partiala si contestatia nu schimba comanda (vezi antetul), deci garda de repetare de mai jos
+ * (`dejaIntoarsa`) nu le acopera. Iar cronurile Klarna (la 5 minute), Revolut si iPay (la 15) cheama regula pe
+ * FIECARE comanda platita, 120 de zile: o rambursare partiala ajungea la comerciant la fiecare rulare, adica de sute
+ * de ori. PayU o ocolea cu memoria lui (`rambursat_bani`); ceilalti nu aveau niciuna.
+ *
+ * Memoria: contorul durabil `consuma_limita`, pe cheia (fel, comanda, suma), prin clientul primit. O suma NOUA (inca
+ * o rambursare partiala) e o veste noua si se spune. Randul ramane cat timp cronul il atinge (curatenia sterge doar
+ * cheile neatinse de 24 de ore, adica dupa ce comanda a iesit din fereastra cronului).
+ *
+ * ⚠ La o cadere a bazei se SPUNE: o veste in plus e mai buna decat una pierduta despre bani intorsi.
+ */
+const MEMORIE_VESTI_SEC = 150 * 86_400;
+
+async function primaOara(admin: Admin, cheie: string): Promise<boolean> {
+  try {
+    const { data, error } = await admin.rpc("consuma_limita", {
+      p_cheie: cheie, p_limita: 1, p_fereastra_sec: MEMORIE_VESTI_SEC, p_blocare_sec: 0,
+    });
+    if (error) return true;
+    const rand = (Array.isArray(data) ? data[0] : data) as { permis?: unknown } | null;
+    return rand?.permis !== false;
+  } catch {
+    return true;
+  }
+}
+
 export async function baniiSAuIntors(
   admin: Admin,
   order: ComandaAtinsa,
@@ -103,6 +132,10 @@ export async function baniiSAuIntors(
    * castigata ar trebui data inapoi de mana. Aici informatia valoreaza mai mult decat scrierea.
    */
   if (ce.contestatie) {
+    /* O data pe contestatie (referinta ei) si suma; cronul iPay o reciteste la fiecare rulare. */
+    if (!(await primaOara(admin, `banii-intorsi:contestatie:${order.id}:${ce.referinta ?? ""}:${ce.intors}`))) {
+      return { fel: "contestata" };
+    }
     await semnaleazaExpedierea(admin, {
       userId,
       businessId: order.business_id,
@@ -123,6 +156,10 @@ export async function baniiSAuIntors(
   /* Partial: nu se poate scrie in baza, deci se spune. Vezi antetul. */
   if (ce.intors < ce.incasat) {
     if (dejaIntoarsa) return { fel: "nimic" };
+    /* O data pe suma intoarsa: aceeasi rambursare partiala, recitita de cron, nu mai e o veste. */
+    if (!(await primaOara(admin, `banii-intorsi:partial:${order.id}:${ce.intors}:${ce.incasat}:${String(ce.moneda || "").toLowerCase()}`))) {
+      return { fel: "partial" };
+    }
     await semnaleazaExpedierea(admin, {
       userId,
       businessId: order.business_id,

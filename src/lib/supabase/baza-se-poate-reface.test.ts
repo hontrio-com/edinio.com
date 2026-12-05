@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 /* ══════════════════════════════════════════════════════════════════════════
    BAZA TREBUIE SA SE POATA REFACE DIN BASELINE (08.09.2026)
@@ -56,9 +56,16 @@ test("⚠ baseline-ul are chiar sectiunile pe care le enumera CI-ul", () => {
   /*
    * Garda probei. Daca generatorul isi schimba marcajele, taietura de mai sus da o singura bucata
    * si TOATE probele de mai jos ar trece pe gol — chiar tiparul impotriva caruia exista.
-   * Numarul e cablat si in `.github/workflows/ci.yml`; cand se schimba, se schimba in amandoua.
+   *
+   * ⚠ Numarul se citeste din `.github/workflows/ci.yml` (05.12.2026), nu se mai cableaza si aici: jobul de
+   * restaurare enumera fisierele pe NUMERE, deci o sectiune noua in baseline (COLATII si VALORI IMPLICITE PE
+   * VEDERI, la lansarea `2027-02-27-generatorul-schemei-vederi-si-colatii.sql`) cere pasi noi acolo. Proba cade
+   * aici, pe masina, inainte sa cada jobul.
    */
-  assert.equal(SECTIUNI.length, 17, "s-a schimbat numarul de sectiuni: actualizeaza si pasii din ci.yml");
+  const ci = readFileSync(".github/workflows/ci.yml", "utf8");
+  const asteptate = Number(/^\s*asteptate=(\d+)\s*$/m.exec(ci)?.[1]);
+  assert.ok(asteptate >= 17, "`asteptate=` nu s-a gasit in ci.yml (ori a scazut sub 17)");
+  assert.equal(SECTIUNI.length, asteptate, "s-a schimbat numarul de sectiuni: actualizeaza `asteptate` si pasii din ci.yml");
   assert.ok(indice("FUNCTII") > 0, "sectiunea FUNCTII nu s-a gasit");
   assert.ok(indice("TABELE") > 0, "sectiunea TABELE nu s-a gasit");
 });
@@ -142,4 +149,59 @@ test("⚠ nicio functie nu numeste un tip de TABELA in semnatura", () => {
   assert.deepEqual(vinovate, [],
     "semnatura numeste o tabela care inca nu exista cand se aplica sectiunea FUNCTII; "
     + "scrie coloanele cu `returns table (...)`, ca in 2026-12-30-conversiile-isi-scriu-coloanele.sql");
+});
+
+/* ══════════════════════════════════════════════════════════════════════════
+   COLATIILE SI VALORILE IMPLICITE ALE VEDERILOR (05.12.2026)
+   ══════════════════════════════════════════════════════════════════════════
+
+   Doua lucruri din productie nu intrau in baseline, fiindca generatorul nu le citea: colatia
+   `public.ro_numeric` (numita de `catalog_pagina`, care pe o baza refacuta cadea la PRIMA cerere) si cele 40
+   de valori implicite ale vederii `public.store_settings` (fara ele, un insert prin vedere trimite NULL
+   declansatorului). Reparatia e in generator, deci intra in baseline abia dupa ce migratia ajunge in
+   productie si baseline-ul se regenereaza.
+
+   ⚠ PROBA SE COMUTA SINGURA, dupa locul migratiei, si nu e un prag ridicat: inainte de lansare cere ca golul
+   sa fie EXACT cel stiut (o colatie noua nefacuta, ori o vedere noua cu valori implicite, tot cade) si ca
+   migratia sa astepte in `docs/schema/`. Dupa lansare (fisierul mutat in `migrations/`) cere golul zero.
+*/
+const MIGRATIA = "2027-02-27-generatorul-schemei-vederi-si-colatii.sql";
+const LANSATA = existsSync(`migrations/${MIGRATIA}`);
+
+/** `schema.colatie` pentru fiecare `collate schema.nume` scris in baseline (cele de sistem, ca `"C"`, nu intra). */
+function colatiiNumite(): Set<string> {
+  const out = new Set<string>();
+  for (const m of baseline.matchAll(/\bcollate\s+(public|privat)\.([a-z0-9_]+)/gi)) out.add(`${m[1].toLowerCase()}.${m[2].toLowerCase()}`);
+  return out;
+}
+
+test("⚠⚠ orice colatie numita in baseline e si CREATA de el", () => {
+  const numite = colatiiNumite();
+  assert.ok(numite.has("public.ro_numeric"), "`collate public.ro_numeric` nu mai apare: proba n-are pe cine cadea");
+  const lipsa = [...numite].filter((c) => !baseline.includes(`create collation if not exists ${c} `)).sort();
+  if (LANSATA) {
+    assert.deepEqual(lipsa, [], "baseline-ul numeste colatii pe care nu le creeaza; regenereaza-l dupa migratie");
+  } else {
+    assert.deepEqual(lipsa, ["public.ro_numeric"], "golul nu mai e cel stiut: o colatie NOUA lipseste din baseline");
+    assert.ok(existsSync(`docs/schema/${MIGRATIA}`), `migratia ${MIGRATIA} trebuie sa astepte in docs/schema/`);
+  }
+});
+
+test("⚠⚠ vederea `public.store_settings` isi pastreaza in baseline valorile implicite ale tabelului", () => {
+  /* Coloanele cu `default` ale tabelului din spatele vederii, citite din chiar `create table`-ul lui. */
+  const tabel = /create table if not exists privat\.store_settings \(\n([\s\S]*?)\);\n/.exec(baseline);
+  assert.ok(tabel, "`create table if not exists privat.store_settings` nu s-a gasit");
+  const cuDefault = tabel![1].split(",\n").map((l) => l.trim())
+    .filter((l) => / default /.test(l) && !/ generated /.test(l))
+    .map((l) => l.split(" ")[0].replace(/"/g, ""));
+  assert.ok(cuDefault.length >= 30, `citite doar ${cuDefault.length} coloane cu valoare implicita`);
+
+  const puse = new Set([...baseline.matchAll(/^alter view public\.store_settings alter column ([a-z0-9_]+) set default /gm)].map((m) => m[1]));
+  const lipsa = cuDefault.filter((c) => !puse.has(c));
+  if (LANSATA) {
+    assert.deepEqual(lipsa, [], "vederea din baseline pierde valori implicite: un insert prin ea ar trimite NULL");
+  } else {
+    assert.equal(puse.size, 0, `baseline-ul are deja ${puse.size} valori implicite pe vedere: muta migratia in migrations/`);
+    assert.ok(existsSync(`docs/schema/${MIGRATIA}`), `migratia ${MIGRATIA} trebuie sa astepte in docs/schema/`);
+  }
 });

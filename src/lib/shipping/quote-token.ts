@@ -286,12 +286,26 @@ export function amprentaPlanului(plan: PlanExpedierii | null | undefined): strin
 /** Cotatia, normalizata, ca sa semneze la fel si la cotare, si la comanda. */
 function amprenta(businessId: string, dest: QuoteDestination, price: number, optiune: QuoteOption): string {
   const parte = (v: string | null | undefined) => (v ?? "").trim().toLowerCase();
+  const tara = parte(dest.country) || "ro";
   return [
     businessId,
     parte(dest.county),
     parte(dest.city),
-    parte(dest.country) || "ro",
-    parte(dest.postCode),
+    tara,
+    /*
+     * ═══ ⚠⚠ CODUL POSTAL INTRA NUMAI LA LIVRAREA INTERNATIONALA (05.12.2026) ═══
+     *
+     * In Romania, ambele checkout-uri cer cotatia FARA cod postal (`CourierSelector` primeste
+     * `postCode={isIntl ? ... : undefined}`, hotarare de produs din 16.08.2026), deci pretul intern nu
+     * depinde de el. Dar din 07.10.2026 comanda TRIMITE codul postal romanesc cand magazinul a pornit
+     * campul (`codPostalDeTrimis`), iar amprenta il continea: semnatura nu mai batea la NICIO comanda
+     * interna a acelor magazine, si serverul cadea pe `max(suma vazuta, tariful implicit)`. Clientul
+     * platea mai mult decat vazuse (o ridicare personala de 0 lei devenea tariful implicit), iar planul
+     * serviciului nu se mai judeca. Prins la proba PayU pe demo: fiecare comanda, „hasToken: true”.
+     *
+     * ⚠ Tokenurile interne aflate in circulatie erau semnate oricum fara cod, deci raman valabile.
+     */
+    tara === "ro" ? "" : parte(dest.postCode),
     // Doi bani sunt doi bani: semnam in bani, nu in lei cu virgula mobila.
     String(Math.round((Number(price) || 0) * 100)),
     parte(optiune.courier),

@@ -78,6 +78,7 @@
 @source "../components/storefront/PreviewHeightReporter.tsx";
 @source "../components/storefront/RandRateTbi.tsx";
 @source "../components/storefront/RecenziiProdus.tsx";
+@source "../components/storefront/ReincearcaPlata.tsx";
 @source "../components/storefront/SectionPreviewFrame.tsx";
 @source "../components/storefront/SectionRenderer.tsx";
 @source "../components/storefront/SloturiBlocuri.tsx";
@@ -552,6 +553,7 @@
 @source "../lib/pallex/client.ts";
 @source "../lib/pallex/documente.ts";
 @source "../lib/payment-methods.ts";
+@source "../lib/payu/config.ts";
 @source "../lib/pepita/eticheta.ts";
 @source "../lib/pepita/identitate.ts";
 @source "../lib/pepita/pret.ts";
@@ -793,6 +795,7 @@
 @source "../lib/utils/slugify.ts";
 @source "../lib/utils/vat.ts";
 @source "../lib/utils/zile-lucratoare.ts";
+@source "../lib/viva/config.ts";
 @source "../lib/woot.ts";
 @source "../lib/zi-romaneasca.ts";
 @source "../types/database.types.ts";

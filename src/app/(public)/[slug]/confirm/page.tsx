@@ -36,6 +36,11 @@ import { ComandaPentruChat } from "@/components/public/ComandaPentruChat";
 import { numeleMetodei } from "@/lib/cont/plata";
 import { incarcaAntetMagazin, setarileDin } from "@/lib/storefront/antet-magazin";
 import { vitrinaSuport, type SetariSuportBrute } from "@/lib/suport/config";
+import { RUTA_PORNIRE_PLATA, type PaymentProcessorType } from "@/lib/payment-methods";
+import { ReincearcaPlata } from "@/components/storefront/ReincearcaPlata";
+
+/** Procesatorii care trimit aici la esec SI isi apara incercarile. Vezi nota de la `reincercare`. */
+const PROCESATORI_CU_REINCERCARE: ReadonlySet<string> = new Set<PaymentProcessorType>(["stripe", "ipay", "klarna", "revolut", "payu", "viva"]);
 
 // Order confirmation is personal + transient — keep it out of search.
 // `openGraph`/`twitter` se sting explicit: nedeclarate, pagina ar fi mostenit
@@ -92,6 +97,9 @@ export default async function ConfirmPage({ params, searchParams }: Props) {
   let orderNumber: string | null = null;
   /* Felul platii, pentru operatorul de chat („Ramburs la livrare”). Fara legatura cu starea platii. */
   let metodaPlata: string | null = null;
+  /* Starea platii si a comenzii, din baza: hotarasc daca pagina de esec poate porni o noua incercare. */
+  let platitaStare: string | null = null;
+  let stareComanda: string | null = null;
   // Customer identifiers for pixel Advanced Matching (hashed client-side).
   let customerName: string | null = null;
   let customerEmail: string | null = null;
@@ -122,7 +130,7 @@ export default async function ConfirmPage({ params, searchParams }: Props) {
     const adminClient = createAdminClient();
     const { data: order } = await adminClient
       .from("orders")
-      .select("order_number, items, shipping_cost, discount_amount, discount_code, card_discount_amount, cod_discount_amount, cod_fee_amount, vat_amount, vat_rate, prices_include_vat, subtotal, total, customer_name, customer_email, customer_phone, payment_method, payment_status, order_source, shipping_address, offer_discount_amount")
+      .select("order_number, items, shipping_cost, discount_amount, discount_code, card_discount_amount, cod_discount_amount, cod_fee_amount, vat_amount, vat_rate, prices_include_vat, subtotal, total, customer_name, customer_email, customer_phone, payment_method, payment_status, status, order_source, shipping_address, offer_discount_amount")
       .eq("id", orderId)
       .eq("business_id", business.id)
       .single();
@@ -151,6 +159,8 @@ export default async function ConfirmPage({ params, searchParams }: Props) {
       discountCode = order.discount_code ?? null;
       orderNumber = order.order_number ?? null;
       metodaPlata = (order.payment_method as string | null) ?? null;
+      platitaStare = (order.payment_status as string | null) ?? null;
+      stareComanda = (order.status as string | null) ?? null;
       customerName = order.customer_name ?? null;
       customerEmail = order.customer_email ?? null;
       customerPhone = order.customer_phone ?? null;
@@ -317,8 +327,28 @@ export default async function ConfirmPage({ params, searchParams }: Props) {
     },
   });
 
+  /*
+   * ═══ ⚠ „INCEARCA DIN NOU” DUPA O PLATA ESUATA (05.12.2026) ═══
+   *
+   * Pana azi pagina de esec avea doar „Inapoi la magazin”, deci cumparatorul refuzat isi refacea toata comanda.
+   * Butonul porneste din nou plata ACELEIASI comenzi, prin ruta de pornire a procesatorului ei.
+   *
+   * ⚠ Numai la procesatorii care trimit aici la esec SI isi apara incercarile: Stripe si PayU refolosesc pagina
+   * deschisa, iar iPay, Revolut si Klarna refuza o incercare noua cat timp cea veche mai poate aduce bani.
+   * Netopia nu trimite niciodata aici, iar tbi e o cerere de CREDIT: un buton de un clic dupa un refuz al
+   * bancii ar fi insemnat cereri repetate pe numele omului.
+   *
+   * ⚠ Starea comenzii se citeste din baza, nu din adresa: o comanda platita intre timp (webhook sosit dupa
+   * intoarcere) nu mai arata deloc pagina de esec, ci confirmarea.
+   */
+  const reincercare = status === "esuat" && orderId && !vanzareConfirmata
+    && platitaStare === "unpaid" && stareComanda !== "cancelled" && stareComanda !== "refunded"
+    && metodaPlata && PROCESATORI_CU_REINCERCARE.has(metodaPlata)
+    ? RUTA_PORNIRE_PLATA[metodaPlata as PaymentProcessorType]
+    : null;
+
   // Payment failure screen (used by iPay declines, where the reason is shown to the customer).
-  if (status === "esuat") {
+  if (status === "esuat" && !vanzareConfirmata) {
     return (
       <StorefrontThemeScope style={resolved.style}>
         <StorePageShell chrome={chrome} design={resolved.design} className="min-h-screen flex flex-col">
@@ -334,6 +364,65 @@ export default async function ConfirmPage({ params, searchParams }: Props) {
                     {motiv || "Tranzactia a fost refuzata. Te rugam incearca din nou sau foloseste alt card."}
                   </p>
                   {orderNumber && <p className="text-xs text-[var(--st-muted)] font-medium mt-3">{orderNumber}</p>}
+                </div>
+              </div>
+              {reincercare && orderId ? (
+                <>
+                  <ReincearcaPlata ruta={reincercare} orderId={orderId} businessId={business.id} color={color} />
+                  <a href={catreProduse}
+                    className="mt-3 flex items-center justify-center gap-2 w-full py-3.5 text-sm font-semibold text-[var(--st-text)] rounded-xl border border-[var(--st-border)] transition-all hover:opacity-80">
+                    <ArrowLeft className="h-4 w-4" />
+                    Inapoi la magazin
+                  </a>
+                </>
+              ) : (
+                <a href={catreProduse}
+                  className="mt-6 flex items-center justify-center gap-2 w-full py-3.5 text-sm font-semibold text-white rounded-xl transition-all hover:opacity-90"
+                  style={{ backgroundColor: color }}>
+                  <ArrowLeft className="h-4 w-4" />
+                  Inapoi la magazin
+                </a>
+              )}
+            </div>
+          </main>
+        </StorePageShell>
+      </StorefrontThemeScope>
+    );
+  }
+
+  /*
+   * ═══ ⚠ O COMANDA ANULATA NU SE FELICITA (05.12.2026, masurat pe demo, comanda #1374) ═══
+   *
+   * Comerciantul a anulat comanda cat clientul era inca pe pagina Viva. Pagina procesatorului ramane deschisa pana
+   * o inchide cronul (la Viva cel mult ~10 minute), deci clientul a putut plati. Banii n-au fost legati de comanda
+   * (motivul `comanda_anulata`, la Viva ca la PayU), iar comerciantul a primit alarma si are buton de rambursare;
+   * clientul insa ajungea aici pe „Comanda plasata! ... va fi trimisa la curier”, cu confetti.
+   *
+   * Starea se citeste din baza, nu din adresa, deci acelasi ecran il vede si cine redeschide linkul unei comenzi
+   * anulate, la orice metoda de plata. ⚠ Fara pixeli si fara confetti: o comanda anulata nu e o vanzare.
+   */
+  if (stareComanda === "cancelled") {
+    return (
+      <StorefrontThemeScope style={resolved.style}>
+        <StorePageShell chrome={chrome} design={resolved.design} className="min-h-screen flex flex-col">
+          <main className="flex-1 w-full flex flex-col items-center justify-center px-4 py-12">
+            <div className="w-full max-w-md">
+              <div className="bg-[var(--st-surface)] rounded-2xl shadow-lg border border-[var(--st-border)] overflow-hidden">
+                <div className="px-8 py-10 text-center">
+                  <div className="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-5 bg-red-50">
+                    <XCircle className="h-10 w-10 text-red-500" />
+                  </div>
+                  <h1 className="text-2xl font-black text-[var(--st-text)] mb-2 tracking-tight">Comanda a fost anulata</h1>
+                  {orderNumber && <p className="text-xs text-[var(--st-muted)] font-medium mb-2">{orderNumber}</p>}
+                  <p className="text-[var(--st-muted)] text-sm leading-relaxed">
+                    Daca ai platit-o deja, banii iti vor fi returnati. Pentru detalii, contacteaza magazinul.
+                  </p>
+                  {business.phone && (
+                    <a href={`tel:${business.phone}`} className="inline-flex items-center gap-1.5 mt-4 text-sm font-semibold hover:underline" style={{ color }}>
+                      <Phone className="h-4 w-4" />
+                      {business.phone}
+                    </a>
+                  )}
                 </div>
               </div>
               <a href={catreProduse}

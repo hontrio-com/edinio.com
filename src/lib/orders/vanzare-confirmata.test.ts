@@ -153,3 +153,22 @@ test("⚠ conversia de server pleaca la INCASARE pentru plati online, la CREARE 
   assert.match(creare, /paymentChanged && data\.payment_status === "paid" && asteaptaIncasareOnline\(/,
     "marcarea manuala a platii din panou nu mai raporteaza conversia — s-ar pierde tacut");
 });
+
+test("⚠ o comanda ANULATA nu se felicita: ecranul ei vine inaintea confirmarii, fara confetti si fara pixeli", () => {
+  /*
+    Masurat pe demo, 05.12.2026 (#1374, Viva): comerciantul a anulat comanda cat clientul era pe pagina procesatorului,
+    clientul a platit, iar intoarcerea il ducea pe „Comanda plasata! ... va fi trimisa la curier”, cu confetti.
+    Starea se citeste din baza (`order.status`), nu din adresa.
+  */
+  const cod = faraComentarii(readFileSync("src/app/(public)/[slug]/confirm/page.tsx", "utf8"));
+  const anulata = cod.indexOf('if (stareComanda === "cancelled") {');
+  assert.ok(anulata > 0, "pagina nu mai are ecranul comenzii anulate");
+  assert.match(cod, /stareComanda = \(order\.status as string \| null\) \?\? null;/, "starea comenzii nu mai vine din baza");
+  const ecran = cod.slice(anulata, cod.indexOf("return (", cod.indexOf("return (", anulata) + 1));
+  assert.match(ecran, /Comanda a fost anulata/);
+  assert.ok(!/[ăâîșțĂÂÎȘȚ]/.test(ecran), "textul vitrinei are diacritice");
+  for (const interzis of ["ConfettiEffect", "FbPurchaseEvent", "ComandaTheMarketer", "Comanda plasata"]) {
+    assert.ok(!ecran.includes(interzis), `ecranul comenzii anulate contine ${interzis}`);
+  }
+  assert.ok(anulata < cod.indexOf("<ConfettiEffect"), "ecranul comenzii anulate a ajuns dupa confirmare");
+});

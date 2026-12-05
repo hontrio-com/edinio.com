@@ -33,6 +33,14 @@ const SIGLE: Record<PaymentMethodType, Sigla> = {
   klarna: { src: "/integrations/klarna.svg", inaltime: "h-[18px]" },
   revolut: { src: "/integrations/revolut.svg", inaltime: "h-[18px]" },
   tbi: { src: "/integrations/tbi.svg", inaltime: "h-8" },
+  /* Sigla PayU e aproape patrata (303×152, cu punctele deasupra lui „U”): la 18 px, ca wordmark-urile late
+     Klarna/Revolut, cuvantul iesea de 36 px. La 32 px are latimea celorlalte (masurat la 375 px, 05.12). */
+  payu: { src: "/integrations/payu.png", inaltime: "h-8" },
+  /* ⚠ Sigla Viva FARA slogan (05.12.2026, masurat la 375 px). `viva.png` e sigla cu sloganul „First Tech Bank in
+     Europe” dedesubt (660×207, raport 3,2:1): la 18 px iesea de 57 px latime, vizibil mai mica decat celelalte, cu
+     sloganul de 4 px, necitit. `viva-fara-slogan.webp` e ACELASI fisier decupat la simbol si cuvant (651×118,
+     5,5:1): un wordmark lat, deci inaltimea lui Klarna/Revolut. In panou ramane sigla intreaga (e mare acolo). */
+  viva: { src: "/integrations/viva-fara-slogan.webp", inaltime: "h-[18px]" },
 };
 
 export function AlegereMetodaPlata({

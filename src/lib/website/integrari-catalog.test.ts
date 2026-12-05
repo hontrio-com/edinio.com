@@ -215,7 +215,11 @@ test("numărătoarea de active și de anunțate e cea din panou", () => {
      livrata, a fost SCOASA, deci anuntatele scad 13 -> 12, iar activele raman cate erau. */
   /* ⚠ 04.12.2026: Altex si Okazii.ro trec din „in curand” in „activa”: anuntatele scad 12 -> 10. */
   /* ⚠ 04.12.2026: BaseLinker trece si el in „activa”: anuntatele scad 10 -> 9. */
-  assert.equal(NUMAR_IN_CURAND, 9);
+  /* ⚠ 05.12.2026: PayU trece din „in curand” in „activa”: anuntatele scad 9 -> 8. */
+  /* ⚠ 05.12.2026: Salt Bank iese de tot din lista, la cererea proprietarului (n-are API pentru comercianti, vezi
+     memoria „Salt Bank: renuntat”): nu a fost livrata, a fost SCOASA, deci anuntatele scad 8 -> 7. */
+  /* ⚠ 05.12.2026: Viva trece din „in curand” in „activa”: anuntatele scad 7 -> 6. */
+  assert.equal(NUMAR_IN_CURAND, 6);
   /* ⚠ 07.10.2026: e-packet a intrat direct „activa": activele urca 42 -> 43. */
   /* ⚠ 13.10.2026: easySales a intrat direct „activa": activele urca 43 -> 44. */
   /* ⚠ 15.11.2026: tbi bank a trecut din „in curand" in „activa": activele urca 44 -> 45. */
@@ -227,7 +231,9 @@ test("numărătoarea de active și de anunțate e cea din panou", () => {
      activele urca 51 -> 55. */
   /* ⚠ 04.12.2026: Altex si Okazii.ro trec in „activa”: activele urca 55 -> 57. */
   /* ⚠ 04.12.2026: BaseLinker trece in „activa”: activele urca 57 -> 58. */
-  assert.equal(NUMAR_ACTIVE, 58);
+  /* ⚠ 05.12.2026: PayU trece in „activa”: activele urca 58 -> 59. */
+  /* ⚠ 05.12.2026: Viva trece in „activa”: activele urca 59 -> 60. */
+  assert.equal(NUMAR_ACTIVE, 60);
 });
 
 test("siglele intră în locașul cardului fără să iasă mâzgălituri", () => {

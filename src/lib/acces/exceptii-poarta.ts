@@ -111,6 +111,8 @@ export const RUTE_EXCEPTATE: ReadonlyArray<{ tipar: RegExp; fel: NumeFel; nota?:
   { tipar: /^src\/app\/api\/auth\/mfa\//, fel: "cont" },
   { tipar: /\/webhook\//, fel: "furnizor" },
   { tipar: /^src\/app\/api\/(ipay|klarna|netopia|revolut|tbi)\/(start|return|callback|notify|notificare)\//, fel: "furnizor", nota: "plata cumparatorului si intoarcerea de la procesator" },
+  { tipar: /^src\/app\/api\/payu\/(start|intoarcere|notificare)\//, fel: "furnizor", nota: "plata cumparatorului prin PayU, intoarcerea si notificarile semnate" },
+  { tipar: /^src\/app\/api\/viva\/(start|intoarcere|notificare)\//, fel: "furnizor", nota: "plata cumparatorului prin Viva, intoarcerea si notificarile (verificate in API)" },
   { tipar: /^src\/app\/api\/stripe\/(order-checkout|return)\//, fel: "furnizor", nota: "plata cumparatorului prin Stripe Connect" },
   { tipar: /^src\/app\/api\/hontrio\/v1\//, fel: "furnizor", nota: "API-ul pentru Hontrio: jetonul lui" },
   { tipar: /^src\/app\/api\/pepita\/(comenzi|produse|stoc)\//, fel: "furnizor", nota: "feedurile si comenzile Pepita: cheia din adresa" },

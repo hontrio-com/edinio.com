@@ -90,6 +90,8 @@ const PAYMENT_TYPE_NAMES: Record<PaymentMethodType, string> = {
   klarna: "Klarna",
   revolut: "Revolut",
   tbi: "tbi bank (rate)",
+  payu: "PayU",
+  viva: "Viva",
 };
 
 // PLAN_LABELS, PLAN_PRICES imported from @/lib/plans
@@ -2005,7 +2007,7 @@ export function SettingsClient({ profile, email, businessId, businessData, store
                   <p className="text-sm font-semibold text-foreground">Metode de plata</p>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     Activeaza, reordoneaza si redenumeste metodele afisate clientilor in formularul de comanda.
-                    Ramburs la curier este activ implicit. Cand integrezi Netopia, Stripe, BT iPay, Klarna, Revolut sau tbi bank din Integrari, apar automat si aici.
+                    Ramburs la curier este activ implicit. Cand integrezi Netopia, Stripe, BT iPay, Klarna, Revolut, PayU, Viva sau tbi bank din Integrari, apar automat si aici.
                   </p>
                 </div>
                 <div className="px-5 py-5 space-y-3">

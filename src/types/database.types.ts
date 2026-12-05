@@ -5846,6 +5846,7 @@ export type Database = {
           pallex_status_id: string | null
           payment_method: string
           payment_status: string
+          payu_order_id: string | null
           prices_include_vat: boolean | null
           posta_awb_at: string | null
           posta_evenimente_semnalate: Json | null
@@ -5933,6 +5934,7 @@ export type Database = {
           ups_tracking_url: string | null
           vat_amount: number
           vat_rate: number
+          viva_order_code: string | null
           woot_awb_at: string | null
           woot_awb_number: string | null
           woot_cod_status_id: number | null
@@ -6112,6 +6114,7 @@ export type Database = {
           pallex_status_id?: string | null
           payment_method?: string
           payment_status?: string
+          payu_order_id?: string | null
           prices_include_vat?: boolean | null
           posta_awb_at?: string | null
           posta_evenimente_semnalate?: Json | null
@@ -6199,6 +6202,7 @@ export type Database = {
           ups_tracking_url?: string | null
           vat_amount?: number
           vat_rate?: number
+          viva_order_code?: string | null
           woot_awb_at?: string | null
           woot_awb_number?: string | null
           woot_cod_status_id?: number | null
@@ -6378,6 +6382,7 @@ export type Database = {
           pallex_status_id?: string | null
           payment_method?: string
           payment_status?: string
+          payu_order_id?: string | null
           prices_include_vat?: boolean | null
           posta_awb_at?: string | null
           posta_evenimente_semnalate?: Json | null
@@ -6465,6 +6470,7 @@ export type Database = {
           ups_tracking_url?: string | null
           vat_amount?: number
           vat_rate?: number
+          viva_order_code?: string | null
           woot_awb_at?: string | null
           woot_awb_number?: string | null
           woot_cod_status_id?: number | null
@@ -6544,6 +6550,99 @@ export type Database = {
             columns: ["page_id"]
             isOneToOne: false
             referencedRelation: "custom_pages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payu_plati: {
+        Row: {
+          adresa_plata: string | null
+          anulare_ceruta_la: string | null
+          business_id: string
+          captura_ceruta_la: string | null
+          created_at: string
+          ext_order_id: string
+          id: string
+          interogata_la: string | null
+          istoric: Json
+          mediu: string
+          moneda: string
+          motiv: string | null
+          order_id: string | null
+          order_number: string
+          payu_order_id: string | null
+          pos_id: string
+          rambursat_bani: number
+          stare: string
+          status_payu: string | null
+          suma_bani: number
+          ultima_notificare_la: string | null
+          updated_at: string
+          valabila_pana: string | null
+        }
+        Insert: {
+          adresa_plata?: string | null
+          anulare_ceruta_la?: string | null
+          business_id: string
+          captura_ceruta_la?: string | null
+          created_at?: string
+          ext_order_id: string
+          id?: string
+          interogata_la?: string | null
+          istoric?: Json
+          mediu: string
+          moneda?: string
+          motiv?: string | null
+          order_id?: string | null
+          order_number: string
+          payu_order_id?: string | null
+          pos_id: string
+          rambursat_bani?: number
+          stare?: string
+          status_payu?: string | null
+          suma_bani: number
+          ultima_notificare_la?: string | null
+          updated_at?: string
+          valabila_pana?: string | null
+        }
+        Update: {
+          adresa_plata?: string | null
+          anulare_ceruta_la?: string | null
+          business_id?: string
+          captura_ceruta_la?: string | null
+          created_at?: string
+          ext_order_id?: string
+          id?: string
+          interogata_la?: string | null
+          istoric?: Json
+          mediu?: string
+          moneda?: string
+          motiv?: string | null
+          order_id?: string | null
+          order_number?: string
+          payu_order_id?: string | null
+          pos_id?: string
+          rambursat_bani?: number
+          stare?: string
+          status_payu?: string | null
+          suma_bani?: number
+          ultima_notificare_la?: string | null
+          updated_at?: string
+          valabila_pana?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payu_plati_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payu_plati_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
             referencedColumns: ["id"]
           },
         ]
@@ -7827,6 +7926,7 @@ export type Database = {
           page_content: Json
           pallex_config: Json | null
           payment_methods: Json
+          payu_config: Json | null
           posta_config: Json | null
           prices_include_vat: boolean
           returns_config: Json
@@ -7853,6 +7953,7 @@ export type Database = {
           ups_config: Json | null
           vat_enabled: boolean
           vat_rate: number
+          viva_config: Json | null
           woot_config: Json | null
         }
         Insert: {
@@ -7919,6 +8020,7 @@ export type Database = {
           page_content?: Json
           pallex_config?: Json | null
           payment_methods?: Json
+          payu_config?: Json | null
           posta_config?: Json | null
           prices_include_vat?: boolean
           returns_config?: Json
@@ -7945,6 +8047,7 @@ export type Database = {
           ups_config?: Json | null
           vat_enabled?: boolean
           vat_rate?: number
+          viva_config?: Json | null
           woot_config?: Json | null
         }
         Update: {
@@ -8011,6 +8114,7 @@ export type Database = {
           page_content?: Json
           pallex_config?: Json | null
           payment_methods?: Json
+          payu_config?: Json | null
           posta_config?: Json | null
           prices_include_vat?: boolean
           returns_config?: Json
@@ -8037,6 +8141,7 @@ export type Database = {
           ups_config?: Json | null
           vat_enabled?: boolean
           vat_rate?: number
+          viva_config?: Json | null
           woot_config?: Json | null
         }
         Relationships: [
@@ -9002,6 +9107,99 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      viva_plati: {
+        Row: {
+          adresa_plata: string | null
+          anulare_ceruta_la: string | null
+          business_id: string
+          cod_sursa: string
+          created_at: string
+          id: string
+          interogata_la: string | null
+          istoric: Json
+          mediu: string
+          merchant_id: string
+          moneda: string
+          motiv: string | null
+          order_code: string | null
+          order_id: string | null
+          order_number: string
+          rambursat_bani: number
+          stare: string
+          stare_viva: string | null
+          suma_bani: number
+          transaction_id: string | null
+          ultima_notificare_la: string | null
+          updated_at: string
+          valabila_pana: string | null
+        }
+        Insert: {
+          adresa_plata?: string | null
+          anulare_ceruta_la?: string | null
+          business_id: string
+          cod_sursa: string
+          created_at?: string
+          id?: string
+          interogata_la?: string | null
+          istoric?: Json
+          mediu: string
+          merchant_id: string
+          moneda?: string
+          motiv?: string | null
+          order_code?: string | null
+          order_id?: string | null
+          order_number: string
+          rambursat_bani?: number
+          stare?: string
+          stare_viva?: string | null
+          suma_bani: number
+          transaction_id?: string | null
+          ultima_notificare_la?: string | null
+          updated_at?: string
+          valabila_pana?: string | null
+        }
+        Update: {
+          adresa_plata?: string | null
+          anulare_ceruta_la?: string | null
+          business_id?: string
+          cod_sursa?: string
+          created_at?: string
+          id?: string
+          interogata_la?: string | null
+          istoric?: Json
+          mediu?: string
+          merchant_id?: string
+          moneda?: string
+          motiv?: string | null
+          order_code?: string | null
+          order_id?: string | null
+          order_number?: string
+          rambursat_bani?: number
+          stare?: string
+          stare_viva?: string | null
+          suma_bani?: number
+          transaction_id?: string | null
+          ultima_notificare_la?: string | null
+          updated_at?: string
+          valabila_pana?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "viva_plati_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "viva_plati_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       zz_backup_preturi_bricosmart_20260804: {
         Row: {

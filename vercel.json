@@ -36,6 +36,14 @@
       "schedule": "4,14,24,34,44,54 * * * *"
     },
     {
+      "path": "/api/cron/payu-reconciliere",
+      "schedule": "2,12,22,32,42,52 * * * *"
+    },
+    {
+      "path": "/api/cron/viva-reconciliere",
+      "schedule": "6,16,26,36,46,56 * * * *"
+    },
+    {
       "path": "/api/cron/reconcile-subscriptions",
       "schedule": "0 * * * *"
     },

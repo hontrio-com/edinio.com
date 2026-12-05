@@ -263,6 +263,14 @@ const API_FARA_POARTA = [
   "/api/tbi/start",
   /* Vestile tbi, cu jetonul in cale: `/api/tbi/notificare/<jeton>`. */
   "/api/tbi/notificare/",
+  /* PayU: pornirea, intoarcerea clientului si notificarile, cu id-ul platii in cale. */
+  "/api/payu/start",
+  "/api/payu/intoarcere/",
+  "/api/payu/notificare/",
+  /* Viva: pornirea, intoarcerea clientului (`/succes`, `/esec`) si notificarile, cu magazinul in cale. */
+  "/api/viva/start",
+  "/api/viva/intoarcere/",
+  "/api/viva/notificare/",
   // webhook-uri de integrari
   "/api/notice/webhook",
   "/api/brevo/webhook",

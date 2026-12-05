@@ -138,6 +138,10 @@ export const CAMPURI_SECRETE: Record<string, readonly string[]> = {
      cerere. `username` NU e secret — e mailul cu care intra comerciantul in
      ClientPlus si trebuie sa se vada in formular, ca sa stie ce cont a legat. */
   pallex_config: ["password"],
+  /* PayU: `client_secret` cere tokenul OAuth pentru orice apel, iar `second_key` semneaza notificarile (cine
+     il are poate falsifica o plata). `pos_id` si `client_id` NU sunt secrete: omul trebuie sa le poata reciti.
+     ⚠ Numele sunt IDENTICE in `PayuConfig` (lib/payu/config.ts) si in `privat.campuri_secrete`. */
+  payu_config: ["client_secret", "second_key"],
   /* Posta Romana: autentificare HTTP Basic, deci parola pleaca la fiecare cerere.
      `username` NU e secret — e contul cu care intra comerciantul la Posta si
      trebuie sa se vada in formular, ca sa stie ce cont a legat. Nici
@@ -178,6 +182,10 @@ export const CAMPURI_SECRETE: Record<string, readonly string[]> = {
      legat. Acelasi rationament ca la `fedex_config.client_id`. Nici `account_number`
      („Shipper Number", sase caractere) nu e credentiala — el se tipareste pe fiecare
      eticheta si pe fiecare factura UPS pe care o primeste. */
+  /* Viva: `api_key` (Basic: rambursari, sursa de plata, cheia notificarilor) si `client_secret` (tokenul OAuth2 al
+     platilor). `merchant_id` si `client_id` NU sunt secrete: omul trebuie sa le poata reciti. Sursa de plata si cheia
+     notificarilor le scrie serverul. ⚠ Numele sunt IDENTICE in `VivaConfig` si in `privat.campuri_secrete`. */
+  viva_config: ["api_key", "client_secret"],
   ups_config: ["client_secret"],
   woot_config: ["public_key", "secret_key"],
 };

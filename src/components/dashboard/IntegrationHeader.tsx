@@ -59,6 +59,8 @@ const LOGOS: Record<string, { src: string; alt: string; filter?: string }> = {
   klarna: { src: "/integrations/klarna.svg", alt: "Klarna" },
   revolut: { src: "/integrations/revolut.svg", alt: "Revolut" },
   tbi: { src: "/integrations/tbi.svg", alt: "tbi bank" },
+  payu: { src: "/integrations/payu.png", alt: "PayU" },
+  viva: { src: "/integrations/viva.png", alt: "Viva" },
   mailchimp: { src: "/integrations/mailchimp.svg", alt: "Mailchimp" },
   brevo: { src: "/integrations/brevo.svg", alt: "Brevo" },
   klaviyo: { src: "/integrations/klaviyo.svg", alt: "Klaviyo" },

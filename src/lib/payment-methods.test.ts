@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { checkoutPaymentMethods, computeCodFee, codFeeInStoreMode, metodeLaComanda, normalizePaymentMethod, parseCodFeeConfig, processorReadiness, PAYMENT_PROCESSOR_TYPES, RUTA_PORNIRE_PLATA, sanitizeCodFeeConfig, verificaMetodaPlata, METODA_NEOFERITA, type CodFeeConfig } from "./payment-methods";
 import { computeVat } from "./utils/vat";
 
@@ -170,7 +170,24 @@ const DOAR_RAMBURS = { payment_methods: [{ type: "cash_on_delivery", enabled: tr
 
 test("procesatorul gata se decide dupa aceleasi campuri peste tot", () => {
   assert.deepEqual(processorReadiness(null),
-    { netopia: false, stripe: false, ipay: false, klarna: false, revolut: false, tbi: false });
+    { netopia: false, stripe: false, ipay: false, klarna: false, revolut: false, tbi: false, payu: false, viva: false });
+  /* Viva (05.12.2026): ambele perechi de chei SI sursa de plata facuta pentru contul si mediul de acum. */
+  const VIVA = {
+    enabled: true, sandbox: true, merchant_id: "18a8c8bd-2c25-41b2-bb67-34f59b21b6f8", api_key: "k",
+    client_id: "c.apps.vivapayments.com", client_secret: "s", cod_sursa: "5277",
+    sursa_pentru: "test:18a8c8bd-2c25-41b2-bb67-34f59b21b6f8",
+  };
+  assert.equal(processorReadiness({ viva_config: VIVA }).viva, true);
+  assert.equal(processorReadiness({ viva_config: { ...VIVA, cod_sursa: "" } }).viva, false);
+  assert.equal(processorReadiness({ viva_config: { ...VIVA, sursa_pentru: "live:18a8c8bd-2c25-41b2-bb67-34f59b21b6f8" } }).viva, false);
+  assert.equal(processorReadiness({ viva_config: { ...VIVA, client_secret: "" } }).viva, false);
+  assert.equal(processorReadiness({ viva_config: { ...VIVA, enabled: false } }).viva, false);
+  /* PayU (05.12.2026): fara „second key”, notificarile nu se pot verifica, deci nu e gata. */
+  const PAYU = { enabled: true, pos_id: "300746", client_secret: "secret", second_key: "cheie" };
+  assert.equal(processorReadiness({ payu_config: PAYU }).payu, true);
+  assert.equal(processorReadiness({ payu_config: { ...PAYU, second_key: "" } }).payu, false);
+  assert.equal(processorReadiness({ payu_config: { ...PAYU, client_secret: "" } }).payu, false);
+  assert.equal(processorReadiness({ payu_config: { ...PAYU, enabled: false } }).payu, false);
   assert.equal(processorReadiness(NETOPIA_GATA).netopia, true);
   assert.equal(processorReadiness(STRIPE_GATA).stripe, true);
   // Stripe cere in plus contul activat pentru incasari: fara el, magazinul nu-l arata.
@@ -269,4 +286,22 @@ test("⚠ plata in rate tbi: numai in Romania, numai persoane fizice, numai intr
   assert.deepEqual(tipuri({ ...ctx, international: true, faraRamburs: true }), []);
   /* Pall-Ex: fara ramburs, dar restul ramane. */
   assert.deepEqual(tipuri({ ...ctx, faraRamburs: true }), ["tbi", "klarna"]);
+});
+
+test("⚠ fiecare metoda de plata are sigla PE DISC in alegerea de la comanda", () => {
+  /*
+   * `SIGLE` e `Record<PaymentMethodType, Sigla>`, deci tsc cere o intrare pentru fiecare metoda. Calea din intrare
+   * insa e un text: una gresita trece de tsc si de build, iar cumparatorii vad o placa alba goala in locul siglei.
+   */
+  const sursa = readFileSync("src/components/storefront/sections/checkout/AlegereMetodaPlata.tsx", "utf8");
+  const tabel = sursa.slice(sursa.indexOf("const SIGLE"), sursa.indexOf("export function AlegereMetodaPlata"));
+  const intrari = [...tabel.matchAll(/^\s*(\w+): \{ src: "(\/[^"]+)"/gm)].map((m) => ({ metoda: m[1], src: m[2] }));
+  const cuSigla = new Set(intrari.map((i) => i.metoda));
+  for (const tip of ["cash_on_delivery", ...PAYMENT_PROCESSOR_TYPES]) assert.ok(cuSigla.has(tip), `${tip} n-are sigla in tabel`);
+  for (const { metoda, src } of intrari) assert.ok(existsSync(`public${src}`), `lipseste public${src} (${metoda})`);
+  /*
+   * Viva: fisierul FARA slogan. Cel cu „First Tech Bank in Europe” dedesubt (3,2:1) iesea de 57 px latime la
+   * inaltimea wordmark-urilor, vizibil mai mic decat celelalte sigle, cu sloganul necitit (masurat la 375 px, 05.12.2026).
+   */
+  assert.equal(intrari.find((i) => i.metoda === "viva")?.src, "/integrations/viva-fara-slogan.webp");
 });

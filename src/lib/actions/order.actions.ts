@@ -1229,7 +1229,7 @@ export async function placeOrder(data: {
       .eq("business_id", data.business_id)
       .single(),
     admin.from("store_settings")
-      .select("payment_methods, stripe_config, netopia_config, ipay_config, klarna_config, revolut_config, tbi_config, page_content, free_shipping_threshold, min_order_amount, card_discount_config, cod_discount_config, cod_fee_config, vat_enabled, vat_rate, prices_include_vat, default_shipping_cost, shipping_zones, shipping_enabled, cont_client_config")
+      .select("payment_methods, stripe_config, netopia_config, ipay_config, klarna_config, revolut_config, tbi_config, payu_config, viva_config, page_content, free_shipping_threshold, min_order_amount, card_discount_config, cod_discount_config, cod_fee_config, vat_enabled, vat_rate, prices_include_vat, default_shipping_cost, shipping_zones, shipping_enabled, cont_client_config")
       .eq("business_id", data.business_id)
       .single(),
   ]);
@@ -4648,7 +4648,7 @@ export async function placeCartOrder(data: {
       .in("id", productIds)
       .eq("business_id", data.business_id),
     admin.from("store_settings")
-      .select("payment_methods, stripe_config, netopia_config, ipay_config, klarna_config, revolut_config, tbi_config, page_content, free_shipping_threshold, min_order_amount, vat_enabled, vat_rate, prices_include_vat, card_discount_config, cod_discount_config, cod_fee_config, default_shipping_cost, shipping_zones, shipping_enabled, cont_client_config")
+      .select("payment_methods, stripe_config, netopia_config, ipay_config, klarna_config, revolut_config, tbi_config, payu_config, viva_config, page_content, free_shipping_threshold, min_order_amount, vat_enabled, vat_rate, prices_include_vat, card_discount_config, cod_discount_config, cod_fee_config, default_shipping_cost, shipping_zones, shipping_enabled, cont_client_config")
       .eq("business_id", data.business_id)
       .single(),
   ]);

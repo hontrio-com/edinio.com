@@ -72,6 +72,8 @@ const NOTICE_PAYMENT_LABELS: Record<string, string> = {
   klarna: "Klarna",
   revolut: "Card online (Revolut)",
   tbi: "Rate prin tbi bank",
+  payu: "Card online (PayU)",
+  viva: "Card online (Viva)",
   bank_transfer: "Transfer bancar",
 };
 

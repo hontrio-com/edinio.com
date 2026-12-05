@@ -251,17 +251,25 @@ export const INTEGRARI: Integrare[] = [
     stare: "activa",
     descriere: "Le permiți clienților să aleagă finanțarea tbi direct la cumpărare.",
   },
+  /* ⚠ 05.12.2026: PayU livrată, deci „activa" și mutată lângă celelalte plăți livrate. Textul e cel anunțat, neatins. */
+  {
+    cheie: "payu",
+    categorie: "plati",
+    stare: "activa",
+    descriere: "Conectezi PayU pentru a procesa plățile online direct din magazin.",
+  },
+  /* ⚠ 05.12.2026: Viva livrată (Smart Checkout, contul fiecărui magazin), deci „activa” și mutată lângă celelalte plăți livrate. Textul e cel anunțat, neatins. */
+  {
+    cheie: "viva",
+    categorie: "plati",
+    stare: "activa",
+    descriere: "Adaugi Smart Checkout în magazin pentru metodele de plată disponibile în Viva.com.",
+  },
   {
     cheie: "ingWebPay",
     categorie: "plati",
     stare: "in-curand",
     descriere: "Le oferi clienților plata online prin serviciul eCommerce ING WebPay.",
-  },
-  {
-    cheie: "payu",
-    categorie: "plati",
-    stare: "in-curand",
-    descriere: "Conectezi PayU pentru a procesa plățile online direct din magazin.",
   },
   {
     cheie: "euplatesc",
@@ -276,12 +284,6 @@ export const INTEGRARI: Integrare[] = [
     descriere: "Conectezi serviciul eCommerce UniCredit direct la checkout-ul magazinului.",
   },
   {
-    cheie: "viva",
-    categorie: "plati",
-    stare: "in-curand",
-    descriere: "Adaugi Smart Checkout în magazin pentru metodele de plată disponibile în Viva.com.",
-  },
-  {
     cheie: "libraPay",
     categorie: "plati",
     stare: "in-curand",
@@ -292,12 +294,6 @@ export const INTEGRARI: Integrare[] = [
     categorie: "plati",
     stare: "in-curand",
     descriere: "Accepți plăți online prin GP Webpay, soluția Global Payments disponibilă prin BCR.",
-  },
-  {
-    cheie: "saltBank",
-    categorie: "plati",
-    stare: "in-curand",
-    descriere: "Conectezi plățile EuPlătesc cu încasarea direct în contul tău Salt Business.",
   },
 
   /* ── Facturare ─────────────────────────────────────────────────────────── */

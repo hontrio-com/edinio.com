@@ -122,7 +122,7 @@ export function plataPentruBL(metoda: string | null | undefined): { nume: string
   const nume: Record<string, string> = {
     cash_on_delivery: "Ramburs", ramburs: "Ramburs", bank_transfer: "Transfer bancar",
     stripe: "Card online (Stripe)", netopia: "Card online (Netopia)", revolut: "Card online (Revolut)",
-    ipay: "Card online (iPay)", klarna: "Klarna", tbi: "Finanțare TBI",
+    ipay: "Card online (iPay)", klarna: "Klarna", tbi: "Finanțare TBI", payu: "Card online (PayU)", viva: "Card online (Viva)",
   };
   return { nume: taie(nume[m] ?? (m ? m.charAt(0).toUpperCase() + m.slice(1) : "Necunoscută"), LIMITE_BASELINKER.metodaPlata), cod: m === "cash_on_delivery" || m === "ramburs" };
 }

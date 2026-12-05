@@ -15,6 +15,8 @@ const GHIDURI: Record<string, [categorie: string, ghid: string]> = {
   klarna: ["plati-si-facturare", "cum-conectezi-klarna"],
   revolut: ["plati-si-facturare", "cum-conectezi-revolut"],
   tbi: ["plati-si-facturare", "cum-conectezi-tbi-bank"],
+  payu: ["plati-si-facturare", "cum-conectezi-payu"],
+  viva: ["plati-si-facturare", "cum-conectezi-viva"],
   smartbill: ["plati-si-facturare", "cum-conectezi-smartbill"],
   oblio: ["plati-si-facturare", "cum-conectezi-oblio"],
   fgo: ["plati-si-facturare", "cum-conectezi-fgo"],

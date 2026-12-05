@@ -51,6 +51,7 @@
     "src/app/(dashboard)/dashboard/features/packeta/page.tsx": "integrari.vede",
     "src/app/(dashboard)/dashboard/features/page.tsx": "integrari.vede",
     "src/app/(dashboard)/dashboard/features/pallex/page.tsx": "integrari.vede",
+    "src/app/(dashboard)/dashboard/features/payu/page.tsx": "integrari.vede",
     "src/app/(dashboard)/dashboard/features/pepita/page.tsx": "integrari.vede",
     "src/app/(dashboard)/dashboard/features/posta/page.tsx": "integrari.vede",
     "src/app/(dashboard)/dashboard/features/revolut/page.tsx": "integrari.vede",
@@ -68,6 +69,7 @@
     "src/app/(dashboard)/dashboard/features/tiktok-pixel/page.tsx": "integrari.vede",
     "src/app/(dashboard)/dashboard/features/trendyol/page.tsx": "integrari.vede",
     "src/app/(dashboard)/dashboard/features/ups/page.tsx": "integrari.vede",
+    "src/app/(dashboard)/dashboard/features/viva/page.tsx": "integrari.vede",
     "src/app/(dashboard)/dashboard/features/woot/page.tsx": "integrari.vede",
     "src/app/(dashboard)/dashboard/features/zendesk/page.tsx": "integrari.vede",
     "src/app/(dashboard)/dashboard/offers/[offerId]/edit/page.tsx": "oferte.vede",
@@ -705,6 +707,11 @@
     "src/lib/actions/pallex.actions.ts::stareBorderouAction": "comenzi.vede",
     "src/lib/actions/pallex.actions.ts::testPallexConnectionAction": "integrari.administreaza",
     "src/lib/actions/pallex.actions.ts::valideazaBorderouAction": "comenzi.awb",
+    "src/lib/actions/payu.actions.ts::deconecteazaPayu": "integrari.administreaza",
+    "src/lib/actions/payu.actions.ts::platilePayuAleComenzii": "VEDE_COMENZI_DIN_AFARA",
+    "src/lib/actions/payu.actions.ts::rambourseazaPrinPayu": "comenzi.anuleaza",
+    "src/lib/actions/payu.actions.ts::salveazaConfigPayu": "integrari.administreaza",
+    "src/lib/actions/payu.actions.ts::verificaLegaturaPayu": "integrari.administreaza",
     "src/lib/actions/pepita.actions.ts::activeazaPepita": "integrari.administreaza",
     "src/lib/actions/pepita.actions.ts::deconecteazaPepita": "integrari.administreaza",
     "src/lib/actions/pepita.actions.ts::dezvaluieAdresele": "integrari.administreaza",
@@ -914,6 +921,11 @@
     "src/lib/actions/ups.actions.ts::saveUpsConfig": "integrari.administreaza",
     "src/lib/actions/ups.actions.ts::testUpsConnectionAction": "integrari.administreaza",
     "src/lib/actions/ups.actions.ts::verificaUpsAwbAction": "comenzi.awb",
+    "src/lib/actions/viva.actions.ts::deconecteazaViva": "integrari.administreaza",
+    "src/lib/actions/viva.actions.ts::platileVivaAleComenzii": "VEDE_COMENZI_DIN_AFARA",
+    "src/lib/actions/viva.actions.ts::rambourseazaPrinViva": "comenzi.anuleaza",
+    "src/lib/actions/viva.actions.ts::salveazaConfigViva": "integrari.administreaza",
+    "src/lib/actions/viva.actions.ts::verificaLegaturaViva": "integrari.administreaza",
     "src/lib/actions/woot-lot.actions.ts::emiteLotWoot": "comenzi.awb",
     "src/lib/actions/woot-lot.actions.ts::pregatesteLotWoot": "comenzi.awb",
     "src/lib/actions/woot.actions.ts::cancelWootAwb": "comenzi.awb",
@@ -927,28 +939,28 @@
   },
   "roluri": {
     "administrator": {
-      "are": 920,
+      "are": 932,
       "refuzat": 3,
       "depinde": 1
     },
     "manager": {
-      "are": 621,
-      "refuzat": 300,
+      "are": 627,
+      "refuzat": 306,
       "depinde": 3
     },
     "agent-vanzari": {
-      "are": 309,
-      "refuzat": 612,
+      "are": 311,
+      "refuzat": 622,
       "depinde": 3
     },
     "responsabil-produse": {
       "are": 181,
-      "refuzat": 740,
+      "refuzat": 752,
       "depinde": 3
     },
     "operator-comenzi": {
-      "are": 281,
-      "refuzat": 641,
+      "are": 283,
+      "refuzat": 651,
       "depinde": 2
     }
   }

@@ -3,6 +3,7 @@ import { test, describe } from "node:test";
 import { readFileSync } from "node:fs";
 import { verifyWebhookSignature } from "./revolut";
 import { createHmac } from "node:crypto";
+import { PAYMENT_PROCESSOR_TYPES, type PaymentProcessorType } from "@/lib/payment-methods";
 
 /*
  * ═══════════════════════════════════════════════════════════════════════════
@@ -187,23 +188,65 @@ describe("Rambursarea pornita din panou", () => {
 // ─── Recensamantul care apara toti cei cinci ─────────────────────────────────
 
 describe("Toti procesatorii, aceeasi regula si aceeasi purtare", () => {
-  test("⚠⚠ fiecare cron de plati are o trecere care intreaba despre comenzile PLATITE", () => {
+  test("⚠⚠ fiecare cron de plati are o trecere care intreaba despre banii INCASATI", () => {
     /*
      * ═══ PLASA CARE INCHIDE TRECEREA INTREAGA ═══
      *
      * Aceeasi gaura a fost gasita la TOTI cinci: nimeni nu intreba vreodata daca banii au iesit la
-     * loc. Randul asta cade daca un cron de plati o pierde, sau daca al saselea procesator apare
-     * fara ea.
+     * loc. Randul asta cade daca un cron de plati o pierde, sau daca un procesator nou apare fara ea.
+     *
+     * ⚠ LISTA E `PAYMENT_PROCESSOR_TYPES`, NU UNA SCRISA AICI (05.12.2026). Scrisa de mana, proba
+     * spunea „cade daca al saselea procesator apare fara ea” si n-a cazut cand a aparut al saptelea
+     * (Viva): nimeni nu-l trecuse in lista. Acum un procesator fara rand in harta de mai jos pica
+     * proba, iar randul lui se scrie cu ochii deschisi.
+     *
+     * ⚠ TREI FORME, DINTRE CARE DOAR DOUA SUNT PAZA:
+     *  - `comenzi`: cronul citeste comenzile PLATITE prin procesatorul lui si intreaba de ele.
+     *  - `plati`: procesatorii cu tabel propriu de plati (PayU, Viva) trec prin TOATE platile
+     *    incasate, nu doar prin cea care a platit comanda. E paza mai larga: vede si banii intorsi
+     *    ai unei plati IN PLUS ori NELEGATE de comanda, pe care forma `comenzi` nu-i vede (masurat pe
+     *    mediul de test PayU, comanda demo #1365). Cronul PayU a avut forma `comenzi` pana pe
+     *    05.12.2026. Amanuntele formei (randul dupa `interogata_la`, iesirile) le cer probele de
+     *    legatura ale fiecaruia; aici se cere doar ca trecerea sa existe si sa intrebe.
+     *  - `vesti`: tbi. Cronul lui n-are nicio trecere despre banii intorsi: rambursarea se afla
+     *    numai din vestile bancii (starile 4-6, la `refundLink`). E o exceptie DECLARATA, nu o
+     *    paza. Daca tbi capata o trecere, randul se muta pe forma ei (proba o cere).
      */
-    for (const f of [
-      "src/app/api/cron/stripe-reconcile/route.ts",
-      "src/app/api/cron/ipay-reconcile/route.ts",
-      "src/app/api/cron/klarna-reconcile/route.ts",
-      "src/app/api/cron/revolut-reconcile/route.ts",
-      "src/app/api/cron/netopia-reconciliere/route.ts",
-    ]) {
-      const s = viu(f);
-      assert.match(s, /\.eq\("payment_status", "paid"\)/, `${f} nu pazeste rambursarile`);
+    type Paza =
+      | { cron: string; forma: "comenzi" }
+      | { cron: string; forma: "plati"; tabel: string; verifica: string }
+      | { cron: string; forma: "vesti" };
+    const PAZA: Record<PaymentProcessorType, Paza> = {
+      stripe: { cron: "src/app/api/cron/stripe-reconcile/route.ts", forma: "comenzi" },
+      ipay: { cron: "src/app/api/cron/ipay-reconcile/route.ts", forma: "comenzi" },
+      klarna: { cron: "src/app/api/cron/klarna-reconcile/route.ts", forma: "comenzi" },
+      revolut: { cron: "src/app/api/cron/revolut-reconcile/route.ts", forma: "comenzi" },
+      netopia: { cron: "src/app/api/cron/netopia-reconciliere/route.ts", forma: "comenzi" },
+      payu: { cron: "src/app/api/cron/payu-reconciliere/route.ts", forma: "plati", tabel: "payu_plati", verifica: "verificaRambursarilePayu" },
+      viva: { cron: "src/app/api/cron/viva-reconciliere/route.ts", forma: "plati", tabel: "viva_plati", verifica: "verificaRambursarileViva" },
+      tbi: { cron: "src/app/api/cron/tbi-reconciliere/route.ts", forma: "vesti" },
+    };
+    assert.deepEqual(Object.keys(PAZA).sort(), [...PAYMENT_PROCESSOR_TYPES].sort(),
+      "un procesator de plati n-are paza banilor intorsi declarata aici");
+
+    for (const [tip, p] of Object.entries(PAZA)) {
+      const s = viu(p.cron);
+      if (p.forma === "comenzi") {
+        assert.match(s, /\.eq\("payment_status", "paid"\)/, `${p.cron} nu pazeste rambursarile`);
+        continue;
+      }
+      if (p.forma === "vesti") {
+        assert.ok(!/baniiSAuIntors|verificaRambursari/.test(s),
+          `${tip}: cronul are acum o trecere despre banii intorsi; muta-i randul pe forma ei`);
+        continue;
+      }
+      /* Trecerea: platile INCASATE citite din tabelul lor (toate coloanele, fara legatura cu comanda), apoi intrebate. */
+      const inceput = s.indexOf(`.from("${p.tabel}")\n    .select("*")\n    .eq("stare", "platita")`);
+      assert.ok(inceput > 0, `${p.cron} nu mai trece prin platile incasate din ${p.tabel}`);
+      const intreaba = s.indexOf(`await ${p.verifica}(admin, cfg, p, `, inceput);
+      assert.ok(intreaba > inceput, `${p.cron} citeste platile incasate, dar nu le mai intreaba de rambursari`);
+      /* Si nimic dintre citire si intrebare nu inchide ruta (altfel trecerea ar fi cod mort). */
+      assert.ok(!/\n {2}return /.test(s.slice(inceput, intreaba)), `${p.cron}: un return al rutei sta intre citirea platilor incasate si intrebare`);
     }
   });
 
@@ -214,6 +257,9 @@ describe("Toti procesatorii, aceeasi regula si aceeasi purtare", () => {
       "src/app/api/cron/klarna-reconcile/route.ts",
       "src/app/api/cron/revolut-reconcile/route.ts",
       "src/app/api/stripe/connect/webhook/route.ts",
+      /* PayU si Viva: regula se cheama din modulul comun al vestilor si al cronului. */
+      "src/lib/payu/server.ts",
+      "src/lib/viva/server.ts",
     ]) {
       assert.match(viu(f), /from "@\/lib\/plati\/banii-s-au-intors"/, `${f} nu foloseste regula comuna`);
     }
@@ -227,7 +273,7 @@ describe("Toti procesatorii, aceeasi regula si aceeasi purtare", () => {
     const o = viu("src/lib/actions/order.actions.ts");
     for (const n of [
       "rambourseazaPrinNetopia", "rambourseazaPrinIpay",
-      "rambourseazaPrinKlarna", "rambourseazaPrinRevolut",
+      "rambourseazaPrinKlarna", "rambourseazaPrinRevolut", "rambourseazaPrinPayu", "rambourseazaPrinViva",
     ]) {
       assert.ok(!o.includes(n), `schimbarea de status cheama ${n}`);
     }

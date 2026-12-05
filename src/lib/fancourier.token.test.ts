@@ -143,7 +143,9 @@ describe("niciun client nu-si cheiaza tokenul doar dupa partea publica", () => {
    */
   const PRIN_AJUTORUL_COMUN = [
     "lib/cargus.ts", "lib/colete.ts", "lib/fancourier.ts", "lib/fedex/client.ts",
-    "lib/oblio.ts", "lib/sameday/client.ts", "lib/shipo/client.ts", "lib/ups/client.ts",
+    "lib/oblio.ts", "lib/payu/client.ts", "lib/sameday/client.ts", "lib/shipo/client.ts", "lib/ups/client.ts",
+    /* Viva (05.12.2026): tokenul Smart Checkout, cheiat dupa mediu + Client ID, cu Client Secret ca secret. */
+    "lib/viva/client.ts",
     "lib/woot.ts",
   ];
   /* ⚠ Aici secretul e chiar jetonul de reimprospatare, pus in cheie NEHASUIT. Merge

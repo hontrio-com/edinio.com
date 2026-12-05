@@ -80,7 +80,7 @@ export const SECTIUNI: readonly Sectiune[] = [
 
   { id: "livrare", grupa: "vanzare", nume: "Livrare", lamurire: "Metode, prețuri, transport gratuit și timp de livrare", icon: Truck, cuvinte: "curier transport gratuit comanda minima timp de livrare awb reguli zone", vede: "setari.vanzare.vede", editeaza: "setari.vanzare.editeaza" },
   { id: "taxe", grupa: "vanzare", nume: "Taxe", lamurire: "TVA și felul în care se arată prețurile", icon: Percent, cuvinte: "tva pret platitor cota impozit", vede: "setari.vanzare.vede", editeaza: "setari.vanzare.editeaza" },
-  { id: "plati", grupa: "vanzare", nume: "Metode de plată", lamurire: "Ce plăți primești, în ce ordine apar și reducerile lor", icon: Wallet, cuvinte: "card ramburs netopia stripe klarna revolut rate discount taxa ramburs", vede: "setari.vanzare.vede", editeaza: "setari.vanzare.editeaza" },
+  { id: "plati", grupa: "vanzare", nume: "Metode de plată", lamurire: "Ce plăți primești, în ce ordine apar și reducerile lor", icon: Wallet, cuvinte: "card ramburs netopia stripe klarna revolut payu rate discount taxa ramburs", vede: "setari.vanzare.vede", editeaza: "setari.vanzare.editeaza" },
 
   { id: "email", grupa: "clienti", nume: "Email", lamurire: "Adresa de pe care pleacă mesajele și șabloanele lor", icon: Mail, cuvinte: "smtp expeditor sabloane mesaje comanda mail", vede: "integrari.vede", editeaza: "integrari.administreaza" },
   { id: "notificari", grupa: "clienti", nume: "Notificări", lamurire: "Unde primești vestea unei comenzi noi", icon: Bell, cuvinte: "comanda noua instiintare mail test", vede: "setari.magazin.vede", editeaza: "setari.magazin.editeaza" },

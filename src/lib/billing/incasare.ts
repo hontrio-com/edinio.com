@@ -55,6 +55,10 @@ export function tipIncasareOblio(paymentMethod: string | null | undefined): stri
     revolut: "Card",
     /* Finantare: banii vin de la tbi bank prin virament, nu de pe cardul clientului. */
     tbi: "Alta incasare banca",
+    /* PayU: plata online pe pagina lor, aproape mereu cu cardul (ca Netopia, care ofera si el alte metode). */
+    payu: "Card",
+    /* Viva: plata online pe pagina lor, cu cardul (ori Apple Pay / Google Pay, tot carduri). */
+    viva: "Card",
   };
   return map[paymentMethod ?? ""] ?? "Alta incasare banca";
 }

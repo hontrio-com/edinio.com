@@ -64,7 +64,7 @@ export type FurnizorOperatie =
   | "cargus" | "sameday" | "fancourier" | "dpd" | "woot" | "colete" | "gls" | "pallex" | "ecolet"
   | "posta" | "innoship" | "packeta" | "smartship" | "shipo" | "fedex" | "ups" | "dhl" | "curiera" | "epacket"
   | "smartbill" | "oblio" | "fgo" | "facturis" | "factureaza" | "easybill" | "saga"
-  | "stripe" | "netopia" | "ipay" | "klarna" | "revolut"
+  | "stripe" | "netopia" | "ipay" | "klarna" | "revolut" | "payu" | "viva"
   | "trendyol" | "aboutyou" | "olx" | "gmc" | "emag" | "okazii" | "altex"
   | "proba";
 

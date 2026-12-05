@@ -184,6 +184,10 @@ const CITIRI: readonly string[] = [
   "src/lib/actions/google-merchant.actions.ts::listMerchantAccounts",
   "src/lib/actions/suport.actions.ts::verificaSuport",
   "src/lib/actions/tbi.actions.ts::verificaLegaturaTbi",
+  /* PayU: cere un token cu datele din formular; nu salveaza nimic si nu atinge nimic la PayU. */
+  "src/lib/actions/payu.actions.ts::verificaLegaturaPayu",
+  /* Viva: cere un token si cheia notificarilor cu datele din formular; nu salveaza nimic si nu creeaza nimic la Viva. */
+  "src/lib/actions/viva.actions.ts::verificaLegaturaViva",
   "src/lib/actions/oblio.actions.ts::loadOblioAccountData",
   "src/lib/actions/oblio.actions.ts::loadOblioSeriesForCif",
   // „testeaza conexiunea” si diagnosticele: folosesc cheile, nu le schimba

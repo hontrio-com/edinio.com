@@ -65,8 +65,8 @@ export const INTEGRARI_IN_JURNAL = [
   "E-mailurile magazinului", "easybill", "easySales", "eColet", "eMAG", "e-packet", "Factureaza.ro", "Facturis",
   "FAN Courier", "FedEx", "fGO", "GLS", "Google Analytics", "Google Merchant", "Hontrio", "Innoship", "iPay", "Klarna",
   "Klaviyo", "Mailchimp", "Meta (Conversions API)", "Netopia", "notice.ro", "Oblio", "Okazii.ro", "OLX", "Packeta", "Pall-Ex",
-  "Pepita", "Pixeli și etichete de marketing", "Poșta Română", "Revolut", "SAGA", "Sameday", "Shipo", "SmartBill", "SmartShip",
-  "SMSO", "Stripe", "tbi bank", "theMarketer", "TikTok (Events API)", "Trendyol", "UPS", "Woot",
+  "PayU", "Pepita", "Pixeli și etichete de marketing", "Poșta Română", "Revolut", "SAGA", "Sameday", "Shipo", "SmartBill", "SmartShip",
+  "SMSO", "Stripe", "tbi bank", "theMarketer", "TikTok (Events API)", "Trendyol", "UPS", "Viva", "Woot",
 ] as const;
 
 export type IntegrareInJurnal = (typeof INTEGRARI_IN_JURNAL)[number];

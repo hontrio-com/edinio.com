@@ -10,20 +10,20 @@ si, pe macar un drum, le cere pe toate.
 
 ## Pe scurt
 
-- trec prin poarta: **791 actiuni**, **38 rute** si **95 pagini** (924 in total);
-- nu trec prin poarta, cu motivul scris in `src/lib/acces/exceptii-poarta.ts`: 88 actiuni, 182 rute, 6 pagini
+- trec prin poarta: **801 actiuni**, **38 rute** si **97 pagini** (936 in total);
+- nu trec prin poarta, cu motivul scris in `src/lib/acces/exceptii-poarta.ts`: 88 actiuni, 191 rute, 6 pagini
   (vitrina, contul omului, panoul platformei, cronuri, webhookuri, contul cumparatorului).
 
 ## Pe roluri: la cate functii are voie fiecare
 
 | Rol | Are voie | Refuzat | Depinde de ce cere |
 |---|---:|---:|---:|
-| Proprietar | 924 | 0 | 0 |
-| Administrator | 920 | 3 | 1 |
-| Manager | 621 | 300 | 3 |
-| Agent de vanzari | 309 | 612 | 3 |
-| Responsabil produse | 181 | 740 | 3 |
-| Operator comenzi | 281 | 641 | 2 |
+| Proprietar | 936 | 0 | 0 |
+| Administrator | 932 | 3 | 1 |
+| Manager | 627 | 306 | 3 |
+| Agent de vanzari | 311 | 622 | 3 |
+| Responsabil produse | 181 | 752 | 3 |
+| Operator comenzi | 283 | 651 | 2 |
 
 „Depinde” = functiile cu cerinta socotita la rulare (jos): omul are voie la o parte din ce face functia.
 
@@ -32,7 +32,7 @@ si, pe macar un drum, le cere pe toate.
 | Modul | Permisiune | Actiuni | Rute | Pagini |
 |---|---|---:|---:|---:|
 | comenzi | `comenzi.facturi` sau `comenzi.editeaza` sau `comenzi.anuleaza` sau `comenzi.awb` (`ORICE_FAPTA_PE_COMENZI`) | 6 |  |  |
-| comenzi | `comenzi.anuleaza` | 11 |  |  |
+| comenzi | `comenzi.anuleaza` | 13 |  |  |
 | comenzi | `comenzi.awb` | 88 |  |  |
 | comenzi | `comenzi.awb` sau `comenzi.facturi` | 1 |  |  |
 | comenzi | `comenzi.awb` sau `comenzi.facturi` sau `integrari.administreaza` | 2 |  |  |
@@ -69,13 +69,13 @@ si, pe macar un drum, le cere pe toate.
 | sms | `sms.vede` | 5 | 1 | 1 |
 | sms | `sms.vede` sau `integrari.vede` | 3 |  |  |
 | integrari | `integrari.administreaza` sau `produse.editeaza` (`SCHIMBA_LISTARI`) | 57 |  |  |
-| integrari | `integrari.vede` sau `comenzi.vede` (`VEDE_COMENZI_DIN_AFARA`) | 18 | 2 |  |
+| integrari | `integrari.vede` sau `comenzi.vede` (`VEDE_COMENZI_DIN_AFARA`) | 20 | 2 |  |
 | integrari | `integrari.vede` sau `produse.vede` (`VEDE_LISTARI`) | 41 |  |  |
-| integrari | `integrari.administreaza` | 243 | 7 | 1 |
+| integrari | `integrari.administreaza` | 249 | 7 | 1 |
 | integrari | `integrari.administreaza` sau `comenzi.editeaza` | 4 |  |  |
 | integrari | `integrari.administreaza` sau `mesaje.raspunde` | 2 |  |  |
 | integrari | `integrari.administreaza` sau `sms.trimite` |  | 1 |  |
-| integrari | `integrari.vede` | 70 |  | 60 |
+| integrari | `integrari.vede` | 70 |  | 62 |
 | integrari | `integrari.vede` sau `mesaje.vede` | 3 |  |  |
 | integrari | `integrari.vede` sau `statistici.vede` | 2 |  |  |
 | design | `design.editeaza` sau `pagini.editeaza` (`EDITEAZA_VITRINA`) | 3 |  | 1 |
@@ -125,7 +125,7 @@ si, pe macar un drum, le cere pe toate.
 - **oblio**: maybeAutoGenerateInvoice
 - **smartbill**: maybeAutoGenerateInvoice
 
-### `comenzi.anuleaza` (11)
+### `comenzi.anuleaza` (13)
 
 - **aboutyou**: anuleazaComandaAboutYou
 - **baselinker**: anuleazaInBaseLinker
@@ -134,9 +134,11 @@ si, pe macar un drum, le cere pe toate.
 - **klarna**: rambourseazaPrinKlarna
 - **netopia**: rambourseazaPrinNetopia
 - **order**: deleteOrder
+- **payu**: rambourseazaPrinPayu
 - **revolut**: rambourseazaPrinRevolut
 - **tbi**: anuleazaCerereaTbiDinPanou, ramburseazaTbiDinPanou
 - **trendyol**: anuleazaComandaTrendyol
+- **viva**: rambourseazaPrinViva
 
 ### `comenzi.awb` (88)
 
@@ -400,7 +402,7 @@ si, pe macar un drum, le cere pe toate.
 - **pepita**: includeToateProdusePepita, setareProdusePepita
 - **trendyol**: applyTrendyolCategoryMap, bulkPublishTrendyol, publishTrendyolProduct, pushTrendyolInventory, removeTrendyolListing, saveTrendyolCategoryMapEntry, saveTrendyolListing, syncTrendyolProduct
 
-### `integrari.vede` sau `comenzi.vede` (`VEDE_COMENZI_DIN_AFARA`) (20)
+### `integrari.vede` sau `comenzi.vede` (`VEDE_COMENZI_DIN_AFARA`) (22)
 
 - /api/okazii/eticheta GET
 - /api/pepita/eticheta GET
@@ -411,10 +413,12 @@ si, pe macar un drum, le cere pe toate.
 - **easysales**: stareaEasySalesAComenzii
 - **emag**: descarcaEtichetaAwbEmag, listaRetururiEmag
 - **okazii**: getComenziOkazii, stareComandaOkazii
+- **payu**: platilePayuAleComenzii
 - **pepita**: getComenziProblemaPepita
 - **tbi**: cererileTbiAleComenzii
 - **trendyol-retururi**: motiveRespingereTrendyol, retururiTrendyol
 - **trendyol**: getTrendyolOrderFulfillment
+- **viva**: platileVivaAleComenzii
 
 ### `integrari.vede` sau `produse.vede` (`VEDE_LISTARI`) (41)
 
@@ -430,7 +434,7 @@ si, pe macar un drum, le cere pe toate.
 - **pepita**: listaProdusePepita, verificaProdusePepita
 - **trendyol**: getTrendyolAttributeValues, getTrendyolCategoryAttributes, getTrendyolListingEditor, getTrendyolListings, getTrendyolProductIds, getTrendyolProductPage, searchTrendyolBrands, searchTrendyolCategories, suggestTrendyolAttributes, suggestTrendyolCategoryMap
 
-### `integrari.administreaza` (251)
+### `integrari.administreaza` (257)
 
 - dashboard/features/hontrio/autorizare
 - /api/google-analytics/oauth/callback GET
@@ -480,6 +484,7 @@ si, pe macar un drum, le cere pe toate.
 - **olx**: buyOlxAdvertPacket, buyOlxCategoryPacket, buyOlxPaidFeature, disconnectOlx, lamuresteOlxPlata, renuntaLaOlxPlata, saveOlxSettings, startOlxOAuth
 - **packeta**: disconnectPacketa, savePacketaConfig, testPacketaConnectionAction
 - **pallex**: disconnectPallex, savePallexConfig, testPallexConnectionAction
+- **payu**: deconecteazaPayu, salveazaConfigPayu, verificaLegaturaPayu
 - **pepita**: activeazaPepita, deconecteazaPepita, dezvaluieAdresele, marcheazaTrimis, rotestePepita, salveazaPiataPepita, salveazaSetariPepita
 - **posta**: diagnosticPostaAction, disconnectPosta, savePostaConfig, savePostaPlajaAction, testPostaConnectionAction
 - **revolut**: disconnectRevolut, saveRevolutConfig
@@ -496,6 +501,7 @@ si, pe macar un drum, le cere pe toate.
 - **tiktok-capi**: removeTikTokCapi, saveTikTokCapi
 - **trendyol**: connectTrendyol, disconnectTrendyol, leagaProduseleExistente, pornesteSincronizareaAdoptatelor, saveTrendyolSettings, subscribeTrendyolWebhook, unsubscribeTrendyolWebhook
 - **ups**: disconnectUps, saveUpsConfig, testUpsConnectionAction
+- **viva**: deconecteazaViva, salveazaConfigViva, verificaLegaturaViva
 - **woot**: disconnectWoot, saveWootConfig, testWootConnection
 
 ### `integrari.administreaza` sau `comenzi.editeaza` (4)
@@ -514,7 +520,7 @@ si, pe macar un drum, le cere pe toate.
 
 - /api/sms/test POST
 
-### `integrari.vede` (130)
+### `integrari.vede` (132)
 
 - dashboard/features/aboutyou
 - dashboard/features/altex
@@ -557,6 +563,7 @@ si, pe macar un drum, le cere pe toate.
 - dashboard/features/packeta
 - dashboard/features
 - dashboard/features/pallex
+- dashboard/features/payu
 - dashboard/features/pepita
 - dashboard/features/posta
 - dashboard/features/revolut
@@ -574,6 +581,7 @@ si, pe macar un drum, le cere pe toate.
 - dashboard/features/tiktok-pixel
 - dashboard/features/trendyol
 - dashboard/features/ups
+- dashboard/features/viva
 - dashboard/features/woot
 - dashboard/features/zendesk
 - **aboutyou**: getAboutYouCarriers, getAboutYouCountries, getAboutYouPreVerificare, getAboutYouStatus, getAboutYouWebhookDiagnoza

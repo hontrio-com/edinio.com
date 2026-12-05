@@ -55,6 +55,8 @@ const PLATA_PE_SCURT: Record<PaymentMethodType, string> = {
   stripe: "card",
   ipay: "card",
   revolut: "card",
+  payu: "card",
+  viva: "card",
   klarna: "Klarna",
   tbi: "rate tbi",
 };

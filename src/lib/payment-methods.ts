@@ -1,4 +1,6 @@
 import { sumaInLimite, tbiGata, type LimiteTbi } from "@/lib/tbi/config";
+import { payuGata } from "@/lib/payu/config";
+import { vivaGata } from "@/lib/viva/config";
 
 /**
  * "Metode de plata" — shared model.
@@ -14,9 +16,9 @@ import { sumaInLimite, tbiGata, type LimiteTbi } from "@/lib/tbi/config";
  *   merchant can then disable / reorder / rename them.
  */
 
-export type PaymentMethodType = "cash_on_delivery" | "netopia" | "stripe" | "ipay" | "klarna" | "revolut" | "tbi";
+export type PaymentMethodType = "cash_on_delivery" | "netopia" | "stripe" | "ipay" | "klarna" | "revolut" | "tbi" | "payu" | "viva";
 
-export const PAYMENT_PROCESSOR_TYPES = ["netopia", "stripe", "ipay", "klarna", "revolut", "tbi"] as const;
+export const PAYMENT_PROCESSOR_TYPES = ["netopia", "stripe", "ipay", "klarna", "revolut", "tbi", "payu", "viva"] as const;
 export type PaymentProcessorType = (typeof PAYMENT_PROCESSOR_TYPES)[number];
 
 export type PaymentMethodEntry = {
@@ -34,6 +36,10 @@ export const PAYMENT_METHOD_DEFAULT_LABELS: Record<PaymentMethodType, string> = 
   revolut: "Card online (Revolut)",
   /* Fara diacritice: eticheta implicita se vede in VITRINA, la comanda. Nu „card": e un credit. */
   tbi: "Plata in rate prin tbi bank",
+  /* PayU (05.12.2026): pe pagina lor clientul alege cardul (si, unde PayU le-a pornit, RoPay sau transferul). */
+  payu: "Card online (PayU)",
+  /* Viva (05.12.2026): pe pagina lor clientul plateste cu cardul, Apple Pay sau Google Pay. */
+  viva: "Card online (Viva)",
 };
 
 const ALL_TYPES: PaymentMethodType[] = ["cash_on_delivery", ...PAYMENT_PROCESSOR_TYPES];
@@ -58,6 +64,8 @@ const LEGACY_CODE_MAP: Record<string, PaymentMethodType> = {
   klarna: "klarna",
   revolut: "revolut",
   tbi: "tbi",
+  payu: "payu",
+  viva: "viva",
 };
 
 function coerceEntry(x: unknown): PaymentMethodEntry | null {
@@ -133,6 +141,8 @@ export type ConfiguratiiProcesatoare = {
   klarna_config?: unknown;
   revolut_config?: unknown;
   tbi_config?: unknown;
+  payu_config?: unknown;
+  viva_config?: unknown;
 };
 
 /**
@@ -158,6 +168,10 @@ export function processorReadiness(cfg: ConfiguratiiProcesatoare | null | undefi
     revolut: !!(rc?.enabled && rc?.secret_key),
     /* Regula intreaga sta in `tbiGata`: si cheia privata, fara de care o aprobare n-ar ajunge la comanda. */
     tbi: tbiGata(cfg?.tbi_config),
+    /* Regula intreaga sta in `payuGata`: si „second key”, fara de care notificarile PayU nu se pot verifica. */
+    payu: payuGata(cfg?.payu_config),
+    /* Regula intreaga sta in `vivaGata`: cele patru chei SI sursa de plata creata pentru contul si mediul de acum. */
+    viva: vivaGata(cfg?.viva_config),
   };
 }
 
@@ -176,6 +190,8 @@ export const RUTA_PORNIRE_PLATA: Record<PaymentProcessorType, string> = {
   klarna: "/api/klarna/start",
   revolut: "/api/revolut/start",
   tbi: "/api/tbi/start",
+  payu: "/api/payu/start",
+  viva: "/api/viva/start",
 };
 
 /**
@@ -293,7 +309,7 @@ export const DEFAULT_CARD_DISCOUNT: CardDiscountConfig = { enabled: false, type:
  * signal (see smartbill.actions.ts), so Klarna belongs here — it is auto-captured at
  * checkout, i.e. paid upfront just like the card processors.
  */
-const CARD_DISCOUNT_METHODS = new Set<PaymentMethodType>(["netopia", "stripe", "ipay", "klarna", "revolut"]);
+const CARD_DISCOUNT_METHODS = new Set<PaymentMethodType>(["netopia", "stripe", "ipay", "klarna", "revolut", "payu", "viva"]);
 
 export function isCardPaymentMethod(method: string | null | undefined): boolean {
   return !!method && CARD_DISCOUNT_METHODS.has(method as PaymentMethodType);

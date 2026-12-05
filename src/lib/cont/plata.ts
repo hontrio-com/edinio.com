@@ -30,6 +30,8 @@ const ETICHETE: Record<string, string> = {
   ipay: "Card online",
   card: "Card online",
   revolut: "Revolut Pay",
+  payu: "Card online",
+  viva: "Card online",
   klarna: "Klarna",
   tbi: "Rate prin tbi bank",
   bank_transfer: "Transfer bancar",

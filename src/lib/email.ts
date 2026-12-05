@@ -267,7 +267,11 @@ export async function sendOrderConfirmationToCustomer(
             ? "Card online (Revolut)"
             : order.payment_method === "tbi"
               ? "Plata in rate prin tbi bank"
-              : "ramburs la livrare";
+              : order.payment_method === "payu"
+                ? "Card online (PayU)"
+                : order.payment_method === "viva"
+                  ? "Card online (Viva)"
+                  : "ramburs la livrare";
 
   const { subject, intro, heading } = renderTemplate(sender, "order_confirmation", {
     subject: `Comanda ta ${order.order_number} a fost primita`,
@@ -1345,6 +1349,8 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
   klarna: "Klarna",
   revolut: "Card online (Revolut)",
   tbi: "Plata in rate (tbi bank)",
+  payu: "Card online (PayU)",
+  viva: "Card online (Viva)",
 };
 
 export async function sendNewOrderEmail(

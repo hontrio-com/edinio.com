@@ -51,6 +51,10 @@ import { rambourseazaPrinNetopia } from "@/lib/actions/netopia.actions";
 import { rambourseazaPrinIpay } from "@/lib/actions/ipay.actions";
 import { rambourseazaPrinKlarna } from "@/lib/actions/klarna.actions";
 import { rambourseazaPrinRevolut } from "@/lib/actions/revolut.actions";
+import { rambourseazaPrinPayu } from "@/lib/actions/payu.actions";
+import { PayuComandaPanel } from "@/components/dashboard/payu/PayuComandaPanel";
+import { rambourseazaPrinViva } from "@/lib/actions/viva.actions";
+import { VivaComandaPanel } from "@/components/dashboard/viva/VivaComandaPanel";
 import { WootAwbModal } from "@/components/dashboard/WootAwbModal";
 import { CargusAwbModal } from "@/components/dashboard/CargusAwbModal";
 import { DpdAwbModal } from "@/components/dashboard/DpdAwbModal";
@@ -669,6 +673,10 @@ export function OrderDetailClient({
   const [showKlarnaRefund, setShowKlarnaRefund] = useState(false);
   const [showRevolutRefund, setShowRevolutRefund] = useState(false);
   const [refundingRevolut, startRevolutRefundTransition] = useTransition();
+  const [showPayuRefund, setShowPayuRefund] = useState(false);
+  const [refundingPayu, startPayuRefundTransition] = useTransition();
+  const [showVivaRefund, setShowVivaRefund] = useState(false);
+  const [refundingViva, startVivaRefundTransition] = useTransition();
   const [refundingKlarna, startKlarnaRefundTransition] = useTransition();
   const [refundingIpay, startIpayRefundTransition] = useTransition();
   const [refundingNetopia, startNetopiaRefundTransition] = useTransition();
@@ -1291,6 +1299,50 @@ export function OrderDetailClient({
       }
       if (!result.success) { toast.error(result.error ?? "Rambursarea nu a putut fi trimisa."); return; }
       toast.success(result.mesaj ?? "Rambursarea a fost trimisa la Revolut.", { duration: 12000 });
+      router.refresh();
+    });
+  }
+
+  /** ⚠ Acelasi buton, pentru PayU. Muta BANI; selectorul de status de alaturi doar eticheta. */
+  function handlePayuRefund() {
+    setShowPayuRefund(false);
+    startPayuRefundTransition(async () => {
+      let result: Awaited<ReturnType<typeof rambourseazaPrinPayu>>;
+      try {
+        result = await rambourseazaPrinPayu(order.id);
+      } catch {
+        toast.error(
+          "Nu am primit raspuns, deci nu stim daca rambursarea a plecat. Verifica in panoul PayU "
+          + "inainte de a incerca din nou. O a doua apasare va fi oprita pana se lamureste.",
+          { duration: 14000 },
+        );
+        router.refresh();
+        return;
+      }
+      if (!result.success) { toast.error(result.error ?? "Rambursarea nu a putut fi trimisa."); return; }
+      toast.success(result.mesaj ?? "Rambursarea a fost trimisa la PayU.", { duration: 12000 });
+      router.refresh();
+    });
+  }
+
+  /** ⚠ Acelasi buton, pentru Viva. Muta BANI; selectorul de status de alaturi doar eticheta. */
+  function handleVivaRefund() {
+    setShowVivaRefund(false);
+    startVivaRefundTransition(async () => {
+      let result: Awaited<ReturnType<typeof rambourseazaPrinViva>>;
+      try {
+        result = await rambourseazaPrinViva(order.id);
+      } catch {
+        toast.error(
+          "Nu am primit raspuns, deci nu stim daca rambursarea a plecat. Verifica in contul Viva "
+          + "inainte de a incerca din nou. O a doua apasare va fi oprita pana se lamureste.",
+          { duration: 14000 },
+        );
+        router.refresh();
+        return;
+      }
+      if (!result.success) { toast.error(result.error ?? "Rambursarea nu a putut fi trimisa.", { duration: 14000 }); return; }
+      toast.success(result.mesaj ?? "Rambursarea a fost trimisa la Viva.", { duration: 12000 });
       router.refresh();
     });
   }
@@ -2335,6 +2387,14 @@ export function OrderDetailClient({
           {order.payment_method === "tbi" && (
             <TbiComandaPanel businessId={businessId} orderId={order.id} comandaAnulata={order.status === "cancelled"} />
           )}
+          {/* `key` pe starea platii: casetele isi citesc platile la montare, iar `router.refresh()` (dupa o
+              rambursare din butonul „Plata”) nu le remonteaza; fara cheie ar arata istoria de dinainte. */}
+          {order.payment_method === "payu" && (
+            <PayuComandaPanel key={`payu-${order.payment_status}`} businessId={businessId} orderId={order.id} />
+          )}
+          {order.payment_method === "viva" && (
+            <VivaComandaPanel key={`viva-${order.payment_status}-${order.viva_order_code ?? ""}`} businessId={businessId} orderId={order.id} />
+          )}
 
           {/* Plata: cum s-a platit, in ce stare e (de unde se si schimba) si, unde se poate, banii inapoi. */}
           <section className={cn(SECTIUNE, "p-5")}>
@@ -2429,6 +2489,26 @@ export function OrderDetailClient({
                 {cutieRambursare({
                   prin: "Revolut", deschisa: showRevolutRefund, inCurs: refundingRevolut,
                   deschide: () => setShowRevolutRefund(true), renunta: () => setShowRevolutRefund(false), confirma: handleRevolutRefund,
+                })}
+              </div>
+            )}
+            {poateAnula && order.payment_method === "payu"
+              && order.payment_status === "paid"
+              && Boolean(order.payu_order_id) && (
+              <div className="mt-3">
+                {cutieRambursare({
+                  prin: "PayU", deschisa: showPayuRefund, inCurs: refundingPayu,
+                  deschide: () => setShowPayuRefund(true), renunta: () => setShowPayuRefund(false), confirma: handlePayuRefund,
+                })}
+              </div>
+            )}
+            {poateAnula && order.payment_method === "viva"
+              && order.payment_status === "paid"
+              && Boolean(order.viva_order_code) && (
+              <div className="mt-3">
+                {cutieRambursare({
+                  prin: "Viva", deschisa: showVivaRefund, inCurs: refundingViva,
+                  deschide: () => setShowVivaRefund(true), renunta: () => setShowVivaRefund(false), confirma: handleVivaRefund,
                 })}
               </div>
             )}

@@ -29,6 +29,8 @@ let jurnal: Rand[] = [];
 let laTrimitere: Record<string, { cod: number; reason?: string }> = {};
 /** Cod pentru citirea unei oferte (`products.get`). Lipsa inseamna 200, aprobata. */
 let laCitire: Record<string, number> = {};
+/** `productStatus` intors la citirea unei oferte. Lipsa inseamna aprobata pe listarile gratuite. */
+let stareLaGoogle: Record<string, Rand> = {};
 let abonariExistente: Record<string, Rand[]> = {};
 let abonareRefuzata: Record<string, string> = {};
 /** Tarile fiecarei surse de date la Google, dupa nume. Lipsa inseamna sursa necunoscuta (404). */
@@ -97,8 +99,17 @@ function filtreaza(randuri: Rand[], p: URLSearchParams): Rand[] {
   });
   const ordine = p.get("order");
   if (ordine) {
-    const [col, dir] = ordine.split(".");
-    rez = [...rez].sort((a, b) => String(a[col] ?? "").localeCompare(String(b[col] ?? "")) * (dir === "desc" ? -1 : 1));
+    /* Ca PostgreSQL: la `asc` golurile vin ultimele, la `desc` primele, afara de `nullsfirst` sau
+       `nullslast` cerute anume. Forma de dinainte le punea mereu primele, deci o ordine fara
+       `nullsFirst` ar fi trecut proba si ar fi lasat la urma, pe productie, randurile fara ora. */
+    const [col, dir, nule] = ordine.split(".");
+    const golurileIntai = nule ? nule === "nullsfirst" : dir === "desc";
+    rez = [...rez].sort((a, b) => {
+      const ga = a[col] === null || a[col] === undefined;
+      const gb = b[col] === null || b[col] === undefined;
+      if (ga || gb) return ga === gb ? 0 : ga === golurileIntai ? -1 : 1;
+      return String(a[col]).localeCompare(String(b[col])) * (dir === "desc" ? -1 : 1);
+    });
   }
   const limita = p.get("limit");
   return limita ? rez.slice(0, Number(limita)) : rez;
@@ -198,6 +209,7 @@ function googleFals(intrare: unknown, optiuni?: RequestInit): Response | null {
     const oferta = cale.split("~").pop() ?? "";
     const cod = laCitire[oferta] ?? 200;
     if (cod !== 200) return raspuns(cod, { error: { message: `raspuns ${cod}` } });
+    if (stareLaGoogle[oferta]) return raspuns(200, { productStatus: stareLaGoogle[oferta] });
     return raspuns(200, { productStatus: { destinationStatuses: [{ reportingContext: "FREE_LISTINGS", approvedCountries: ["RO"] }] } });
   }
   if (cale.endsWith("/notificationsubscriptions") && metoda === "GET") {
@@ -251,7 +263,7 @@ after(async () => {
 
 beforeEach(() => {
   setari = []; gmc = []; coada = []; produse = []; jurnal = [];
-  laTrimitere = {}; laCitire = {}; abonariExistente = {}; abonareRefuzata = {}; surse = {};
+  laTrimitere = {}; laCitire = {}; stareLaGoogle = {}; abonariExistente = {}; abonareRefuzata = {}; surse = {};
   inTimpulTrimiterii = null;
   laGoogle.length = 0;
   delete process.env.GMC_WEBHOOK_SECRET;
@@ -623,6 +635,58 @@ describe("cronul: tara pe sursa de date (cauza ofertelor fara destinatie)", () =
    WEBHOOK-UL
    ═══════════════════════════════════════════════════════════════════════════ */
 
+describe("cronul: starea ofertelor se reciteste pe rand si urmeaza verdictul lui Google", () => {
+  /*
+   * ⚠ MASURAT 08.12.2026: din 46.798 de oferte, cronul recitea cam 1.250, mereu aceleasi (primele
+   * de pe disc), iar 24.966 nu mai fusesera citite de peste o zi. Vezi interogarea din cron.
+   */
+  const rand = (offer_id: string, last_status_at: string | null, status = "pending"): Rand => ({
+    id: `biz-${offer_id}`, business_id: "biz", product_id: offer_id, offer_id, status,
+    issues: [], destinations: [], last_synced_at: minuteInUrma(60), last_status_at,
+  });
+  const citite = () => laGoogle
+    .filter((g) => g.metoda === "GET" && g.cale.includes("/products/ro~RO~"))
+    .map((g) => g.cale.split("~").pop());
+
+  test("⚠ intai cele cerute din nou, apoi cele citite cel mai demult, nu mereu aceleasi", async () => {
+    setari = [magazin("biz")];
+    /* In baza stau de la cea citita cel mai RECENT la cea mai veche: fara ordine, primele 40 ar fi
+       fost mereu cele proaspete, ca la eSAFE. Cea fara ora (data la reverificat de webhook) e la coada. */
+    gmc = Array.from({ length: 45 }, (_, i) => rand(`o${i + 1}`, minuteInUrma((i + 1) * 60)));
+    gmc.push(rand("onou", null));
+
+    const r = await (await GET(cerereCron())).json() as { statusChecked: number };
+
+    assert.equal(r.statusChecked, 40);
+    const ordine = citite();
+    assert.equal(ordine[0], "onou", "oferta data la reverificat n-a trecut prima");
+    assert.deepEqual(ordine.slice(1), Array.from({ length: 39 }, (_, i) => `o${45 - i}`), "nu s-au citit cele mai vechi, in ordine");
+  });
+
+  test("⚠ oferta din prima verificare se scrie „pending”, cea de pe un site nerevendicat „disapproved”", async () => {
+    setari = [magazin("biz")];
+    gmc = [rand("verificare", minuteInUrma(120), "disapproved"), rand("nerevendicat", minuteInUrma(120), "disapproved")];
+    const asteptare = {
+      code: "pending_initial_policy_review_free_listings", severity: "DISAPPROVED", resolution: "pending_processing",
+      reportingContext: "FREE_LISTINGS", description: "Pending initial review",
+    };
+    const destinatii = [{ reportingContext: "FREE_LISTINGS", pendingCountries: ["RO"] }];
+    stareLaGoogle = {
+      verificare: { itemLevelIssues: [asteptare], destinationStatuses: destinatii },
+      nerevendicat: {
+        itemLevelIssues: [{ code: "homepage_not_claimed", severity: "DISAPPROVED", resolution: "merchant_action", reportingContext: "FREE_LISTINGS" }, asteptare],
+        destinationStatuses: destinatii,
+      },
+    };
+
+    await GET(cerereCron());
+
+    assert.equal(gmc.find((g) => g.offer_id === "verificare")!.status, "pending", "panoul ar fi aratat-o „Respinsa” si „De reparat”");
+    assert.equal(gmc.find((g) => g.offer_id === "nerevendicat")!.status, "disapproved");
+    assert.deepEqual(gmc.find((g) => g.offer_id === "verificare")!.issues, [asteptare], "problemele nu s-au pastrat pentru panou");
+  });
+});
+
 describe("webhook-ul de stare a produselor", () => {
   const notificare = (token: string | null, mesaj: Rand) => new NextRequest(
     `https://www.edinio.com/api/google-merchant/webhook${token === null ? "" : `?token=${token}`}`,
@@ -653,6 +717,21 @@ describe("webhook-ul de stare a produselor", () => {
     assert.equal(y1.status, "active", "notificarea a ajuns doar la primul magazin al contului");
     assert.deepEqual(y1.destinations, [{ reportingContext: "FREE_LISTINGS", approvedCountries: ["RO"] }]);
     assert.ok(gmc.filter((g) => g.offer_id !== "y1").every((g) => g.status === "pending" && g.last_status_at !== null));
+  });
+
+  test("⚠ oferta din prima verificare primeste „pending”, nu „disapproved” (08.12.2026)", async () => {
+    contComun();
+    gmc.find((g) => g.offer_id === "x1")!.status = "disapproved";
+    stareLaGoogle = {
+      x1: {
+        itemLevelIssues: [{ code: "pending_initial_policy_review_shopping_ads", severity: "DISAPPROVED", resolution: "pending_processing", reportingContext: "SHOPPING_ADS" }],
+        destinationStatuses: [{ reportingContext: "SHOPPING_ADS", pendingCountries: ["RO"] }],
+      },
+    };
+
+    await POST(notificare("secret-webhook", mesaj("x1")));
+
+    assert.equal(gmc.find((g) => g.offer_id === "x1")!.status, "pending");
   });
 
   test("⚠ produs sters la Google (404): se reverifica DOAR oferta anuntata", async () => {

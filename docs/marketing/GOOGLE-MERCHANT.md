@@ -259,3 +259,44 @@ imagini sub 500x500.
    webhook (vine doar cand Google schimba starea unei oferte).
 3. Pretul pe unitate cere completare de mana, produs cu produs.
 4. `itp-blk` n-are domeniu propriu: Google nu aproba produse pe `edinio.com/itp-blk`.
+
+---
+
+## 08.12.2026: starea din panou urmeaza verdictul lui Google
+
+Semnalat prin eSAFE. Dupa revendicarea site-ului (08.12, ~16:20 UTC), Google a trecut ofertele in prima
+verificare: pe destinatii, dupa Google, 11.414 in asteptare si 8 respinse (listarile gratuite). Panoul arata
+20.697 de oferte „Respinse”, le punea in „De reparat” si deschidea pagina chiar pe fila aceea.
+
+### 14. ⚠⚠ Orice problema DISAPPROVED facea oferta „respinsa”
+
+Google pune gravitatea DISAPPROVED si pe asteptari. Masurat pe productie: toate cele cinci coduri cu
+`resolution: "pending_processing"` sunt asteptari (prima verificare pe reclame si pe listarile gratuite, poza
+care se descarca, titlul sau poza in verificare, produsul in procesare); restul vin cu `merchant_action`.
+Valorile vin cu litere mici.
+
+Acum (`mapProductStatus`): respinsa = o destinatie cu tari respinse SAU o problema DISAPPROVED pe care o
+rezolva comerciantul. Un produs fara poza sau de pe un site nerevendicat ramane „Respins” chiar cu
+destinatiile in asteptare: altfel ar fi asteptat o aprobare care nu vine. In panou, asteptarile au culoarea
+etichetei „In asteptare”, nu rosul, iar la aceeasi gravitate motivul respingerii vine primul.
+
+Texte: `pending_initial_policy_review_shopping_ads` si `pending_processing_dropped_item` ramasesera in
+engleza (sub fiecare produs eSAFE statea un rand in romana si unul in engleza), iar `attribute_pending_review`
+spunea „Poza e in verificare” si cand Google verifica titlul (138 de aparitii la eSAFE).
+
+### 15. ⚠⚠ Cronul recitea mereu aceleasi oferte
+
+Interogarea starilor vechi n-avea ordine, deci baza dadea primele 40 asa cum stateau pe disc. Masurat: din
+46.798 de oferte, cronul recitea cam 1.250 (40 pe minut, fiecare o data la jumatate de ora), iar 24.966 nu mai
+fusesera citite de peste o zi, cea mai veche din 10.11. Starea lor se schimba doar la o notificare de la
+Google, iar „pending”, scris la fiecare retrimitere, ramanea pe loc: 22.590 dintre ele aratau „In asteptare”
+(la `okxi`, 1.350 de oferte pe care ultima citire le gasise aprobate).
+
+Acum: `order(last_status_at asc nulls first)`. Intai ofertele date la reverificat de webhook, apoi cele citite
+cel mai demult: tot catalogul, cam o data la 20 de ore. Costul, masurat cu `EXPLAIN ANALYZE`: 45 ms, tabela de
+84 MB fiind deja in memorie. Niciuna dintre ofertele uitate nu era netrimisa de peste 7 zile, deci recitirea nu
+aduce un val de „expirate”.
+
+Probele: `starea-urmeaza-verdictul-google.test.ts` (regula, pe formele masurate, si afisarea) si trei probe noi
+in `cron-si-webhook-ruta.test.ts` (ordinea recitirii, starea scrisa de cron si de webhook). Baza de proba
+ordoneaza acum golurile ca PostgreSQL. Bancul de mutanti: 10 din 10 prinsi.

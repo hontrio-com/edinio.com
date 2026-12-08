@@ -1,6 +1,8 @@
 // Thin authenticated REST wrapper over the Google Merchant API
 // (merchantapi.googleapis.com). Versions are centralized so they're easy to bump.
 
+import { asteaptaGoogle } from "./probleme";
+
 const BASE = "https://merchantapi.googleapis.com";
 // Merchant API v1 (the v1beta sub-APIs were discontinued 2026-02-28).
 // Migration guide: https://developers.google.com/merchant/api/guides/compatibility/migrate-v1beta-v1
@@ -144,7 +146,7 @@ export function deleteProductInput(
 export interface MerchantItemLevelIssue {
   code?: string;
   severity?: string;         // NOT_IMPACTED | DEMOTED | DISAPPROVED
-  resolution?: string;       // MERCHANT_ACTION | PENDING_PROCESSING
+  resolution?: string;       // merchant_action | pending_processing (masurat 08.12.2026: litere mici)
   attribute?: string;
   reportingContext?: string;
   description?: string;
@@ -174,15 +176,31 @@ export function getProduct(accessToken: string, accountId: string, lang: string,
 export function mapProductStatus(data: Record<string, unknown>): { status: string; issues: unknown[]; destinations: unknown[] } {
   const ps = (data?.productStatus ?? {}) as {
     destinationStatuses?: { approvedCountries?: string[]; pendingCountries?: string[]; disapprovedCountries?: string[] }[];
-    itemLevelIssues?: { severity?: string }[];
+    itemLevelIssues?: { severity?: string; resolution?: string }[];
   };
   const issues = ps.itemLevelIssues ?? [];
   const destinations = ps.destinationStatuses ?? [];
-  // v1 item severities are NOT_IMPACTED | DEMOTED | DISAPPROVED; destinations carry
-  // approved/pending/disapproved COUNTRY lists (there is no single status field).
+  /*
+   * ═══ „RESPINS” = GOOGLE A RESPINS-O SAU ASTEAPTA CEVA DE LA COMERCIANT (08.12.2026) ═══
+   *
+   * v1 n-are un camp de stare pe produs: verdictul sta pe destinatii (tari aprobate, in asteptare,
+   * respinse), iar problemele au gravitate (NOT_IMPACTED | DEMOTED | DISAPPROVED) si `resolution`
+   * (`merchant_action` | `pending_processing`).
+   *
+   * ⚠ Forma de dinainte dadea „respins” pentru ORICE problema DISAPPROVED. Google pune insa
+   * DISAPPROVED si pe asteptari, toate cu `pending_processing` (vezi `asteaptaGoogle`). Masurat la
+   * eSAFE, in prima verificare de dupa revendicarea site-ului: dupa Google, 11.414 oferte in
+   * asteptare si 8 respinse pe listarile gratuite. In panou, 20.697 de oferte stateau „Respinse” si
+   * „De reparat” doar din cauza asteptarii.
+   *
+   * Acum oferta e respinsa daca o destinatie are tari respinse (verdictul lui Google) SAU daca are o
+   * problema DISAPPROVED pe care o rezolva comerciantul. A doua ramane dinadins: un produs fara poza
+   * sau de pe un site nerevendicat nu e aprobat oricat ar astepta, iar „In asteptare” l-ar fi lasat
+   * sa astepte o aprobare care nu mai vine.
+   */
   const disapproved =
-    issues.some((i) => String(i.severity ?? "").toUpperCase() === "DISAPPROVED") ||
-    destinations.some((d) => (d.disapprovedCountries?.length ?? 0) > 0);
+    destinations.some((d) => (d.disapprovedCountries?.length ?? 0) > 0) ||
+    issues.some((i) => String(i.severity ?? "").toUpperCase() === "DISAPPROVED" && !asteaptaGoogle(i));
   const approved = destinations.some((d) => (d.approvedCountries?.length ?? 0) > 0);
   return { status: disapproved ? "disapproved" : approved ? "active" : "pending", issues, destinations };
 }

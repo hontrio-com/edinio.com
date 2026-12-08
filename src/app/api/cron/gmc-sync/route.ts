@@ -335,6 +335,18 @@ export async function GET(req: NextRequest) {
        sterge motivul si l-ar da drept „In asteptare" la nesfarsit. Vezi `STARE_EXCLUS`. */
     .neq("status", STARE_EXCLUS)
     .or(`last_status_at.is.null,last_status_at.lt.${staleBefore}`)
+    /*
+     * ⚠ PE RAND: intai cele cerute din nou (ora stearsa de webhook), apoi cele citite cel mai demult.
+     * Fara ordine, baza dadea primele 40 asa cum stateau pe disc, deci MEREU aceleasi. Masurat
+     * 08.12.2026: din 46.798 de oferte, cronul recitea cam 1.250 (40 pe minut, cate o data la
+     * jumatate de ora), iar 24.966 nu mai fusesera citite de peste o zi, cea mai veche din 10.11.
+     * Starea lor se schimba doar la o notificare de la Google, iar „pending”, pus la fiecare
+     * retrimitere, ramanea pe loc: 22.590 dintre ele aratau „In asteptare”.
+     *
+     * Cu ordinea, baza parcurge toata tabela (84 MB, deja in memorie): 45 ms la EXPLAIN ANALYZE.
+     * Daca tabela creste mult, un index pe `last_status_at`.
+     */
+    .order("last_status_at", { ascending: true, nullsFirst: true })
     .limit(STATUS_BATCH);
 
   const ctxCache = new Map<string, Awaited<ReturnType<typeof loadBusinessContext>>>();

@@ -31,10 +31,31 @@ export interface ProblemaStocata {
 export interface ProblemaDeAfisat {
   cheie: string;
   severitate: "DISAPPROVED" | "DEMOTED" | "NOT_IMPACTED";
+  /** Google inca lucreaza la ea, pe toate suprafetele: comerciantul n-are ce face. Vezi `asteaptaGoogle`. */
+  inAsteptare: boolean;
   titlu: string;
   detaliu?: string;
   link?: string;
   suprafete: string[];
+}
+
+/**
+ * Problema la care lucreaza inca Google, nu comerciantul: `resolution` e `pending_processing`.
+ *
+ * ═══ ⚠ DE CE CONTEAZA (masurat 08.12.2026) ═══
+ *
+ * Google pune gravitatea DISAPPROVED si pe asteptari. Pe productie, toate cele cinci coduri cu
+ * `pending_processing` sunt de felul asta: prima verificare a contului
+ * (`pending_initial_policy_review_shopping_ads` 176.516 aparitii, `..._free_listings` 44.136),
+ * poza care inca se descarca (`image_link_pending_crawl` 3.825), titlul sau poza in verificare
+ * (`attribute_pending_review` 273) si produsul in procesare (`pending_processing_dropped_item` 125).
+ * Celelalte vin cu `merchant_action`.
+ *
+ * Valorile vin cu litere mici. Se compara totusi fara sa conteze marimea literelor, iar o problema
+ * fara `resolution` NU e socotita asteptare: atunci ramane a comerciantului.
+ */
+export function asteaptaGoogle(p: { resolution?: unknown } | null | undefined): boolean {
+  return String(p?.resolution ?? "").toLowerCase() === "pending_processing";
 }
 
 /*
@@ -119,9 +140,15 @@ const TEXTE_RO: Record<string, { titlu: string; detaliu: string }> = {
     titlu: "Prea multe majuscule în titlu",
     detaliu: "Scrie titlul normal, nu cu majuscule peste tot.",
   },
+  /*
+    ⚠ ACELASI COD, DOUA ATRIBUTE (masurat 08.12.2026, la eSAFE): „Image under review" pe
+    `image link` si „Title under review" pe `title`. Titlul de dinainte, „Poza e in verificare",
+    spunea poza si cand Google verifica titlul. De-aia textul nu numeste ce se verifica: numele
+    atributului se lipeste oricum de titlu.
+  */
   attribute_pending_review: {
-    titlu: "Poza e în verificare",
-    detaliu: "Google poate lua până la 5 zile ca să verifice imaginea. Nu ai nimic de făcut.",
+    titlu: "În verificare la Google",
+    detaliu: "Google poate lua până la 5 zile pentru verificare. Nu ai nimic de făcut.",
   },
   item_missing_required_attribute: {
     titlu: "Lipsește poza produsului",
@@ -134,6 +161,20 @@ const TEXTE_RO: Record<string, { titlu: string; detaliu: string }> = {
   pending_initial_policy_review_free_listings: {
     titlu: "Prima verificare e în curs",
     detaliu: "Google verifică produsul pentru listările gratuite. Poate dura până la 3 zile lucrătoare.",
+  },
+  /*
+    ⚠ Perechea de mai sus, pentru reclame (masurat 08.12.2026): la eSAFE, dupa revendicarea site-ului,
+    fiecare produs le avea pe amandoua, iar sub el se vedea un rand in romana si unul in engleza.
+    Google o pune pe patru suprafete de reclame, de-aia textul nu numeste una: le spune randul
+    „Afectează”.
+  */
+  pending_initial_policy_review_shopping_ads: {
+    titlu: "Prima verificare e în curs",
+    detaliu: "Google verifică produsul pentru reclame. Poate dura până la 3 zile lucrătoare.",
+  },
+  pending_processing_dropped_item: {
+    titlu: "Produsul e încă în procesare",
+    detaliu: "Google încă prelucrează produsul. Nu ai nimic de făcut.",
   },
   attribute_violated_discovery_ads_policy: {
     titlu: "Imagine nepotrivită",
@@ -183,19 +224,24 @@ function severitateCunoscuta(s: string | undefined): ProblemaDeAfisat["severitat
   return v === "DISAPPROVED" || v === "DEMOTED" ? v : "NOT_IMPACTED";
 }
 
-/** Ordinea: intai ce respinge produsul, apoi ce il retrogradeaza, apoi restul. */
+/**
+ * Ordinea: dupa gravitate, iar la aceeasi gravitate intai ce cere ceva de la comerciant. Un produs
+ * „Respins” fara poza si aflat si in prima verificare isi arata motivul pe primul rand, nu sub
+ * asteptarea care se rezolva singura.
+ */
 export function problemeDeAfisat(probleme: ProblemaStocata[] | null | undefined): ProblemaDeAfisat[] {
   const dupaCheie = new Map<string, ProblemaDeAfisat>();
   for (const p of probleme ?? []) {
     if (!p || typeof p !== "object") continue;
     const cheie = `${p.code ?? p.description ?? ""}|${p.attribute ?? ""}`;
     const severitate = severitateCunoscuta(p.severity);
+    const inAsteptare = asteaptaGoogle(p);
     const link = p.documentation || p.documentationUri || undefined;
     const existenta = dupaCheie.get(cheie);
     if (!existenta) {
       const text = textulProblemei(p);
       dupaCheie.set(cheie, {
-        cheie, severitate,
+        cheie, severitate, inAsteptare,
         titlu: text.titlu,
         detaliu: text.detaliu,
         link,
@@ -204,11 +250,14 @@ export function problemeDeAfisat(probleme: ProblemaStocata[] | null | undefined)
       continue;
     }
     if (GRAVITATE[severitate] > GRAVITATE[existenta.severitate]) existenta.severitate = severitate;
+    /* Pe o singura suprafata care cere ceva de la comerciant, problema nu mai e doar asteptare. */
+    if (!inAsteptare) existenta.inAsteptare = false;
     if (!existenta.link && link) existenta.link = link;
     if (!existenta.detaliu) existenta.detaliu = textulProblemei(p).detaliu;
     if (p.reportingContext && !existenta.suprafete.includes(p.reportingContext)) existenta.suprafete.push(p.reportingContext);
   }
-  return [...dupaCheie.values()].sort((a, b) => GRAVITATE[b.severitate] - GRAVITATE[a.severitate]);
+  const rang = (x: ProblemaDeAfisat) => GRAVITATE[x.severitate] * 2 + (x.inAsteptare ? 0 : 1);
+  return [...dupaCheie.values()].sort((a, b) => rang(b) - rang(a));
 }
 
 /** Numele pe romaneste ale suprafetelor, pentru panou. Una necunoscuta se arata cum vine. */

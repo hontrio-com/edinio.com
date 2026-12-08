@@ -761,7 +761,11 @@ function IssueList({ issues }: { issues: MerchantProductRow["issues"] }) {
   return (
     <ul className="mt-0.5 space-y-1">
       {problemeDeAfisat(issues).map((iss) => {
-        const cls = iss.severitate === "DISAPPROVED" ? "text-destructive" : iss.severitate === "DEMOTED" ? "text-warning" : "text-muted-foreground";
+        /* ⚠ Rosu doar ce respinge produsul si cere ceva de la comerciant. Ce asteapta dupa Google (prima
+           verificare, poza care se descarca) are culoarea etichetei „In asteptare”, nu pe cea a respingerii. */
+        const cls = iss.severitate === "DISAPPROVED" && !iss.inAsteptare
+          ? "text-destructive"
+          : iss.severitate === "NOT_IMPACTED" ? "text-muted-foreground" : "text-warning";
         return (
           <li key={iss.cheie} className="text-xs leading-snug">
             <span className={cn("font-medium", cls)}>{iss.titlu}</span>

@@ -508,3 +508,54 @@ test("⚠ pozele relative (datele demo ale unei teme, din `public/`) ies intregi
   assert.equal(cu(null).image, undefined);
   assert.equal(cu("o-singura.jpg").image, "o-singura.jpg", "o forma ciudata ramane exact cum venea (nu cade)");
 });
+
+/* ─── Politica de retur ──────────────────────────────────────────────────────
+ *
+ * Reclamat de eSAFE prin Search Console (Merchant listings): „Missing field
+ * returnShippingFeesAmount" pe 471 de produse. Declaram `ReturnShippingFees`, adica
+ * o taxa de retur CERUTA de magazin, care la Google cere si suma. Ce e adevarat, si
+ * ce scrie pe paginile lor de retur, e situatia legala implicita: returul il plateste
+ * cumparatorul, `ReturnFeesCustomerResponsibility`, fara suma.
+ *
+ * ⚠ Politica sta pe TREI forme de oferta (simpla, interval, fiecare varianta), deci
+ * proba le trece pe toate: o forma uitata ar fi tinut avertismentul pe o parte din
+ * catalog, cum s-a intamplat cu `priceValidUntil`: reparat pe oferta simpla, ramas
+ * lipsa pe `AggregateOffer`.
+ */
+
+/** Toate politicile de retur dintr-un JSON-LD, oricat de adanc ar sta. */
+function politiciDeRetur(x: unknown): Record<string, unknown>[] {
+  if (!x || typeof x !== "object") return [];
+  if (Array.isArray(x)) return x.flatMap(politiciDeRetur);
+  const o = x as Record<string, unknown>;
+  const aici = o["@type"] === "MerchantReturnPolicy" ? [o] : [];
+  return [...aici, ...Object.values(o).flatMap(politiciDeRetur)];
+}
+
+test("⚠ returul il plateste cumparatorul, fara suma, pe ORICE forma de oferta", () => {
+  const forme: [string, unknown, number][] = [
+    ["oferta simpla", build({}), 1],
+    ["interval de pret", oferta([
+      { title: "S", enabled: true, price: 203 },
+      { title: "M", enabled: true, price: 231 },
+    ]), 1],
+    ["grup de variante", grup(CULORI.map((c) => ({ ...c, enabled: true }))), 3],
+  ];
+  for (const [forma, jsonLd, cate] of forme) {
+    const politici = politiciDeRetur(jsonLd);
+    assert.equal(politici.length, cate, `${forma}: cate o politica pe fiecare oferta`);
+    for (const p of politici) {
+      assert.equal(p.returnFees, "https://schema.org/ReturnFeesCustomerResponsibility", forma);
+      assert.equal("returnShippingFeesAmount" in p, false, `${forma}: cu returul platit de cumparator, suma NU se pune`);
+      assert.equal(p.merchantReturnDays, 14, `${forma}: fereastra legala ramane`);
+      assert.equal(p.returnPolicyCategory, "https://schema.org/MerchantReturnFiniteReturnWindow", forma);
+    }
+  }
+});
+
+test("⚠ nicio politica nu mai declara o taxa de retur ceruta de magazin", () => {
+  /* Inversul probei de sus, pe textul serializat: `ReturnShippingFees` fara suma e chiar
+     avertismentul din Search Console, oriunde ar aparea. */
+  const toate = [build({}), grup(CULORI.map((c) => ({ ...c, enabled: true })))];
+  for (const j of toate) assert.doesNotMatch(JSON.stringify(j), /ReturnShippingFees/);
+});

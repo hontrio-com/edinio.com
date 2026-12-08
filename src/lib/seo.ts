@@ -61,6 +61,67 @@ export function verificareGooglePentru(
   return esteDomeniulPropriu(gazda, business.custom_domain) ? t : null;
 }
 
+/*
+ * Mesajele de refuz ale campului de verificare, in panou (cu diacritice). Toate spun ce sa
+ * copieze omul, nu doar ca a gresit: la Google, metoda potrivita se alege dintr-o lista.
+ */
+const ETICHETA_GOOGLE = '<meta name="google-site-verification" content="..." />';
+export const VERIFICARE_TEXT_DNS =
+  "Ai lipit textul pentru DNS (începe cu google-site-verification=). Aici merge eticheta HTML: în Search Console "
+  + "sau în Merchant Center alege metoda Etichetă HTML și lipește eticheta întreagă, care începe cu <meta.";
+export const VERIFICARE_FISIER =
+  "Ai lipit numele fișierului de verificare. Aici merge eticheta HTML: la verificare alege metoda Etichetă HTML "
+  + "și lipește eticheta întreagă, care începe cu <meta.";
+export const VERIFICARE_ETICHETA_STRAINA =
+  "Eticheta lipită nu e cea de verificare Google: trebuie să conțină name=\"google-site-verification\". "
+  + "Copiaz-o din Search Console sau din Merchant Center, de la metoda Etichetă HTML.";
+export const VERIFICARE_FARA_COD =
+  "În eticheta lipită lipsește codul (content=\"...\"). Copiaz-o încă o dată, întreagă, de la Google.";
+export const VERIFICARE_COD_NEVALID =
+  `Textul lipit nu e un cod de verificare Google. Lipește eticheta întreagă de la metoda Etichetă HTML, așa cum o dă Google: ${ETICHETA_GOOGLE}`;
+
+/**
+ * Codul de verificare Google lipit in Setari > SEO, citit si verificat inainte de salvare.
+ * `{ cod: null }` = camp gol (codul se sterge); `{ eroare }` = textul se REFUZA, cu explicatia.
+ *
+ * ═══ DE CE SE REFUZA, IN LOC SA SE „CURETE" (08.12.2026) ═══
+ *
+ * Pana acum orice text se curata: se stergea tot ce nu era litera, cifra, `_` sau `-`, iar
+ * restul se salva. Doi comercianti din patru (eSAFE, mokka) lipisera textul pentru DNS,
+ * `google-site-verification=COD`: curatarea a scos doar semnul egal, iar in pagina a ajuns
+ * `content="google-site-verificationCOD"`, pe care Google nu-l recunoaste. Panoul spunea
+ * „salvat", verificarea pica fara nicio explicatie, iar la eSAFE site-ul a ramas nerevendicat
+ * in Merchant Center, deci niciun produs nu se afisa.
+ *
+ * Textul pentru DNS nu se „repara" taind prefixul: e codul altei metode (proprietate de tip
+ * Domeniu), si nu stim ca Google il primeste si in eticheta. Aici merge numai eticheta HTML.
+ * Codul ramane un sir de litere, cifre, `_` si `-`: orice alt caracter inseamna ca s-a lipit
+ * altceva, si atunci omul afla pe loc, nu dupa o verificare picata la Google.
+ */
+export function citesteCodVerificareGoogle(text: unknown): { cod: string | null } | { eroare: string } {
+  if (typeof text !== "string") return { cod: null };
+  const brut = text.trim();
+  if (!brut) return { cod: null };
+
+  let cod: string;
+  if (/<meta\b/i.test(brut)) {
+    if (!/google-site-verification/i.test(brut)) return { eroare: VERIFICARE_ETICHETA_STRAINA };
+    // Valoarea poate veni intre ghilimele duble, simple sau fara ele (HTML le permite pe toate).
+    const continut = brut.match(/\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>/]+))/i);
+    const valoare = (continut?.[1] ?? continut?.[2] ?? continut?.[3] ?? "").trim();
+    if (!valoare) return { eroare: VERIFICARE_FARA_COD };
+    cod = valoare;
+  } else {
+    // Ghilimelele de la capete vin din copiere (`"COD"`); nu fac parte din cod.
+    cod = brut.replace(/^["'„“”]+|["'„“”]+$/g, "").trim();
+  }
+
+  if (/^google-site-verification/i.test(cod)) return { eroare: VERIFICARE_TEXT_DNS };
+  if (/^google[0-9a-z]*\.html?$/i.test(cod)) return { eroare: VERIFICARE_FISIER };
+  if (!/^[A-Za-z0-9_-]{1,200}$/.test(cod)) return { eroare: VERIFICARE_COD_NEVALID };
+  return { cod };
+}
+
 /**
  * Eticheta `<meta name="robots">` a vitrinei, dupa gazda pe care e servita.
  *

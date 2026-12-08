@@ -260,11 +260,25 @@ export function buildProductJsonLd(
     returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
     merchantReturnDays: 14,
     returnMethod: "https://schema.org/ReturnByMail",
-    // Google cere campul; fara el listarea pierde imbogatirea cu politica de
-    // retur. Costul returului nu se mai deduce din pragul de transport gratuit —
-    // sunt doua lucruri diferite — ci ramane pe situatia legala uzuala: clientul
-    // plateste returul daca se razgandeste (OUG 34/2014, art. 13 alin. 3).
-    returnFees: "https://schema.org/ReturnShippingFees",
+    /*
+     * ═══ RETURUL IL PLATESTE CUMPARATORUL, NU O TAXA CERUTA DE MAGAZIN (08.12.2026) ═══
+     *
+     * Reclamat de eSAFE, prin Search Console (Merchant listings): „Missing field
+     * returnShippingFeesAmount" pe 471 de produse. Aici statea `ReturnShippingFees`, care in
+     * ghidul Google inseamna „magazinul ii cere cumparatorului o taxa de retur" si CERE suma
+     * ei, nenula. Suma n-o avem: nu exista camp pentru ea.
+     *
+     * Ce voia sa spuna randul era situatia legala implicita: cumparatorul care se razgandeste
+     * trimite coletul si plateste transportul (OUG 34/2014: costurile directe ale returnarii,
+     * daca magazinul nu si le-a asumat). La Google asta e `ReturnFeesCustomerResponsibility`,
+     * „The consumer needs to handle and pay for the return shipping themselves", iar cu ea
+     * suma NU se pune. Costul returului tot nu se deduce din pragul de transport gratuit:
+     * sunt doua lucruri diferite.
+     *
+     * Un magazin cu retur gratuit il declara in Merchant Center sau in Search Console:
+     * setarile de acolo bat datele din pagina, in ordinea din ghidul Google.
+     */
+    returnFees: "https://schema.org/ReturnFeesCustomerResponsibility",
   };
 
   /*

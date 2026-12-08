@@ -4,7 +4,9 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  curataTextSeo, isPlatformHost as dinSeo, robotsVitrinaPeGazda, SEO_DESCRIERE_CATEGORIE_MAX, storeBaseUrl, verificareGooglePentru,
+  citesteCodVerificareGoogle, curataTextSeo, isPlatformHost as dinSeo, robotsVitrinaPeGazda, SEO_DESCRIERE_CATEGORIE_MAX, storeBaseUrl,
+  VERIFICARE_COD_NEVALID, VERIFICARE_ETICHETA_STRAINA, VERIFICARE_FARA_COD, VERIFICARE_FISIER, VERIFICARE_TEXT_DNS,
+  verificareGooglePentru,
 } from "./seo";
 import { textCurat } from "./storefront/date-structurate";
 import { isPlatformHost as dinGazde } from "./platform-hosts";
@@ -73,6 +75,103 @@ describe("verificarea Search Console", () => {
   test("gazda lipsa nu inseamna domeniu propriu", () => {
     assert.equal(verificareGooglePentru(null, MAGAZIN, "abc123"), null);
     assert.equal(verificareGooglePentru("", MAGAZIN, "abc123"), null);
+  });
+});
+
+/*
+  ═══ CODUL LIPIT IN SETARI > SEO (08.12.2026) ═══
+
+  eSAFE si mokka lipisera textul pentru DNS, `google-site-verification=COD`. Curatarea veche
+  sterge doar semnul egal, deci in pagina ajungea `content="google-site-verificationCOD"`:
+  Google nu-l recunostea, panoul spunea „salvat", iar la eSAFE site-ul a ramas nerevendicat in
+  Merchant Center. Acum orice text care nu e eticheta sau codul ei se refuza, cu explicatia.
+*/
+describe("codul de verificare Google lipit in panou", () => {
+  /* Un cod inventat, de forma celor date de Google (43 de caractere). */
+  const COD = "AbCdEfGh_ij-KLmn0123456789opqrstuvWXYZ01234";
+  const eroare = (text: unknown) => {
+    const v = citesteCodVerificareGoogle(text);
+    return "eroare" in v ? v.eroare : null;
+  };
+
+  test("eticheta meta intreaga: se pastreaza doar codul, oricum ar fi scrisa", () => {
+    for (const eticheta of [
+      `<meta name="google-site-verification" content="${COD}" />`,
+      `<meta name='google-site-verification' content='${COD}'>`,
+      `<META content="${COD}" name="google-site-verification">`,
+      `<meta name="google-site-verification" content=${COD} />`,
+      `  <meta   name="google-site-verification"   content = "  ${COD}  "  />  `,
+    ]) {
+      assert.deepEqual(citesteCodVerificareGoogle(eticheta), { cod: COD }, eticheta);
+    }
+  });
+
+  test("doar codul, si codul cu ghilimelele luate la copiere", () => {
+    for (const text of [COD, `  ${COD}  `, `"${COD}"`, `'${COD}'`, `„${COD}”`]) {
+      assert.deepEqual(citesteCodVerificareGoogle(text), { cod: COD }, text);
+    }
+  });
+
+  test("campul gol sterge codul: nu e o eroare", () => {
+    for (const gol of ["", "   ", undefined, null, 42]) {
+      assert.deepEqual(citesteCodVerificareGoogle(gol), { cod: null }, String(gol));
+    }
+  });
+
+  test("⚠ textul pentru DNS se REFUZA, in toate formele vazute, si nu se mai lipeste prefixul de cod", () => {
+    for (const text of [
+      `google-site-verification=${COD}`,
+      `google-site-verification=google-site-verification=${COD}`,
+      /* Forma STRICATA deja salvata la eSAFE si mokka: panoul o semnaleaza cand se deschide. */
+      `google-site-verification${COD}`,
+      `google-site-verification${COD}google-site-verification${COD}`,
+      `Google-Site-Verification: ${COD}`,
+      `<meta name="google-site-verification" content="google-site-verification=${COD}" />`,
+    ]) {
+      assert.equal(eroare(text), VERIFICARE_TEXT_DNS, text);
+    }
+  });
+
+  test("numele fisierului de verificare se refuza", () => {
+    assert.equal(eroare("google1234567890abcdef.html"), VERIFICARE_FISIER);
+    assert.equal(eroare("  google1234567890abcdef.htm "), VERIFICARE_FISIER);
+  });
+
+  test("o eticheta care nu e de la Google se refuza; eticheta fara cod la fel", () => {
+    assert.equal(eroare('<meta name="facebook-domain-verification" content="abc123" />'), VERIFICARE_ETICHETA_STRAINA);
+    assert.equal(eroare('<meta name="google-site-verification" />'), VERIFICARE_FARA_COD);
+    assert.equal(eroare('<meta name="google-site-verification" content="" />'), VERIFICARE_FARA_COD);
+    assert.equal(eroare('<meta name="google-site-verification" content="   " />'), VERIFICARE_FARA_COD);
+  });
+
+  test("orice alt caracter inseamna ca s-a lipit altceva: se refuza, nu se taie", () => {
+    for (const text of [`${COD} extra`, `${COD};`, "https://esafe.ro/", `${COD}=`, "a".repeat(201)]) {
+      assert.equal(eroare(text), VERIFICARE_COD_NEVALID, text);
+    }
+    assert.deepEqual(citesteCodVerificareGoogle("a".repeat(200)), { cod: "a".repeat(200) }, "200 de caractere inca trec");
+  });
+
+  test("fiecare refuz spune ce trebuie copiat in loc, fara linie lunga", () => {
+    /* Liniile lungi (U+2014, U+2013) construite din cod: scrise ca escapari, unealta de editare
+       le-a transformat in caractere adevarate in sursa. */
+    const LINII_LUNGI = new RegExp(`[${String.fromCharCode(0x2014, 0x2013)}]`);
+    for (const mesaj of [VERIFICARE_TEXT_DNS, VERIFICARE_FISIER, VERIFICARE_ETICHETA_STRAINA, VERIFICARE_COD_NEVALID]) {
+      assert.match(mesaj, /Etichetă HTML/, mesaj);
+      assert.doesNotMatch(mesaj, LINII_LUNGI, mesaj);
+    }
+    assert.match(VERIFICARE_TEXT_DNS, /google-site-verification=/);
+    assert.match(VERIFICARE_FARA_COD, /content=/);
+    assert.doesNotMatch(VERIFICARE_FARA_COD, LINII_LUNGI);
+  });
+
+  test("⚠ panoul foloseste functia si nu mai curata pe tacute", () => {
+    const panou = sursaFaraComentarii(join(AICI, "..", "components", "dashboard", "SettingsClient.tsx"));
+    assert.match(panou, /citesteCodVerificareGoogle\(seo\.googleVerification\)/, "verdictul se calculeaza din camp");
+    assert.match(panou, /if \("eroare" in verificareGoogle\) \{\s*toast\.error\(verificareGoogle\.eroare/,
+      "salvarea se opreste pe refuz, cu mesajul");
+    assert.match(panou, /cleaned\.googleVerification = verificareGoogle\.cod/, "se salveaza codul citit, nu textul brut");
+    assert.doesNotMatch(panou, /\.replace\(\/\[\^A-Za-z0-9_-\]\/g, ""\)/, "curatarea veche, care lipea prefixul de cod, nu mai exista");
+    assert.match(panou, /id="seo-verificare-google-eroare"/, "refuzul se vede sub camp, nu doar intr-o notificare");
   });
 });
 

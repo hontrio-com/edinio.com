@@ -42,7 +42,9 @@ import { Switch } from "@/components/ui/switch";
 import { Callout } from "@/components/ui/callout";
 import { ZonaBlocata } from "@/components/ui/zona-blocata";
 import { SeoImageField } from "@/components/dashboard/SeoImageField";
-import { type StoreSeo, SEO_TITLE_MAX, SEO_DESCRIPTION_MAX, SEO_TITLE_IDEAL_MIN, SEO_DESCRIPTION_IDEAL_MIN } from "@/lib/seo";
+import {
+  type StoreSeo, SEO_TITLE_MAX, SEO_DESCRIPTION_MAX, SEO_TITLE_IDEAL_MIN, SEO_DESCRIPTION_IDEAL_MIN, citesteCodVerificareGoogle,
+} from "@/lib/seo";
 import { TIPURI_POLITICI } from "@/lib/storefront/policy-index";
 import { GooglePreview, CharCounter } from "@/components/dashboard/SeoFields";
 import { type StoreMode } from "@/lib/storefront/store-mode";
@@ -540,6 +542,11 @@ export function SettingsClient({ profile, email, businessId, businessData, store
   // SEO (Settings > SEO)
   const [seo, setSeo] = useState<StoreSeo>(storeSeo);
   const [savingSeo, startSeoTransition] = useTransition();
+  /* Verdictul pe codul de verificare Google, la fiecare randare: apare sub camp cat scrie omul,
+     si la deschidere, cand in baza a ramas un cod salvat stricat (eSAFE, mokka). Vezi
+     `citesteCodVerificareGoogle`. */
+  const verificareGoogle = citesteCodVerificareGoogle(seo.googleVerification);
+  const eroareVerificareGoogle = "eroare" in verificareGoogle ? verificareGoogle.eroare : null;
 
   // Store mode (Settings > Tip magazin) — One Product Store toggle + main product
   const [opsEnabled, setOpsEnabled] = useState(storeMode === "one_product");
@@ -944,14 +951,13 @@ export function SettingsClient({ profile, email, businessId, businessData, store
     // Doar excluderile se scriu: lista goala inseamna „toate indexabile", adica
     // implicitul, si n-are rost pastrata in baza.
     if (seo.politiciNoindex?.length) cleaned.politiciNoindex = seo.politiciNoindex;
-    // Google Search Console: accept either the raw token or the full
-    // <meta ... content="TOKEN"> tag the merchant copied; store the sanitized token.
-    const gv = seo.googleVerification?.trim();
-    if (gv) {
-      const m = gv.match(/content=["']([^"']+)["']/i);
-      const token = (m ? m[1] : gv).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 200);
-      if (token) cleaned.googleVerification = token;
+    // Google Search Console / Merchant Center: eticheta meta intreaga sau doar codul ei. Orice alt
+    // text se REFUZA cu explicatia, nu se mai „curata" pe tacute (vezi `citesteCodVerificareGoogle`).
+    if ("eroare" in verificareGoogle) {
+      toast.error(verificareGoogle.eroare, { duration: 12000 });
+      return;
     }
+    if (verificareGoogle.cod) cleaned.googleVerification = verificareGoogle.cod;
     startSeoTransition(async () => {
       let result: Awaited<ReturnType<typeof updatePageContent>>;
       try {
@@ -2483,7 +2489,14 @@ export function SettingsClient({ profile, email, businessId, businessData, store
                     placeholder={'<meta name="google-site-verification" content="..." />'}
                     className={`${inputCls} font-mono text-xs`}
                     disabled={!businessId}
+                    aria-invalid={eroareVerificareGoogle ? true : undefined}
+                    aria-describedby={eroareVerificareGoogle ? "seo-verificare-google-eroare" : undefined}
                   />
+                  {eroareVerificareGoogle && (
+                    <p id="seo-verificare-google-eroare" role="alert" className="text-[11px] text-destructive">
+                      {eroareVerificareGoogle}
+                    </p>
+                  )}
                   <p className="text-[11px] text-muted-foreground">
                     {businessData?.custom_domain
                       ? "Salveaza cu butonul de jos, apoi apasa Verifica in Search Console. Codul se adauga automat in pagina magazinului, pe domeniul tau."

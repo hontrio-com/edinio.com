@@ -138,6 +138,12 @@ describe("configurarea PayU", () => {
     assert.equal(greseliConfigPayu({ ...bun, client_secret: "", second_key: "" }), null);
   });
 
+  test("⚠ un secret care incepe cu marcajul `enc.v1.` nu se primeste la salvare (in baza ar ramane necifrat si s-ar citi gol): il opreste forma cheii, numai litere si cifre", () => {
+    const bun = { ...PAYU_CONFIG_IMPLICITA, pos_id: "300746", client_secret: "2ee86a66e5d97e3fadc400c9f19b065d", second_key: "b6ca15b0d1020e8094d9b5f8d163db54" };
+    assert.match(greseliConfigPayu({ ...bun, client_secret: "enc.v1.ww0EBwMCx2qz8sKk" }) ?? "", /^client_secret nu arată ca o cheie PayU/);
+    assert.match(greseliConfigPayu({ ...bun, second_key: "enc.v1.ww0EBwMCx2qz8sKk" }) ?? "", /^Second key nu arată ca o cheie PayU/);
+  });
+
   test("⚠ „Legatura cu PayU verificata” se bifeaza numai pe o verificare reusita (prins la proba in browser, 05.12)", () => {
     /* Citirea: numai `true` adevarat; orice altceva (lipsa, text, 1) inseamna neverificata. */
     assert.equal(citesteConfigPayu({ legatura_verificata: true }).legatura_verificata, true);

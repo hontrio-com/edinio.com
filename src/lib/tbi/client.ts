@@ -1,4 +1,5 @@
 import { ProxyAgent, fetch as fetchUndici } from "undici";
+import { textDinRaspuns } from "@/lib/plati/text-din-raspuns";
 import { adresaApiTbi, type ProdusFinantareTbi, type TbiConfig } from "./config";
 import { cripteazaPentruTbi } from "./cripto";
 import type { CerereTbi } from "./cerere";
@@ -103,9 +104,13 @@ function jsonDin(text: string): Raspuns["json"] {
   return null;
 }
 
-/** Un fragment citibil din raspuns, pentru jurnal: fara HTML, scurt. Nu contine credentiale. */
+/**
+ * Un fragment citibil din raspuns, pentru mesaj si jurnal: scurt, fara HTML, cu entitatile HTML desfacute (08.12.2026,
+ * ca la ING WebPay: pagina unei porti din fata procesatorului poate scrie `Reference&#32;&#35;30...`). Nu contine
+ * credentiale.
+ */
 function fragment(corp: string): string {
-  return corp.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 300);
+  return textDinRaspuns(corp);
 }
 
 function obiect(r: Raspuns): Record<string, unknown> | null {

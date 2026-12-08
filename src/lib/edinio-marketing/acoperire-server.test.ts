@@ -26,8 +26,8 @@ import { eAbonamentPlatitActiv } from "@/lib/abonament/forma";
 */
 
 /** Conversii implinite: trebuie sa plece si de pe server. */
-/* `trial_start` a stat aici pana pe 12.10.2026, cand s-a scos testarea gratuita: nu-l mai trimite nimeni. */
-const DE_PE_SERVER = ["generate_lead", "sign_up", "purchase"];
+/* `trial_start` a lipsit de aici intre 12.10.2026 si 08.12.2026, cat testarea gratuita a fost scoasa. */
+const DE_PE_SERVER = ["generate_lead", "sign_up", "trial_start", "purchase"];
 
 /*
   ⚠ LISTA GOLURILOR E GOALA, SI ASA A AJUNS SA FIE.
@@ -122,17 +122,17 @@ test("inscrierea prin Google are propria cale de server, nu doar cea cu email", 
   );
 });
 
-test("⚠ fara plata confirmata NU se creeaza magazinul, si nu se mai acorda nicio testare", () => {
+test("⚠ fara plata confirmata sau testare data de BAZA nu se creeaza magazinul", () => {
   /*
-    ═══ ⚠ CE APARA (12.10.2026: testarea gratuita a fost scoasa) ═══
+    ═══ ⚠ CE APARA ═══
 
-    Pana atunci `createBusiness` crea magazinul si abia apoi intreba Stripe; fara
-    plata, acorda 15 zile (`plan: "free"` + `plan_expires_at`). Acum intrebarea se
-    pune INAINTE de INSERT, iar fara plata confirmata sau abonament activ se iese.
+    Pe 12.10.2026 testarea gratuita a fost scoasa: magazinul se crea numai dupa o plata confirmata. Pe 08.12.2026 a
+    fost readusa, dar NU ca inainte, cand `createBusiness` isi scria singur `plan: "free"` + 15 zile: acum o da BAZA
+    (`porneste_testarea`), o data pe cont, intr-o tranzactie, iar actiunea doar o cere. Regula functiei e probata pe
+    baza (repetitia migratiei) si chemand-o, in `lib/abonament/testare-gratuita.test.ts`; aici se pazeste locul ei.
 
-    ⚠ DE CE CONTEAZA ORDINEA: un magazin creat si lasat pe `free` FARA data de
-    expirare e ACTIV PE VECI (`getInactiveReason` il socoteste activ). Deci o poarta
-    pusa dupa INSERT ar fi lasat in urma tocmai un magazin gratuit nelimitat.
+    ⚠ DE CE CONTEAZA ORDINEA: un magazin creat si lasat pe `free` FARA data de expirare e ACTIV PE VECI
+    (`getInactiveReason` il socoteste activ). Deci si plata, si testarea se hotarasc INAINTEA crearii.
   */
   const cod = readFileSync("src/lib/actions/business.actions.ts", "utf8");
 
@@ -142,23 +142,61 @@ test("⚠ fara plata confirmata NU se creeaza magazinul, si nu se mai acorda nic
   /*
     Din etapa E3 (docs/magazine-si-roluri/PLAN.md) poarta nu mai intreaba „are contul un plan platit?”, ci „are omul
     un abonament platit care ASTEAPTA un magazin?”: fiecare magazin nou consuma o plata. Regula ei e probata chemand-o,
-    in `lib/abonament/scenarii-bani.test.ts`; aici se pazeste ca sta INAINTEA crearii.
+    in `lib/abonament/scenarii-bani.test.ts`; aici se pazeste ca sta INAINTEA crearii, iar testarea dupa ea.
   */
   const iPoarta = cod.indexOf("const abonament = await abonamentulPentruMagazinNou(adminDb, user.id, plata);");
+  const iTestare = cod.indexOf("const pornire = await pornesteTestarea(adminDb, user.id);");
   const iInsert = cod.indexOf('.from("businesses")');
   assert.ok(iPoarta > 0, "poarta de plata a disparut din createBusiness");
+  assert.ok(iTestare > 0, "testarea nu mai e ceruta bazei");
   assert.ok(iInsert > 0, "nu mai gasesc crearea magazinului");
-  assert.ok(iPoarta < iInsert, "poarta de plata a ajuns DUPA crearea magazinului — un magazin neplatit ar ramane activ pe veci");
+  assert.ok(iPoarta < iTestare && iTestare < iInsert,
+    "ordinea e plata, testarea, crearea: altfel un magazin ar ramane activ pe veci, ori cine a platit ar primi si testarea");
 
-  /* Ramura poartei iese din functie in toate cele trei cazuri (pana la Stripe, plata deja folosita si plata lipsa). */
+  /*
+    Ramura poartei iese din functie in toate cazurile fara drept: Stripe tace, plata e deja folosita, nu s-a cerut
+    testarea (ori nu e primul magazin), testarea nu s-a putut porni, testarea a fost folosita.
+  */
   const ramura = cod.slice(iPoarta, iInsert);
   assert.match(ramura, /if \(!abonament\.ok\) \{/);
-  assert.equal((ramura.match(/return \{\s*error:/g) ?? []).length, 3, "poarta nu mai refuza in toate cele trei cazuri");
+  assert.equal((ramura.match(/return \{\s*error:/g) ?? []).length, 5, "poarta nu mai refuza in toate cele cinci cazuri");
 
-  /* Nicio acordare de timp gratuit si nicio raportare de trial nu mai exista. */
-  assert.ok(!/plan_expires_at:\s*new Date\(Date\.now\(\)/.test(cod), "s-a readus acordarea unei perioade gratuite");
-  assert.ok(!cod.includes('"trial_start"'), "serverul raporteaza iar un trial");
-  assert.ok(!/plan:\s*"free"/.test(cod), "serverul scrie iar planul gratuit");
+  /* „Nu stiu” nu porneste o testare: cine poate sa fi platit chiar acum iese INAINTE, cu reluarea lui. */
+  const iNuStiu = ramura.indexOf('if (abonament.motiv === "indisponibil") {');
+  assert.ok(iNuStiu > 0 && iNuStiu < ramura.indexOf("pornesteTestarea("), "o pana la Stripe ar porni o testare");
+  /* Numai la cererea omului si numai pentru primul magazin („Adaugă un magazin” ramane platit). */
+  assert.match(ramura, /if \(data\.testare !== true \|\| areMagazin\.fel !== "fara-magazin"\) \{\s*return \{ error: /);
+  /* Un raspuns lipsa al bazei nu e un „da”: fara testare pornita nu se trece mai departe. */
+  assert.match(ramura, /if \(pornire\.fel === "eroare"\) \{[\s\S]*?return \{ error: /);
+  assert.match(ramura, /if \(pornire\.fel === "refuzata"\) \{\s*return \{/);
+  /* Numai o testare pornita de baza se tine minte, ca `trial_start` sa poata pleca dupa creare. */
+  assert.match(ramura.slice(ramura.indexOf('if (pornire.fel === "refuzata") {')), /\}\s*testarePornita = true;\s*\}\s*const \{ data: business, error: bizError \} = await supabase/,
+    "testarea pornita nu mai e tinuta minte: `trial_start` n-ar mai pleca");
+
+  /* Planul nu se scrie din actiune: il scriu webhook-ul Stripe si baza. */
+  assert.ok(!/plan_expires_at:\s*new Date\(Date\.now\(\)/.test(cod), "actiunea isi acorda singura o perioada gratuita");
+  assert.ok(!/plan:\s*"free"/.test(cod), "actiunea scrie singura planul gratuit");
+});
+
+test("⚠ `trial_start` pleaca de pe server numai dupa ce magazinul a luat CHIAR randul testarii", () => {
+  /*
+    Ce a ALES omul nu e ce a primit: intre pornirea testarii si crearea magazinului poate sosi o plata care asteapta,
+    iar declansatorul i-o da pe ea magazinului (o plata bate o testare). Atunci omul n-a inceput o testare, iar un
+    `trial_start` ar fi o conversie falsa. Se raporteaza deci dupa ce se citeste randul magazinului.
+  */
+  const cod = readFileSync("src/lib/actions/business.actions.ts", "utf8");
+  assert.match(cod, /const trialRaportat = testarePornita && \(await magazinulAreTestarea\(adminDb, business\.id\)\);/,
+    "raportarea nu mai atarna de randul pe care l-a luat magazinul");
+  const iGarda = cod.indexOf("if (trialRaportat) {");
+  const iCoada = cod.indexOf("await puneLaCoada(", iGarda);
+  assert.ok(iGarda > 0 && iCoada > iGarda, "punerea la coada nu mai vine dupa paza");
+  assert.ok(cod.slice(iGarda, iCoada).indexOf("}") < 0,
+    "punerea la coada a iesit din ramura pazita: s-ar raporta si cand magazinul n-a luat testarea");
+  assert.match(cod.slice(iCoada, iCoada + 160), /\{ name: "trial_start", plan_id: "free", event_id: business\.id \}/,
+    "`trial_start` de pe server nu mai poarta id-ul magazinului: s-ar despartii de perechea lui din browser");
+  assert.equal(cod.split('name: "trial_start"').length - 1, 1, "`trial_start` se pune la coada din mai multe locuri");
+  assert.match(cod, /return \{ success: true, businessId: business\.id, slug: business\.slug, trialRaportat \};/,
+    "browserul nu mai afla daca s-a dat testarea");
 });
 
 test("⚠ abonamentul activ se recunoaste numai pe planurile PLATITE, cu data in viitor", () => {
@@ -261,8 +299,16 @@ test("⚠ browserul foloseste id-ul sesiunii pentru abonament, nu pe cel al maga
   assert.ok(!bucataPurchase.includes("PLAN_PRICES") && !bucataPurchase.includes("getAnnualPrice"),
     "pretul din tabel a ajuns in `purchase` — venitul raportat nu mai e cel incasat");
 
-  /* ⚠ Testarea gratuita a fost scoasa pe 12.10.2026: pagina nu mai trage `trial_start`. */
-  assert.ok(!cod.includes('name: "trial_start"'), "pagina trage iar trial_start");
+  /*
+    ⚠ Testarea gratuita (scoasa pe 12.10.2026, readusa pe 08.12.2026) ramane pe id-ul MAGAZINULUI: perechea ei de
+    server e `createBusiness`, care il stie. Si pleaca numai cand serverul spune ca s-a dat, nu cand a ales omul.
+  */
+  const iTrial = cod.indexOf('name: "trial_start"');
+  assert.ok(iTrial > 0 && cod.slice(iTrial, iTrial + 120).includes("event_id: result.businessId"),
+    "testarea nu mai poarta id-ul magazinului: s-ar despartii de perechea ei de server");
+  assert.match(cod, /if \("trialRaportat" in result && result\.trialRaportat && result\.businessId\) \{\s*urmareste\(\{ name: "trial_start"/,
+    "browserul raporteaza testarea fara sa fi spus serverul ca s-a dat");
+  assert.equal(cod.split('name: "trial_start"').length - 1, 1, "pagina trage `trial_start` din mai multe locuri");
 });
 
 /**
@@ -337,12 +383,52 @@ test("⚠ cand Stripe TACE, magazinul nu se creeaza, dar omul NU e trimis la o p
   assert.ok(!ecran.includes("handleCreate("), "ecranul de reincercare porneste o plata noua");
 });
 
-test("⚠ pagina de plan nu mai ofera nicio cale fara plata", () => {
+test("⚠ pagina de plan arata testarea numai cui are dreptul, si o CERE serverului, fara plata", () => {
+  /*
+    Testarea readusa pe 08.12.2026: chenarul se arata dupa raspunsul serverului (`ofertaPasuluiDePlan`), iar apasarea
+    lui cere crearea cu `testare`, fara sesiune Stripe. Dreptul il hotaraste baza, deci o pagina falsificata nu da
+    nimic in plus; aici se pazeste ca pagina nu-l da singura si nu-l amesteca cu plata.
+  */
   const pagina = readFileSync("src/app/(onboarding)/onboarding/plan/page.tsx", "utf8");
-  assert.ok(!pagina.includes('handleCreate("free")'), "s-a readus butonul de testare gratuita");
-  assert.ok(!pagina.includes('finalizeBusiness("free")'), "s-a readus crearea fara plata");
-  assert.ok(!/Începe gratuit|Testează gratuit/.test(pagina), "textul testarii gratuite a revenit");
-  assert.ok(!pagina.includes("trialRaportat"), "pagina asteapta iar un trial de la server");
+  assert.match(pagina, /ofertaPasuluiDePlan\(\)\.then\(\(o\) => \{ if \(viu\) setOferta\(o\); \}\)/,
+    "chenarul nu mai asteapta raspunsul serverului");
+  assert.match(pagina, /const testareDisponibila = oferta\.fel === "testare";/);
+  assert.match(pagina, /\{testareDisponibila && \(/, "chenarul testarii se arata oricui");
+  assert.match(pagina, /onClick=\{handleTestare\}/);
+  assert.match(pagina, /await finalizeBusiness\("testare"\);/);
+  assert.match(pagina, /sesiuneStripe: drum === "plata" \? searchParams\.get\("sid"\) \?\? undefined : undefined,/,
+    "crearea fara plata (testarea, planul care asteapta) duce si o sesiune Stripe");
+  /* `purchase` pleaca numai de pe drumul platii: testarea si planul care asteapta n-au incasat nimic acum. */
+  assert.match(pagina, /\} else if \(drum === "plata"\) \{/, "`purchase` s-ar trage si fara plata");
+  /* Planurile platite nu cer testarea: `handleCreate` merge numai la plata. */
+  const iPlatit = pagina.indexOf("async function handleCreate(");
+  assert.ok(iPlatit > 0 && !pagina.slice(iPlatit, pagina.indexOf("// Show loading state", iPlatit)).includes("finalizeBusiness"),
+    "un plan platit creeaza magazinul fara plata");
+  /* Un refuz al bazei scoate chenarul. */
+  assert.match(pagina, /if \("testareRefuzata" in result && result\.testareRefuzata\) setOferta\(\{ fel: "nimic" \}\);/);
+});
+
+test("⚠ un plan platit care asteapta magazinul: pagina il creeaza pe el, fara planuri de plata pe ecran", () => {
+  /*
+    Ceruta in planul aprobat pe 08.12.2026: un cont caruia administratorul i-a pus un plan (ca maroxshop27) isi creeaza
+    magazinul de la pasul de plan, fara linia din Consola. La fel cine a platit si a pierdut intoarcerea de la Stripe.
+    Pe ecranul acela nu se arata planurile: alese, ar fi cerut a doua plata. Crearea trece prin aceeasi poarta, fara
+    sesiune (`abonamentulPentruMagazinNou`, ramura „din asteptare”).
+  */
+  const pagina = readFileSync("src/app/(onboarding)/onboarding/plan/page.tsx", "utf8");
+  const iEcran = pagina.indexOf('if (oferta.fel === "plan") {');
+  assert.ok(iEcran > 0, "ecranul planului care asteapta a disparut");
+  const ecran = pagina.slice(iEcran, pagina.indexOf("\n  }\n", iEcran));
+  assert.match(ecran, /onClick=\{handlePlanInAsteptare\}/);
+  assert.ok(!ecran.includes("handleCreate(") && !ecran.includes("PLANS.map"), "ecranul arata iar planuri de plata");
+  assert.match(pagina, /async function handlePlanInAsteptare\(\) \{\s*setLoading\(true\);\s*setCreating\(true\);\s*await finalizeBusiness\("plan-in-asteptare"\);\s*\}/);
+  /* Ecranul vine inaintea planurilor, dar dupa crearea in curs si dupa ecranul platii neconfirmate. */
+  const iCreare = pagina.indexOf("if (creating) {");
+  const iNeconfirmata = pagina.indexOf("if (plataNeconfirmata) {");
+  const iPlanuri = pagina.indexOf("PLANS.map(");
+  assert.ok(iCreare > 0 && iNeconfirmata > iCreare && iEcran > iNeconfirmata && iPlanuri > iEcran, "ordinea ecranelor");
+  /* O creare cazuta intreaba din nou ce mai e de oferit: planul poate sa fi expirat ori sa fi fost folosit intre timp. */
+  assert.match(pagina, /if \(drum === "plan-in-asteptare"\) ofertaPasuluiDePlan\(\)\.then\(setOferta\)/);
 });
 
 test("⚠ `add_payment_info` nu mai exista pe magistrala noastra", () => {

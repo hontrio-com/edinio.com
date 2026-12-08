@@ -456,6 +456,7 @@ as $g$
     when 'easybill_config' then array['integrari.administreaza']
     when 'easysales_config' then array['integrari.administreaza']
     when 'ecolet_config' then array['integrari.administreaza']
+    when 'egenius_config' then array['integrari.administreaza']
     when 'emag_config' then array['integrari.administreaza']
     when 'email_config' then array['integrari.administreaza']
     when 'epacket_config' then array['integrari.administreaza']
@@ -470,10 +471,13 @@ as $g$
     when 'google_analytics_config' then array['integrari.administreaza']
     when 'google_merchant_config' then array['integrari.administreaza']
     when 'gpsr_config' then array['setari.legal.editeaza']
+    when 'gpwebpay_config' then array['integrari.administreaza']
+    when 'ingwebpay_config' then array['integrari.administreaza']
     when 'innoship_config' then array['integrari.administreaza']
     when 'ipay_config' then array['integrari.administreaza']
     when 'klarna_config' then array['integrari.administreaza']
     when 'klaviyo_config' then array['integrari.administreaza']
+    when 'librapay_config' then array['integrari.administreaza']
     when 'mailchimp_config' then array['integrari.administreaza']
     when 'marketing_config' then array['integrari.administreaza']
     when 'meta_capi_config' then array['integrari.administreaza']
@@ -557,6 +561,10 @@ select privat.pune_regula_membri('public.courier_settlements', 'select', $r$busi
 select privat.pune_regula_membri('public.tbi_cereri', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'comenzi.vede']))$r$);
 select privat.pune_regula_membri('public.payu_plati', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'comenzi.vede']))$r$);
 select privat.pune_regula_membri('public.viva_plati', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'comenzi.vede']))$r$);
+select privat.pune_regula_membri('public.librapay_plati', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'comenzi.vede']))$r$);
+select privat.pune_regula_membri('public.ingwebpay_plati', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'comenzi.vede']))$r$);
+select privat.pune_regula_membri('public.egenius_plati', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'comenzi.vede']))$r$);
+select privat.pune_regula_membri('public.gpwebpay_plati', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'comenzi.vede']))$r$);
 select privat.pune_regula_membri('public.saga_exporturi', 'select', $r$business_id in (select privat.magazinele_membrului(array['integrari.vede', 'comenzi.vede']))$r$);
 select privat.pune_regula_membri('public.products', 'select', $r$business_id in (select privat.magazinele_membrului(array['produse.vede']))$r$);
 select privat.pune_regula_membri('public.products', 'insert', $r$business_id in (select privat.magazinele_membrului(array['produse.editeaza', 'produse.import']))$r$);

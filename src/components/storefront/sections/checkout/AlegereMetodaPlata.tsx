@@ -41,6 +41,15 @@ const SIGLE: Record<PaymentMethodType, Sigla> = {
      sloganul de 4 px, necitit. `viva-fara-slogan.webp` e ACELASI fisier decupat la simbol si cuvant (651×118,
      5,5:1): un wordmark lat, deci inaltimea lui Klarna/Revolut. In panou ramane sigla intreaga (e mare acolo). */
   viva: { src: "/integrations/viva-fara-slogan.webp", inaltime: "h-[18px]" },
+  /* Sigla LibraPay e simbol (cardul) si cuvant, fara slogan: 400×112, raport 3,6:1. La 24 px are latimea celorlalte. */
+  librapay: { src: "/integrations/librapay-mic.webp", inaltime: "h-6" },
+  /* Sigla ING e cuvant si leu, fara margini goale: 400×99, raport 4:1. La 22 px are latimea celorlalte (88 px). */
+  ingwebpay: { src: "/integrations/ing-mic.webp", inaltime: "h-[22px]" },
+  /* Sigla UniCredit e simbol si cuvant, fara margini goale: 272×53, raport 5,1:1. La 18 px are latimea celorlalte (92 px). */
+  egenius: { src: "/integrations/unicredit.png", inaltime: "h-[18px]" },
+  /* Sigla BCR e cuvant si simbol, fara margini goale: 400×146, raport 2,7:1, cu litere groase. La 28 px are 77 px
+     latime, putin sub celelalte: la latimea lor (32 px inaltime) apasa mai greu decat ele pe placa alba. */
+  gpwebpay: { src: "/integrations/bcr-mic.webp", inaltime: "h-7" },
 };
 
 export function AlegereMetodaPlata({

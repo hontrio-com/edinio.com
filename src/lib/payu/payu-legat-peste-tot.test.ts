@@ -298,3 +298,32 @@ describe("plasarea comenzii, Setarile, panoul", () => {
     for (const m of corpPornire.match(/mesaj: "[^"]*"/g) ?? []) assert.ok(!/[ăâîșț]/.test(m), m);
   });
 });
+
+describe("⚠⚠ porniri sosite deodata (08.12.2026, reteta de la ING WebPay)", () => {
+  test("indexul „in pregatire” e acelasi in migratie, in cod si in baza de proba, iar pornirea reciteste INAINTE de PayU", () => {
+    const m = readFileSync("migrations/2027-03-05-pornirile-deodata.sql", "utf8");
+    assert.match(m, /create unique index if not exists payu_plati_in_pregatire_idx\s+on public\.payu_plati \(order_id\) where stare = 'creata';/);
+    const s = viu("src/lib/payu/server.ts");
+    assert.ok(s.includes('const INDEX_IN_PREGATIRE = "payu_plati_in_pregatire_idx";'));
+    assert.ok(readFileSync("src/lib/payu/server.test.ts", "utf8")
+      .includes('{ nume: "payu_plati_in_pregatire_idx", coloane: ["order_id"], unde: (r) => r.stare === "creata" },'), "baza de proba nu mai are indexul din migratie");
+    const pornire = s.slice(s.indexOf("export async function pornestePlataPayu"), s.indexOf("export type SursaStare"));
+    /* A doua scriere cade pe index si se opreste, fara sa mai traga alt id (asta e numai pentru `ext_order_id`). */
+    assert.ok(pornire.includes('else if (error?.code === "23505" && error.message.includes(INDEX_IN_PREGATIRE)) {'));
+    /* Ordinea: randurile moarte se inchid, randul se scrie, platile se recitesc, abia apoi pleaca cererea la PayU. */
+    const locuri = [
+      "inchidePornireaPayu(admin, x, MOTIV_PORNIRE_NEINCHEIATA)",
+      'stare: "creata",',
+      ".limit(lista.length + 1);",
+      "acum.some((x) => x.id !== idMeu && !stiute.has(x.id))",
+      "await creeazaComandaPayu(cfg, corp)",
+    ].map((bucata) => pornire.indexOf(bucata));
+    assert.ok(locuri.every((l) => l > 0), `lipseste o bucata: ${locuri.join(", ")}`);
+    assert.deepEqual([...locuri].sort((a, b) => a - b), locuri, `ordinea s-a schimbat: ${locuri.join(", ")}`);
+    /* Inchiderea e conditionata de stare: un rand care a primit intre timp raspunsul PayU nu se atinge. */
+    const inchide = s.slice(s.indexOf("async function inchidePornireaPayu"), s.indexOf("export async function pornestePlataPayu"));
+    assert.ok(inchide.length > 0 && inchide.includes('.eq("id", plata.id).eq("stare", "creata")'));
+    /* Cronul inchide randurile uitate cu acelasi motiv, pe nume. */
+    assert.ok(viu("src/app/api/cron/payu-reconciliere/route.ts").includes('.update({ stare: "eroare", motiv: MOTIV_PORNIRE_NEINCHEIATA })'));
+  });
+});

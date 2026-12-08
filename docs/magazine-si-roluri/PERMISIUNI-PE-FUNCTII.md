@@ -10,20 +10,20 @@ si, pe macar un drum, le cere pe toate.
 
 ## Pe scurt
 
-- trec prin poarta: **801 actiuni**, **38 rute** si **97 pagini** (936 in total);
-- nu trec prin poarta, cu motivul scris in `src/lib/acces/exceptii-poarta.ts`: 88 actiuni, 191 rute, 6 pagini
+- trec prin poarta: **822 actiuni**, **38 rute** si **101 pagini** (961 in total);
+- nu trec prin poarta, cu motivul scris in `src/lib/acces/exceptii-poarta.ts`: 89 actiuni, 213 rute, 6 pagini
   (vitrina, contul omului, panoul platformei, cronuri, webhookuri, contul cumparatorului).
 
 ## Pe roluri: la cate functii are voie fiecare
 
 | Rol | Are voie | Refuzat | Depinde de ce cere |
 |---|---:|---:|---:|
-| Proprietar | 936 | 0 | 0 |
-| Administrator | 932 | 3 | 1 |
-| Manager | 627 | 306 | 3 |
-| Agent de vanzari | 311 | 622 | 3 |
-| Responsabil produse | 181 | 752 | 3 |
-| Operator comenzi | 283 | 651 | 2 |
+| Proprietar | 961 | 0 | 0 |
+| Administrator | 957 | 3 | 1 |
+| Manager | 641 | 317 | 3 |
+| Agent de vanzari | 318 | 640 | 3 |
+| Responsabil produse | 181 | 777 | 3 |
+| Operator comenzi | 290 | 669 | 2 |
 
 „Depinde” = functiile cu cerinta socotita la rulare (jos): omul are voie la o parte din ce face functia.
 
@@ -32,13 +32,13 @@ si, pe macar un drum, le cere pe toate.
 | Modul | Permisiune | Actiuni | Rute | Pagini |
 |---|---|---:|---:|---:|
 | comenzi | `comenzi.facturi` sau `comenzi.editeaza` sau `comenzi.anuleaza` sau `comenzi.awb` (`ORICE_FAPTA_PE_COMENZI`) | 6 |  |  |
-| comenzi | `comenzi.anuleaza` | 13 |  |  |
+| comenzi | `comenzi.anuleaza` | 16 |  |  |
 | comenzi | `comenzi.awb` | 88 |  |  |
 | comenzi | `comenzi.awb` sau `comenzi.facturi` | 1 |  |  |
 | comenzi | `comenzi.awb` sau `comenzi.facturi` sau `integrari.administreaza` | 2 |  |  |
 | comenzi | `comenzi.awb` sau `integrari.administreaza` | 1 |  |  |
 | comenzi | `comenzi.awb` sau `integrari.vede` | 1 |  |  |
-| comenzi | `comenzi.editeaza` | 13 |  |  |
+| comenzi | `comenzi.editeaza` | 16 |  |  |
 | comenzi | `comenzi.editeaza` sau `integrari.administreaza` | 1 |  |  |
 | comenzi | `comenzi.exporta` | 1 |  |  |
 | comenzi | `comenzi.facturi` | 26 |  |  |
@@ -69,13 +69,13 @@ si, pe macar un drum, le cere pe toate.
 | sms | `sms.vede` | 5 | 1 | 1 |
 | sms | `sms.vede` sau `integrari.vede` | 3 |  |  |
 | integrari | `integrari.administreaza` sau `produse.editeaza` (`SCHIMBA_LISTARI`) | 57 |  |  |
-| integrari | `integrari.vede` sau `comenzi.vede` (`VEDE_COMENZI_DIN_AFARA`) | 20 | 2 |  |
+| integrari | `integrari.vede` sau `comenzi.vede` (`VEDE_COMENZI_DIN_AFARA`) | 24 | 2 |  |
 | integrari | `integrari.vede` sau `produse.vede` (`VEDE_LISTARI`) | 41 |  |  |
-| integrari | `integrari.administreaza` | 249 | 7 | 1 |
+| integrari | `integrari.administreaza` | 260 | 7 | 1 |
 | integrari | `integrari.administreaza` sau `comenzi.editeaza` | 4 |  |  |
 | integrari | `integrari.administreaza` sau `mesaje.raspunde` | 2 |  |  |
 | integrari | `integrari.administreaza` sau `sms.trimite` |  | 1 |  |
-| integrari | `integrari.vede` | 70 |  | 62 |
+| integrari | `integrari.vede` | 70 |  | 66 |
 | integrari | `integrari.vede` sau `mesaje.vede` | 3 |  |  |
 | integrari | `integrari.vede` sau `statistici.vede` | 2 |  |  |
 | design | `design.editeaza` sau `pagini.editeaza` (`EDITEAZA_VITRINA`) | 3 |  | 1 |
@@ -125,13 +125,16 @@ si, pe macar un drum, le cere pe toate.
 - **oblio**: maybeAutoGenerateInvoice
 - **smartbill**: maybeAutoGenerateInvoice
 
-### `comenzi.anuleaza` (13)
+### `comenzi.anuleaza` (16)
 
 - **aboutyou**: anuleazaComandaAboutYou
 - **baselinker**: anuleazaInBaseLinker
 - **easysales**: anuleazaInEasySales
+- **egenius**: rambourseazaPrinEgenius
+- **gpwebpay**: rambourseazaPrinGpwebpay
 - **ipay**: rambourseazaPrinIpay
 - **klarna**: rambourseazaPrinKlarna
+- **librapay**: declaraPlataLibrapayAnulata
 - **netopia**: rambourseazaPrinNetopia
 - **order**: deleteOrder
 - **payu**: rambourseazaPrinPayu
@@ -186,11 +189,14 @@ si, pe macar un drum, le cere pe toate.
 
 - **packeta**: getPacketaCurieriAction
 
-### `comenzi.editeaza` (13)
+### `comenzi.editeaza` (16)
 
 - **baselinker**: preiaInEdinioBaseLinker, retrimiteInBaseLinker, trimiteInBaseLinker
 - **campuri-aditionale**: salveazaCampurileAditionale
 - **easysales**: preiaInEdinioEasySales, reiaTrimitereaEasySales
+- **egenius**: verificaPlataEgenius
+- **gpwebpay**: verificaPlataGpwebpay
+- **ingwebpay**: verificaPlataIngwebpay
 - **order**: getOrderEditContext, searchOrderProducts, sendCustomerNotification, sendCustomerSms, updateOrderDetails
 - **shipping**: getShippingOptions
 - **trendyol**: markTrendyolPicking
@@ -402,7 +408,7 @@ si, pe macar un drum, le cere pe toate.
 - **pepita**: includeToateProdusePepita, setareProdusePepita
 - **trendyol**: applyTrendyolCategoryMap, bulkPublishTrendyol, publishTrendyolProduct, pushTrendyolInventory, removeTrendyolListing, saveTrendyolCategoryMapEntry, saveTrendyolListing, syncTrendyolProduct
 
-### `integrari.vede` sau `comenzi.vede` (`VEDE_COMENZI_DIN_AFARA`) (22)
+### `integrari.vede` sau `comenzi.vede` (`VEDE_COMENZI_DIN_AFARA`) (26)
 
 - /api/okazii/eticheta GET
 - /api/pepita/eticheta GET
@@ -411,7 +417,11 @@ si, pe macar un drum, le cere pe toate.
 - **altex**: getComenziAltex, stareComandaAltex
 - **baselinker**: comenzileBaseLinker, stareaBaseLinkerAComenzii
 - **easysales**: stareaEasySalesAComenzii
+- **egenius**: platileEgeniusAleComenzii
 - **emag**: descarcaEtichetaAwbEmag, listaRetururiEmag
+- **gpwebpay**: platileGpwebpayAleComenzii
+- **ingwebpay**: platileIngwebpayAleComenzii
+- **librapay**: platileLibrapayAleComenzii
 - **okazii**: getComenziOkazii, stareComandaOkazii
 - **payu**: platilePayuAleComenzii
 - **pepita**: getComenziProblemaPepita
@@ -434,7 +444,7 @@ si, pe macar un drum, le cere pe toate.
 - **pepita**: listaProdusePepita, verificaProdusePepita
 - **trendyol**: getTrendyolAttributeValues, getTrendyolCategoryAttributes, getTrendyolListingEditor, getTrendyolListings, getTrendyolProductIds, getTrendyolProductPage, searchTrendyolBrands, searchTrendyolCategories, suggestTrendyolAttributes, suggestTrendyolCategoryMap
 
-### `integrari.administreaza` (257)
+### `integrari.administreaza` (268)
 
 - dashboard/features/hontrio/autorizare
 - /api/google-analytics/oauth/callback GET
@@ -456,6 +466,7 @@ si, pe macar un drum, le cere pe toate.
 - **easybill**: disconnectEasybill, saveEasybillConfig, testEasybillConfig
 - **easysales**: conecteazaEasySales, confirmaPreturileEasySales, confirmaStoculEasySales, consumaComenzileDinUmbraEasySales, deconecteazaEasySales, opresteBuclaEasySales, opresteCatalogulEasySales, pauzaEasySales, pornesteBuclaEasySales, pornesteCatalogulEasySales, reiaCatalogulEasySales, retrimiteCatalogulEasySales, salveazaSetarileCataloguluiEasySales, salveazaSetarileEasySales, seteazaComenzileEasySales, testeazaConexiuneaEasySales, trimiteComenzileDeschiseEasySales, trimiteEvenimentDeProbaEasySales, verificaDateleEasySales
 - **ecolet**: disconnectEcolet, saveEcoletConfig, testEcoletConnectionAction
+- **egenius**: deconecteazaEgenius, salveazaConfigEgenius, verificaLegaturaEgenius
 - **emag**: connectEmag, continuaImportEmag, disconnectEmag, importaDinEmag, importaIstoricEmag, leagaOferteImportateEmag, pornesteSincronizareaTuturor, potrivesteTimpPregatire, salveazaSetariEmag
 - **email-settings**: sendTestEmail, updateEmailBranding, updateEmailTemplate, updateSmtpConfig
 - **epacket**: codPostalRidicareEpacketAction, disconnectEpacket, saveEpacketConfig, testEpacketConnectionAction
@@ -468,11 +479,14 @@ si, pe macar un drum, le cere pe toate.
 - **gls**: disconnectGls, saveGlsConfig, testGlsConnectionAction
 - **google-analytics**: connectGaManual, disconnectGoogleAnalytics, listGaProperties, selectGaProperty, setGaApiSecret, setGaTracking, startGoogleAnalyticsOAuth, verificaGaApiSecret
 - **google-merchant**: disconnectMerchant, enableMerchantFreeListings, listMerchantAccounts, selectMerchantAccount, setCategoryMap, setMerchantSettings, startGoogleMerchantOAuth
+- **gpwebpay**: deconecteazaGpwebpay, salveazaConfigGpwebpay, verificaLegaturaGpwebpay
 - **hontrio**: aprobaHontrio, deconecteazaHontrio
+- **ingwebpay**: deconecteazaIngwebpay, salveazaConfigIngwebpay, verificaLegaturaIngwebpay
 - **innoship**: diagnosticInnoshipAction, disconnectInnoship, saveInnoshipConfig, testInnoshipConnectionAction
 - **ipay**: disconnectIpay, saveIpayConfig
 - **klarna**: disconnectKlarna, saveKlarnaConfig
 - **klaviyo**: connectKlaviyo, disconnectKlaviyo, saveKlaviyoSettings, syncExistingCustomers, syncKlaviyoCatalog
+- **librapay**: deconecteazaLibrapay, salveazaConfigLibrapay
 - **mailchimp**: connectMailchimp, disconnectMailchimp, saveMailchimpSettings, syncExistingCustomers, syncMailchimpCatalog
 - **marketing**: saveMarketingConfig
 - **meta-capi**: removeMetaCapi, saveMetaCapi, trimiteEvenimentDeTestMeta
@@ -520,7 +534,7 @@ si, pe macar un drum, le cere pe toate.
 
 - /api/sms/test POST
 
-### `integrari.vede` (132)
+### `integrari.vede` (136)
 
 - dashboard/features/aboutyou
 - dashboard/features/altex
@@ -535,6 +549,7 @@ si, pe macar un drum, le cere pe toate.
 - dashboard/features/easybill
 - dashboard/features/easysales
 - dashboard/features/ecolet
+- dashboard/features/egenius
 - dashboard/features/emag
 - dashboard/features/epacket
 - dashboard/features/facebook-catalog
@@ -548,12 +563,15 @@ si, pe macar un drum, le cere pe toate.
 - dashboard/features/google-ads
 - dashboard/features/google-analytics
 - dashboard/features/google-merchant
+- dashboard/features/gpwebpay
 - dashboard/features/hontrio
+- dashboard/features/ingwebpay
 - dashboard/features/innoship
 - dashboard/features/intercom
 - dashboard/features/ipay
 - dashboard/features/klarna
 - dashboard/features/klaviyo
+- dashboard/features/librapay
 - dashboard/features/mailchimp
 - dashboard/features/netopia
 - dashboard/features/notice

@@ -168,7 +168,7 @@ test("⚠⚠ fiecare tabel cu regula de proprietar are permisiunile lui pentru m
   const reguli = reguliDeDinainte();
   assert.ok(reguli.length >= 128, `am citit doar ${reguli.length} reguli din schema de referinta`);
   const cuProprietar = new Set(reguli.filter(deProprietar).map((r) => `${r.schema}.${r.tabel}`));
-  assert.equal(cuProprietar.size, 94, "tabele cu regula de proprietar in schema de referinta");
+  assert.equal(cuProprietar.size, 98, "tabele cu regula de proprietar in schema de referinta");
 
   const puse = new Set(Object.keys(TABELE_ALE_MAGAZINULUI).map((t) => `public.${t}`));
   /* `privat.store_settings` e tabel de cadru: il citeste orice membru, iar scrierea o tine declansatorul pe coloane. */
@@ -176,7 +176,7 @@ test("⚠⚠ fiecare tabel cu regula de proprietar are permisiunile lui pentru m
   assert.deepEqual(lipsa, [], "tabel cu regula de proprietar, fara rand in `TABELE_ALE_MAGAZINULUI`: membrii n-ar vedea nimic din el");
   const inventate = [...puse].filter((t) => !cuProprietar.has(t)).sort();
   assert.deepEqual(inventate, [], "rand in `TABELE_ALE_MAGAZINULUI` pentru un tabel fara regula de proprietar");
-  assert.equal(puse.size, 93);
+  assert.equal(puse.size, 97);
 
   assert.deepEqual([...TABELE_DE_CADRU], ["businesses", "privat.store_settings", "abonamente_magazin"]);
   assert.deepEqual(TABELE_ALE_CONTULUI_VAZUTE_DE_MEMBRI, { notifications: ["panou.vede"], invoices: ["abonament.vede"] });
@@ -222,10 +222,10 @@ test("⚠⚠ un membru nu primeste in baza nicio scriere pe care proprietarul nu
 test("⚠⚠ setarile magazinului: fiecare coloana e impartita, iar cheile integrarilor cer `integrari.administreaza`", () => {
   const text = citeste(BASELINE);
   const inceput = text.indexOf("create table if not exists privat.store_settings (");
-  /* Tabelul se incheie pe randul ultimei coloane (din 05.12.2026: `  viva_config jsonb);`). */
+  /* Tabelul se incheie pe randul ultimei coloane (din 08.12.2026: `  gpwebpay_config jsonb);`). */
   const bloc = text.slice(inceput, text.indexOf(");\n", inceput));
   const coloane = [...bloc.matchAll(/^  ([a-z_0-9]+) /gm)].map((m) => m[1]).filter((c) => c !== "constraint");
-  assert.equal(coloane.length, 92, "coloanele tabelului de setari din schema de referinta");
+  assert.equal(coloane.length, 96, "coloanele tabelului de setari din schema de referinta");
 
   const impartite = new Set([...Object.keys(COLOANE_SETARI), ...COLOANE_SETARI_DE_SISTEM, ...COLOANE_SETARI_DOAR_PROPRIETAR]);
   assert.deepEqual(coloane.filter((c) => !impartite.has(c)), [], "coloana noua in setari, neimpartita: o poate schimba doar proprietarul pana e pusa in `COLOANE_SETARI`");
@@ -279,7 +279,7 @@ test("regulile pentru membri: una pe tabel si comanda, toate prin functia de mem
   const reguli = reguliMembri();
   assert.equal(new Set(reguli.map((r) => `${r.tabel}|${r.comanda}`)).size, reguli.length, "doua reguli pe acelasi tabel si aceeasi comanda");
   const pe = (c: string) => reguli.filter((r) => r.comanda === c).length;
-  assert.deepEqual({ select: pe("select"), insert: pe("insert"), update: pe("update"), delete: pe("delete") }, { select: 98, insert: 11, update: 12, delete: 11 });
+  assert.deepEqual({ select: pe("select"), insert: pe("insert"), update: pe("update"), delete: pe("delete") }, { select: 102, insert: 11, update: 12, delete: 11 });
 
   for (const r of reguli) {
     assert.match(r.expresie, /privat\.magazinele_(membrului\(array\['|in_care_sunt_membru\(\))/, `${r.tabel}: ${r.expresie}`);
@@ -353,8 +353,11 @@ test("⚠⚠ amprentele rolurilor sunt cele ale bazei pe care s-a aplicat migrat
    * Cele patru amprente socotite pe baza DEMO dupa aplicarea bucatii generate (30.11.2026), egale cu cele din cod.
    * 04.12.2026, dupa lansarea Okazii, Altex si BaseLinker (zece tabele si trei coloane de setari noi), socotite pe
    * productie si pe demo, la fel amandoua.
-   * Ultima data: 05.12.2026, dupa lansarea PayU si Viva (doua tabele de plati si doua coloane de setari noi, deschise
-   * chiar de migratiile lor), socotite pe productie si pe demo, la fel amandoua.
+   * 05.12.2026, dupa lansarea PayU si Viva (doua tabele de plati si doua coloane de setari noi, deschise chiar de
+   * migratiile lor), socotite pe productie si pe demo, la fel amandoua.
+   * Ultima data: 08.12.2026, dupa lansarea unica (LibraPay, ING WebPay, UniCredit eGenius, BCR GP webpay: patru tabele
+   * de plati si patru coloane de setari noi, deschise chiar de migratiile lor), socotite pe productie si pe demo, la
+   * fel amandoua.
    * Cand proba cade, matricea de roluri (sau harta tabelelor ori a coloanelor din setari) s-a schimbat. Atunci:
    *   1. `npm run roluri-baza -- --scrie`, apoi bucata tiparita de `npm run roluri-baza -- --sql` se ruleaza pe baza
    *      (se poate repeta: rolurile si regulile se aduc la zi, nu se dubleaza);
@@ -364,8 +367,8 @@ test("⚠⚠ amprentele rolurilor sunt cele ale bazei pe care s-a aplicat migrat
   assert.deepEqual(amprenteRoluri(), {
     permisiuni: "f4ccf13b1b9f1a08a89013e89c239e02",
     roluri: "1c7f07d0db843afeb9d9ee9a469bc9eb",
-    reguli: "ad302c49b54e64eee520cfb60df74c50",
-    coloane: "abab028be59d355015cfc9477bf044e7",
+    reguli: "9532976f1d6773b39a5b33b1d77cd149",
+    coloane: "ada30e15dc092361c78f9d4c360b259f",
   });
   /* Interogarea citeste regulile dupa numele lor si doar pe cele ale omului logat. */
   assert.match(INTEROGARE_AMPRENTE, /when 'select' then 'membri_citesc' when 'insert' then 'membri_adauga' when 'update' then 'membri_modifica' when 'delete' then 'membri_sterg'/);
@@ -424,7 +427,7 @@ test("⚠⚠ schema de referinta (adica productia) poarta regulile membrilor exa
   }
   const dinCod = reguliMembri()
     .map((r) => `${r.tabel}|${r.comanda}|${r.permisiuni === null ? "*" : [...r.permisiuni].sort().join(",")}`);
-  assert.equal(dinSchema.length, 132, "regulile membrilor din schema de referinta");
+  assert.equal(dinSchema.length, 136, "regulile membrilor din schema de referinta");
   assert.deepEqual(dinSchema.sort(), dinCod.sort());
 });
 

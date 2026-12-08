@@ -230,7 +230,7 @@ test("nicio pagina nu mai pune JSON-LD brut in dangerouslySetInnerHTML", () => {
   assert.doesNotMatch(faraComentarii(cod), /__html:\s*JSON\.stringify/, "a ramas `JSON.stringify` brut");
 });
 
-test("`form-action` lasa Meta sa posteze, si NIMIC mai mult", () => {
+test("`form-action` lasa Meta, LibraPay si GP webpay sa posteze, si NIMIC mai mult", () => {
   /*
     ═══ ⚠ DE CE NU MAI E `'self'` GOL ═══
 
@@ -248,13 +248,43 @@ test("`form-action` lasa Meta sa posteze, si NIMIC mai mult", () => {
   */
   const cod = citeste("next.config.ts");
   assert.match(
-    cod, /"form-action 'self' https:\/\/www\.facebook\.com"/,
+    cod, /"form-action 'self' https:\/\/www\.facebook\.com[ "]/,
     "form-action nu mai lasa Meta sa posteze — evenimentele incarcate se pierd tacut",
   );
-  assert.doesNotMatch(
-    cod, /"form-action[^"]*\shttps:\s*[";]/,
-    "form-action s-a largit inapoi la `https:` (orice gazda), nu doar la Meta",
+  /*
+    LibraPay (05.12.2026): plata lor porneste dintr-un formular trimis de browserul clientului la `pay_auth.php`, deci
+    cele doua gazde din manual stau si ele aici. La fel BCR GP webpay (07.12.2026), cu `order.do` pe cele doua gazde
+    Global Payments. Directiva intreaga e fixata: o gazda in plus cade proba.
+  */
+  assert.match(
+    cod, /"form-action 'self' https:\/\/www\.facebook\.com https:\/\/secure\.librapay\.ro https:\/\/merchant\.librapay\.ro https:\/\/3dsecure\.gpwebpay\.com https:\/\/test\.3dsecure\.gpwebpay\.com"/,
+    "form-action nu mai e exact: 'self', Meta, cele doua gazde LibraPay si cele doua gazde GP webpay",
   );
+  /*
+    ⚠ O SINGURA EXCEPTIE, PE PAGINILE FORMULARELOR DE PLATA (LibraPay 06.12.2026, GP webpay 07.12.2026): ele au
+    `form-action https:`.
+    Masurat in Chrome: directiva se aplica si REDIRECTARII cu care raspunde gazda la trimiterea formularului, iar pe ce
+    gazde redirecteaza `pay_auth.php` nu se poate afla fara cont (vezi nota din `next.config.ts` si
+    `docs/plati/LIBRAPAY.md`). Proba cere in continuare si ce NU e acolo: sirul larg apare O SINGURA DATA, sub numele
+    lui, il folosesc NUMAI regulile celor doua pagini de formular. Politica generala ramane cea de sus.
+  */
+  const largi = cod.match(/"form-action[^"]*\shttps:\s*[";]/g) ?? [];
+  assert.deepEqual(
+    largi, ['"form-action https:"'],
+    "form-action s-a largit la `https:` (orice gazda) si in alt loc decat paginile formularelor de plata",
+  );
+  assert.ok(cod.includes('const FORM_ACTION_FORMULAR_PLATA = "form-action https:";'), "sirul larg nu mai sta sub numele lui");
+  assert.equal(cod.split("FORM_ACTION_FORMULAR_PLATA").length - 1, 2, "sirul larg e folosit in mai mult de un loc");
+  assert.equal(cod.split("value: cspFormularPlata").length - 1, 2, "politica larga e pusa pe alte reguli decat ale celor doua pagini");
+  assert.match(
+    cod, /source: "\/api\/librapay\/formular\/:plata",\s*headers: \[\{ key: "Content-Security-Policy", value: cspFormularPlata \}\],/,
+    "politica larga nu mai e legata de pagina formularului LibraPay",
+  );
+  assert.match(
+    cod, /source: "\/api\/gpwebpay\/plata\/:plata",\s*headers: \[\{ key: "Content-Security-Policy", value: cspFormularPlata \}\],/,
+    "politica larga nu mai e legata de pagina formularului GP webpay",
+  );
+  assert.match(cod, /\{ key: "Content-Security-Policy", value: csp \},/, "regula generala nu mai poarta politica stransa");
 });
 
 /* ═══ 8. Politica de cookies nu are voie sa se departeze de cod ═══ */

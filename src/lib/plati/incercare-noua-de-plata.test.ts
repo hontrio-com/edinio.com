@@ -168,12 +168,156 @@ describe("gardele sunt legate in rutele de pornire, inainte de crearea platii", 
     assert.ok(corp.indexOf("citesteComandaLaViva(") > 0 && corp.indexOf("citesteComandaLaViva(") < creare);
   });
 
+  test("LibraPay: plata aprobata duce la confirmare, iar cea abia pornita se refoloseste, inainte de scrierea unei plati noi", () => {
+    /*
+     * LibraPay nu are un API de intrebat, deci aici nu exista „citeste starea paginii vechi”. Ce se poate sti se
+     * stie din randurile noastre: o plata APROBATA si neintoarsa opreste alta (banii sunt blocati pe card), iar una
+     * pornita in ultimul minut, fara nicio veste, se refoloseste (dublul clic). O pagina LibraPay lasata deschisa
+     * ramane o limita declarata: a doua plata a aceleiasi comenzi devine `plata_in_plus`, cu alarma la comerciant.
+     */
+    const s = sursa("src/lib/librapay/server.ts");
+    const corp = s.slice(s.indexOf("export async function pornestePlataLibrapay"), s.indexOf("export type RezultatFormular"));
+    const scriere = corp.indexOf(".insert({");
+    assert.ok(scriere > 0);
+    const aprobata = corp.indexOf('x.stare === "autorizata" && !toataIntoarsa(');
+    assert.ok(aprobata > 0 && aprobata < scriere, "o plata aprobata si neintoarsa poate porni a doua plata");
+    const refolosita = corp.indexOf("if (deRefolosit) return");
+    assert.ok(refolosita > 0 && refolosita < scriere, "dublul clic face doua plati");
+    /*
+     * Refolosirea cere aceeasi suma, acelasi terminal, acelasi mediu, o plata pornita in ultimul minut si NEDESCHISA
+     * (fara formular dat, fara intoarcere, fara notificare). Din 08.12.2026 conditia sta in `deDat`, iar „nedeschisa”
+     * in functia ei, cu aceleasi patru conditii ca indexul unic din migratie: o folosesc si pornirile sosite deodata.
+     */
+    const conditie = corp.slice(corp.indexOf("const deDat = "), refolosita);
+    for (const bucata of ["nedeschisa(x)", "x.mediu === mediu", "x.terminal === cfg.terminal", "Number(x.suma_bani) === sumaBani", "REFOLOSIRE_MS", "const deRefolosit = lista.find(deDat);"]) {
+      assert.ok(conditie.includes(bucata), `refolosirea nu mai cere: ${bucata}`);
+    }
+    const nedeschisa = s.slice(s.indexOf("function nedeschisa("), s.indexOf("export async function pornestePlataLibrapay"));
+    for (const bucata of ['x.stare === "creata"', "!x.formular_la", "!x.intoarcere_la", "!x.ultima_notificare_la"]) {
+      assert.ok(nedeschisa.includes(bucata), `o plata „nedeschisa” nu mai cere: ${bucata}`);
+    }
+  });
+
+  test("ING WebPay: platile deschise se INTREABA la banca inaintea unei plati noi, iar un refuz de acces opreste tot", () => {
+    /*
+     * ING are un apel de intrebat, deci pornirea chiar afla ce s-a intamplat cu incercarile vechi ale comenzii. O plata
+     * incasata (si neintoarsa toata) ori pre-autorizata duce la confirmare; una inca neplatita, cu pagina vie si aceeasi
+     * suma, se refoloseste; un „nu stim” proaspat opreste (503). Dupa un refuz al datelor de acces nu mai pleaca NICIO
+     * cerere: fiecare ar fi inca o parola gresita trimisa la banca, care blocheaza utilizatorul dupa trei.
+     */
+    const s = sursa("src/lib/ingwebpay/server.ts");
+    const corp = s.slice(s.indexOf("export async function pornestePlataIngwebpay"), s.indexOf("function vesteaDeConfigurare"));
+    const scriere = corp.indexOf(".insert({");
+    assert.ok(scriere > 0);
+    const i = (bucata: string) => {
+      const k = corp.indexOf(bucata);
+      assert.ok(k > 0, `pornirea nu mai are: ${bucata}`);
+      return k;
+    };
+    const facuta = i('if (lista.some((x) => (x.stare === "platita" && !intoarsaToata(x)) || x.stare === "preautorizata")) return laConfirmare();');
+    const intrebare = i("const r = await intreabaStareaLaIng(credentiale, x.ing_order_id!);");
+    const refuz = i('if (r.fel === "refuz" && r.deAcces) {');
+    const oprire = i("return { ok: false, status: 502, mesaj: NEPORNITA };");
+    const refolosire = i("if (refolosibila) return { ok: true, adresa: x.adresa_plata! };");
+    const nestiuta = i("if (varsta < NESTIUTA_OPRESTE_MS) return { ok: false, status: 503, mesaj: NEVERIFICATA };");
+    assert.ok(facuta < intrebare && intrebare < scriere, "o plata incasata ori pre-autorizata poate porni a doua plata");
+    assert.ok(intrebare < refuz && refuz < oprire && oprire < scriere, "dupa un refuz de acces pornirea mai trimite cereri");
+    /* Intre refuz si iesire nu mai e nicio cerere la banca: nici alta intrebare, nici o inregistrare. */
+    assert.ok(!/intreabaStareaLaIng\(|inregistreazaPlataIng\(/.test(corp.slice(refuz, oprire)), "dupa refuzul de acces mai pleaca o cerere");
+    assert.ok(refolosire < scriere && nestiuta < scriere, "o plata despre care nu stim nimic lasa loc uneia noi");
+    /* Se intreaba numai platile pornite cu datele de acces de acum (ale altui cont nu se pot intreba). */
+    assert.ok(i("&& !!x.ing_order_id && configPotrivita(cfg, x));") < intrebare);
+    /* Refolosirea cere aceeasi suma si o pagina care mai traieste, cu marja. */
+    const conditie = corp.slice(i("const refolosibila ="), intrebare);
+    for (const bucata of ["Number(x.suma_bani) === sumaBani", "!!x.adresa_plata", "Date.parse(x.valabila_pana) - MARJA_REFOLOSIRE_MS > Date.now()"]) {
+      assert.ok(conditie.includes(bucata), `refolosirea nu mai cere: ${bucata}`);
+    }
+  });
+
+  test("UniCredit eGenius: platile deschise se INTREABA la banca inaintea unei plati noi; „reusit” fara bani vazuti si un refuz de acces opresc tot", () => {
+    /*
+     * Ca la ING: pornirea afla de la banca ce s-a intamplat cu incercarile vechi ale comenzii. O plata incasata (si
+     * neintoarsa toata) ori pre-autorizata duce la confirmare; una inca neplatita, cu pagina vie, aceeasi suma si
+     * acelasi fel de tranzactie, se refoloseste prin pagina-punte; un „nu stim” proaspat opreste (503). In plus fata de
+     * ING: cat pagina bancii i-a spus clientului „reusit” si banii nu se vad, nu porneste nimic (409). Dupa un refuz al
+     * datelor de acces nu mai pleaca NICIO cerere.
+     */
+    const s = sursa("src/lib/egenius/server.ts");
+    const corp = s.slice(s.indexOf("export async function pornestePlataEgenius"), s.indexOf("function vesteaDeConfigurare"));
+    const scriere = corp.indexOf(".insert({");
+    assert.ok(scriere > 0);
+    const i = (bucata: string, dupa = 0) => {
+      const k = corp.indexOf(bucata, dupa);
+      assert.ok(k > 0, `pornirea nu mai are: ${bucata}`);
+      return k;
+    };
+    const facuta = i('if (lista.some((x) => (x.stare === "platita" && !intoarsaToata(x)) || x.stare === "preautorizata")) return laConfirmare();');
+    const inZbor = i('if (lista.some((x) => x.stare === "creata" && Date.now() - Date.parse(x.created_at) < IN_ZBOR_MS)) {');
+    const reusitaNeintrebata = i("if (deJudecat.some((x) => succesulPaginiiTine(x) && !deIntrebat.includes(x))) {");
+    const intrebare = i('const r = await intreabaSiAplicaEgenius(admin, cfg, x, "pornire");');
+    const refuz = i('if (r.fel === "refuz" && r.deAcces) {', intrebare);
+    const oprire = i("return { ok: false, status: 502, mesaj: NEPORNITA };", refuz);
+    const refolosire = i("if (refolosibila) return { ok: true, adresa: adresaPuntii(x.id) };", intrebare);
+    const nestiuta = i("if (varsta < NESTIUTA_OPRESTE_MS) return { ok: false, status: 503, mesaj: NEVERIFICATA };", intrebare);
+    assert.ok(facuta < intrebare && inZbor < intrebare && reusitaNeintrebata < intrebare && intrebare < scriere,
+      "o plata incasata, pre-autorizata, in pregatire ori „reusita” poate porni a doua plata");
+    assert.ok(intrebare < refuz && refuz < oprire && oprire < scriere, "dupa un refuz de acces pornirea mai trimite cereri");
+    /* Intre refuz si iesire nu mai e nicio cerere la banca: nici alta intrebare, nici o pornire. */
+    assert.ok(!/intreabaSiAplicaEgenius\(|initiazaPlataEgenius\(/.test(corp.slice(refuz, oprire)), "dupa refuzul de acces mai pleaca o cerere");
+    assert.ok(refolosire < scriere && nestiuta < scriere, "o plata despre care nu stim nimic lasa loc uneia noi");
+    /* „Reusit” pe pagina bancii fara bani vazuti opreste si dupa o intrebare fara raspuns, si dupa una fara bani. */
+    assert.ok(corp.slice(intrebare, scriere).split("if (succesulPaginiiTine(x)) return { ok: false, status: 409, mesaj: REUSITA_IN_VERIFICARE };").length - 1 === 2);
+    /* Se intreaba numai platile pornite cu ID-ul de comerciant de acum (ale altui cont nu se pot intreba). */
+    assert.ok(i("const deIntrebat = deJudecat.filter((x) => configPotrivita(cfg, x))") < intrebare);
+    /* Refolosirea cere aceeasi suma, acelasi fel de tranzactie si o pagina pe care puntea o mai deschide. */
+    const conditie = corp.slice(i("const refolosibila ="), intrebare);
+    for (const bucata of ["deschisa(x)", "Number(x.suma_bani) === sumaBani", "x.operatie === cfg.operatie", "paginaBanciiSePoateDeschide(x)"]) {
+      assert.ok(conditie.includes(bucata), `refolosirea nu mai cere: ${bucata}`);
+    }
+  });
+
+  test("BCR GP webpay: platile deschise se INTREABA la serviciul web inaintea unei plati noi; „reusit” semnat fara bani si un refuz al cheilor opresc tot", () => {
+    /*
+     * Ca la eGenius, fara pagina-punte refolosita: pornirea afla de la serviciul web ce s-a intamplat cu incercarile
+     * vechi ale comenzii. O plata incasata (si neintoarsa toata) ori pre-autorizata duce la confirmare; o autorizare in
+     * curs opreste (409); un „nu stim” proaspat opreste (503). Cat GP webpay a semnat „reusit” si banii nu se vad, nu
+     * porneste nimic (409). Dupa un refuz al cheilor nu mai pleaca NICIO cerere semnata.
+     */
+    const s = sursa("src/lib/gpwebpay/server.ts");
+    const corp = s.slice(s.indexOf("export async function pornestePlataGp"), s.indexOf("export async function formularulPlatiiGp"));
+    const scriere = corp.indexOf(".insert({");
+    assert.ok(scriere > 0);
+    const i = (bucata: string, dupa = 0) => {
+      const k = corp.indexOf(bucata, dupa);
+      assert.ok(k > 0, `pornirea nu mai are: ${bucata}`);
+      return k;
+    };
+    const facuta = i('if (lista.some((x) => (x.stare === "platita" && !intoarsaToata(x)) || x.stare === "preautorizata")) return laConfirmare();');
+    const inZbor = i('if (lista.some((x) => x.stare === "creata" && Date.now() - Date.parse(x.created_at) < IN_ZBOR_MS)) {');
+    const reusitaNeintrebata = i("if (deJudecat.some((x) => succesulSemnatTine(x) && !deIntrebat.includes(x))) {");
+    const intrebare = i('const r = await intreabaSiAplicaGp(admin, cfg, x, "pornire");');
+    const refuz = i('if (r.fel === "refuz" && r.deChei) {', intrebare);
+    const oprire = i("return { ok: false, status: 502, mesaj: NEPORNITA };", refuz);
+    const nestiuta = i("if (varsta < NESTIUTA_OPRESTE_MS) return { ok: false, status: 503, mesaj: NEVERIFICATA };", intrebare);
+    const inCurs = i('if (r.stare === "in_curs" && varsta < IN_CURS_OPRESTE_MS) return { ok: false, status: 409, mesaj: IN_VERIFICARE };', intrebare);
+    assert.ok(facuta < intrebare && inZbor < intrebare && reusitaNeintrebata < intrebare && intrebare < scriere,
+      "o plata incasata, pre-autorizata, in pregatire ori „reusita” poate porni a doua plata");
+    assert.ok(intrebare < refuz && refuz < oprire && oprire < scriere, "dupa un refuz al cheilor pornirea mai trimite cereri");
+    /* Intre refuz si iesire nu mai e nicio cerere la banca: nici alta intrebare, nici un formular semnat. */
+    assert.ok(!/intreabaSiAplicaGp\(|semneazaGp\(/.test(corp.slice(refuz, oprire)), "dupa refuzul cheilor mai pleaca o cerere");
+    assert.ok(nestiuta < scriere && inCurs < scriere, "o plata despre care nu stim nimic ori in curs lasa loc uneia noi");
+    /* „Reusit” semnat fara bani vazuti opreste si dupa o intrebare fara raspuns, si dupa una fara bani. */
+    assert.equal(corp.slice(intrebare, scriere).split("if (succesulSemnatTine(x)) return { ok: false, status: 409, mesaj: REUSITA_IN_VERIFICARE };").length - 1, 2);
+    /* Se intreaba numai platile pornite cu numarul de comerciant si mediul de acum (ale altui cont nu se pot intreba). */
+    assert.ok(i("const deIntrebat = deJudecat.filter((x) => configPotrivita(cfg, x))") < intrebare);
+  });
+
   test("pagina de esec: butonul numai la procesatorii aparati, si nu la tbi ori Netopia", () => {
     const s = sursa("src/app/(public)/[slug]/confirm/page.tsx");
     const m = /PROCESATORI_CU_REINCERCARE[^=]*=\s*new Set<PaymentProcessorType>\(\[([^\]]*)\]\)/.exec(s);
     assert.ok(m, "lista procesatorilor cu reincercare lipseste");
     const lista = m![1].split(",").map((x) => x.trim().replace(/"/g, "")).filter(Boolean).sort();
-    assert.deepEqual(lista, ["ipay", "klarna", "payu", "revolut", "stripe", "viva"]);
+    assert.deepEqual(lista, ["egenius", "gpwebpay", "ingwebpay", "ipay", "klarna", "librapay", "payu", "revolut", "stripe", "viva"]);
     /* Starea vine din baza: o comanda platita nu mai arata pagina de esec. */
     assert.match(s, /status === "esuat" && !vanzareConfirmata\)/);
   });

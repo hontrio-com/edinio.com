@@ -1,4 +1,5 @@
 import { cheieToken as cheieTokenFurnizor } from "@/lib/integrari/cheie-token";
+import { textDinRaspuns } from "@/lib/plati/text-din-raspuns";
 import { COD_MONEDA_VIVA, adreseViva, type VivaConfig } from "./config";
 import { citesteComandaViva, codComandaViva, baniDinViva, jsonVivaSigur, type ComandaViva } from "./stari";
 
@@ -50,9 +51,13 @@ function cheieToken(c: CredentialeViva): string {
   return cheieTokenFurnizor([c.sandbox ? "test" : "live", c.client_id], [c.client_secret]);
 }
 
-/** Un fragment citibil din raspuns, pentru jurnal: scurt, fara HTML. Nu contine credentiale. */
+/**
+ * Un fragment citibil din raspuns, pentru mesaj si jurnal: scurt, fara HTML, cu entitatile HTML desfacute (08.12.2026,
+ * ca la ING WebPay: pagina unei porti din fata procesatorului poate scrie `Reference&#32;&#35;30...`). Nu contine
+ * credentiale.
+ */
 function fragment(corp: string): string {
-  return corp.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 300);
+  return textDinRaspuns(corp);
 }
 
 const basic = (a: string, b: string) => `Basic ${Buffer.from(`${a}:${b}`, "utf8").toString("base64")}`;

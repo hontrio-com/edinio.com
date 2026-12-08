@@ -47,6 +47,12 @@ export const TABELE_ALE_MAGAZINULUI: Readonly<Record<string, AccesTabel>> = {
   /* Platile PayU si Viva (05.12.2026), cate una pe incercare: se citesc ca cererile tbi; scrie numai serverul. */
   payu_plati: { citeste: COMENZI_DIN_AFARA },
   viva_plati: { citeste: COMENZI_DIN_AFARA },
+  /* LibraPay, ING WebPay, UniCredit eGenius si BCR GP webpay (08.12.2026), la fel. `ingwebpay_refuzuri` nu e aici:
+     n-are regula de proprietar, il citeste si il scrie numai serverul. */
+  librapay_plati: { citeste: COMENZI_DIN_AFARA },
+  ingwebpay_plati: { citeste: COMENZI_DIN_AFARA },
+  egenius_plati: { citeste: COMENZI_DIN_AFARA },
+  gpwebpay_plati: { citeste: COMENZI_DIN_AFARA },
   saga_exporturi: { citeste: COMENZI_DIN_AFARA },
 
   // ── produse
@@ -254,7 +260,8 @@ export const COLOANE_SETARI: Readonly<Record<string, readonly Permisiune[]>> = {
   easybill_config: CHEI, factureaza_config: CHEI, facturis_config: CHEI, fgo_config: CHEI, oblio_config: CHEI,
   saga_config: CHEI, smartbill_config: CHEI,
   // integrari: plati
-  ipay_config: CHEI, klarna_config: CHEI, netopia_config: CHEI, payu_config: CHEI, revolut_config: CHEI, stripe_config: CHEI,
+  egenius_config: CHEI, gpwebpay_config: CHEI, ingwebpay_config: CHEI, ipay_config: CHEI, klarna_config: CHEI,
+  librapay_config: CHEI, netopia_config: CHEI, payu_config: CHEI, revolut_config: CHEI, stripe_config: CHEI,
   tbi_config: CHEI, viva_config: CHEI,
   // integrari: marketplace-uri si feeduri
   aboutyou_config: CHEI, altex_config: CHEI, baselinker_config: CHEI, easysales_config: CHEI, emag_config: CHEI,

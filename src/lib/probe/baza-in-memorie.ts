@@ -14,12 +14,15 @@
  * ═══ CE NU E ═══
  *
  * Nu e Postgres. Stie atat cat le trebuie probelor: `select` cu coloane numite sau `*`, filtrele `eq`, `neq`, `in`,
- * `is`, `not(..., "is", null)`, `gt/gte/lt/lte`, `order`, `limit`, `range`, numaratoarea (`count`/`head`), `insert`,
- * `update` si `delete` cu `select` dupa ele, `upsert` cu `onConflict`, `single` si `maybeSingle`, si `rpc` pentru
- * functiile declarate cu `functie`. In `select`, o singura forma de legatura intre tabele: `alias:tabel(coloane)` spre
- * UN rand al altui tabel, printr-o coloana declarata in `legaturi` (cat ii trebuie portii ca sa citeasca rolul unui
- * membru). Fara RLS, fara tranzactii. O regula a bazei descrisa aici e o COPIE a celei din migratie: cea adevarata se probeaza pe
- * baza (vezi `scripts/tests/proba-*.sql`), iar copia trebuie tinuta la pas cu ea.
+ * `is`, `not(..., "is", null)`, `not(..., "in", "(a,b)")`, `gt/gte/lt/lte`, `or("a.is.null,b.lt.x")` (numai formele
+ * scrise la `or`), `order` (cu `nullsFirst`), `limit`, `range`, numaratoarea (`count`/`head`), `insert`, `update` si
+ * `delete` cu `select` dupa ele, `upsert` cu `onConflict`, `single` si `maybeSingle`, si `rpc` pentru functiile
+ * declarate cu `functie`. In `select`, o singura forma de legatura intre tabele: `alias:tabel(coloane)` spre UN rand
+ * al altui tabel, printr-o coloana declarata in `legaturi` (cat ii trebuie portii ca sa citeasca rolul unui membru).
+ * Cu `tabel!inner(coloane)` randul fara pereche nu se intoarce, iar filtrele pot privi `tabel.coloana` (cat ii trebuie
+ * unui cron care isi alege platile dupa starea comenzii). Fara RLS, fara tranzactii. O regula a bazei descrisa aici e
+ * o COPIE a celei din migratie: cea adevarata se probeaza pe baza (vezi `scripts/tests/proba-*.sql`), iar copia
+ * trebuie tinuta la pas cu ea.
  */
 
 export type Rand = Record<string, unknown>;
@@ -73,6 +76,33 @@ function compara(a: unknown, b: unknown): number {
   if (a === null || a === undefined) return 1; // NULL la urma, ca in Postgres la ordonarea crescatoare
   if (b === null || b === undefined) return -1;
   return (a as string | number) < (b as string | number) ? -1 : 1;
+}
+
+/**
+ * Ordinea a doua valori intr-un `order`. Fara `nullsFirst`, ca in Postgres: NULL la urma la crescator, primul la
+ * descrescator. Cu `nullsFirst` spus anume, randurile cu NULL stau unde s-a cerut, oricare ar fi sensul.
+ */
+function comparaLaOrdonare(a: unknown, b: unknown, o: { crescator: boolean; nuleIntai?: boolean }): number {
+  const nulA = a === null || a === undefined;
+  const nulB = b === null || b === undefined;
+  if (o.nuleIntai !== undefined && (nulA || nulB)) {
+    if (nulA && nulB) return 0;
+    return nulA === o.nuleIntai ? -1 : 1;
+  }
+  return (o.crescator ? 1 : -1) * compara(a, b);
+}
+
+/** Conditiile unui `or(...)`, despartite la virgulele din afara ghilimelelor (o valoare poate contine virgule). */
+function bucatiDeOr(conditii: string): string[] {
+  const bucati: string[] = [];
+  let inGhilimele = false;
+  let curenta = "";
+  for (const ch of conditii) {
+    if (ch === '"') inGhilimele = !inGhilimele;
+    if (ch === "," && !inGhilimele) { bucati.push(curenta); curenta = ""; } else curenta += ch;
+  }
+  bucati.push(curenta);
+  return bucati.map((b) => b.trim()).filter(Boolean);
 }
 
 /** Coloanele unui `select`, despartite la virgulele din afara parantezelor (o legatura isi are coloanele ei). */
@@ -179,6 +209,7 @@ export class BazaInMemorie {
       cadere.ramase--;
       return { data: null, error: { message: cadere.mesaj, code: "XX000" }, count: null };
     }
+    q.verificaLegaturile();
     this.jurnal.push({ tabel, operatie: q.operatie });
 
     const randuri = this.tabele.get(tabel) as Rand[];
@@ -188,7 +219,7 @@ export class BazaInMemorie {
     if (q.operatie === "select") {
       let gasite = potrivite();
       for (const o of [...q.ordine].reverse()) {
-        gasite = [...gasite].sort((a, b) => (o.crescator ? 1 : -1) * compara(a[o.coloana], b[o.coloana]));
+        gasite = [...gasite].sort((a, b) => comparaLaOrdonare(a[o.coloana], b[o.coloana], o));
       }
       const total = gasite.length;
       if (q.interval) gasite = gasite.slice(q.interval[0], q.interval[1] + 1);
@@ -287,7 +318,11 @@ export class Interogare implements PromiseLike<Raspuns> {
   coloane: string | null = null;
   numara = false;
   doarNumar = false;
-  readonly ordine: { coloana: string; crescator: boolean }[] = [];
+  readonly ordine: { coloana: string; crescator: boolean; nuleIntai?: boolean }[] = [];
+  /** Tabelele legate cerute cu `!inner` in `select`: randul fara pereche nu se intoarce (ca un `inner join`). */
+  private readonly legateStrans = new Set<string>();
+  /** Tabelele legate pe ale caror coloane s-a pus un filtru (`tabel.coloana`). */
+  private readonly legateFiltrate = new Set<string>();
   limita: number | null = null;
   interval: [number, number] | null = null;
   valori: Rand[] = [];
@@ -308,6 +343,19 @@ export class Interogare implements PromiseLike<Raspuns> {
     this.coloane = coloane;
     if (optiuni?.count) this.numara = true;
     if (optiuni?.head) this.doarNumar = true;
+    /* `tabel!inner(coloane)`: randul fara pereche in tabelul legat nu se intoarce. */
+    if (this.operatie === "select") {
+      for (const c of bucatiDeSelect(coloane)) {
+        const stransa = /^(?:(\w+):)?(\w+)!inner\(/.exec(c);
+        if (!stransa) continue;
+        const [, alias, tinta] = stransa;
+        /* Legatura nedeclarata strica proba de la `select`, nu abia la primul rand. */
+        this.baza.legat(this.numeTabel, tinta, {}, ["*"]);
+        /* Cu alias, PostgREST cere ALIASUL in filtru: forma aceea nu e stiuta aici, deci filtrul pe tabelul legat cade. */
+        if (!alias) this.legateStrans.add(tinta);
+        this.filtre.push((r) => this.baza.legat(this.numeTabel, tinta, r, ["*"]) !== null);
+      }
+    }
     return this;
   }
   insert(valori: Rand | Rand[]): this {
@@ -338,26 +386,81 @@ export class Interogare implements PromiseLike<Raspuns> {
     return this;
   }
 
-  eq(coloana: string, valoare: unknown): this {
-    this.filtre.push((r) => r[coloana] === valoare);
+  /**
+   * Valoarea pe care o priveste un filtru. `tabel.coloana` citeste din randul legat (declarat in `legaturi`): fara
+   * rand legat nu e nicio valoare. Filtrul pe tabelul legat se primeste numai cu `tabel!inner(...)` in `select`
+   * (`verificaLegaturile`): altfel PostgREST ar goli legatura, nu ar scoate randul, iar baza de proba ar minti.
+   */
+  private valoarea(r: Rand, coloana: string): unknown {
+    const punct = coloana.indexOf(".");
+    if (punct < 0) return r[coloana];
+    const camp = coloana.slice(punct + 1);
+    const legat = this.baza.legat(this.numeTabel, coloana.slice(0, punct), r, [camp]);
+    return legat ? legat[camp] : undefined;
+  }
+  private cuFiltru(coloana: string, trece: (v: unknown) => boolean): this {
+    const punct = coloana.indexOf(".");
+    if (punct > 0) this.legateFiltrate.add(coloana.slice(0, punct));
+    this.filtre.push((r) => trece(this.valoarea(r, coloana)));
     return this;
+  }
+  /** @internal Un filtru pe `tabel.coloana` fara `tabel!inner(...)` in `select` strica proba zgomotos. */
+  verificaLegaturile(): void {
+    for (const tinta of this.legateFiltrate) {
+      if (this.operatie !== "select" || !this.legateStrans.has(tinta)) {
+        throw new Error(`baza de proba: filtrul pe „${tinta}.…” cere „${tinta}!inner(...)” in select`);
+      }
+    }
+  }
+
+  eq(coloana: string, valoare: unknown): this {
+    return this.cuFiltru(coloana, (v) => v === valoare);
   }
   /** Ca in SQL: `NULL <> x` nu e adevarat, deci randurile cu NULL nu trec. */
   neq(coloana: string, valoare: unknown): this {
-    this.filtre.push((r) => r[coloana] !== null && r[coloana] !== undefined && r[coloana] !== valoare);
-    return this;
+    return this.cuFiltru(coloana, (v) => v !== null && v !== undefined && v !== valoare);
   }
   in(coloana: string, valori: readonly unknown[]): this {
-    this.filtre.push((r) => valori.includes(r[coloana]));
-    return this;
+    return this.cuFiltru(coloana, (v) => valori.includes(v));
   }
   is(coloana: string, valoare: null | boolean): this {
-    this.filtre.push((r) => (r[coloana] ?? null) === valoare);
-    return this;
+    return this.cuFiltru(coloana, (v) => (v ?? null) === valoare);
   }
+  /**
+   * `not(coloana, "is", null)` si `not(coloana, "in", "(a,b)")`. Ca in SQL, `NULL NOT IN (...)` nu e adevarat: randurile
+   * cu NULL nu trec. Valorile listei se compara ca text (asa le scrie PostgREST in adresa).
+   */
   not(coloana: string, operator: string, valoare: unknown): this {
-    if (operator !== "is" || valoare !== null) throw new Error(`baza de proba nu stie not(${coloana}, ${operator}, ...)`);
-    this.filtre.push((r) => r[coloana] !== null && r[coloana] !== undefined);
+    if (operator === "is" && valoare === null) return this.cuFiltru(coloana, (v) => v !== null && v !== undefined);
+    const lista = operator === "in" && typeof valoare === "string" ? /^\((.*)\)$/.exec(valoare) : null;
+    if (!lista) throw new Error(`baza de proba nu stie not(${coloana}, ${operator}, ...)`);
+    const valori = lista[1].split(",").map((x) => x.trim().replace(/^"(.*)"$/, "$1"));
+    return this.cuFiltru(coloana, (v) => v !== null && v !== undefined && !valori.includes(String(v)));
+  }
+  /**
+   * `or("a.is.null,b.lt.x")`: trece randul care indeplineste MACAR una dintre conditii. Stie numai `coloana.is.null`
+   * si `coloana.<gt|gte|lt|lte>.<valoare>` (valoarea poate sta intre ghilimele duble), pe coloanele tabelului citit.
+   * Orice alta forma (paranteze, `and(...)`, alt operator, coloana altui tabel) strica proba zgomotos.
+   */
+  or(conditii: string): this {
+    const probe = bucatiDeOr(conditii).map((c): ((r: Rand) => boolean) => {
+      const m = /^(\w+)\.(is|gt|gte|lt|lte)\.(.+)$/.exec(c);
+      if (!m) throw new Error(`baza de proba nu stie or(${c})`);
+      const [, coloana, operator, brut] = m;
+      if (operator === "is") {
+        if (brut !== "null") throw new Error(`baza de proba nu stie or(${c})`);
+        return (r) => (r[coloana] ?? null) === null;
+      }
+      const text = /^"(.*)"$/.exec(brut)?.[1] ?? brut;
+      const bun = { gt: (x: number) => x > 0, gte: (x: number) => x >= 0, lt: (x: number) => x < 0, lte: (x: number) => x <= 0 }[operator as "gt" | "gte" | "lt" | "lte"];
+      return (r) => {
+        const v = r[coloana];
+        if (v === null || v === undefined) return false;
+        return bun(compara(v, typeof v === "number" ? Number(text) : text));
+      };
+    });
+    if (probe.length === 0) throw new Error("baza de proba: or() fara nicio conditie");
+    this.filtre.push((r) => probe.some((p) => p(r)));
     return this;
   }
   gt(coloana: string, valoare: unknown): this { return this.cuComparatie(coloana, valoare, (c) => c > 0); }
@@ -365,12 +468,14 @@ export class Interogare implements PromiseLike<Raspuns> {
   lt(coloana: string, valoare: unknown): this { return this.cuComparatie(coloana, valoare, (c) => c < 0); }
   lte(coloana: string, valoare: unknown): this { return this.cuComparatie(coloana, valoare, (c) => c <= 0); }
   private cuComparatie(coloana: string, valoare: unknown, bun: (c: number) => boolean): this {
-    this.filtre.push((r) => r[coloana] !== null && r[coloana] !== undefined && bun(compara(r[coloana], valoare)));
-    return this;
+    return this.cuFiltru(coloana, (v) => v !== null && v !== undefined && bun(compara(v, valoare)));
   }
 
-  order(coloana: string, optiuni: { ascending?: boolean } = {}): this {
-    this.ordine.push({ coloana, crescator: optiuni.ascending !== false });
+  order(coloana: string, optiuni: { ascending?: boolean; nullsFirst?: boolean } = {}): this {
+    this.ordine.push({
+      coloana, crescator: optiuni.ascending !== false,
+      ...(optiuni.nullsFirst === undefined ? {} : { nuleIntai: optiuni.nullsFirst }),
+    });
     return this;
   }
   limit(n: number): this {
@@ -404,7 +509,7 @@ export class Interogare implements PromiseLike<Raspuns> {
       const rand: Rand = cerute.includes("*") ? { ...r } : {};
       for (const c of cerute) {
         if (c === "*") continue;
-        const legatura = /^(?:(\w+):)?(\w+)\((.*)\)$/.exec(c);
+        const legatura = /^(?:(\w+):)?(\w+)(?:!inner)?\((.*)\)$/.exec(c);
         if (legatura) {
           const [, alias, tinta, coloane] = legatura;
           rand[alias ?? tinta] = this.baza.legat(this.numeTabel, tinta, r, bucatiDeSelect(coloane));

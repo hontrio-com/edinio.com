@@ -2,13 +2,14 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCachedUser } from "@/lib/supabase/cached-queries";
-import { getProductLimit } from "@/lib/plan-limits";
+import { limitaDeProduse } from "@/lib/plan-limits";
+import { etichetaPlanului } from "@/lib/plans";
 import { ImportEntry } from "@/components/dashboard/import/ImportEntry";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listSources, type StockFeedSource } from "@/lib/import/stock-feed/sources";
 import { Skeleton } from "@/components/ui/skeleton";
 import { magazinulCurent } from "@/lib/acces/magazin-curent";
-import { planulMagazinului } from "@/lib/abonament/magazin";
+import { abonamentulMagazinului } from "@/lib/abonament/magazin";
 
 /**
  * Cadrul pleaca imediat; alegerea de import curge dupa el.
@@ -53,10 +54,10 @@ function ScheletImport() {
 async function ContinutImport({ businessId }: { businessId: string }) {
   const supabase = await createClient();
 
-  const [{ count }, plan] = await Promise.all([
+  const [{ count }, abonament] = await Promise.all([
     supabase.from("products").select("id", { count: "exact", head: true }).eq("business_id", businessId),
     /* Planul e al MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md). */
-    planulMagazinului(supabase, businessId),
+    abonamentulMagazinului(supabase, businessId),
   ]);
 
   /*
@@ -79,8 +80,9 @@ async function ContinutImport({ businessId }: { businessId: string }) {
   return (
     <ImportEntry
       businessId={businessId}
-      plan={plan}
-      productLimit={getProductLimit(plan)}
+      /* Numele de aratat („Basic”, „Testare gratuită”) si limita din abonamentul intreg: testarea are limita Basic. */
+      plan={etichetaPlanului(abonament)}
+      productLimit={limitaDeProduse(abonament)}
       productCount={count ?? 0}
       stockSources={stockSources}
       stockSourcesError={stockSourcesError}

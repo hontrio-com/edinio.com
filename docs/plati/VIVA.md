@@ -103,7 +103,9 @@ principal, nu rezerva.
    cade, raspunsul e 503, clientul NU e trimis la Viva, iar comanda Viva ramasa se anuleaza.
    * O plata deschisa, pe acelasi mediu, cont si suma, cu mai mult de 3 minute ramase, se reverifica la Viva si se
      REFOLOSESTE: dublul clic, intoarcerea din pagina lor si „Incearca din nou” nu fac a doua plata.
-   * Alta „creata” in ultimele 60 s: 409 „Plata se pregateste”.
+   * Alta „creata” in ultimele 60 s (o pornire in zbor): 409 „Plata se pregateste”.
+   * ⚠⚠ Doua porniri sosite DEODATA nu ajung amandoua la Viva (08.12.2026, lansat): vezi „Reparatiile din
+     08.12.2026”, mai jos.
    * Plata deja incasata: clientul merge la confirmare (ori 409). ⚠ Afara de plata din care s-au intors TOTI banii:
      ea nu mai opreste o plata noua (clientul caruia comerciantul i-a intors banii poate plati din nou comanda).
    * ⚠ O pagina INLOCUITA (alta suma dupa o editare a comenzii, ori prea aproape de expirare) se INCHIDE la Viva, o
@@ -141,6 +143,49 @@ principal, nu rezerva.
    externe (furnizor `viva`), cu cheia de idempotenta rezervata in istoric inaintea apelului. E sincrona: starea
    comenzii se aplica imediat, prin aceeasi regula ca o rambursare facuta din contul Viva (`verificaRambursarileViva`,
    `baniiSAuIntors`). Butonul e separat de selectorul de stare al comenzii.
+
+## Reparatiile din 08.12.2026 (LANSATE pe 08.12.2026, la lansarea unica)
+
+Cerute de proprietar dupa raportul ING. Au plecat la productie impreuna cu procesatorii noi.
+
+**1. Pornirile sosite deodata.** Refolosirea platii deschise era o citire urmata de o scriere: doua cereri sosite in
+aceeasi clipa (dublul clic pe „Incearca din nou”, doua file) citeau amandoua „nicio plata deschisa” si deschideau
+fiecare cate o comanda de plata la Viva, adica doua pagini de plata vii pe aceeasi comanda. Citit din cod, nu masurat
+(la ING s-a masurat pe simulator, 06.12.2026). Reteta e cea de la ING WebPay:
+
+* indexul unic partial `viva_plati_in_pregatire_idx` (`order_id`, unde `stare = 'creata'`): a doua scriere cade cu
+  23505, iar pornirea ei raspunde 409 „Plata se pregateste. Reincearca in cateva secunde.”;
+* dupa scriere, platile comenzii se RECITESC (cele mai noi `lista.length + 1`). Una nestiuta e a unei porniri care a
+  terminat intre citirea si scrierea mea (cat am intrebat Viva de plata veche): ea are deja pagina ei, deci randul meu
+  se inchide („eroare”, cu motiv) si raspunsul e 409. O recitire picata inchide randul si raspunde 503;
+* un rand „creata” mai vechi de un minut e al unei porniri moarte: se inchide inainte de scriere, conditionat pe stare
+  (altfel indexul ar tine comanda fara plata pana la cron). Daca nu se lasa inchis (baza a cazut, ori pornirea aceea
+  tocmai a primit raspunsul Viva), pornirea se opreste cu 409. Cronul inchide la fel randurile uitate (2 ore), cu
+  acelasi motiv (`MOTIV_PORNIRE_NEINCHEIATA`).
+
+O pornire lenta al carei rand s-a inchis intre timp nu mai poate scrie „trimisa”: raspunde 503, clientul nu e trimis la
+Viva, iar comanda Viva ramasa se anuleaza (ca la orice scriere picata dupa creare).
+
+**Migratia** `migrations/2027-03-05-pornirile-deodata.sql` (indexurile PayU si Viva, aditiva) s-a aplicat INAINTE de
+deploy, pe 08.12.2026, dupa ce interogarea din fisier n-a gasit nicio comanda cu doua plati „creata” (nu era
+inca nicio plata Viva).
+Antetul ei spune ce face codul vechi in fereastra dintre migratie si deploy.
+
+**2. `enc.v1.` la salvare.** Un secret care incepe cu marcajul `enc.v1.` nu s-ar cifra in baza (`privat.cripteaza` il
+socoteste deja cifrat): ar sta acolo in clar si s-ar citi gol, deci Viva ar refuza fiecare plata. Formele lui Viva il
+lasau sa treaca (API Key-ul are semne, se cere doar „fara spatii”), asa ca `greseliConfigViva` il refuza anume, la API
+Key si la Client Secret, numai la inceputul valorii; textul incepe cu numele campului, ca salvarea sa-l lege de el.
+
+**3. Textul raspunsului.** O pagina de eroare a unei porti din fata Viva poate scrie cu entitati HTML
+(`Reference&#32;&#35;30...`, masurat la ING pe 07.12.2026). Fragmentul din mesajul comerciantului trece acum prin
+`plati/text-din-raspuns.ts` (comun cu ING, eGenius, PayU si tbi): fara HTML, cu entitatile desfacute.
+
+**Probele:** 7 porniri pe baza in memorie cu indexul declarat (pornirea in zbor; trei deodata = o singura comanda la
+Viva si doua 409; o pornire terminata intre citire si scriere; recitirea picata; randul mort inchis; inchiderea picata;
+pornirea „moarta” care nu era moarta), recensamantul (indexul in migratie, in cod si in baza de proba, ordinea pasilor,
+cronul), marcajul `enc.v1.` si pagina portii cu entitati. **Proba mutatiilor** (08.12.2026): 20 de reguli stricate pe
+rand. Una a scapat la prima trecere: lipsea proba pornirii in zbor (PayU o avea), adaugata; acum toate 20 sunt prinse,
+intre ele indexul scos din baza de proba (deci proba „in aceeasi clipa” chiar intercaleaza pornirile).
 
 ## Regulile banilor (`hotarasteBaniiViva`, pura, probata)
 
@@ -199,10 +244,10 @@ integral.
 
 ## Probele
 
-* 115 probe Viva: clientul (18, cu `fetch` simulat pe raspunsurile masurate), serverul cap-coada pe baza in memorie
-  (40: pornire, refolosire, pagina inlocuita, regulile banilor, rambursari, plata dubla, idempotenta dupa refuz, banii
-  intorsi care nu mai incaseaza o comanda, plata noua dupa una intoarsa toata), starile si configurarea (29),
-  recensamantul legaturilor (28).
+* 125 de probe Viva: clientul (19, cu `fetch` simulat pe raspunsurile masurate), serverul cap-coada pe baza in memorie
+  (47: pornire, refolosire, pagina inlocuita, porniri deodata, regulile banilor, rambursari, plata dubla, idempotenta
+  dupa refuz, banii intorsi care nu mai incaseaza o comanda, plata noua dupa una intoarsa toata), starile si
+  configurarea (30), recensamantul legaturilor (29). Cele adaugate pe 08.12.2026: vezi „Reparatiile din 08.12.2026”.
 * Recensamintele comune: Viva e in paza banilor intorsi din cron, in regula unica a banilor, in lista actiunilor de
   rambursare separate de selectorul de stare, in lista platilor care se pot reincerca, in poarta MFA.
   ⚠ Recensamantul pazei din cron (`revolut-banii-si-semnatura.test.ts`) avea o lista scrisa de mana, in care Viva nu

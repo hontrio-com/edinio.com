@@ -32,6 +32,7 @@ create sequence if not exists public.easysales_id_seq;
 create sequence if not exists public.emag_family_id_seq;
 create sequence if not exists public.emag_offers_emag_id_seq;
 create sequence if not exists public.email_marketing_coada_id_seq;
+create sequence if not exists public.gpwebpay_numar_seq;
 create sequence if not exists public.jurnal_magazin_id_seq;
 create sequence if not exists public.order_number_seq;
 create sequence if not exists public.recenzii_produse_id_seq;
@@ -1029,6 +1030,10 @@ AS $function$
     when 'baselinker_config' then array['integrari.administreaza']
     when 'payu_config' then array['integrari.administreaza']
     when 'viva_config' then array['integrari.administreaza']
+    when 'librapay_config' then array['integrari.administreaza']
+    when 'ingwebpay_config' then array['integrari.administreaza']
+    when 'egenius_config' then array['integrari.administreaza']
+    when 'gpwebpay_config' then array['integrari.administreaza']
     else '{}'::text[]
   end
 $function$
@@ -1068,7 +1073,7 @@ AS $function$
     begin
       j := privat.cripteaza_rand(to_jsonb(new));
       update privat.store_settings s
-         set (id, business_id, currency, shipping_enabled, free_shipping_threshold, default_shipping_cost, shipping_zones, payment_methods, min_order_amount, store_policies, created_at, updated_at, page_content, order_number_format, order_counter, vat_enabled, vat_rate, prices_include_vat, show_vat_breakdown, notifications_config, smso_config, smartbill_config, stripe_config, netopia_config, woot_config, colete_config, oblio_config, fgo_config, cargus_config, dpd_config, fan_courier_config, sameday_config, marketing_config, ipay_config, abandoned_cart_enabled, abandoned_cart_automation, google_merchant_config, card_discount_config, cookie_banner_config, notice_config, google_analytics_config, mailchimp_config, brevo_config, klaviyo_config, returns_config, klarna_config, revolut_config, olx_config, aboutyou_config, trendyol_config, email_config, cod_discount_config, shipping_classes, shipping_rules, storefront_design, storefront_design_draft, storefront_design_pub_at, cod_fee_config, show_vat_label, gls_config, pallex_config, ecolet_config, facebook_feeds, posta_config, innoship_config, packeta_config, smartship_config, shipo_config, fedex_config, ups_config, dhl_config, emag_config, gpsr_config, pepita_config, meta_capi_config, tiktok_capi_config, cont_client_config, curiera_config, epacket_config, easysales_config, tbi_config, facturis_config, factureaza_config, easybill_config, saga_config, themarketer_config, suport_config, okazii_config, altex_config, baselinker_config, payu_config, viva_config) = (select r.* from jsonb_populate_record(null::privat.store_settings, j) r)
+         set (id, business_id, currency, shipping_enabled, free_shipping_threshold, default_shipping_cost, shipping_zones, payment_methods, min_order_amount, store_policies, created_at, updated_at, page_content, order_number_format, order_counter, vat_enabled, vat_rate, prices_include_vat, show_vat_breakdown, notifications_config, smso_config, smartbill_config, stripe_config, netopia_config, woot_config, colete_config, oblio_config, fgo_config, cargus_config, dpd_config, fan_courier_config, sameday_config, marketing_config, ipay_config, abandoned_cart_enabled, abandoned_cart_automation, google_merchant_config, card_discount_config, cookie_banner_config, notice_config, google_analytics_config, mailchimp_config, brevo_config, klaviyo_config, returns_config, klarna_config, revolut_config, olx_config, aboutyou_config, trendyol_config, email_config, cod_discount_config, shipping_classes, shipping_rules, storefront_design, storefront_design_draft, storefront_design_pub_at, cod_fee_config, show_vat_label, gls_config, pallex_config, ecolet_config, facebook_feeds, posta_config, innoship_config, packeta_config, smartship_config, shipo_config, fedex_config, ups_config, dhl_config, emag_config, gpsr_config, pepita_config, meta_capi_config, tiktok_capi_config, cont_client_config, curiera_config, epacket_config, easysales_config, tbi_config, facturis_config, factureaza_config, easybill_config, saga_config, themarketer_config, suport_config, okazii_config, altex_config, baselinker_config, payu_config, viva_config, librapay_config, ingwebpay_config, egenius_config, gpwebpay_config) = (select r.* from jsonb_populate_record(null::privat.store_settings, j) r)
        where s.id = old.id;
       return new;
     end $function$
@@ -9014,6 +9019,65 @@ end;
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.egenius_noteaza_primire(p_business_id uuid, p_merchant_id text, p_versiune text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_merchant text := btrim(coalesce(p_merchant_id, ''));
+  v_randuri integer;
+begin
+  if p_business_id is null or v_merchant = '' then
+    return false;
+  end if;
+
+  update privat.store_settings s
+     set egenius_config = s.egenius_config || jsonb_build_object('legatura_verificata', true)
+   where s.business_id = p_business_id
+     and jsonb_typeof(s.egenius_config) = 'object'
+     and coalesce(s.egenius_config ->> 'versiune_acces', '') = coalesce(p_versiune, '')
+     and btrim(coalesce(s.egenius_config ->> 'merchant_id', '')) = v_merchant
+     and coalesce(s.egenius_config ->> 'acces_refuzat_la', '') = ''
+     and (s.egenius_config -> 'legatura_verificata') is distinct from 'true'::jsonb;
+  get diagnostics v_randuri = row_count;
+  return v_randuri > 0;
+end
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.egenius_noteaza_refuz(p_business_id uuid, p_merchant_id text, p_versiune text, p_mesaj text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_merchant text := btrim(coalesce(p_merchant_id, ''));
+  v_randuri integer := 0;
+begin
+  if p_business_id is null or v_merchant = '' then
+    return null;
+  end if;
+
+  update privat.store_settings s
+     set egenius_config = s.egenius_config || jsonb_build_object(
+           'acces_refuzat_la', to_char(clock_timestamp() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+           'acces_refuzat_mesaj', left(coalesce(p_mesaj, ''), 300),
+           'legatura_verificata', false
+         )
+   where s.business_id = p_business_id
+     and jsonb_typeof(s.egenius_config) = 'object'
+     and coalesce(s.egenius_config ->> 'versiune_acces', '') = coalesce(p_versiune, '')
+     and btrim(coalesce(s.egenius_config ->> 'merchant_id', '')) = v_merchant
+     and coalesce(s.egenius_config ->> 'acces_refuzat_la', '') = '';
+  get diagnostics v_randuri = row_count;
+  return v_randuri > 0;
+end
+$function$
+;
+
 CREATE OR REPLACE FUNCTION public.elibereaza_stoc_batch(p_items jsonb)
  RETURNS void
  LANGUAGE plpgsql
@@ -9692,6 +9756,86 @@ end;
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.gpwebpay_noteaza_primire(p_business_id uuid, p_merchant_number text, p_versiune text, p_serviciu_web text, p_verificata boolean)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_merchant text := btrim(coalesce(p_merchant_number, ''));
+  v_serviciu text := coalesce(p_serviciu_web, '');
+  v_patch jsonb := '{}'::jsonb;
+  v_randuri integer;
+begin
+  if p_business_id is null or v_merchant = '' or v_serviciu not in ('', 'da', 'nu') then
+    return false;
+  end if;
+  if p_verificata is true then
+    v_patch := v_patch || jsonb_build_object('legatura_verificata', true);
+  end if;
+  if v_serviciu <> '' then
+    v_patch := v_patch || jsonb_build_object('serviciu_web', v_serviciu);
+  end if;
+  if v_patch = '{}'::jsonb then
+    return false;
+  end if;
+
+  update privat.store_settings s
+     set gpwebpay_config = s.gpwebpay_config || v_patch
+   where s.business_id = p_business_id
+     and jsonb_typeof(s.gpwebpay_config) = 'object'
+     and coalesce(s.gpwebpay_config ->> 'versiune_chei', '') = coalesce(p_versiune, '')
+     and btrim(coalesce(s.gpwebpay_config ->> 'merchant_number', '')) = v_merchant
+     and coalesce(s.gpwebpay_config ->> 'chei_refuzate_la', '') = ''
+     and not (s.gpwebpay_config @> v_patch);
+  get diagnostics v_randuri = row_count;
+  return v_randuri > 0;
+end
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.gpwebpay_noteaza_refuz(p_business_id uuid, p_merchant_number text, p_versiune text, p_mesaj text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_merchant text := btrim(coalesce(p_merchant_number, ''));
+  v_randuri integer := 0;
+begin
+  if p_business_id is null or v_merchant = '' then
+    return null;
+  end if;
+
+  update privat.store_settings s
+     set gpwebpay_config = s.gpwebpay_config || jsonb_build_object(
+           'chei_refuzate_la', to_char(clock_timestamp() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+           'chei_refuzate_mesaj', left(coalesce(p_mesaj, ''), 300),
+           'legatura_verificata', false
+         )
+   where s.business_id = p_business_id
+     and jsonb_typeof(s.gpwebpay_config) = 'object'
+     and coalesce(s.gpwebpay_config ->> 'versiune_chei', '') = coalesce(p_versiune, '')
+     and btrim(coalesce(s.gpwebpay_config ->> 'merchant_number', '')) = v_merchant
+     and coalesce(s.gpwebpay_config ->> 'chei_refuzate_la', '') = '';
+  get diagnostics v_randuri = row_count;
+  return v_randuri > 0;
+end
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.gpwebpay_numar_nou()
+ RETURNS bigint
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select 500000000000000 + nextval('public.gpwebpay_numar_seq');
+$function$
+;
+
 CREATE OR REPLACE FUNCTION public.handle_new_user()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -9896,6 +10040,80 @@ AS $function$
 BEGIN
   UPDATE public.tools SET views = COALESCE(views, 0) + 1 WHERE id = tool_id;
 END;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.ingwebpay_noteaza_primire(p_business_id uuid, p_mediu text, p_utilizator text, p_versiune text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_utilizator text := lower(btrim(coalesce(p_utilizator, '')));
+  v_randuri integer;
+begin
+  if p_business_id is null or p_mediu is null or p_mediu not in ('test', 'live') or v_utilizator = '' then
+    return false;
+  end if;
+
+  delete from public.ingwebpay_refuzuri r
+   where r.business_id = p_business_id and r.mediu = p_mediu and r.utilizator = v_utilizator;
+
+  update privat.store_settings s
+     set ingwebpay_config = s.ingwebpay_config || jsonb_build_object('legatura_verificata', true)
+   where s.business_id = p_business_id
+     and jsonb_typeof(s.ingwebpay_config) = 'object'
+     and coalesce(s.ingwebpay_config ->> 'versiune_acces', '') = coalesce(p_versiune, '')
+     and lower(btrim(coalesce(s.ingwebpay_config ->> 'username', ''))) = v_utilizator
+     and (case when (s.ingwebpay_config -> 'sandbox') = 'false'::jsonb then 'live' else 'test' end) = p_mediu
+     and coalesce(s.ingwebpay_config ->> 'acces_refuzat_la', '') = ''
+     and (s.ingwebpay_config -> 'legatura_verificata') is distinct from 'true'::jsonb;
+  get diagnostics v_randuri = row_count;
+  return v_randuri > 0;
+end
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.ingwebpay_noteaza_refuz(p_business_id uuid, p_mediu text, p_utilizator text, p_versiune text, p_opreste boolean, p_mesaj text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_utilizator text := lower(btrim(coalesce(p_utilizator, '')));
+  v_refuzuri integer;
+  v_randuri integer := 0;
+begin
+  if p_business_id is null or p_mediu is null or p_mediu not in ('test', 'live') or v_utilizator = '' then
+    return null;
+  end if;
+
+  insert into public.ingwebpay_refuzuri as r (business_id, mediu, utilizator, refuzuri, ultimul_la)
+  values (p_business_id, p_mediu, v_utilizator, 1, clock_timestamp())
+  on conflict (business_id, mediu, utilizator)
+  do update set refuzuri = r.refuzuri + 1, ultimul_la = clock_timestamp()
+  returning r.refuzuri into v_refuzuri;
+
+  if coalesce(p_opreste, false) then
+    update privat.store_settings s
+       set ingwebpay_config = s.ingwebpay_config || jsonb_build_object(
+             'acces_refuzat_la', to_char(clock_timestamp() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+             'acces_refuzat_mesaj', left(coalesce(p_mesaj, ''), 300),
+             'legatura_verificata', false
+           )
+     where s.business_id = p_business_id
+       and jsonb_typeof(s.ingwebpay_config) = 'object'
+       and coalesce(s.ingwebpay_config ->> 'versiune_acces', '') = coalesce(p_versiune, '')
+       and lower(btrim(coalesce(s.ingwebpay_config ->> 'username', ''))) = v_utilizator
+       and (case when (s.ingwebpay_config -> 'sandbox') = 'false'::jsonb then 'live' else 'test' end) = p_mediu
+       and coalesce(s.ingwebpay_config ->> 'acces_refuzat_la', '') = '';
+    get diagnostics v_randuri = row_count;
+  end if;
+
+  return jsonb_build_object('refuzuri', v_refuzuri, 'oprit_acum', v_randuri > 0);
+end
 $function$
 ;
 
@@ -10745,6 +10963,74 @@ AS $function$
 begin
   new.actualizat_la := now();
   return new;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.porneste_testarea(p_cont uuid, p_zile integer)
+ RETURNS timestamp with time zone
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_pana timestamptz;
+begin
+  if p_cont is null then
+    raise exception 'porneste_testarea: contul lipseste' using errcode = '22004';
+  end if;
+  if p_zile is null or p_zile < 1 or p_zile > 30 then
+    raise exception 'porneste_testarea: % zile, in afara marginilor (1-30)', p_zile using errcode = '22023';
+  end if;
+
+  if exists (select 1 from public.businesses b where b.user_id = p_cont) then
+    return null;
+  end if;
+
+  select a.plan_expires_at into v_pana
+    from public.abonamente_magazin a
+   where a.cont_in_asteptare = p_cont
+     and a.business_id is null
+     and a.sursa = 'testare'
+     and a.plan_expires_at > now()
+   order by a.plan_expires_at desc
+   limit 1;
+  if v_pana is not null then
+    return v_pana;
+  end if;
+
+  if exists (select 1 from public.abonamente_magazin a where a.cont_in_asteptare = p_cont) then
+    return null;
+  end if;
+
+  v_pana := now() + make_interval(days => p_zile);
+
+  update public.users_profile
+     set testarea_folosita_la = now(),
+         plan = 'free',
+         plan_expires_at = v_pana,
+         plan_interval = null
+   where id = p_cont
+     and testarea_folosita_la is null
+     and coalesce(plan, 'free') = 'free'
+     and plan_expires_at is null;
+
+  if not found then
+    select a.plan_expires_at into v_pana
+      from public.abonamente_magazin a
+     where a.cont_in_asteptare = p_cont
+       and a.business_id is null
+       and a.sursa = 'testare'
+       and a.plan_expires_at > now()
+     order by a.plan_expires_at desc
+     limit 1;
+    return v_pana;
+  end if;
+
+  insert into public.abonamente_magazin (cont_in_asteptare, plan, plan_interval, plan_expires_at, sursa)
+  values (p_cont, 'free', null, v_pana, 'testare');
+
+  return v_pana;
 end;
 $function$
 ;
@@ -13371,7 +13657,11 @@ create table if not exists privat.store_settings (
   altex_config jsonb default '{}'::jsonb not null,
   baselinker_config jsonb default '{}'::jsonb not null,
   payu_config jsonb,
-  viva_config jsonb);
+  viva_config jsonb,
+  librapay_config jsonb,
+  ingwebpay_config jsonb,
+  egenius_config jsonb,
+  gpwebpay_config jsonb);
 
 create table if not exists privat.suporti_numar_20261117_speckless_inainte (
   id uuid,
@@ -14555,6 +14845,35 @@ create table if not exists public.edinio_conversion_outbox (
   creat_la timestamp with time zone default now() not null,
   vizitator text);
 
+create table if not exists public.egenius_plati (
+  id uuid default gen_random_uuid() not null,
+  business_id uuid not null,
+  order_id uuid,
+  order_number text not null,
+  mediu text not null,
+  merchant_id text not null,
+  operatie text not null,
+  sesiune_id text,
+  indicator_succes text,
+  succes_pagina_la timestamp with time zone,
+  suma_bani bigint not null,
+  moneda text default 'RON'::text not null,
+  stare text default 'creata'::text not null,
+  status_banca text,
+  valabila_pana timestamp with time zone,
+  motiv text,
+  cod_refuz text,
+  incasat_bani bigint,
+  autorizat_bani bigint,
+  intors_bani bigint default 0,
+  contestata boolean default false not null,
+  semnal text,
+  interogata_la timestamp with time zone,
+  notificata_la timestamp with time zone,
+  istoric jsonb default '[]'::jsonb not null,
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null);
+
 create table if not exists public.emag_awb (
   id uuid default gen_random_uuid() not null,
   business_id uuid not null,
@@ -14779,6 +15098,32 @@ create table if not exists public.gmc_sync_queue (
   prioritate smallint default 5 not null,
   generation bigint default 1 not null);
 
+create table if not exists public.gpwebpay_plati (
+  id uuid default gen_random_uuid() not null,
+  business_id uuid not null,
+  order_id uuid,
+  order_number text not null,
+  mediu text not null,
+  merchant_number text not null,
+  numar bigint default ('500000000000000'::bigint + nextval('gpwebpay_numar_seq'::regclass)) not null,
+  versiune_chei text,
+  suma_bani bigint not null,
+  moneda text default 'RON'::text not null,
+  stare text default 'creata'::text not null,
+  status_banca text,
+  motiv text,
+  cod_refuz text,
+  intors_bani bigint default 0,
+  numar_contestat boolean default false not null,
+  succes_semnat_la timestamp with time zone,
+  trimisa_la timestamp with time zone,
+  semnal text,
+  interogata_la timestamp with time zone,
+  de_intrebat_la timestamp with time zone,
+  istoric jsonb default '[]'::jsonb not null,
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null);
+
 create table if not exists public.hontrio_coduri (
   amprenta text not null,
   business_id uuid not null,
@@ -14806,6 +15151,40 @@ create table if not exists public.indexnow_trimise (
   trimis_la timestamp with time zone default now() not null,
   cod integer,
   ultima_eroare text);
+
+create table if not exists public.ingwebpay_plati (
+  id uuid default gen_random_uuid() not null,
+  business_id uuid not null,
+  order_id uuid,
+  order_number text not null,
+  mediu text not null,
+  utilizator text not null,
+  numar_trimis text,
+  ing_order_id text,
+  numar_ing text,
+  suma_bani bigint not null,
+  moneda text default 'RON'::text not null,
+  stare text default 'creata'::text not null,
+  status_ing smallint,
+  action_code integer,
+  action_code_descriere text,
+  adresa_plata text,
+  valabila_pana timestamp with time zone,
+  motiv text,
+  depus_bani bigint,
+  intors_bani bigint default 0,
+  semnal text,
+  interogata_la timestamp with time zone,
+  istoric jsonb default '[]'::jsonb not null,
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null);
+
+create table if not exists public.ingwebpay_refuzuri (
+  business_id uuid not null,
+  mediu text not null,
+  utilizator text not null,
+  refuzuri integer default 0 not null,
+  ultimul_la timestamp with time zone default now() not null);
 
 create table if not exists public.intentii_publicare (
   id uuid default gen_random_uuid() not null,
@@ -14858,6 +15237,43 @@ create table if not exists public.jurnal_magazin (
   detalii jsonb,
   adresa_ip text,
   created_at timestamp with time zone default now() not null);
+
+create table if not exists public.librapay_plati (
+  id uuid default gen_random_uuid() not null,
+  business_id uuid not null,
+  order_id uuid,
+  order_number text not null,
+  mediu text not null,
+  terminal text not null,
+  ordin text not null,
+  descriere text not null,
+  backref text not null,
+  suma_bani bigint not null,
+  moneda text default 'RON'::text not null,
+  stare text default 'creata'::text not null,
+  hotarare text,
+  hotarare_la timestamp with time zone,
+  motiv text,
+  action text,
+  rc text,
+  mesaj text,
+  rrn text,
+  int_ref text,
+  aprobare text,
+  aprobat_bani bigint,
+  autorizata_la timestamp with time zone,
+  timestamp_librapay text,
+  formular_la timestamp with time zone,
+  intoarcere_la timestamp with time zone,
+  ultima_notificare_la timestamp with time zone,
+  incasata_la timestamp with time zone,
+  incasat_bani bigint,
+  intors_la timestamp with time zone,
+  intors_bani bigint default 0,
+  declarata_anulata_la timestamp with time zone,
+  istoric jsonb default '[]'::jsonb not null,
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null);
 
 create table if not exists public.mailchimp_suppressions (
   id uuid default gen_random_uuid() not null,
@@ -15341,7 +15757,11 @@ create table if not exists public.orders (
   easybill_storno_number text,
   curiera_servicii_extra text[],
   payu_order_id text,
-  viva_order_code text);
+  viva_order_code text,
+  librapay_order text,
+  ingwebpay_order_id text,
+  egenius_order_id text,
+  gpwebpay_order_id text);
 
 create table if not exists public.page_form_submissions (
   id uuid default gen_random_uuid() not null,
@@ -15923,7 +16343,8 @@ create table if not exists public.users_profile (
   plan_interval text,
   payment_failed_at timestamp with time zone,
   mfa_confirmat_la timestamp with time zone,
-  mfa_sesiuni_confirmate jsonb default '[]'::jsonb not null);
+  mfa_sesiuni_confirmate jsonb default '[]'::jsonb not null,
+  testarea_folosita_la timestamp with time zone);
 
 create table if not exists public.viva_plati (
   id uuid default gen_random_uuid() not null,
@@ -16141,6 +16562,7 @@ alter table public.easysales_sync_queue add constraint easysales_sync_queue_pkey
 alter table public.easysales_webhook_inbox add constraint easysales_webhook_inbox_pkey PRIMARY KEY (id);
 alter table public.edinio_consimtamant_retras add constraint edinio_consimtamant_retras_pkey PRIMARY KEY (vizitator);
 alter table public.edinio_conversion_outbox add constraint edinio_conversion_outbox_pkey PRIMARY KEY (id);
+alter table public.egenius_plati add constraint egenius_plati_pkey PRIMARY KEY (id);
 alter table public.emag_awb add constraint emag_awb_pkey PRIMARY KEY (id);
 alter table public.emag_nomenclatoare add constraint emag_nomenclatoare_pkey PRIMARY KEY (business_id, tara, fel, cheie);
 alter table public.emag_offers add constraint emag_offers_pkey PRIMARY KEY (id);
@@ -16156,13 +16578,17 @@ alter table public.forms add constraint forms_pkey PRIMARY KEY (id);
 alter table public.ga4_comenzi_raportate add constraint ga4_comenzi_raportate_pkey PRIMARY KEY (order_id);
 alter table public.gmc_products add constraint gmc_products_pkey PRIMARY KEY (id);
 alter table public.gmc_sync_queue add constraint gmc_sync_queue_pkey PRIMARY KEY (id);
+alter table public.gpwebpay_plati add constraint gpwebpay_plati_pkey PRIMARY KEY (id);
 alter table public.hontrio_coduri add constraint hontrio_coduri_pkey PRIMARY KEY (amprenta);
 alter table public.hontrio_conexiuni add constraint hontrio_conexiuni_pkey PRIMARY KEY (id);
 alter table public.indexnow_trimise add constraint indexnow_trimise_pkey PRIMARY KEY (url);
+alter table public.ingwebpay_plati add constraint ingwebpay_plati_pkey PRIMARY KEY (id);
+alter table public.ingwebpay_refuzuri add constraint ingwebpay_refuzuri_pkey PRIMARY KEY (business_id, mediu, utilizator);
 alter table public.intentii_publicare add constraint intentii_publicare_pkey PRIMARY KEY (id);
 alter table public.invitatii_magazin add constraint invitatii_magazin_pkey PRIMARY KEY (id);
 alter table public.invoices add constraint invoices_pkey PRIMARY KEY (id);
 alter table public.jurnal_magazin add constraint jurnal_magazin_pkey PRIMARY KEY (id);
+alter table public.librapay_plati add constraint librapay_plati_pkey PRIMARY KEY (id);
 alter table public.mailchimp_suppressions add constraint mailchimp_suppressions_pkey PRIMARY KEY (id);
 alter table public.media_library add constraint media_library_pkey PRIMARY KEY (id);
 alter table public.membri_magazin add constraint membri_magazin_pkey PRIMARY KEY (business_id, user_id);
@@ -16270,6 +16696,7 @@ alter table public.emag_rma add constraint emag_rma_business_rma_key UNIQUE (bus
 alter table public.emag_sync_queue add constraint emag_sync_queue_business_offer_op_key UNIQUE (business_id, offer_id, op);
 alter table public.email_automations add constraint email_automations_user_id_email_key_key UNIQUE (user_id, email_key);
 alter table public.email_marketing_coada add constraint email_marketing_coada_order_id_furnizor_fel_key UNIQUE (order_id, furnizor, fel);
+alter table public.gpwebpay_plati add constraint gpwebpay_plati_numar_key UNIQUE (numar);
 alter table public.intentii_publicare add constraint intentii_publicare_business_id_product_id_marketplace_key UNIQUE (business_id, product_id, marketplace);
 alter table public.invoices add constraint invoices_stripe_invoice_id_key UNIQUE (stripe_invoice_id);
 alter table public.mailchimp_suppressions add constraint mailchimp_suppressions_business_id_email_key UNIQUE (business_id, email);
@@ -16315,7 +16742,7 @@ alter table privat.cont_sesiune add constraint cont_sesiune_motiv_incheiere_chec
 alter table public.abonamente_magazin add constraint abonamente_magazin_al_cui_check CHECK (((business_id IS NULL) <> (cont_in_asteptare IS NULL)));
 alter table public.abonamente_magazin add constraint abonamente_magazin_plan_check CHECK ((plan = ANY (ARRAY['free'::text, 'basic'::text, 'premium'::text, 'ultra'::text])));
 alter table public.abonamente_magazin add constraint abonamente_magazin_plan_interval_check CHECK (((plan_interval IS NULL) OR (plan_interval = ANY (ARRAY['monthly'::text, 'annual'::text]))));
-alter table public.abonamente_magazin add constraint abonamente_magazin_sursa_check CHECK ((sursa = ANY (ARRAY['copiat'::text, 'stripe'::text, 'admin'::text])));
+alter table public.abonamente_magazin add constraint abonamente_magazin_sursa_check CHECK ((sursa = ANY (ARRAY['copiat'::text, 'stripe'::text, 'admin'::text, 'testare'::text])));
 alter table public.aboutyou_batches add constraint aboutyou_batches_kind_check CHECK ((kind = ANY (ARRAY['product'::text, 'stock'::text, 'stock_removal'::text, 'price'::text, 'status'::text, 'removal'::text, 'ship'::text, 'cancel'::text, 'return'::text])));
 alter table public.aboutyou_bulk_jobs add constraint aboutyou_bulk_jobs_op_check CHECK ((op = ANY (ARRAY['upsert'::text, 'price'::text, 'publish'::text])));
 alter table public.aboutyou_bulk_jobs add constraint aboutyou_bulk_jobs_status_check CHECK ((status = ANY (ARRAY['deschis'::text, 'gata'::text, 'oprit'::text])));
@@ -16363,16 +16790,50 @@ alter table public.easysales_joburi add constraint easysales_joburi_stare_check 
 alter table public.easysales_produse add constraint easysales_produse_stare_check CHECK ((stare = ANY (ARRAY['nou'::text, 'de_trimis'::text, 'trimis'::text, 'confirmat'::text, 'blocat'::text, 'respins'::text, 'disparut'::text, 'exclus'::text, 'arhivat'::text])));
 alter table public.easysales_sync_queue add constraint easysales_sync_queue_op_check CHECK ((op = ANY (ARRAY['comanda_trimite'::text, 'comanda_anuleaza'::text, 'comanda_citeste'::text, 'extern_citeste'::text, 'articol_continut'::text, 'articol_pret'::text, 'articol_stoc'::text, 'articol_sterge'::text, 'categorie'::text, 'caracteristica'::text])));
 alter table public.edinio_conversion_outbox add constraint edinio_conversion_outbox_destinatie_check CHECK ((destinatie = ANY (ARRAY['meta'::text, 'tiktok'::text])));
+alter table public.egenius_plati add constraint egenius_plati_autorizat_check CHECK (((autorizat_bani IS NULL) OR (autorizat_bani >= 0)));
+alter table public.egenius_plati add constraint egenius_plati_incasat_check CHECK (((incasat_bani IS NULL) OR (incasat_bani >= 0)));
+alter table public.egenius_plati add constraint egenius_plati_intors_check CHECK (((intors_bani IS NULL) OR (intors_bani >= 0)));
+alter table public.egenius_plati add constraint egenius_plati_istoric_check CHECK ((jsonb_typeof(istoric) = 'array'::text));
+alter table public.egenius_plati add constraint egenius_plati_mediu_check CHECK ((mediu = ANY (ARRAY['test'::text, 'live'::text])));
+alter table public.egenius_plati add constraint egenius_plati_operatie_check CHECK ((operatie = ANY (ARRAY['PURCHASE'::text, 'AUTHORIZE'::text])));
+alter table public.egenius_plati add constraint egenius_plati_stare_check CHECK ((stare = ANY (ARRAY['creata'::text, 'trimisa'::text, 'in_curs'::text, 'preautorizata'::text, 'platita'::text, 'respinsa'::text, 'expirata'::text, 'eroare'::text])));
+alter table public.egenius_plati add constraint egenius_plati_suma_check CHECK ((suma_bani > 0));
 alter table public.emag_sync_queue add constraint emag_sync_queue_op_check CHECK ((op = ANY (ARRAY['oferta'::text, 'pret'::text, 'stoc'::text, 'retragere'::text, 'masuratori'::text])));
 alter table public.email_marketing_coada add constraint email_marketing_coada_fel_check CHECK ((fel = ANY (ARRAY['creata'::text, 'platita'::text, 'expediata'::text, 'livrata'::text, 'anulata'::text, 'rambursata'::text])));
 alter table public.email_marketing_coada add constraint email_marketing_coada_furnizor_check CHECK ((furnizor = ANY (ARRAY['mailchimp'::text, 'brevo'::text, 'klaviyo'::text, 'themarketer'::text])));
 alter table public.error_logs add constraint error_logs_severity_check CHECK ((severity = ANY (ARRAY['info'::text, 'warning'::text, 'error'::text, 'critical'::text])));
+alter table public.gpwebpay_plati add constraint gpwebpay_plati_intors_check CHECK (((intors_bani IS NULL) OR (intors_bani >= 0)));
+alter table public.gpwebpay_plati add constraint gpwebpay_plati_istoric_check CHECK ((jsonb_typeof(istoric) = 'array'::text));
+alter table public.gpwebpay_plati add constraint gpwebpay_plati_mediu_check CHECK ((mediu = ANY (ARRAY['test'::text, 'live'::text])));
+alter table public.gpwebpay_plati add constraint gpwebpay_plati_merchant_check CHECK ((merchant_number ~ '^[A-Za-z0-9]{2,10}$'::text));
+alter table public.gpwebpay_plati add constraint gpwebpay_plati_moneda_check CHECK ((moneda = 'RON'::text));
+alter table public.gpwebpay_plati add constraint gpwebpay_plati_numar_check CHECK (((numar >= '500000000000001'::bigint) AND (numar <= '999999999999999'::bigint)));
+alter table public.gpwebpay_plati add constraint gpwebpay_plati_stare_check CHECK ((stare = ANY (ARRAY['creata'::text, 'trimisa'::text, 'in_curs'::text, 'preautorizata'::text, 'platita'::text, 'respinsa'::text, 'expirata'::text, 'eroare'::text])));
+alter table public.gpwebpay_plati add constraint gpwebpay_plati_suma_check CHECK (((suma_bani > 0) AND (suma_bani <= 1000000000)));
 alter table public.hontrio_conexiuni add constraint hontrio_conexiuni_motiv_revocare_check CHECK ((motiv_revocare = ANY (ARRAY['comerciant'::text, 'hontrio'::text, 'inlocuita'::text, 'cod_refolosit'::text])));
 alter table public.hontrio_conexiuni add constraint hontrio_conexiuni_revocare_cu_motiv CHECK (((revocat_la IS NULL) = (motiv_revocare IS NULL)));
+alter table public.ingwebpay_plati add constraint ingwebpay_plati_depus_check CHECK (((depus_bani IS NULL) OR (depus_bani >= 0)));
+alter table public.ingwebpay_plati add constraint ingwebpay_plati_intors_check CHECK (((intors_bani IS NULL) OR (intors_bani >= 0)));
+alter table public.ingwebpay_plati add constraint ingwebpay_plati_istoric_check CHECK ((jsonb_typeof(istoric) = 'array'::text));
+alter table public.ingwebpay_plati add constraint ingwebpay_plati_mediu_check CHECK ((mediu = ANY (ARRAY['test'::text, 'live'::text])));
+alter table public.ingwebpay_plati add constraint ingwebpay_plati_stare_check CHECK ((stare = ANY (ARRAY['creata'::text, 'trimisa'::text, 'in_curs'::text, 'preautorizata'::text, 'platita'::text, 'respinsa'::text, 'expirata'::text, 'eroare'::text])));
+alter table public.ingwebpay_plati add constraint ingwebpay_plati_status_check CHECK (((status_ing IS NULL) OR ((status_ing >= 0) AND (status_ing <= 7))));
+alter table public.ingwebpay_plati add constraint ingwebpay_plati_suma_check CHECK ((suma_bani > 0));
+alter table public.ingwebpay_refuzuri add constraint ingwebpay_refuzuri_mediu_check CHECK ((mediu = ANY (ARRAY['test'::text, 'live'::text])));
+alter table public.ingwebpay_refuzuri add constraint ingwebpay_refuzuri_numar_check CHECK ((refuzuri >= 0));
 alter table public.intentii_publicare add constraint intentii_publicare_marketplace_check CHECK ((marketplace = ANY (ARRAY['trendyol'::text, 'emag'::text, 'aboutyou'::text])));
 alter table public.intentii_publicare add constraint intentii_publicare_sursa_check CHECK ((sursa = ANY (ARRAY['auto_publish'::text, 'import'::text, 'manual'::text])));
 alter table public.invitatii_magazin add constraint invitatii_magazin_email_curat CHECK (((email = lower(btrim(email))) AND (email <> ''::text)));
 alter table public.invitatii_magazin add constraint invitatii_magazin_o_singura_incheiere CHECK (((acceptata_la IS NULL) OR (revocata_la IS NULL)));
+alter table public.librapay_plati add constraint librapay_plati_hotarare_check CHECK (((hotarare IS NULL) OR (hotarare = ANY (ARRAY['in_lucru'::text, 'marcata'::text, 'de_marcat'::text, 'nelegata'::text]))));
+alter table public.librapay_plati add constraint librapay_plati_hotarare_stare_check CHECK (((hotarare IS NOT NULL) = (stare = 'autorizata'::text)));
+alter table public.librapay_plati add constraint librapay_plati_intors_check CHECK (((intors_bani IS NULL) OR (intors_bani >= 0)));
+alter table public.librapay_plati add constraint librapay_plati_istoric_check CHECK ((jsonb_typeof(istoric) = 'array'::text));
+alter table public.librapay_plati add constraint librapay_plati_mediu_check CHECK ((mediu = ANY (ARRAY['test'::text, 'live'::text])));
+alter table public.librapay_plati add constraint librapay_plati_ordin_check CHECK ((ordin ~ '^[1-9][0-9]{9,14}$'::text));
+alter table public.librapay_plati add constraint librapay_plati_stare_check CHECK ((stare = ANY (ARRAY['creata'::text, 'autorizata'::text, 'respinsa'::text, 'expirata'::text])));
+alter table public.librapay_plati add constraint librapay_plati_suma_check CHECK ((suma_bani > 0));
+alter table public.librapay_plati add constraint librapay_plati_terminal_check CHECK ((terminal ~ '^[0-9]{8}$'::text));
 alter table public.membri_magazin add constraint membri_magazin_stare_cunoscuta CHECK ((stare = ANY (ARRAY['activ'::text, 'suspendat'::text])));
 alter table public.okazii_comenzi add constraint okazii_comenzi_stare_check CHECK ((stare = ANY (ARRAY['importata'::text, 'carantina'::text, 'parcata'::text])));
 alter table public.okazii_listari add constraint okazii_listari_pret_override_check CHECK (((pret_override IS NULL) OR (pret_override > (0)::numeric)));
@@ -16380,7 +16841,7 @@ alter table public.okazii_listari add constraint okazii_listari_safety_stock_che
 alter table public.olx_adverts add constraint olx_adverts_dezactivat_de_check CHECK (((dezactivat_de IS NULL) OR (dezactivat_de = ANY (ARRAY['om'::text, 'stoc'::text, 'produs-inactiv'::text, 'inainte-de-stergere'::text]))));
 alter table public.olx_sync_queue add constraint olx_sync_queue_op_check CHECK ((op = ANY (ARRAY['upsert'::text, 'delete'::text, 'deactivate'::text, 'activate'::text])));
 alter table public.operatii_externe add constraint operatii_externe_fel_check CHECK ((fel = ANY (ARRAY['awb'::text, 'anulare_awb'::text, 'ridicare'::text, 'factura'::text, 'proforma'::text, 'storno'::text, 'anulare_document'::text, 'plata'::text, 'incasare'::text, 'rambursare'::text, 'publicare'::text, 'retragere'::text, 'expediere'::text, 'export'::text, 'proba'::text])));
-alter table public.operatii_externe add constraint operatii_externe_furnizor_check CHECK ((furnizor = ANY (ARRAY['cargus'::text, 'sameday'::text, 'fancourier'::text, 'dpd'::text, 'woot'::text, 'colete'::text, 'gls'::text, 'pallex'::text, 'ecolet'::text, 'posta'::text, 'innoship'::text, 'packeta'::text, 'smartship'::text, 'shipo'::text, 'fedex'::text, 'ups'::text, 'dhl'::text, 'curiera'::text, 'epacket'::text, 'smartbill'::text, 'oblio'::text, 'fgo'::text, 'facturis'::text, 'factureaza'::text, 'easybill'::text, 'saga'::text, 'stripe'::text, 'netopia'::text, 'ipay'::text, 'klarna'::text, 'revolut'::text, 'payu'::text, 'viva'::text, 'trendyol'::text, 'aboutyou'::text, 'olx'::text, 'gmc'::text, 'emag'::text, 'okazii'::text, 'altex'::text, 'proba'::text])));
+alter table public.operatii_externe add constraint operatii_externe_furnizor_check CHECK ((furnizor = ANY (ARRAY['cargus'::text, 'sameday'::text, 'fancourier'::text, 'dpd'::text, 'woot'::text, 'colete'::text, 'gls'::text, 'pallex'::text, 'ecolet'::text, 'posta'::text, 'innoship'::text, 'packeta'::text, 'smartship'::text, 'shipo'::text, 'fedex'::text, 'ups'::text, 'dhl'::text, 'curiera'::text, 'epacket'::text, 'smartbill'::text, 'oblio'::text, 'fgo'::text, 'facturis'::text, 'factureaza'::text, 'easybill'::text, 'saga'::text, 'stripe'::text, 'netopia'::text, 'ipay'::text, 'klarna'::text, 'revolut'::text, 'payu'::text, 'viva'::text, 'gpwebpay'::text, 'egenius'::text, 'trendyol'::text, 'aboutyou'::text, 'olx'::text, 'gmc'::text, 'emag'::text, 'okazii'::text, 'altex'::text, 'proba'::text])));
 alter table public.operatii_externe add constraint operatii_externe_stare_check CHECK ((stare = ANY (ARRAY['in_curs'::text, 'reusit'::text, 'esuat'::text, 'necunoscut'::text, 'anulat'::text])));
 alter table public.orders add constraint orders_payment_status_check CHECK ((payment_status = ANY (ARRAY['unpaid'::text, 'paid'::text, 'refunded'::text])));
 alter table public.orders add constraint orders_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text, 'delivered'::text, 'cancelled'::text, 'refunded'::text])));
@@ -16544,6 +17005,8 @@ alter table public.easysales_produse add constraint easysales_produse_product_id
 alter table public.easysales_request_log add constraint easysales_request_log_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.easysales_sync_queue add constraint easysales_sync_queue_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.easysales_webhook_inbox add constraint easysales_webhook_inbox_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.egenius_plati add constraint egenius_plati_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.egenius_plati add constraint egenius_plati_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL;
 alter table public.emag_awb add constraint emag_awb_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.emag_awb add constraint emag_awb_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL;
 alter table public.emag_nomenclatoare add constraint emag_nomenclatoare_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
@@ -16570,11 +17033,16 @@ alter table public.gmc_products add constraint gmc_products_business_id_fkey FOR
 alter table public.gmc_products add constraint gmc_products_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE;
 alter table public.gmc_sync_queue add constraint gmc_sync_queue_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.gmc_sync_queue add constraint gmc_sync_queue_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL;
+alter table public.gpwebpay_plati add constraint gpwebpay_plati_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.gpwebpay_plati add constraint gpwebpay_plati_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL;
 alter table public.hontrio_coduri add constraint hontrio_coduri_aprobat_de_fkey FOREIGN KEY (aprobat_de) REFERENCES auth.users(id) ON DELETE SET NULL;
 alter table public.hontrio_coduri add constraint hontrio_coduri_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.hontrio_coduri add constraint hontrio_coduri_conexiune_id_fkey FOREIGN KEY (conexiune_id) REFERENCES hontrio_conexiuni(id) ON DELETE SET NULL;
 alter table public.hontrio_conexiuni add constraint hontrio_conexiuni_aprobat_de_fkey FOREIGN KEY (aprobat_de) REFERENCES auth.users(id) ON DELETE SET NULL;
 alter table public.hontrio_conexiuni add constraint hontrio_conexiuni_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.ingwebpay_plati add constraint ingwebpay_plati_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.ingwebpay_plati add constraint ingwebpay_plati_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL;
+alter table public.ingwebpay_refuzuri add constraint ingwebpay_refuzuri_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.intentii_publicare add constraint intentii_publicare_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.intentii_publicare add constraint intentii_publicare_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE;
 alter table public.invitatii_magazin add constraint invitatii_magazin_acceptata_de_fkey FOREIGN KEY (acceptata_de) REFERENCES auth.users(id) ON DELETE SET NULL;
@@ -16584,6 +17052,8 @@ alter table public.invitatii_magazin add constraint invitatii_magazin_rol_id_fke
 alter table public.invoices add constraint invoices_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE SET NULL;
 alter table public.invoices add constraint invoices_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 alter table public.jurnal_magazin add constraint jurnal_magazin_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.librapay_plati add constraint librapay_plati_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+alter table public.librapay_plati add constraint librapay_plati_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL;
 alter table public.mailchimp_suppressions add constraint mailchimp_suppressions_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.media_library add constraint media_library_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE;
 alter table public.media_library add constraint media_library_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
@@ -16713,6 +17183,8 @@ insert into privat.campuri_secrete (coloana, cale) values ('easysales_config', '
 insert into privat.campuri_secrete (coloana, cale) values ('easysales_config', 'webhook_secret') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('easysales_config', 'website_token') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('ecolet_config', 'api_token') on conflict do nothing;
+insert into privat.campuri_secrete (coloana, cale) values ('egenius_config', 'api_password') on conflict do nothing;
+insert into privat.campuri_secrete (coloana, cale) values ('egenius_config', 'secret_notificari') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('emag_config', 'password') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('email_config', 'smtp.pass') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('epacket_config', 'api_key') on conflict do nothing;
@@ -16726,12 +17198,16 @@ insert into privat.campuri_secrete (coloana, cale) values ('gls_config', 'passwo
 insert into privat.campuri_secrete (coloana, cale) values ('google_analytics_config', 'api_secret') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('google_analytics_config', 'refresh_token') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('google_merchant_config', 'refresh_token') on conflict do nothing;
+insert into privat.campuri_secrete (coloana, cale) values ('gpwebpay_config', 'cheie_privata') on conflict do nothing;
+insert into privat.campuri_secrete (coloana, cale) values ('gpwebpay_config', 'parola_cheii') on conflict do nothing;
+insert into privat.campuri_secrete (coloana, cale) values ('ingwebpay_config', 'password') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('innoship_config', 'api_key') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('innoship_config', 'webhook_secret') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('ipay_config', 'password') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('klarna_config', 'authorization_token') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('klarna_config', 'password') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('klaviyo_config', 'api_key') on conflict do nothing;
+insert into privat.campuri_secrete (coloana, cale) values ('librapay_config', 'merchant_key') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('mailchimp_config', 'api_key') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('mailchimp_config', 'webhook_secret') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('meta_capi_config', 'access_token') on conflict do nothing;
@@ -16922,6 +17398,12 @@ CREATE INDEX easysales_sync_queue_ordine_idx ON public.easysales_sync_queue USIN
 CREATE INDEX easysales_sync_queue_revendicat_idx ON public.easysales_sync_queue USING btree (revendicat_pana, created_at);
 CREATE INDEX easysales_webhook_inbox_biz_idx ON public.easysales_webhook_inbox USING btree (business_id, primit_la DESC);
 CREATE INDEX easysales_webhook_inbox_de_prelucrat_idx ON public.easysales_webhook_inbox USING btree (primit_la) WHERE (prelucrat_la IS NULL);
+CREATE INDEX egenius_plati_business_idx ON public.egenius_plati USING btree (business_id, created_at DESC);
+CREATE INDEX egenius_plati_deschise_idx ON public.egenius_plati USING btree (updated_at) WHERE (stare = ANY (ARRAY['creata'::text, 'trimisa'::text, 'in_curs'::text, 'preautorizata'::text]));
+CREATE UNIQUE INDEX egenius_plati_in_pregatire_idx ON public.egenius_plati USING btree (order_id) WHERE (stare = 'creata'::text);
+CREATE INDEX egenius_plati_notificate_idx ON public.egenius_plati USING btree (notificata_la) WHERE (notificata_la IS NOT NULL);
+CREATE INDEX egenius_plati_order_idx ON public.egenius_plati USING btree (order_id);
+CREATE INDEX egenius_plati_platite_idx ON public.egenius_plati USING btree (interogata_la NULLS FIRST) WHERE (stare = 'platita'::text);
 CREATE INDEX emag_awb_de_urmarit_idx ON public.emag_awb USING btree (business_id, verificat_la NULLS FIRST) WHERE (livrat_la IS NULL);
 CREATE INDEX emag_awb_order_id_idx ON public.emag_awb USING btree (order_id) WHERE (order_id IS NOT NULL);
 CREATE INDEX emag_awb_order_idx ON public.emag_awb USING btree (order_id);
@@ -16964,6 +17446,13 @@ CREATE INDEX gmc_sync_queue_created_idx ON public.gmc_sync_queue USING btree (cr
 CREATE UNIQUE INDEX gmc_sync_queue_dedupe_uidx ON public.gmc_sync_queue USING btree (business_id, offer_id, op);
 CREATE INDEX gmc_sync_queue_ordine_idx ON public.gmc_sync_queue USING btree (prioritate, created_at);
 CREATE INDEX gmc_sync_queue_product_id_idx ON public.gmc_sync_queue USING btree (product_id) WHERE (product_id IS NOT NULL);
+CREATE INDEX gpwebpay_plati_business_idx ON public.gpwebpay_plati USING btree (business_id, created_at DESC);
+CREATE INDEX gpwebpay_plati_de_intrebat_idx ON public.gpwebpay_plati USING btree (de_intrebat_la) WHERE (de_intrebat_la IS NOT NULL);
+CREATE INDEX gpwebpay_plati_deschise_idx ON public.gpwebpay_plati USING btree (updated_at) WHERE (stare = ANY (ARRAY['creata'::text, 'trimisa'::text, 'in_curs'::text, 'preautorizata'::text]));
+CREATE UNIQUE INDEX gpwebpay_plati_in_pregatire_idx ON public.gpwebpay_plati USING btree (order_id) WHERE (stare = 'creata'::text);
+CREATE INDEX gpwebpay_plati_inchise_idx ON public.gpwebpay_plati USING btree (created_at) WHERE (stare = ANY (ARRAY['respinsa'::text, 'expirata'::text]));
+CREATE INDEX gpwebpay_plati_order_idx ON public.gpwebpay_plati USING btree (order_id);
+CREATE INDEX gpwebpay_plati_platite_idx ON public.gpwebpay_plati USING btree (interogata_la NULLS FIRST) WHERE (stare = 'platita'::text);
 CREATE INDEX hontrio_coduri_expira_idx ON public.hontrio_coduri USING btree (expira_la);
 CREATE INDEX hontrio_conexiuni_active_idx ON public.hontrio_conexiuni USING btree (business_id) WHERE (revocat_la IS NULL);
 CREATE UNIQUE INDEX hontrio_conexiuni_amprenta_idx ON public.hontrio_conexiuni USING btree (amprenta);
@@ -17042,6 +17531,13 @@ CREATE INDEX idx_trendyol_variants_business_barcode ON public.trendyol_variants 
 CREATE INDEX idx_trendyol_variants_listing ON public.trendyol_variants USING btree (listing_id);
 CREATE INDEX idx_trendyol_variants_product ON public.trendyol_variants USING btree (product_id);
 CREATE INDEX indexnow_trimise_lastmod_idx ON public.indexnow_trimise USING btree (lastmod);
+CREATE INDEX ingwebpay_plati_business_idx ON public.ingwebpay_plati USING btree (business_id, created_at DESC);
+CREATE INDEX ingwebpay_plati_deschise_idx ON public.ingwebpay_plati USING btree (updated_at) WHERE (stare = ANY (ARRAY['creata'::text, 'trimisa'::text, 'in_curs'::text, 'preautorizata'::text]));
+CREATE UNIQUE INDEX ingwebpay_plati_in_pregatire_idx ON public.ingwebpay_plati USING btree (order_id) WHERE (stare = 'creata'::text);
+CREATE UNIQUE INDEX ingwebpay_plati_ing_order_idx ON public.ingwebpay_plati USING btree (ing_order_id) WHERE (ing_order_id IS NOT NULL);
+CREATE UNIQUE INDEX ingwebpay_plati_numar_trimis_idx ON public.ingwebpay_plati USING btree (business_id, mediu, numar_trimis) WHERE (numar_trimis IS NOT NULL);
+CREATE INDEX ingwebpay_plati_order_idx ON public.ingwebpay_plati USING btree (order_id);
+CREATE INDEX ingwebpay_plati_platite_idx ON public.ingwebpay_plati USING btree (interogata_la NULLS FIRST) WHERE (stare = 'platita'::text);
 CREATE INDEX intentii_publicare_nerezolvate_idx ON public.intentii_publicare USING btree (marketplace, business_id, cerut_la) WHERE (rezolvat_la IS NULL);
 CREATE INDEX intentii_publicare_product_id_idx ON public.intentii_publicare USING btree (product_id);
 CREATE INDEX invitatii_magazin_acceptata_de_idx ON public.invitatii_magazin USING btree (acceptata_de) WHERE (acceptata_de IS NOT NULL);
@@ -17052,6 +17548,12 @@ CREATE INDEX invitatii_magazin_rol_idx ON public.invitatii_magazin USING btree (
 CREATE INDEX invoices_magazin_idx ON public.invoices USING btree (business_id) WHERE (business_id IS NOT NULL);
 CREATE INDEX jurnal_magazin_magazin_idx ON public.jurnal_magazin USING btree (business_id, created_at DESC);
 CREATE INDEX jurnal_magazin_om_idx ON public.jurnal_magazin USING btree (business_id, user_id, created_at DESC) WHERE (user_id IS NOT NULL);
+CREATE INDEX librapay_plati_business_idx ON public.librapay_plati USING btree (business_id, created_at DESC);
+CREATE INDEX librapay_plati_de_hotarat_idx ON public.librapay_plati USING btree (hotarare_la) WHERE (hotarare = ANY (ARRAY['in_lucru'::text, 'de_marcat'::text]));
+CREATE INDEX librapay_plati_deschise_idx ON public.librapay_plati USING btree (created_at) WHERE (stare = 'creata'::text);
+CREATE UNIQUE INDEX librapay_plati_nedeschisa_idx ON public.librapay_plati USING btree (order_id) WHERE ((stare = 'creata'::text) AND (formular_la IS NULL) AND (intoarcere_la IS NULL) AND (ultima_notificare_la IS NULL));
+CREATE INDEX librapay_plati_order_idx ON public.librapay_plati USING btree (order_id);
+CREATE UNIQUE INDEX librapay_plati_ordin_idx ON public.librapay_plati USING btree (ordin);
 CREATE INDEX mailchimp_suppressions_business_email_idx ON public.mailchimp_suppressions USING btree (business_id, email);
 CREATE INDEX media_library_business_created_idx ON public.media_library USING btree (business_id, created_at DESC);
 CREATE UNIQUE INDEX media_library_business_key_uidx ON public.media_library USING btree (business_id, r2_key);
@@ -17098,11 +17600,15 @@ CREATE INDEX orders_dhl_urmarire_idx ON public.orders USING btree (dhl_status_ch
 CREATE INDEX orders_dpd_urmarire_idx ON public.orders USING btree (dpd_status_checked_at NULLS FIRST) WHERE ((dpd_awb_number IS NOT NULL) AND (status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text])));
 CREATE INDEX orders_ecolet_emitere_idx ON public.orders USING btree (ecolet_status_checked_at NULLS FIRST) WHERE ((ecolet_order_to_send_id IS NOT NULL) AND (ecolet_awb_number IS NULL));
 CREATE INDEX orders_ecolet_urmarire_idx ON public.orders USING btree (ecolet_status_checked_at NULLS FIRST) WHERE ((ecolet_awb_number IS NOT NULL) AND (status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text])));
+CREATE INDEX orders_egenius_order_id_idx ON public.orders USING btree (egenius_order_id) WHERE (egenius_order_id IS NOT NULL);
 CREATE INDEX orders_epacket_urmarire_idx ON public.orders USING btree (epacket_status_checked_at NULLS FIRST) WHERE ((epacket_awb_number IS NOT NULL) AND (status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text])));
 CREATE INDEX orders_fan_courier_urmarire_idx ON public.orders USING btree (fan_courier_status_checked_at NULLS FIRST) WHERE ((fan_courier_awb_number IS NOT NULL) AND (status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text])));
 CREATE INDEX orders_fedex_urmarire_idx ON public.orders USING btree (fedex_status_checked_at NULLS FIRST) WHERE ((fedex_awb_number IS NOT NULL) AND (status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text])));
 CREATE INDEX orders_gls_urmarire_idx ON public.orders USING btree (gls_status_checked_at NULLS FIRST) WHERE ((gls_awb_number IS NOT NULL) AND (status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text])));
+CREATE INDEX orders_gpwebpay_order_id_idx ON public.orders USING btree (gpwebpay_order_id) WHERE (gpwebpay_order_id IS NOT NULL);
+CREATE INDEX orders_ingwebpay_order_id_idx ON public.orders USING btree (ingwebpay_order_id) WHERE (ingwebpay_order_id IS NOT NULL);
 CREATE INDEX orders_innoship_urmarire_idx ON public.orders USING btree (innoship_status_checked_at NULLS FIRST) WHERE ((innoship_awb_number IS NOT NULL) AND (status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text])));
+CREATE INDEX orders_librapay_order_idx ON public.orders USING btree (librapay_order) WHERE (librapay_order IS NOT NULL);
 CREATE INDEX orders_packeta_urmarire_idx ON public.orders USING btree (packeta_status_checked_at NULLS FIRST) WHERE ((packeta_packet_id IS NOT NULL) AND (status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text])));
 CREATE INDEX orders_pallex_urmarire_idx ON public.orders USING btree (pallex_status_checked_at NULLS FIRST) WHERE ((pallex_consignment_id IS NOT NULL) AND (status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'processing'::text, 'shipped'::text])));
 CREATE INDEX orders_payu_order_id_idx ON public.orders USING btree (payu_order_id) WHERE (payu_order_id IS NOT NULL);
@@ -17118,6 +17624,7 @@ CREATE INDEX orders_woot_urmarire_idx ON public.orders USING btree (woot_status_
 CREATE INDEX page_form_submissions_business_idx ON public.page_form_submissions USING btree (business_id, created_at DESC);
 CREATE INDEX payu_plati_business_idx ON public.payu_plati USING btree (business_id, created_at DESC);
 CREATE INDEX payu_plati_deschise_idx ON public.payu_plati USING btree (updated_at) WHERE (stare = ANY (ARRAY['creata'::text, 'trimisa'::text, 'in_curs'::text, 'asteapta_confirmare'::text]));
+CREATE UNIQUE INDEX payu_plati_in_pregatire_idx ON public.payu_plati USING btree (order_id) WHERE (stare = 'creata'::text);
 CREATE INDEX payu_plati_order_idx ON public.payu_plati USING btree (order_id);
 CREATE UNIQUE INDEX payu_plati_payu_order_idx ON public.payu_plati USING btree (payu_order_id) WHERE (payu_order_id IS NOT NULL);
 CREATE INDEX pepita_articole_produs_idx ON public.pepita_articole USING btree (product_id);
@@ -17194,6 +17701,7 @@ CREATE INDEX ups_etichete_order_id_idx ON public.ups_etichete USING btree (order
 CREATE INDEX users_profile_role_idx ON public.users_profile USING btree (role);
 CREATE INDEX viva_plati_business_idx ON public.viva_plati USING btree (business_id, created_at DESC);
 CREATE INDEX viva_plati_deschise_idx ON public.viva_plati USING btree (updated_at) WHERE (stare = ANY (ARRAY['creata'::text, 'trimisa'::text, 'in_curs'::text]));
+CREATE UNIQUE INDEX viva_plati_in_pregatire_idx ON public.viva_plati USING btree (order_id) WHERE (stare = 'creata'::text);
 CREATE UNIQUE INDEX viva_plati_order_code_idx ON public.viva_plati USING btree (order_code) WHERE (order_code IS NOT NULL);
 CREATE INDEX viva_plati_order_idx ON public.viva_plati USING btree (order_id);
 
@@ -17291,7 +17799,11 @@ create or replace view public.store_settings with (security_invoker = true) as
     privat.decripteaza_config(altex_config, '{private_key,callback_token}'::text[]) AS altex_config,
     privat.decripteaza_config(baselinker_config, '{token}'::text[]) AS baselinker_config,
     privat.decripteaza_config(payu_config, '{client_secret,second_key}'::text[]) AS payu_config,
-    privat.decripteaza_config(viva_config, '{api_key,client_secret}'::text[]) AS viva_config
+    privat.decripteaza_config(viva_config, '{api_key,client_secret}'::text[]) AS viva_config,
+    privat.decripteaza_config(librapay_config, '{merchant_key}'::text[]) AS librapay_config,
+    privat.decripteaza_config(ingwebpay_config, '{password}'::text[]) AS ingwebpay_config,
+    privat.decripteaza_config(egenius_config, '{api_password,secret_notificari}'::text[]) AS egenius_config,
+    privat.decripteaza_config(gpwebpay_config, '{cheie_privata,parola_cheii}'::text[]) AS gpwebpay_config
    FROM privat.store_settings;
 
 -- ── VALORI IMPLICITE PE VEDERI ────────────────────────────
@@ -17364,11 +17876,15 @@ CREATE TRIGGER set_domain_orders_updated_at BEFORE UPDATE ON public.domain_order
 CREATE TRIGGER set_easysales_comenzi_updated_at BEFORE UPDATE ON public.easysales_comenzi FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER set_easysales_produse_updated_at BEFORE UPDATE ON public.easysales_produse FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER trg_generatie BEFORE UPDATE ON public.easysales_sync_queue FOR EACH ROW EXECUTE FUNCTION trg_generatia_cozii();
+CREATE TRIGGER set_egenius_plati_updated_at BEFORE UPDATE ON public.egenius_plati FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER set_emag_offers_updated_at BEFORE UPDATE ON public.emag_offers FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER set_emag_orders_updated_at BEFORE UPDATE ON public.emag_orders FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER set_emag_rma_updated_at BEFORE UPDATE ON public.emag_rma FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER trg_generatie BEFORE UPDATE ON public.emag_sync_queue FOR EACH ROW EXECUTE FUNCTION trg_generatia_cozii();
 CREATE TRIGGER trg_generatie BEFORE UPDATE ON public.gmc_sync_queue FOR EACH ROW EXECUTE FUNCTION trg_generatia_cozii();
+CREATE TRIGGER set_gpwebpay_plati_updated_at BEFORE UPDATE ON public.gpwebpay_plati FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER set_ingwebpay_plati_updated_at BEFORE UPDATE ON public.ingwebpay_plati FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER set_librapay_plati_updated_at BEFORE UPDATE ON public.librapay_plati FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER membri_magazin_valid BEFORE INSERT OR UPDATE ON public.membri_magazin FOR EACH ROW EXECUTE FUNCTION privat.membru_valid();
 CREATE TRIGGER set_membri_magazin_updated_at BEFORE UPDATE ON public.membri_magazin FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER trg_generatie BEFORE UPDATE ON public.olx_sync_queue FOR EACH ROW EXECUTE FUNCTION trg_generatia_cozii();
@@ -17479,6 +17995,7 @@ alter table public.easysales_sync_queue enable row level security;
 alter table public.easysales_webhook_inbox enable row level security;
 alter table public.edinio_consimtamant_retras enable row level security;
 alter table public.edinio_conversion_outbox enable row level security;
+alter table public.egenius_plati enable row level security;
 alter table public.emag_awb enable row level security;
 alter table public.emag_nomenclatoare enable row level security;
 alter table public.emag_offers enable row level security;
@@ -17494,13 +18011,17 @@ alter table public.forms enable row level security;
 alter table public.ga4_comenzi_raportate enable row level security;
 alter table public.gmc_products enable row level security;
 alter table public.gmc_sync_queue enable row level security;
+alter table public.gpwebpay_plati enable row level security;
 alter table public.hontrio_coduri enable row level security;
 alter table public.hontrio_conexiuni enable row level security;
 alter table public.indexnow_trimise enable row level security;
+alter table public.ingwebpay_plati enable row level security;
+alter table public.ingwebpay_refuzuri enable row level security;
 alter table public.intentii_publicare enable row level security;
 alter table public.invitatii_magazin enable row level security;
 alter table public.invoices enable row level security;
 alter table public.jurnal_magazin enable row level security;
+alter table public.librapay_plati enable row level security;
 alter table public.mailchimp_suppressions enable row level security;
 alter table public.media_library enable row level security;
 alter table public.membri_magazin enable row level security;
@@ -17841,6 +18362,10 @@ create policy membri_citesc on public.easysales_webhook_inbox as PERMISSIVE for 
 create policy owner_select_easysales_webhook_inbox on public.easysales_webhook_inbox as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.egenius_plati as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
+create policy owner_select_egenius_plati on public.egenius_plati as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
+   FROM businesses
+  WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
 create policy membri_citesc on public.emag_awb as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_emag_awb on public.emag_awb as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
@@ -17888,6 +18413,14 @@ create policy membri_citesc on public.gmc_sync_queue as PERMISSIVE for SELECT to
 create policy owner_select_gmc_sync_queue on public.gmc_sync_queue as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
   WHERE (businesses.user_id = auth.uid()))));
+create policy membri_citesc on public.gpwebpay_plati as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
+create policy owner_select_gpwebpay_plati on public.gpwebpay_plati as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
+   FROM businesses
+  WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
+create policy membri_citesc on public.ingwebpay_plati as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
+create policy owner_select_ingwebpay_plati on public.ingwebpay_plati as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
+   FROM businesses
+  WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
 create policy membri_citesc on public.intentii_publicare as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text]) AS magazinele_membrului)));
 create policy owner_select_intentii_publicare on public.intentii_publicare as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
    FROM businesses
@@ -17896,6 +18429,10 @@ create policy invitatiile_se_citesc on public.invitatii_magazin as PERMISSIVE fo
 create policy "Users can view own invoices" on public.invoices as PERMISSIVE for SELECT to authenticated using ((auth.uid() = user_id));
 create policy membri_citesc on public.invoices as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['abonament.vede'::text]) AS magazinele_membrului)));
 create policy jurnalul_se_citeste on public.jurnal_magazin as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_mele(ARRAY['jurnal.vede'::text]) AS magazinele_mele)));
+create policy membri_citesc on public.librapay_plati as PERMISSIVE for SELECT to authenticated using ((business_id IN ( SELECT privat.magazinele_membrului(ARRAY['integrari.vede'::text, 'comenzi.vede'::text]) AS magazinele_membrului)));
+create policy owner_select_librapay_plati on public.librapay_plati as PERMISSIVE for SELECT to public using ((business_id IN ( SELECT businesses.id
+   FROM businesses
+  WHERE (businesses.user_id = ( SELECT auth.uid() AS uid)))));
 create policy "Owners read own mailchimp suppressions" on public.mailchimp_suppressions as PERMISSIVE for SELECT to public using ((EXISTS ( SELECT 1
    FROM businesses b
   WHERE ((b.id = mailchimp_suppressions.business_id) AND (b.user_id = auth.uid())))));
@@ -19237,6 +19774,13 @@ grant SELECT on table public.edinio_conversion_outbox to service_role;
 grant TRIGGER on table public.edinio_conversion_outbox to service_role;
 grant TRUNCATE on table public.edinio_conversion_outbox to service_role;
 grant UPDATE on table public.edinio_conversion_outbox to service_role;
+grant DELETE on table public.egenius_plati to service_role;
+grant INSERT on table public.egenius_plati to service_role;
+grant REFERENCES on table public.egenius_plati to service_role;
+grant SELECT on table public.egenius_plati to service_role;
+grant TRIGGER on table public.egenius_plati to service_role;
+grant TRUNCATE on table public.egenius_plati to service_role;
+grant UPDATE on table public.egenius_plati to service_role;
 grant DELETE on table public.emag_awb to anon;
 grant INSERT on table public.emag_awb to anon;
 grant REFERENCES on table public.emag_awb to anon;
@@ -19521,6 +20065,13 @@ grant SELECT on table public.gmc_sync_queue to service_role;
 grant TRIGGER on table public.gmc_sync_queue to service_role;
 grant TRUNCATE on table public.gmc_sync_queue to service_role;
 grant UPDATE on table public.gmc_sync_queue to service_role;
+grant DELETE on table public.gpwebpay_plati to service_role;
+grant INSERT on table public.gpwebpay_plati to service_role;
+grant REFERENCES on table public.gpwebpay_plati to service_role;
+grant SELECT on table public.gpwebpay_plati to service_role;
+grant TRIGGER on table public.gpwebpay_plati to service_role;
+grant TRUNCATE on table public.gpwebpay_plati to service_role;
+grant UPDATE on table public.gpwebpay_plati to service_role;
 grant DELETE on table public.hontrio_coduri to anon;
 grant INSERT on table public.hontrio_coduri to anon;
 grant REFERENCES on table public.hontrio_coduri to anon;
@@ -19570,6 +20121,20 @@ grant SELECT on table public.indexnow_trimise to service_role;
 grant TRIGGER on table public.indexnow_trimise to service_role;
 grant TRUNCATE on table public.indexnow_trimise to service_role;
 grant UPDATE on table public.indexnow_trimise to service_role;
+grant DELETE on table public.ingwebpay_plati to service_role;
+grant INSERT on table public.ingwebpay_plati to service_role;
+grant REFERENCES on table public.ingwebpay_plati to service_role;
+grant SELECT on table public.ingwebpay_plati to service_role;
+grant TRIGGER on table public.ingwebpay_plati to service_role;
+grant TRUNCATE on table public.ingwebpay_plati to service_role;
+grant UPDATE on table public.ingwebpay_plati to service_role;
+grant DELETE on table public.ingwebpay_refuzuri to service_role;
+grant INSERT on table public.ingwebpay_refuzuri to service_role;
+grant REFERENCES on table public.ingwebpay_refuzuri to service_role;
+grant SELECT on table public.ingwebpay_refuzuri to service_role;
+grant TRIGGER on table public.ingwebpay_refuzuri to service_role;
+grant TRUNCATE on table public.ingwebpay_refuzuri to service_role;
+grant UPDATE on table public.ingwebpay_refuzuri to service_role;
 grant DELETE on table public.intentii_publicare to anon;
 grant INSERT on table public.intentii_publicare to anon;
 grant REFERENCES on table public.intentii_publicare to anon;
@@ -19627,6 +20192,13 @@ grant SELECT on table public.jurnal_magazin to service_role;
 grant TRIGGER on table public.jurnal_magazin to service_role;
 grant TRUNCATE on table public.jurnal_magazin to service_role;
 grant UPDATE on table public.jurnal_magazin to service_role;
+grant DELETE on table public.librapay_plati to service_role;
+grant INSERT on table public.librapay_plati to service_role;
+grant REFERENCES on table public.librapay_plati to service_role;
+grant SELECT on table public.librapay_plati to service_role;
+grant TRIGGER on table public.librapay_plati to service_role;
+grant TRUNCATE on table public.librapay_plati to service_role;
+grant UPDATE on table public.librapay_plati to service_role;
 grant DELETE on table public.mailchimp_suppressions to anon;
 grant INSERT on table public.mailchimp_suppressions to anon;
 grant REFERENCES on table public.mailchimp_suppressions to anon;
@@ -20770,6 +21342,112 @@ grant SELECT (website) on table public.businesses to anon;
 grant UPDATE (website) on table public.businesses to authenticated;
 grant SELECT (whatsapp) on table public.businesses to anon;
 grant UPDATE (whatsapp) on table public.businesses to authenticated;
+grant SELECT (autorizat_bani) on table public.egenius_plati to authenticated;
+grant SELECT (business_id) on table public.egenius_plati to authenticated;
+grant SELECT (cod_refuz) on table public.egenius_plati to authenticated;
+grant SELECT (contestata) on table public.egenius_plati to authenticated;
+grant SELECT (created_at) on table public.egenius_plati to authenticated;
+grant SELECT (id) on table public.egenius_plati to authenticated;
+grant SELECT (incasat_bani) on table public.egenius_plati to authenticated;
+grant SELECT (interogata_la) on table public.egenius_plati to authenticated;
+grant SELECT (intors_bani) on table public.egenius_plati to authenticated;
+grant SELECT (istoric) on table public.egenius_plati to authenticated;
+grant SELECT (mediu) on table public.egenius_plati to authenticated;
+grant SELECT (merchant_id) on table public.egenius_plati to authenticated;
+grant SELECT (moneda) on table public.egenius_plati to authenticated;
+grant SELECT (motiv) on table public.egenius_plati to authenticated;
+grant SELECT (notificata_la) on table public.egenius_plati to authenticated;
+grant SELECT (operatie) on table public.egenius_plati to authenticated;
+grant SELECT (order_id) on table public.egenius_plati to authenticated;
+grant SELECT (order_number) on table public.egenius_plati to authenticated;
+grant SELECT (semnal) on table public.egenius_plati to authenticated;
+grant SELECT (stare) on table public.egenius_plati to authenticated;
+grant SELECT (status_banca) on table public.egenius_plati to authenticated;
+grant SELECT (succes_pagina_la) on table public.egenius_plati to authenticated;
+grant SELECT (suma_bani) on table public.egenius_plati to authenticated;
+grant SELECT (updated_at) on table public.egenius_plati to authenticated;
+grant SELECT (valabila_pana) on table public.egenius_plati to authenticated;
+grant SELECT (business_id) on table public.gpwebpay_plati to authenticated;
+grant SELECT (cod_refuz) on table public.gpwebpay_plati to authenticated;
+grant SELECT (created_at) on table public.gpwebpay_plati to authenticated;
+grant SELECT (de_intrebat_la) on table public.gpwebpay_plati to authenticated;
+grant SELECT (id) on table public.gpwebpay_plati to authenticated;
+grant SELECT (interogata_la) on table public.gpwebpay_plati to authenticated;
+grant SELECT (intors_bani) on table public.gpwebpay_plati to authenticated;
+grant SELECT (istoric) on table public.gpwebpay_plati to authenticated;
+grant SELECT (mediu) on table public.gpwebpay_plati to authenticated;
+grant SELECT (merchant_number) on table public.gpwebpay_plati to authenticated;
+grant SELECT (moneda) on table public.gpwebpay_plati to authenticated;
+grant SELECT (motiv) on table public.gpwebpay_plati to authenticated;
+grant SELECT (numar) on table public.gpwebpay_plati to authenticated;
+grant SELECT (numar_contestat) on table public.gpwebpay_plati to authenticated;
+grant SELECT (order_id) on table public.gpwebpay_plati to authenticated;
+grant SELECT (order_number) on table public.gpwebpay_plati to authenticated;
+grant SELECT (semnal) on table public.gpwebpay_plati to authenticated;
+grant SELECT (stare) on table public.gpwebpay_plati to authenticated;
+grant SELECT (status_banca) on table public.gpwebpay_plati to authenticated;
+grant SELECT (succes_semnat_la) on table public.gpwebpay_plati to authenticated;
+grant SELECT (suma_bani) on table public.gpwebpay_plati to authenticated;
+grant SELECT (trimisa_la) on table public.gpwebpay_plati to authenticated;
+grant SELECT (updated_at) on table public.gpwebpay_plati to authenticated;
+grant SELECT (versiune_chei) on table public.gpwebpay_plati to authenticated;
+grant SELECT (action_code) on table public.ingwebpay_plati to authenticated;
+grant SELECT (action_code_descriere) on table public.ingwebpay_plati to authenticated;
+grant SELECT (business_id) on table public.ingwebpay_plati to authenticated;
+grant SELECT (created_at) on table public.ingwebpay_plati to authenticated;
+grant SELECT (depus_bani) on table public.ingwebpay_plati to authenticated;
+grant SELECT (id) on table public.ingwebpay_plati to authenticated;
+grant SELECT (ing_order_id) on table public.ingwebpay_plati to authenticated;
+grant SELECT (interogata_la) on table public.ingwebpay_plati to authenticated;
+grant SELECT (intors_bani) on table public.ingwebpay_plati to authenticated;
+grant SELECT (istoric) on table public.ingwebpay_plati to authenticated;
+grant SELECT (mediu) on table public.ingwebpay_plati to authenticated;
+grant SELECT (moneda) on table public.ingwebpay_plati to authenticated;
+grant SELECT (motiv) on table public.ingwebpay_plati to authenticated;
+grant SELECT (numar_ing) on table public.ingwebpay_plati to authenticated;
+grant SELECT (numar_trimis) on table public.ingwebpay_plati to authenticated;
+grant SELECT (order_id) on table public.ingwebpay_plati to authenticated;
+grant SELECT (order_number) on table public.ingwebpay_plati to authenticated;
+grant SELECT (semnal) on table public.ingwebpay_plati to authenticated;
+grant SELECT (stare) on table public.ingwebpay_plati to authenticated;
+grant SELECT (status_ing) on table public.ingwebpay_plati to authenticated;
+grant SELECT (suma_bani) on table public.ingwebpay_plati to authenticated;
+grant SELECT (updated_at) on table public.ingwebpay_plati to authenticated;
+grant SELECT (valabila_pana) on table public.ingwebpay_plati to authenticated;
+grant SELECT (action) on table public.librapay_plati to authenticated;
+grant SELECT (aprobare) on table public.librapay_plati to authenticated;
+grant SELECT (aprobat_bani) on table public.librapay_plati to authenticated;
+grant SELECT (autorizata_la) on table public.librapay_plati to authenticated;
+grant SELECT (business_id) on table public.librapay_plati to authenticated;
+grant SELECT (created_at) on table public.librapay_plati to authenticated;
+grant SELECT (declarata_anulata_la) on table public.librapay_plati to authenticated;
+grant SELECT (descriere) on table public.librapay_plati to authenticated;
+grant SELECT (formular_la) on table public.librapay_plati to authenticated;
+grant SELECT (hotarare) on table public.librapay_plati to authenticated;
+grant SELECT (hotarare_la) on table public.librapay_plati to authenticated;
+grant SELECT (id) on table public.librapay_plati to authenticated;
+grant SELECT (incasat_bani) on table public.librapay_plati to authenticated;
+grant SELECT (incasata_la) on table public.librapay_plati to authenticated;
+grant SELECT (int_ref) on table public.librapay_plati to authenticated;
+grant SELECT (intoarcere_la) on table public.librapay_plati to authenticated;
+grant SELECT (intors_bani) on table public.librapay_plati to authenticated;
+grant SELECT (intors_la) on table public.librapay_plati to authenticated;
+grant SELECT (istoric) on table public.librapay_plati to authenticated;
+grant SELECT (mediu) on table public.librapay_plati to authenticated;
+grant SELECT (mesaj) on table public.librapay_plati to authenticated;
+grant SELECT (moneda) on table public.librapay_plati to authenticated;
+grant SELECT (motiv) on table public.librapay_plati to authenticated;
+grant SELECT (order_id) on table public.librapay_plati to authenticated;
+grant SELECT (order_number) on table public.librapay_plati to authenticated;
+grant SELECT (ordin) on table public.librapay_plati to authenticated;
+grant SELECT (rc) on table public.librapay_plati to authenticated;
+grant SELECT (rrn) on table public.librapay_plati to authenticated;
+grant SELECT (stare) on table public.librapay_plati to authenticated;
+grant SELECT (suma_bani) on table public.librapay_plati to authenticated;
+grant SELECT (terminal) on table public.librapay_plati to authenticated;
+grant SELECT (timestamp_librapay) on table public.librapay_plati to authenticated;
+grant SELECT (ultima_notificare_la) on table public.librapay_plati to authenticated;
+grant SELECT (updated_at) on table public.librapay_plati to authenticated;
 grant UPDATE (is_read) on table public.notifications to authenticated;
 grant SELECT (anulare_ceruta_la) on table public.payu_plati to authenticated;
 grant SELECT (business_id) on table public.payu_plati to authenticated;
@@ -21123,6 +21801,8 @@ grant execute on function public.easysales_stampileaza_existenta(p_business uuid
 grant execute on function public.easysales_variante_pe(p jsonb, p_chei text[]) to service_role;
 grant execute on function public.edinio_revendica_conversii(limita integer) to service_role;
 grant execute on function public.editeaza_comanda_atomic(p_order_id uuid, p_business_id uuid, p_patch jsonb, p_produse jsonb, p_variante jsonb, p_status_asteptat text, p_produse_minus jsonb, p_variante_minus jsonb, p_produse_necesar jsonb, p_variante_necesar jsonb) to service_role;
+grant execute on function public.egenius_noteaza_primire(p_business_id uuid, p_merchant_id text, p_versiune text) to service_role;
+grant execute on function public.egenius_noteaza_refuz(p_business_id uuid, p_merchant_id text, p_versiune text, p_mesaj text) to service_role;
 grant execute on function public.elibereaza_stoc_batch(p_items jsonb) to service_role;
 grant execute on function public.elibereaza_stoc_comanda(p_order_id uuid) to service_role;
 grant execute on function public.elibereaza_stoc_complet(p_produse jsonb, p_variante jsonb) to service_role;
@@ -21140,6 +21820,9 @@ grant execute on function public.fara_diacritice(t text) to service_role;
 grant execute on function public.fereastra_vanzari(p_fel text, p_de_la date, p_pana_la date) to authenticated;
 grant execute on function public.fereastra_vanzari(p_fel text, p_de_la date, p_pana_la date) to service_role;
 grant execute on function public.genereaza_schema_baseline() to service_role;
+grant execute on function public.gpwebpay_noteaza_primire(p_business_id uuid, p_merchant_number text, p_versiune text, p_serviciu_web text, p_verificata boolean) to service_role;
+grant execute on function public.gpwebpay_noteaza_refuz(p_business_id uuid, p_merchant_number text, p_versiune text, p_mesaj text) to service_role;
+grant execute on function public.gpwebpay_numar_nou() to service_role;
 grant execute on function public.handle_new_user() to service_role;
 grant execute on function public.handle_support_message_insert() to service_role;
 grant execute on function public.handle_updated_at() to anon;
@@ -21153,6 +21836,8 @@ grant execute on function public.incheie_operatie_externa(p_id uuid, p_business_
 grant execute on function public.increment_offer_stats(p_offer_id uuid, p_impressions integer, p_conversions integer, p_revenue numeric) to service_role;
 grant execute on function public.increment_referral_balance(p_user_id uuid, p_amount integer) to service_role;
 grant execute on function public.increment_tool_views(tool_id uuid) to service_role;
+grant execute on function public.ingwebpay_noteaza_primire(p_business_id uuid, p_mediu text, p_utilizator text, p_versiune text) to service_role;
+grant execute on function public.ingwebpay_noteaza_refuz(p_business_id uuid, p_mediu text, p_utilizator text, p_versiune text, p_opreste boolean, p_mesaj text) to service_role;
 grant execute on function public.is_admin() to anon;
 grant execute on function public.is_admin() to authenticated;
 grant execute on function public.is_admin() to service_role;
@@ -21208,6 +21893,7 @@ grant execute on function public.palnia_panou(p_business uuid, p_fel text, p_de_
 grant execute on function public.panou_carduri(p_business uuid) to authenticated;
 grant execute on function public.panou_carduri(p_business uuid) to service_role;
 grant execute on function public.pepita_stampileaza_listarea() to service_role;
+grant execute on function public.porneste_testarea(p_cont uuid, p_zile integer) to service_role;
 grant execute on function public.posta_aloca_cod(p_business_id uuid) to service_role;
 grant execute on function public.proba_stoc() to service_role;
 grant execute on function public.produse_branduri(p_business uuid) to authenticated;
@@ -21528,6 +22214,8 @@ revoke execute on function public.easysales_stampileaza_existenta(p_business uui
 revoke execute on function public.easysales_variante_pe(p jsonb, p_chei text[]) from public;
 revoke execute on function public.edinio_revendica_conversii(limita integer) from public;
 revoke execute on function public.editeaza_comanda_atomic(p_order_id uuid, p_business_id uuid, p_patch jsonb, p_produse jsonb, p_variante jsonb, p_status_asteptat text, p_produse_minus jsonb, p_variante_minus jsonb, p_produse_necesar jsonb, p_variante_necesar jsonb) from public;
+revoke execute on function public.egenius_noteaza_primire(p_business_id uuid, p_merchant_id text, p_versiune text) from public;
+revoke execute on function public.egenius_noteaza_refuz(p_business_id uuid, p_merchant_id text, p_versiune text, p_mesaj text) from public;
 revoke execute on function public.elibereaza_stoc_batch(p_items jsonb) from public;
 revoke execute on function public.elibereaza_stoc_comanda(p_order_id uuid) from public;
 revoke execute on function public.elibereaza_stoc_complet(p_produse jsonb, p_variante jsonb) from public;
@@ -21543,6 +22231,9 @@ revoke execute on function public.email_marketing_revendica(limita integer) from
 revoke execute on function public.fara_diacritice(t text) from public;
 revoke execute on function public.fereastra_vanzari(p_fel text, p_de_la date, p_pana_la date) from public;
 revoke execute on function public.genereaza_schema_baseline() from public;
+revoke execute on function public.gpwebpay_noteaza_primire(p_business_id uuid, p_merchant_number text, p_versiune text, p_serviciu_web text, p_verificata boolean) from public;
+revoke execute on function public.gpwebpay_noteaza_refuz(p_business_id uuid, p_merchant_number text, p_versiune text, p_mesaj text) from public;
+revoke execute on function public.gpwebpay_numar_nou() from public;
 revoke execute on function public.handle_new_user() from public;
 revoke execute on function public.handle_support_message_insert() from public;
 revoke execute on function public.ia_jeton_extern(p_cheie text, p_limita integer, p_fereastra_ms integer) from public;
@@ -21550,6 +22241,8 @@ revoke execute on function public.incheie_operatie_externa(p_id uuid, p_business
 revoke execute on function public.increment_offer_stats(p_offer_id uuid, p_impressions integer, p_conversions integer, p_revenue numeric) from public;
 revoke execute on function public.increment_referral_balance(p_user_id uuid, p_amount integer) from public;
 revoke execute on function public.increment_tool_views(tool_id uuid) from public;
+revoke execute on function public.ingwebpay_noteaza_primire(p_business_id uuid, p_mediu text, p_utilizator text, p_versiune text) from public;
+revoke execute on function public.ingwebpay_noteaza_refuz(p_business_id uuid, p_mediu text, p_utilizator text, p_versiune text, p_opreste boolean, p_mesaj text) from public;
 revoke execute on function public.is_blog_editor() from public;
 revoke execute on function public.jsonb_merge_config(p_business_id uuid, p_column text, p_patch jsonb) from public;
 revoke execute on function public.marcheaza_operatie_anulata(p_business_id uuid, p_cheie text) from public;
@@ -21572,6 +22265,7 @@ revoke execute on function public.olx_seteaza_categoria(p_business_id uuid, p_ca
 revoke execute on function public.palnia_panou(p_business uuid, p_fel text, p_de_la date, p_pana_la date) from public;
 revoke execute on function public.panou_carduri(p_business uuid) from public;
 revoke execute on function public.pepita_stampileaza_listarea() from public;
+revoke execute on function public.porneste_testarea(p_cont uuid, p_zile integer) from public;
 revoke execute on function public.posta_aloca_cod(p_business_id uuid) from public;
 revoke execute on function public.proba_stoc() from public;
 revoke execute on function public.produse_branduri(p_business uuid) from public;

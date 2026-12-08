@@ -17,7 +17,7 @@ import { celMaiBunAbonament } from "./forma";
 
 const PLANURI = ["free", "basic", "premium", "ultra"];
 const INTERVALE = ["monthly", "annual"];
-const SURSE = ["copiat", "stripe", "admin"];
+const SURSE = ["copiat", "stripe", "admin", "testare"];
 
 /** Un identificator de magazin in forma pe care o are in baza (UUID), usor de recunoscut intr-un mesaj de proba. */
 export function idMagazin(n: number): string {
@@ -30,7 +30,7 @@ export function bazaAbonamente(): BazaInMemorie {
   baza.tabel("users_profile", {
     implicite: () => ({
       full_name: "", role: "user", plan: "free", plan_interval: null, plan_expires_at: null,
-      payment_failed_at: null, stripe_customer_id: null,
+      payment_failed_at: null, stripe_customer_id: null, testarea_folosita_la: null,
     }),
   });
 
@@ -95,6 +95,48 @@ export function bazaAbonamente(): BazaInMemorie {
     implicite: (b) => ({ stare: "activ", invitat_de: null, created_at: b.clipa() }),
     unice: [{ nume: "membri_magazin_pkey", coloane: ["business_id", "user_id"] }],
     legaturi: { roluri_magazin: "rol_id" },
+  });
+
+  /*
+   * TESTAREA GRATUITA (migrations/2027-03-06-testarea-gratuita.sql): copia functiei `porneste_testarea`,
+   * pas cu pas. Fara tranzactii aici: ordonarea a doua chemari deodata pe randul contului se probeaza pe baza
+   * (repetitia migratiei si proba pe DEMO), nu in memorie. Marginile (1-30 de zile, contul lipsa) arunca, ca `raise`.
+   */
+  baza.functie("porneste_testarea", (a, b) => {
+    const cont = a.p_cont as string | null;
+    const zile = a.p_zile as number | null;
+    if (!cont) throw new Error("porneste_testarea: contul lipseste");
+    if (zile === null || zile === undefined || zile < 1 || zile > 30) {
+      throw new Error(`porneste_testarea: ${zile} zile, in afara marginilor (1-30)`);
+    }
+    const acum = Date.now();
+    if (b.randuri("businesses").some((r) => r.user_id === cont)) return null;
+
+    const testareaCareAsteapta = (): string | null => {
+      const ale = b.randuri("abonamente_magazin")
+        .filter((r) => r.cont_in_asteptare === cont && r.business_id === null && r.sursa === "testare"
+          && typeof r.plan_expires_at === "string" && Date.parse(r.plan_expires_at) > acum)
+        .map((r) => r.plan_expires_at as string)
+        .sort((x, y) => Date.parse(y) - Date.parse(x));
+      return ale[0] ?? null;
+    };
+    const asteapta = testareaCareAsteapta();
+    if (asteapta) return asteapta;
+    if (b.randuri("abonamente_magazin").some((r) => r.cont_in_asteptare === cont)) return null;
+
+    const pana = new Date(acum + zile * 86_400_000).toISOString();
+    const profil = b.randuri("users_profile").find((r) => r.id === cont);
+    const areDrept = !!profil && profil.testarea_folosita_la === null && (profil.plan ?? "free") === "free"
+      && profil.plan_expires_at === null;
+    if (!areDrept) return testareaCareAsteapta();
+    b.schimba("users_profile", (r) => r.id === cont, {
+      testarea_folosita_la: new Date(acum).toISOString(), plan: "free", plan_expires_at: pana, plan_interval: null,
+    });
+    const scris = b.executa(b.from("abonamente_magazin").insert({
+      cont_in_asteptare: cont, plan: "free", plan_interval: null, plan_expires_at: pana, sursa: "testare",
+    }));
+    if (scris.error) throw new Error(scris.error.message);
+    return pana;
   });
 
   return baza;

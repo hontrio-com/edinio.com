@@ -11,7 +11,9 @@ import { createBusiness } from "@/lib/actions/business.actions";
 import { trackOnboardingStep } from "@/lib/actions/auth.actions";
 import { urmareste } from "@/lib/edinio-marketing/magistrala";
 import { verificaPlataOnboarding } from "@/lib/actions/plata-onboarding.actions";
-import { type BillingInterval, getAnnualPrice, getAnnualMonthlyEquivalent, ANNUAL_FREE_MONTHS, PLAN_PRICES } from "@/lib/plans";
+import { ofertaPasuluiDePlan } from "@/lib/actions/testare.actions";
+import { LIMITA_IN_TESTARE } from "@/lib/plan-limits";
+import { type BillingInterval, getAnnualPrice, getAnnualMonthlyEquivalent, ANNUAL_FREE_MONTHS, PLAN_LABELS, PLAN_PRICES, ZILE_TESTARE } from "@/lib/plans";
 import { conversiaDinPlata } from "@/lib/edinio-marketing/verdict-plata";
 import { usePlataAbonament } from "@/components/dashboard/PlataAbonament";
 import { ButonContinua, LinkInapoi } from "@/components/onboarding/campuri";
@@ -20,9 +22,13 @@ import { culoareValida } from "@/lib/onboarding/aspect";
 import type { FirmaFacturare, FirmaManuala } from "@/lib/billing/firma-abonament";
 
 /*
- * Planurile platite, SINGURUL DRUM (12.10.2026). Pe 27.09.2026 testarea gratuita
- * a ramas ultimul chenar, mai mic; pe 12.10.2026 a fost scoasa de tot, la cererea
- * lui. Fara plata confirmata, `createBusiness` nu mai creeaza magazinul.
+ * Planurile platite sunt DRUMUL PRINCIPAL (27.09.2026). Testarea gratuita, scoasa pe
+ * 12.10.2026 si readusa pe 08.12.2026, e chenarul de sub ele, mai mic si fara accent
+ * de culoare, aratat numai cui are dreptul la ea (conturile fara magazin, o data).
+ * Cine are deja un plan platit care ii asteapta magazinul (pus de un administrator,
+ * ori platit cu intoarcerea de la Stripe pierduta) vede in locul planurilor un singur
+ * buton, „Creează magazinul”: alese, planurile i-ar fi cerut a doua plata.
+ * Fara plata confirmata, plan care asteapta sau testare, `createBusiness` nu creeaza magazinul.
  *
  * Ce deosebeste planurile cu adevarat e numarul de produse si managerul dedicat;
  * comenzile nelimitate si suportul 7 din 7 sunt la toate, iar mentenanta se spune
@@ -87,6 +93,14 @@ function PlanPageContent() {
   const [creating, setCreating] = useState(false);
   /* Stripe n-a confirmat plata nici dupa reluari: ecran de reincercare, fara planuri (sa nu plateasca de doua ori). */
   const [plataNeconfirmata, setPlataNeconfirmata] = useState(false);
+  /*
+    Ce ofera pagina pe langa planuri (`ofertaPasuluiDePlan`): chenarul testarii gratuite, numai cui are dreptul, ori
+    crearea pe un plan platit care asteapta deja magazinul. Pana raspunde serverul nu se arata nimic in plus; chenarul
+    testarii sta SUB planuri, deci cand apare nu muta nimic din ce e deja pe ecran. Raspunsul e doar pentru ecran:
+    crearea verifica din nou plata, iar testarea o hotaraste baza.
+  */
+  const [oferta, setOferta] = useState<Awaited<ReturnType<typeof ofertaPasuluiDePlan>>>({ fel: "nimic" });
+  const testareDisponibila = oferta.fel === "testare";
   const createdRef = useRef(false);
   const plataAbonament = usePlataAbonament();
 
@@ -189,6 +203,13 @@ function PlanPageContent() {
     */
   }, []);
 
+  useEffect(() => {
+    if (isSuccess) return;
+    let viu = true;
+    ofertaPasuluiDePlan().then((o) => { if (viu) setOferta(o); }).catch(() => {});
+    return () => { viu = false; };
+  }, [isSuccess]);
+
   // Handle return from Stripe success
   useEffect(() => {
     if (!isSuccess || createdRef.current) return;
@@ -211,7 +232,12 @@ function PlanPageContent() {
     }
   }, [isCancelled]);
 
-  async function finalizeBusiness() {
+  /**
+   * Creeaza magazinul: dupa intoarcerea de la Stripe (`plata`), din chenarul testarii gratuite (`testare`), ori pe
+   * planul platit care asteapta deja magazinul (`plan-in-asteptare`). Ultimele doua fara plata si fara sesiune Stripe.
+   */
+  async function finalizeBusiness(drum: "plata" | "testare" | "plan-in-asteptare" = "plata") {
+    const testare = drum === "testare";
     const details = citesteCiorna();
     /*
       Fara ciorna (alt browser, stocare golita) nu avem din ce crea magazinul. Nu
@@ -227,8 +253,8 @@ function PlanPageContent() {
 
     try {
 
-      // `plan` NU se trimite: planul il scrie webhook-ul Stripe, iar serverul
-      // creeaza magazinul numai dupa ce Stripe confirma plata.
+      // `plan` NU se trimite: planul il scrie webhook-ul Stripe (sau baza, la testare),
+      // iar serverul creeaza magazinul numai dupa ce Stripe confirma plata ori baza da testarea.
       const creeaza = () => createBusiness({
         business_name: String(details.business_name ?? ""),
         phone: String(details.phone ?? ""),
@@ -246,8 +272,10 @@ function PlanPageContent() {
           Nu e un „am platit" pe cuvantul nostru. Un id inventat da „n-a platit",
           deci magazinul nu se creeaza.
         */
-        sesiuneStripe: searchParams.get("sid") ?? undefined,
+        sesiuneStripe: drum === "plata" ? searchParams.get("sid") ?? undefined : undefined,
         firma: firmaPastrata(),
+        /* Doar o cerere: dreptul la testare il hotaraste baza (`porneste_testarea`), iar o plata care asteapta trece inainte. */
+        testare,
       });
 
       /*
@@ -265,6 +293,10 @@ function PlanPageContent() {
       if (result.error) {
         if ("plataNeconfirmata" in result && result.plataNeconfirmata) setPlataNeconfirmata(true);
         else toast.error(result.error);
+        /* Testarea a fost folosita deja pe cont (baza a spus „nu”): chenarul pleaca, raman planurile. */
+        if ("testareRefuzata" in result && result.testareRefuzata) setOferta({ fel: "nimic" });
+        /* Planul care astepta n-a mai trecut (expirat ori folosit intre timp): se intreaba din nou ce mai e de oferit. */
+        if (drum === "plan-in-asteptare") ofertaPasuluiDePlan().then(setOferta).catch(() => setOferta({ fel: "nimic" }));
         setCreating(false);
         setLoading(false);
         return;
@@ -281,10 +313,21 @@ function PlanPageContent() {
         foloseste webhook-ul: asa cele doua capete se contopesc intr-o singura conversie.
       */
       /*
-        ⚠ `trial_start` a plecat de aici pana pe 12.10.2026, cand s-a scos testarea
-        gratuita; acum orice magazin creat vine dintr-o plata.
+        ═══ ⚠ TESTAREA: `trial_start` NUMAI CAND SERVERUL SPUNE CA S-A DAT ═══
+
+        Nu dupa ce a ALES omul (chenarul apasat), ci dupa ce a scris baza: `trialRaportat` vine din `createBusiness`,
+        care citeste randul magazinului. Daca o plata care astepta a trecut inaintea testarii, omul n-a inceput o
+        testare, iar conversia platii o trimite webhook-ul. `event_id` e id-ul magazinului, acelasi pe care il pune
+        serverul pe perechea lui (Meta, TikTok): furnizorii le unesc si numara UN trial.
+
+        ⚠ Pe drumul testarii nu se intreaba Stripe si nu pleaca `purchase`: nu s-a platit nimic. Nici pe planul care
+        astepta: pus de un administrator nu e o cumparare, iar unul platit si-a trimis deja `purchase` din webhook.
       */
-      {
+      if (drum === "testare") {
+        if ("trialRaportat" in result && result.trialRaportat && result.businessId) {
+          urmareste({ name: "trial_start", plan_id: "free", event_id: result.businessId });
+        }
+      } else if (drum === "plata") {
         /*
           ═══ ⚠ ABONAMENTUL SE RAPORTEAZA NUMAI DUPA CE STRIPE CONFIRMA ═══
 
@@ -388,12 +431,27 @@ function PlanPageContent() {
     }
   }
 
+  /** Testarea gratuita: magazinul se creeaza pe loc, fara plata (dreptul il verifica baza). */
+  async function handleTestare() {
+    setSelectedPlan("free");
+    setLoading(true);
+    setCreating(true);
+    await finalizeBusiness("testare");
+  }
+
+  /** Planul platit care asteapta deja magazinul: magazinul se creeaza pe el, fara plata (crearea il verifica din nou). */
+  async function handlePlanInAsteptare() {
+    setLoading(true);
+    setCreating(true);
+    await finalizeBusiness("plan-in-asteptare");
+  }
+
   async function handleCreate(plan: string) {
     if (!plan) return;
     setSelectedPlan(plan);
     setLoading(true);
 
-    // Planul ales: plata prin Stripe Checkout (testarea gratuita a fost scoasa pe 12.10.2026)
+    // Planul ales: plata prin Stripe Checkout
     try {
       sessionStorage.setItem("onboarding_pending_plan", plan);
       sessionStorage.setItem("onboarding_pending_interval", billingInterval);
@@ -493,6 +551,36 @@ function PlanPageContent() {
     );
   }
 
+  /*
+    Un plan PLATIT asteapta deja magazinul: in locul planurilor, un singur buton care creeaza magazinul pe el. Alese,
+    planurile i-ar fi cerut a doua plata. `UrmaPasOnboarding` nu se mai pune aici: vederea pasului s-a numarat deja,
+    la prima randare (raspunsul serverului vine dupa ea).
+  */
+  if (oferta.fel === "plan") {
+    const pana = new Date(oferta.pana).toLocaleDateString("ro-RO", { day: "numeric", month: "long", year: "numeric" });
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
+        <OnboardingProgress currentStep={3} />
+        <div className="mx-auto mt-10 max-w-md rounded-2xl border border-border bg-surface p-6 text-center">
+          <h1 className="text-lg font-semibold text-foreground">Planul tău te așteaptă</h1>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Ai deja planul {PLAN_LABELS[oferta.plan] ?? oferta.plan}, activ până pe {pana}. Nu trebuie să plătești:
+            creează magazinul și intri în panou.
+          </p>
+          <button
+            type="button"
+            onClick={handlePlanInAsteptare}
+            disabled={loading}
+            className="mt-5 inline-flex h-11 items-center justify-center rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+          >
+            Creează magazinul
+          </button>
+        </div>
+        <LinkInapoi onClick={() => router.push("/onboarding/aspect")} />
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
       {plataAbonament.fereastra}
@@ -537,7 +625,8 @@ function PlanPageContent() {
       {/*
         ⚠ PLANURILE PLATITE SUNT DRUMUL PRINCIPAL (27.09.2026), cerut de el: vrea ca
         majoritatea sa activeze direct un plan. Premium iese in fata (recomandat).
-        Chenarul testarii gratuite a fost scos pe 12.10.2026.
+        Testarea gratuita (readusa pe 08.12.2026) e chenarul de SUB planuri, mai mic si
+        fara accent de culoare: se vede, dar nu concureaza cu ele.
       */}
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {PLANS.map((plan) => {
@@ -592,6 +681,24 @@ function PlanPageContent() {
           );
         })}
       </div>
+      {testareDisponibila && (
+        <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-border bg-muted/30 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-sm font-semibold leading-snug text-foreground">Nu vrei să alegi un plan acum?</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Testează gratuit {ZILE_TESTARE} zile, fără card, cu până la {LIMITA_IN_TESTARE} de produse.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleTestare}
+            disabled={loading}
+            className="flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+          >
+            Începe gratuit
+          </button>
+        </div>
+      )}
       <p className="mt-5 text-center text-xs text-muted-foreground">
         Mentenanță gratuită pe viață la toate planurile. Plata se face securizat prin Stripe.
       </p>

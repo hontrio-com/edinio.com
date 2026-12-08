@@ -34,6 +34,16 @@ export const TIMP_PLATA_SECUNDE = 1800;
 const MARJA_REFOLOSIRE_MS = 3 * 60_000;
 /** O plata „creata” mai tanara de atat e probabil inca in zbor (dublul clic): nu se porneste alta. */
 const IN_ZBOR_MS = 60_000;
+/**
+ * Indexul unic partial din migratia `migrations/2027-03-05-pornirile-deodata.sql` (`order_id` unde `stare = 'creata'`):
+ * o singura plata in pregatire pe comanda. Numele lui vine in mesajul erorii 23505 si spune ca a cazut aceasta
+ * unicitate (alta pornire a aceleiasi comenzi a scris prima), nu alta.
+ */
+const INDEX_IN_PREGATIRE = "viva_plati_in_pregatire_idx";
+/* Motivele randurilor „creata” inchise la pornire. Le citeste comerciantul, in panou: cu diacritice. */
+export const MOTIV_PORNIRE_NEINCHEIATA = "Răspunsul Viva de la pornire nu a ajuns; clientul nu a primit pagina de plată.";
+const MOTIV_ALTA_PORNIRE = "O altă pornire a plății acestei comenzi a ajuns prima la Viva; pe aceasta clientul nu a primit-o.";
+const MOTIV_NERECITITA = "Plata nu a putut fi pregătită (baza de date nu a răspuns); clientul nu a primit pagina de plată.";
 
 /** Caile de intoarcere ale sursei de plata (relative la domeniu, fara `/` la inceput, cum le cere Viva). */
 export const CAI_INTOARCERE_VIVA = { succes: "api/viva/intoarcere/succes", esec: "api/viva/intoarcere/esec" } as const;
@@ -138,6 +148,22 @@ export type RezultatPornire = { ok: true; adresa: string } | { ok: false; status
 /* Mesajele de aici le citeste CUMPARATORUL, in vitrina: fara diacritice. */
 const NEPREGATITA = "Nu am putut pregati plata. Reincearca peste cateva momente.";
 const NEPORNITA = "Plata online nu poate fi pornita acum. Incearca din nou peste cateva momente sau alege alta metoda de plata.";
+const SE_PREGATESTE = "Plata se pregateste. Reincearca in cateva secunde.";
+
+/**
+ * Inchide randul „creata” al unei porniri care nu mai merge la Viva: moarta inainte de raspunsul lor, oprita de alta
+ * pornire a aceleiasi comenzi, ori necitita dupa scriere. Scriere conditionata pe stare: un rand care intre timp a
+ * primit raspunsul Viva nu se atinge. Intoarce `true` numai daca randul chiar s-a inchis.
+ */
+async function inchidePornireaViva(admin: Admin, plata: Pick<RandPlata, "id" | "istoric">, motiv: string): Promise<boolean> {
+  const la = new Date().toISOString();
+  const { data, error } = await admin
+    .from("viva_plati")
+    .update({ stare: "eroare", motiv, istoric: istoricCu(plata.istoric, { la, fel: "inchisa", stare: "eroare" }) })
+    .eq("id", plata.id).eq("stare", "creata")
+    .select("id");
+  return !error && !!data && data.length > 0;
+}
 
 /**
  * Porneste plata Viva a unei comenzi si intoarce adresa paginii Smart Checkout.
@@ -148,6 +174,16 @@ const NEPORNITA = "Plata online nu poate fi pornita acum. Incearca din nou peste
  * ⚠ DUBLUL CLIC, INTOARCEREA DIN PAGINA LOR si „Incearca din nou” nu fac o a doua plata: o comanda de plata inca
  * deschisa, pe aceeasi suma si in acelasi cont, se REFOLOSESTE (dupa ce o intrebam la Viva). Dupa un card refuzat
  * comanda Viva ramane deschisa (masurat: `stateId` 0), deci clientul reincearca pe aceeasi pagina.
+ *
+ * ⚠⚠ DOUA PORNIRI SOSITE IN ACEEASI CLIPA NU AJUNG AMANDOUA LA VIVA (08.12.2026, reteta de la ING WebPay). Refolosirea
+ * de mai sus e o citire urmata de o scriere: doua cereri sosite deodata (dublul clic pe „Incearca din nou”, doua file)
+ * citesc amandoua „nicio plata deschisa” si ar deschide fiecare cate o comanda de plata la Viva. Le desparte BAZA:
+ *   1. indexul unic `viva_plati_in_pregatire_idx` ingaduie o singura plata „creata” pe comanda: a doua scriere cade
+ *      (23505), iar pornirea ei se opreste cu „se pregateste”;
+ *   2. dupa scriere, platile comenzii se RECITESC: una pe care n-o stiam (o pornire care a apucat sa termine intre
+ *      citirea si scrierea mea, cat am asteptat eu Viva) are deja pagina ei, deci ma opresc;
+ *   3. un rand „creata” mai vechi de un minut e al unei porniri moarte: se inchide inainte de scriere (altfel indexul
+ *      ar tine comanda fara plata pana la cron). Daca nu se lasa inchis, pornirea se opreste.
  */
 export async function pornestePlataViva(
   admin: Admin,
@@ -202,7 +238,7 @@ export async function pornestePlataViva(
     return { ok: false, status: 409, mesaj: "Plata pentru aceasta comanda a fost deja facuta. Daca nu vezi asta, scrie magazinului." };
   }
   if (lista.some((x) => x.stare === "creata" && Date.now() - Date.parse(x.created_at) < IN_ZBOR_MS)) {
-    return { ok: false, status: 409, mesaj: "Plata se pregateste. Reincearca in cateva secunde." };
+    return { ok: false, status: 409, mesaj: SE_PREGATESTE };
   }
 
   const deRefolosit = lista.find((x) =>
@@ -228,6 +264,17 @@ export async function pornestePlataViva(
   }
 
   // ─── O plata noua ─────────────────────────────────────────────────────────
+  /*
+   * ⚠ RANDURILE „creata” RAMASE DE LA PORNIRI MOARTE se inchid acum (cele tinere au oprit pornirea mai sus). Functia
+   * lor a murit inainte de raspunsul Viva, deci clientul n-a primit nicio pagina; lasate asa, indexul unic ar tine
+   * comanda fara plata pana le inchide cronul. Scrierea e conditionata de stare: daca randul nu se lasa inchis (baza
+   * a cazut, ori pornirea aceea tocmai a terminat), NU mergem mai departe peste el.
+   */
+  for (const x of lista) {
+    if (x.stare === "creata" && !(await inchidePornireaViva(admin, x, MOTIV_PORNIRE_NEINCHEIATA))) {
+      return { ok: false, status: 409, mesaj: SE_PREGATESTE };
+    }
+  }
   const id = randomUUID();
   const { data: rand, error: eI } = await admin
     .from("viva_plati")
@@ -245,11 +292,38 @@ export async function pornestePlataViva(
     })
     .select("*")
     .single();
+  if (eI?.code === "23505" && eI.message.includes(INDEX_IN_PREGATIRE)) {
+    /* Alta pornire a aceleiasi comenzi a scris prima: ea merge la Viva, aceasta se opreste. Nimic de consemnat. */
+    return { ok: false, status: 409, mesaj: SE_PREGATESTE };
+  }
   if (eI || !rand) {
     await logError({ action: "viva/start", message: `plata nu s-a putut scrie: ${eI?.message ?? "fara rand"}`, details: { orderId: order.id }, businessId: p.businessId, severity: "critical" });
     return { ok: false, status: 503, mesaj: NEPREGATITA };
   }
   const plata = rand as RandPlata;
+
+  /*
+   * ⚠⚠ RECITIREA DE DUPA SCRIERE (capul functiei, pct. 2). Cat timp randul meu e „creata”, nicio alta pornire a
+   * comenzii nu mai poate scrie; ce a scris vreuna INAINTE de mine si n-am vazut la prima citire apare acum. Cele mai
+   * noi `lista.length + 1` randuri sunt al meu si cele stiute: orice alt id e o plata pe care n-am judecat-o, deci
+   * la Viva nu mai pleaca nimic. Clientul reia, iar pornirea urmatoare o vede si o judeca (o intreaba, o refoloseste).
+   */
+  const stiute = new Set(lista.map((x) => x.id));
+  const { data: acum, error: eR } = await admin
+    .from("viva_plati")
+    .select("id")
+    .eq("order_id", order.id)
+    .order("created_at", { ascending: false })
+    .limit(lista.length + 1);
+  if (eR || !acum) {
+    await inchidePornireaViva(admin, plata, MOTIV_NERECITITA);
+    await logError({ action: "viva/start", message: `platile comenzii nu s-au putut reciti dupa scriere: ${eR?.message ?? "fara raspuns"}`, details: { orderId: order.id, plata: plata.id }, businessId: p.businessId, severity: "error" });
+    return { ok: false, status: 503, mesaj: NEPREGATITA };
+  }
+  if (acum.some((x) => x.id !== plata.id && !stiute.has(x.id))) {
+    await inchidePornireaViva(admin, plata, MOTIV_ALTA_PORNIRE);
+    return { ok: false, status: 409, mesaj: SE_PREGATESTE };
+  }
 
   let corp: Record<string, unknown>;
   try {

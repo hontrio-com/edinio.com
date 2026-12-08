@@ -10,7 +10,7 @@ import { enqueueOlxSyncMany } from "@/lib/olx/queue";
 import { enqueueAboutYouSyncMany } from "@/lib/aboutyou/queue";
 import { enqueueTrendyolSyncMany, publicaProduseNoiTrendyolMany } from "@/lib/trendyol/queue";
 import { enqueueEmagSyncMany, publicaPeEmagMany } from "@/lib/emag/queue";
-import { getProductLimit } from "@/lib/plan-limits";
+import { limitaDeProduse } from "@/lib/plan-limits";
 import type {
   ImportOptions,
   ImportStatus,
@@ -340,7 +340,8 @@ async function commitChunk(admin: Admin, job: JobRow): Promise<{ deltas: CommitD
   /* Planul si limita lui sunt ale MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md). */
   const abonament = await abonamentulMagazinului(admin, businessId);
   if (abonament.stare === "necitit") throw new Error("planul magazinului nu s-a putut citi");
-  const limit = getProductLimit(abonament.plan);
+  /* Din abonamentul intreg: in testarea gratuita limita e a planului Basic. */
+  const limit = limitaDeProduse(abonament);
   let currentCount = await numaraProduseleMagazinului(admin, businessId);
 
   // Preload existing slugs + category tree for in-memory dedupe/upsert.

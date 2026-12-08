@@ -133,7 +133,7 @@ export function MobileNav({ open, onClose }: Props) {
             onClick={onClose}
             className={cn("w-full", butonVerde())}
           >
-            Începe acum
+            Începe gratuit
           </Link>
           <Link
             href="/login"

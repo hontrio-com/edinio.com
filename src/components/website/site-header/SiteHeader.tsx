@@ -294,7 +294,7 @@ export function SiteHeader() {
             data-analytics-location="header"
             className={cn("ml-1", butonVerde("bara"))}
           >
-            Începe acum
+            Începe gratuit
           </Link>
         </div>
 

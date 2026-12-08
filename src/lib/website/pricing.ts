@@ -35,7 +35,24 @@ export interface PricingPlan {
 }
 
 export const PRICING_PLANS: PricingPlan[] = [
-  /* Cardul „Testare" (15 zile, 10 produse) a stat aici pana pe 12.10.2026, cand s-a scos testarea gratuita. */
+  /*
+   * Cardul „Testare”: scos pe 12.10.2026, readus pe 08.12.2026 (`docs/testare-gratuita/TESTAREA-GRATUITA.md`). Atunci
+   * avea „Până la 10 produse”; acum testarea are limita planului Basic (`LIMITA_IN_TESTARE`, hotararea lui). Proba
+   * `src/lib/abonament/testare-gratuita.test.ts` tine cardul la pas cu zilele si cu limita din cod.
+   */
+  {
+    id: "trial",
+    name: "Testare",
+    description: "Testează platforma fără obligații",
+    features: [
+      "Acces complet 15 zile",
+      "Până la 500 de produse",
+      "Comenzi nelimitate",
+      "Suport 7 zile din 7",
+    ],
+    cta: "Începe testarea",
+    popular: false,
+  },
   {
     id: "basic",
     name: "Basic",

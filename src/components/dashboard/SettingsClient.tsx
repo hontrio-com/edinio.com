@@ -35,7 +35,7 @@ import { DomainSection } from "@/components/dashboard/DomainSection";
 import { EmailSettingsClient, type EmailSettingsInitial } from "@/components/dashboard/EmailSettingsClient";
 import type { Database } from "@/types/database.types";
 import { buildPolicyTemplates } from "@/lib/policy-templates";
-import { PLAN_LABELS, PLAN_PRICES, type BillingInterval, getAnnualPrice, getAnnualMonthlyEquivalent, ANNUAL_FREE_MONTHS } from "@/lib/plans";
+import { ETICHETA_TESTARE, PLAN_LABELS, PLAN_PRICES, type BillingInterval, getAnnualPrice, getAnnualMonthlyEquivalent, ANNUAL_FREE_MONTHS } from "@/lib/plans";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils/cn";
 import { Switch } from "@/components/ui/switch";
@@ -92,6 +92,10 @@ const PAYMENT_TYPE_NAMES: Record<PaymentMethodType, string> = {
   tbi: "tbi bank (rate)",
   payu: "PayU",
   viva: "Viva",
+  librapay: "LibraPay",
+  ingwebpay: "ING WebPay",
+  egenius: "UniCredit eGenius",
+  gpwebpay: "BCR GP webpay",
 };
 
 // PLAN_LABELS, PLAN_PRICES imported from @/lib/plans
@@ -392,6 +396,8 @@ interface Props {
   echipa?: DateleEchipei | null;
   /** Contul are o parola (altfel a intrat doar cu Google): faptele care nu se pot intoarce o cer. */
   contulAreParola?: boolean;
+  /** Magazinul e in testarea gratuita (`free` cu data in viitor), socotit pe server: planul se spune pe nume. */
+  testareActiva?: boolean;
 }
 
 function ComingSoon({ title }: { title: string }) {
@@ -406,7 +412,7 @@ function ComingSoon({ title }: { title: string }) {
   );
 }
 
-export function SettingsClient({ profile, email, businessId, businessData, storePolicies, vatSettings, notificationsConfig, shippingConfig, activeCourierIds, paymentMethods, paymentReadiness, cardDiscount, codDiscount, codFee, cookieBanner, cookieCategories, areGoogleAds, furnizorChat, stareaConturilor, storeSeo, seoDefaults, seoPreviewUrl, emailInitial, storeMode, oneProductId, products, shippingCategories, mfaEmailEnabled, planSuccess, domainSuccess, sectiuneCeruta, permalinkuri, adresaMagazin, rezumate, numeMagazin = "", echipa = null, contulAreParola = true }: Props) {
+export function SettingsClient({ profile, email, businessId, businessData, storePolicies, vatSettings, notificationsConfig, shippingConfig, activeCourierIds, paymentMethods, paymentReadiness, cardDiscount, codDiscount, codFee, cookieBanner, cookieCategories, areGoogleAds, furnizorChat, stareaConturilor, storeSeo, seoDefaults, seoPreviewUrl, emailInitial, storeMode, oneProductId, products, shippingCategories, mfaEmailEnabled, planSuccess, domainSuccess, sectiuneCeruta, permalinkuri, adresaMagazin, rezumate, numeMagazin = "", echipa = null, contulAreParola = true, testareActiva = false }: Props) {
   /*
     SECTIUNILE OMULUI (etapa E8 a lucrarii „magazine si roluri”): proprietarul le are pe toate; un om din echipa, pe
     cele ale rolului lui. Calitatea vine din cadrul panoului (`CalitateaMea`). E doar confort: serverul refuza oricum
@@ -1251,20 +1257,20 @@ export function SettingsClient({ profile, email, businessId, businessData, store
                 <div>
                   <p className="text-xs text-muted-foreground font-medium mb-0.5">Plan activ</p>
                   <p className="text-base font-bold text-foreground">
-                    {PLAN_LABELS[profile.plan] ?? "Gratuit"}
+                    {testareActiva ? ETICHETA_TESTARE : PLAN_LABELS[profile.plan] ?? "Gratuit"}
                     {isPaidPlan && (
                       <span className="text-sm font-medium text-muted-foreground"> · plata {currentInterval === "annual" ? "anuala" : "lunara"}</span>
                     )}
                   </p>
                   {profile.plan_expires_at && (
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      {isPaidPlan ? "Urmatoarea plata pe " : "Expira pe "}
+                      {isPaidPlan ? "Urmatoarea plata pe " : testareActiva ? "Testarea gratuită se încheie pe " : "Expira pe "}
                       {new Date(profile.plan_expires_at).toLocaleDateString("ro-RO")}
                     </p>
                   )}
                 </div>
                 <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${PLAN_BADGE_COLORS[profile.plan] ?? PLAN_BADGE_COLORS.free}`}>
-                  {PLAN_LABELS[profile.plan] ?? "Gratuit"}
+                  {testareActiva ? ETICHETA_TESTARE : PLAN_LABELS[profile.plan] ?? "Gratuit"}
                 </span>
               </div>
 
@@ -1408,7 +1414,8 @@ export function SettingsClient({ profile, email, businessId, businessData, store
 
           {/* ── Facturare ── */}
           {sectiune === "facturare" && (
-            <BillingSection plan={profile.plan as "basic" | "premium" | "ultra" | "trial" | "free"} planExpiresAt={profile.plan_expires_at} interval={currentInterval} paymentFailed={!!profile.payment_failed_at} businessId={businessId} />
+            /* In testarea gratuita planul e `free` cu data: Facturarea arata ramura testarii (`trial`), nu „niciun abonament”. */
+            <BillingSection plan={testareActiva ? "trial" : profile.plan as "basic" | "premium" | "ultra" | "trial" | "free"} planExpiresAt={profile.plan_expires_at} interval={currentInterval} paymentFailed={!!profile.payment_failed_at} businessId={businessId} />
           )}
           {sectiune === "livrare" && (
             <div className="space-y-6">
@@ -2007,7 +2014,7 @@ export function SettingsClient({ profile, email, businessId, businessData, store
                   <p className="text-sm font-semibold text-foreground">Metode de plata</p>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     Activeaza, reordoneaza si redenumeste metodele afisate clientilor in formularul de comanda.
-                    Ramburs la curier este activ implicit. Cand integrezi Netopia, Stripe, BT iPay, Klarna, Revolut, PayU, Viva sau tbi bank din Integrari, apar automat si aici.
+                    Ramburs la curier este activ implicit. Cand integrezi Netopia, Stripe, BT iPay, Klarna, Revolut, PayU, Viva, LibraPay, ING WebPay, UniCredit eGenius, BCR GP webpay sau tbi bank din Integrari, apar automat si aici.
                   </p>
                 </div>
                 <div className="px-5 py-5 space-y-3">
@@ -2055,7 +2062,7 @@ export function SettingsClient({ profile, email, businessId, businessData, store
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-foreground">Discount la plata cu cardul</p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Ofera clientilor o reducere automata cand platesc online cu cardul (Netopia, Stripe sau BT iPay). Nu se aplica la ramburs.
+                      Ofera clientilor o reducere automata cand platesc online cu cardul (Netopia, Stripe, BT iPay, Klarna, Revolut, PayU, Viva, LibraPay, ING WebPay, UniCredit eGenius, BCR GP webpay). Nu se aplica la ramburs.
                     </p>
                   </div>
                   <Switch checked={cardDisc.enabled} onCheckedChange={(v) => setCardDisc(c => ({ ...c, enabled: v }))} className="mt-1 shrink-0" aria-label={cardDisc.enabled ? "Dezactiveaza" : "Activeaza"} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 
 /**
@@ -20,9 +20,17 @@ export function ReincearcaPlata({ ruta, orderId, businessId, color }: {
 }) {
   const [seLucreaza, setSeLucreaza] = useState(false);
   const [eroare, setEroare] = useState<string | null>(null);
+  /*
+   * ⚠ PAZA E UN `ref`, NU STAREA. Doua apasari sosite in aceeasi clipa (inainte ca React sa redeseneze butonul oprit)
+   * vad amandoua `seLucreaza === false` si porneau doua plati deodata: doua cereri catre ruta de pornire, deci, la un
+   * procesator care nu le desparte in baza, doua pagini de plata pentru aceeasi comanda (gasit la proba ING WebPay in
+   * browser, 06.12.2026). Ref-ul se schimba pe loc; starea ramane doar pentru infatisarea butonului.
+   */
+  const inLucru = useRef(false);
 
   async function reincearca() {
-    if (seLucreaza) return;
+    if (inLucru.current) return;
+    inLucru.current = true;
     setSeLucreaza(true);
     setEroare(null);
     try {
@@ -43,6 +51,7 @@ export function ReincearcaPlata({ ruta, orderId, businessId, color }: {
     } catch {
       setEroare("Nu am putut porni plata. Verifica conexiunea la internet si incearca din nou.");
     }
+    inLucru.current = false;
     setSeLucreaza(false);
   }
 

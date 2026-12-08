@@ -6,7 +6,9 @@ import { proprietariiMagazinelor, semnaleazaExpedierea } from "@/lib/orders/semn
 import { citesteConfigPayu, type PayuConfig } from "@/lib/payu/config";
 import { citesteComandaLaPayu } from "@/lib/payu/client";
 import { STARI_DESCHISE_PAYU } from "@/lib/payu/stari";
-import { aplicaStareaPayu, configPotrivita, inchidePlataDeschisaPayu, intoarsaToata, verificaRambursarilePayu, type RandPlata } from "@/lib/payu/server";
+import {
+  MOTIV_PORNIRE_NEINCHEIATA, aplicaStareaPayu, configPotrivita, inchidePlataDeschisaPayu, intoarsaToata, verificaRambursarilePayu, type RandPlata,
+} from "@/lib/payu/server";
 
 /**
  * Reconcilierea PayU: patru treceri. Fisa: `docs/plati/PAYU.md`.
@@ -190,7 +192,7 @@ export async function GET(req: NextRequest) {
       /* Raspunsul de la pornire s-a pierdut si nicio notificare n-a venit: clientul n-a avut pagina de plata. */
       if (p.stare === "creata" && varsta > CREATA_UITATA_MS) {
         const { error } = await admin.from("payu_plati")
-          .update({ stare: "eroare", motiv: "Răspunsul PayU de la pornire nu a ajuns; clientul nu a primit pagina de plată." })
+          .update({ stare: "eroare", motiv: MOTIV_PORNIRE_NEINCHEIATA })
           .eq("id", p.id).eq("stare", "creata").is("payu_order_id", null);
         if (!error) uitate++;
       }

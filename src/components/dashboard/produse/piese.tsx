@@ -558,9 +558,12 @@ export function AntetProduse({ total, epuizate, limita, laEpuizate, children }: 
               </button>
             </>
           )}
-          {/* Aproape de limita si la limita o spune nota de sub antet, cu drumul catre planuri. */}
+          {/*
+            Aproape de limita si la limita o spune nota de sub antet, cu drumul catre planuri. In testarea gratuita
+            planul e tot `free`, dar limita e a testarii: nota o spune pe nume, nu „fara abonament” (10 produse).
+          */}
           {limita && stareaLimitei(total, limita) === "departe" && (
-            <>. {limita.plan ? `Planul ${limita.plan} include` : "Fără abonament, magazinul poate avea"} {pluralRo(limita.limita, "produs", "produse")}.</>
+            <>. {limita.testare ? "Testarea gratuită include" : limita.plan ? `Planul ${limita.plan} include` : "Fără abonament, magazinul poate avea"} {pluralRo(limita.limita, "produs", "produse")}.</>
           )}
         </p>
       </div>
@@ -630,10 +633,14 @@ export function NotaLimita({ total, limita, className }: { total: number; limita
       <AlertTriangle className={cn("h-4 w-4 flex-shrink-0", atinsa ? "text-destructive" : "text-warning")} aria-hidden="true" />
       <p className="min-w-0 flex-1">
         {atinsa
-          ? (limita.plan
+          ? (limita.testare
+            ? `Ai atins limita de ${cate} a testării gratuite. Ca să adaugi altele, alege un plan cu mai multe produse.`
+            : limita.plan
             ? `Ai atins limita de ${cate} a planului ${limita.plan}. Ca să adaugi altele, treci la un plan mai mare.`
             : `Ai atins limita de ${cate} a unui magazin fără abonament. Ca să adaugi altele, alege un plan.`)
-          : (limita.plan
+          : (limita.testare
+            ? `Ai ${total.toLocaleString("ro-RO")} din cele ${cate} incluse în testarea gratuită.`
+            : limita.plan
             ? `Ai ${total.toLocaleString("ro-RO")} din cele ${cate} incluse în planul ${limita.plan}.`
             : `Ai ${total.toLocaleString("ro-RO")} din cele ${cate} pe care le poate avea un magazin fără abonament.`)}
       </p>

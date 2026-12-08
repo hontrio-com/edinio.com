@@ -6,7 +6,7 @@ import { proiecteazaImediat } from "@/lib/storefront/catalog/proiector";
 import { hasVariants, cerePersonalizare } from "@/lib/storefront/variants";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRowsStrict } from "@/lib/supabase/fetch-all";
-import { getProductLimit } from "@/lib/plan-limits";
+import { limitaDeProduse } from "@/lib/plan-limits";
 import { deleteOrphanImages } from "@/lib/r2-cleanup";
 import { logError } from "@/lib/error-logger";
 import { resolveUniqueProductSlug } from "@/lib/slug";
@@ -15,7 +15,7 @@ import { enqueueGmcSync } from "@/lib/google-merchant/queue";
 import { enqueueOlxSync } from "@/lib/olx/queue";
 import { magazinulMeu } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
-import { numaraProduseleMagazinului, planulMagazinului } from "@/lib/abonament/magazin";
+import { abonamentulMagazinului, numaraProduseleMagazinului } from "@/lib/abonament/magazin";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -207,8 +207,9 @@ export async function createBundle(
   if (eroareComponente) return { error: eroareComponente };
   if (components.length < 2) return { error: "Un pachet trebuie sa contina cel putin 2 produse." };
 
-  // Planul si limita lui sunt ale MAGAZINULUI (etapa E3): vezi `lib/abonament/magazin.ts`.
-  const limit = getProductLimit(await planulMagazinului(supabase, businessId));
+  // Planul si limita lui sunt ale MAGAZINULUI (etapa E3): vezi `lib/abonament/magazin.ts`. Din abonamentul intreg:
+  // in testarea gratuita limita e a planului Basic (`limitaDeProduse`).
+  const limit = limitaDeProduse(await abonamentulMagazinului(supabase, businessId));
   const count = await numaraProduseleMagazinului(supabase, businessId);
   if (limit !== Infinity && count >= limit) {
     return { error: `Ai atins limita de ${limit} produse pentru planul tau. Upgradeaza planul.` };

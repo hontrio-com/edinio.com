@@ -6,7 +6,9 @@ import { proprietariiMagazinelor, semnaleazaExpedierea } from "@/lib/orders/semn
 import { citesteConfigViva, type VivaConfig } from "@/lib/viva/config";
 import { citesteComandaLaViva } from "@/lib/viva/client";
 import { STARI_DESCHISE_VIVA } from "@/lib/viva/stari";
-import { aplicaStareaViva, configPotrivita, inchidePlataDeschisaViva, intoarsaToata, verificaRambursarileViva, type RandPlata } from "@/lib/viva/server";
+import {
+  MOTIV_PORNIRE_NEINCHEIATA, aplicaStareaViva, configPotrivita, inchidePlataDeschisaViva, intoarsaToata, verificaRambursarileViva, type RandPlata,
+} from "@/lib/viva/server";
 
 /**
  * Reconcilierea Viva: patru treceri. Fisa: `docs/plati/VIVA.md`.
@@ -186,7 +188,7 @@ export async function GET(req: NextRequest) {
       /* Raspunsul de la pornire s-a pierdut: clientul n-a avut pagina de plata. */
       if (p.stare === "creata" && varsta > CREATA_UITATA_MS) {
         const { error } = await admin.from("viva_plati")
-          .update({ stare: "eroare", motiv: "Răspunsul Viva de la pornire nu a ajuns; clientul nu a primit pagina de plată." })
+          .update({ stare: "eroare", motiv: MOTIV_PORNIRE_NEINCHEIATA })
           .eq("id", p.id).eq("stare", "creata").is("order_code", null);
         if (!error) uitate++;
       }

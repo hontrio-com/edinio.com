@@ -93,6 +93,35 @@ export function abonamentulOpresteVitrina(a: AbonamentMagazin, acum: number = Da
 }
 
 /**
+ * TESTAREA GRATUITA (readusa pe 08.12.2026, `docs/testare-gratuita/TESTAREA-GRATUITA.md`): planul `free` cu o data de
+ * sfarsit. Asa arata si testarile dinainte de 12.10.2026, si randul scris de `porneste_testarea` (sursa `testare`),
+ * deci regula sta pe FORMA, nu pe sursa: o testare pusa de mana de un administrator e tot o testare.
+ *
+ * ⚠ `free` FARA data nu e o testare (asa arata un cont care nu si-a terminat inscrierea), iar `lipsa` si `necitit` nu
+ * sunt nici ele: au `free` fara data.
+ */
+export function eTestare(a: Pick<RandAbonament, "plan" | "plan_expires_at"> | null | undefined): boolean {
+  return !!a && (a.plan === "free" || a.plan === "trial") && clipa(a.plan_expires_at) !== null;
+}
+
+/** O testare care inca tine: data de sfarsit e in viitor. */
+export function eTestareActiva(
+  a: Pick<RandAbonament, "plan" | "plan_expires_at"> | null | undefined,
+  acum: number = Date.now(),
+): boolean {
+  if (!a || !eTestare(a)) return false;
+  return (clipa(a.plan_expires_at) ?? 0) > acum;
+}
+
+/** O testare a carei data a trecut: magazinul e inchis pana la un plan (`getInactiveReason` da `trial`). */
+export function eTestareExpirata(
+  a: Pick<RandAbonament, "plan" | "plan_expires_at"> | null | undefined,
+  acum: number = Date.now(),
+): boolean {
+  return !!a && eTestare(a) && !eTestareActiva(a, acum);
+}
+
+/**
  * Dintre abonamentele care ASTEAPTA un magazin, pe care il ia magazinul nou.
  *
  * ⚠ ACEEASI ORDINE ca declansatorul `privat.revendica_abonamentul_in_asteptare` din baza: intai unul platit si

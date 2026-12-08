@@ -7,6 +7,7 @@ import { curentulDinLista, magazinAlesInBrowser, magazineleInCareLucrez } from "
 import { areVoie } from "@/lib/acces/cerinte";
 import { numeleMagazinului } from "@/lib/magazine-multiple/lista";
 import { abonamentulMagazinului, motivInactivMagazin } from "@/lib/abonament/magazin";
+import { eTestareExpirata } from "@/lib/abonament/forma";
 
 export const metadata: Metadata = {
   title: "Reactiveaza-ti contul",
@@ -89,6 +90,7 @@ export default async function ReactivarePage({
       magazinId={magazin.id}
       numeMagazin={numeleMagazinului(magazin)}
       alteMagazine={alteMagazine}
+      testareExpirata={reason === "trial" && abonament.stare !== "lipsa" && eTestareExpirata(abonament)}
     />
   );
 }

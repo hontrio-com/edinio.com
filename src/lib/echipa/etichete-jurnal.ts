@@ -43,6 +43,7 @@ export const FAPTE_CU_DETALIU = {
   "produse.brand_sters": { modul: "produse", text: "A șters un brand" },
   "media.fisiere_sterse": { modul: "media", text: "A șters fișiere din biblioteca media" },
   "comenzi.plata_rambursata": { modul: "comenzi", text: "A rambursat o plată" },
+  "comenzi.plata_declarata_anulata": { modul: "comenzi", text: "A declarat o plată anulată la procesator" },
   // abonamentul magazinului
   "abonament.plata_pornita": { modul: "abonament", text: "A pornit plata unui abonament" },
   "abonament.pagina_de_plati": { modul: "abonament", text: "A deschis pagina de plăți a abonamentului" },
@@ -61,12 +62,12 @@ export type CheieFapta = keyof typeof FAPTE_CU_DETALIU;
  * `integrarile-in-jurnal.test.ts`.
  */
 export const INTEGRARI_IN_JURNAL = [
-  "About You", "Altex", "BaseLinker", "Brevo", "Cargus", "Catalog Facebook", "Chat în magazin", "Colete Online", "Curiera", "DHL Express", "DPD",
+  "About You", "Altex", "BaseLinker", "BCR GP webpay", "Brevo", "Cargus", "Catalog Facebook", "Chat în magazin", "Colete Online", "Curiera", "DHL Express", "DPD",
   "E-mailurile magazinului", "easybill", "easySales", "eColet", "eMAG", "e-packet", "Factureaza.ro", "Facturis",
-  "FAN Courier", "FedEx", "fGO", "GLS", "Google Analytics", "Google Merchant", "Hontrio", "Innoship", "iPay", "Klarna",
-  "Klaviyo", "Mailchimp", "Meta (Conversions API)", "Netopia", "notice.ro", "Oblio", "Okazii.ro", "OLX", "Packeta", "Pall-Ex",
+  "FAN Courier", "FedEx", "fGO", "GLS", "Google Analytics", "Google Merchant", "Hontrio", "ING WebPay", "Innoship", "iPay", "Klarna",
+  "Klaviyo", "LibraPay", "Mailchimp", "Meta (Conversions API)", "Netopia", "notice.ro", "Oblio", "Okazii.ro", "OLX", "Packeta", "Pall-Ex",
   "PayU", "Pepita", "Pixeli și etichete de marketing", "Poșta Română", "Revolut", "SAGA", "Sameday", "Shipo", "SmartBill", "SmartShip",
-  "SMSO", "Stripe", "tbi bank", "theMarketer", "TikTok (Events API)", "Trendyol", "UPS", "Viva", "Woot",
+  "SMSO", "Stripe", "tbi bank", "theMarketer", "TikTok (Events API)", "Trendyol", "UniCredit eGenius", "UPS", "Viva", "Woot",
 ] as const;
 
 export type IntegrareInJurnal = (typeof INTEGRARI_IN_JURNAL)[number];

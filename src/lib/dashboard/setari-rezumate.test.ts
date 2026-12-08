@@ -56,10 +56,18 @@ test("contul: numele, planul si verificarea in doi pasi", () => {
 
 test("⚠ Facturarea spune ceva numai unde se poate citi sigur: fara abonament nu are rezumat", () => {
   for (const plan of ["free", "trial", null]) {
-    const r = rezumateSetari(date({ plan }));
+    const r = rezumateSetari(date({ plan, urmatoareaPlata: null }));
     assert.equal(r.plan, "Fără abonament");
     assert.equal("facturare" in r, false, `planul ${String(plan)} a primit un rezumat de facturare`);
   }
+  /* Testarea gratuita (readusa pe 08.12.2026): `free` cu data in viitor se spune pe nume, tot fara facturare. */
+  const acum = Date.parse("2027-03-10T10:00:00Z");
+  const inTestare = rezumateSetari(date({ plan: "free", urmatoareaPlata: "2027-03-18T10:00:00Z" }), acum);
+  assert.equal(inTestare.plan, "Testare gratuită, până pe 18 martie 2027");
+  assert.equal("facturare" in inTestare, false, "testarea gratuita a primit un rezumat de facturare");
+  /* Testarea incheiata nu mai e o testare: magazinul e fara abonament (si inchis pana la un plan). */
+  const dupa = rezumateSetari(date({ plan: "free", urmatoareaPlata: "2027-03-18T10:00:00Z" }), Date.parse("2027-03-19T10:00:00Z"));
+  assert.equal(dupa.plan, "Fără abonament");
   assert.equal(rezumateSetari(date({ plataRestanta: true })).facturare, "Plată restantă");
   assert.equal(rezumateSetari(date({ urmatoareaPlata: null })).facturare, undefined);
   assert.equal(rezumateSetari(date({ urmatoareaPlata: "nu e o data" })).facturare, undefined);

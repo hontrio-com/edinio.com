@@ -152,6 +152,26 @@ describe("crearea comenzii", () => {
     assert.equal((await creeazaComandaPayu(CFG, CORP)).fel, "necunoscut");
   });
 
+  test("⚠ pagina HTML a unei porti din fata PayU, cu entitati: „nu stim”, iar textul din mesaj se citeste (fara entitati, fara HTML)", async () => {
+    /*
+     * O pagina de eroare a unei porti din fata procesatorului, de forma celei Akamai masurate la ING WebPay pe 07.12.2026
+     * (`plati/text-din-raspuns.test.ts`): textul vine cu entitati HTML. Referinta e inventata.
+     */
+    const POARTA = `<HTML><HEAD><TITLE>Error</TITLE></HEAD><BODY>
+An error occurred while processing your request.<p>
+Reference&#32;&#35;18&#46;2c4b1d17&#46;1765200000&#46;4f3a2b1
+</BODY></HTML>
+`;
+    const curat = (mesaj: string) => {
+      assert.ok(mesaj.includes("Reference #18.2c4b1d17.1765200000.4f3a2b1"), mesaj);
+      assert.ok(!/&#|[<>]/.test(mesaj), `entitati ori HTML in mesaj: ${mesaj}`);
+    };
+    raspunsuri.push(TOKEN, () => new Response(POARTA, { status: 503, headers: { "content-type": "text/html" } }));
+    const r = await creeazaComandaPayu(CFG, CORP);
+    assert.equal(r.fel, "necunoscut");
+    curat(r.fel === "necunoscut" ? r.mesaj : "");
+  });
+
   test("⚠ 401 pe apel (token revocat inainte de vreme): token nou si O SINGURA reluare", async () => {
     raspunsuri.push(TOKEN, () => json({ status: { statusCode: "UNAUTHORIZED" } }, 401), TOKEN,
       () => json({ status: { statusCode: "SUCCESS" }, redirectUri: "https://p/x", orderId: "O2" }, 302));

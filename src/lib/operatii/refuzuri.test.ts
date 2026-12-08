@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { refuzuriPeComanda } from "./registru";
+import { readFileSync } from "node:fs";
+import { operatiiAtarnate, refuzuriPeComanda } from "./registru";
 import type { RefuzOperatie, RezultatRefuzuri } from "./registru";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
@@ -82,6 +83,36 @@ test("un refuz ajunge in fata omului, cu mesajul furnizorului intreg", async () 
     "mesajul furnizorului a fost taiat sau rescris — el e singurul care spune ce e de reparat");
   assert.equal(r[0].fel, "factura");
   assert.equal(r[0].furnizor, "oblio");
+});
+
+test("⚠ panoul primeste NUMELE furnizorului, nu id-ul lui (gasit pe GP webpay, 07.12.2026)", async () => {
+  /*
+   * Bannerul comenzii scria „Rambursarea la gpwebpay” si „Ce ai verificat în contul gpwebpay?”: numele stiute
+   * erau doar ale caselor de facturare, intr-o lista a componentei. Acum vin de pe server, din `numeFurnizor`,
+   * acelasi nume ca in mesajele registrului (procesatori, curieri, case de facturare); id-ul ramane cand nu-l stim.
+   */
+  const refuzuri = lista(await refuzuriPeComanda(clientFals([
+    R({ id: "1", fel: "rambursare", furnizor: "gpwebpay", stare: "esuat", ultima_eroare: "refuzata", creat_la: "2026-12-07T20:00:00Z" }),
+    R({ id: "2", fel: "awb", furnizor: "fancourier", stare: "esuat", ultima_eroare: "adresa", creat_la: "2026-12-07T19:00:00Z" }),
+    R({ id: "3", fel: "factura", furnizor: "oblio", stare: "esuat", ultima_eroare: "gestiune", creat_la: "2026-12-07T18:00:00Z" }),
+    R({ id: "4", fel: "expediere", furnizor: "emag", stare: "esuat", ultima_eroare: "refuzata", creat_la: "2026-12-07T17:00:00Z" }),
+  ]), "biz", "cmd"));
+  assert.deepEqual(refuzuri.map((r) => [r.furnizor, r.nume]),
+    [["gpwebpay", "BCR GP webpay"], ["fancourier", "FAN Courier"], ["oblio", "Oblio"], ["emag", "emag"]]);
+
+  const atarnate = await operatiiAtarnate(clientFals([
+    { id: "a", fel: "rambursare", furnizor: "gpwebpay", stare: "necunoscut", ultima_eroare: null, incercari: 1, creat_la: "2026-12-07T20:00:00Z", cheie: "k1" } as Rand,
+    { id: "b", fel: "awb", furnizor: "sameday", stare: "necunoscut", ultima_eroare: null, incercari: 1, creat_la: "2026-12-07T19:00:00Z", cheie: "k2" } as Rand,
+  ]), "biz", "cmd");
+  assert.deepEqual(atarnate.map((o) => [o.furnizor, o.nume]), [["gpwebpay", "BCR GP webpay"], ["sameday", "Sameday"]]);
+
+  /* Si panoul il foloseste: in eticheta, in intrebarea de deblocare si la refuzuri (sursa fara comentarii). */
+  const panou = readFileSync("src/components/dashboard/OperatiiAtarnate.tsx", "utf8").replace(/\r\n/g, "\n")
+    .replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]*\/\/.*$/gm, "");
+  assert.ok(!/\b(op|r)\.furnizor\b/.test(panou), "panoul arata iar id-ul furnizorului in locul numelui");
+  assert.match(panou, /Ce ai verificat în contul \{op\.nume\}\?/);
+  assert.match(panou, /\{etichetaFel\(r\.fel\)\} la \{r\.nume\}/);
+  assert.match(panou, /la \$\{op\.nume\}: \$\{stare\}/);
 });
 
 test("⚠ O REUSITA STINGE REFUZUL de acelasi fel", async () => {

@@ -179,6 +179,12 @@ export const CLIENT_ID_VALID = /^[A-Za-z0-9._-]{8,200}$/;
  */
 export const API_KEY_VALID = /^\S{4,200}$/;
 export const CLIENT_SECRET_VALID = /^\S{8,200}$/;
+/**
+ * ⚠ MARCAJUL SECRETELOR CIFRATE (lectia de la LibraPay si GP webpay, adusa aici pe 08.12.2026). Ce incepe cu `enc.v1.`
+ * NU se cifreaza in baza (`privat.cripteaza` il socoteste deja cifrat): ar sta acolo in clar, iar la citire s-ar
+ * decripta in nimic, deci Viva ar refuza fiecare plata. Regulile de forma de mai sus il lasau sa treaca (n-are spatii).
+ */
+const MARCAJ_CIFRAT = /^enc\.v1\./;
 
 /**
  * Ce e gresit in forma configurarii, ca text pentru comerciant, sau `null`. Secretele goale sunt acceptate aici:
@@ -190,6 +196,12 @@ export function greseliConfigViva(c: Pick<VivaConfig, "merchant_id" | "api_key" 
   if (!c.client_id) return "Client ID este obligatoriu.";
   if (!CLIENT_ID_VALID.test(c.client_id)) return "Client ID nu arată ca unul Viva (se termină de obicei în .apps.vivapayments.com).";
   if (c.api_key && !API_KEY_VALID.test(c.api_key)) return "API Key nu poate conține spații.";
+  if (MARCAJ_CIFRAT.test(c.api_key)) {
+    return "API Key nu poate începe cu „enc.v1.”: așa ar rămâne necifrat. Copiază-l din nou din contul Viva, de la Settings > API Access.";
+  }
   if (c.client_secret && !CLIENT_SECRET_VALID.test(c.client_secret)) return "Client Secret nu arată ca o cheie Viva: are cel puțin 8 caractere, fără spații.";
+  if (MARCAJ_CIFRAT.test(c.client_secret)) {
+    return "Client Secret nu poate începe cu „enc.v1.”: așa ar rămâne necifrat. Copiază-l din nou din contul Viva, de la Settings > API Access.";
+  }
   return null;
 }

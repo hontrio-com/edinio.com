@@ -271,6 +271,25 @@ const API_FARA_POARTA = [
   "/api/viva/start",
   "/api/viva/intoarcere/",
   "/api/viva/notificare/",
+  /* LibraPay: pornirea, pagina formularului semnat (cu id-ul platii in cale), intoarcerea clientului si notificarile. */
+  "/api/librapay/start",
+  "/api/librapay/formular/",
+  "/api/librapay/intoarcere",
+  "/api/librapay/notificare",
+  /* ING WebPay: pornirea si intoarcerea clientului, cu id-ul platii in cale. Banca nu trimite notificari. */
+  "/api/ingwebpay/start",
+  "/api/ingwebpay/intoarcere/",
+  /* UniCredit eGenius: pornirea, pagina-punte catre pagina bancii, intoarcerea clientului si notificarile bancii, cu
+     id-ul platii in cale. */
+  "/api/egenius/start",
+  "/api/egenius/plata/",
+  "/api/egenius/intoarcere/",
+  "/api/egenius/notificare/",
+  /* BCR GP webpay: pornirea, pagina formularului semnat si intoarcerea clientului, cu id-ul platii in cale. GP webpay
+     nu trimite notificari serverului. */
+  "/api/gpwebpay/start",
+  "/api/gpwebpay/plata/",
+  "/api/gpwebpay/intoarcere/",
   // webhook-uri de integrari
   "/api/notice/webhook",
   "/api/brevo/webhook",

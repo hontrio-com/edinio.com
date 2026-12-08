@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { ChevronRight, LifeBuoy, Settings, ShieldCheck, Zap } from "lucide-react";
+import { ChevronRight, LifeBuoy, Settings, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { Logo } from "@/components/ui/Logo";
 import { intrareActiva, meniuPentru, type IntrarePanou } from "@/lib/navigatie-panou";
 import type { Calitate } from "@/lib/acces/cerinte";
 import { CardMagazin } from "@/components/dashboard/ComutatorMagazin";
+import { CardFaraPlanPlatit } from "@/components/dashboard/CardFaraPlanPlatit";
 import type { MagazinDeAles } from "@/lib/magazine-multiple/lista";
 
 /*
@@ -142,12 +143,14 @@ function GrupNav({
   );
 }
 
-export function Sidebar({ currentBusiness, magazine, poateAdaugaMagazin, plan, smsoEnabled = false, unreadSupportCount = 0, unreadReturnsCount = 0, isAdmin = false, calitate }: {
+export function Sidebar({ currentBusiness, magazine, poateAdaugaMagazin, plan, zileTestare = null, smsoEnabled = false, unreadSupportCount = 0, unreadReturnsCount = 0, isAdmin = false, calitate }: {
   currentBusiness: { id: string } | null;
   /** Magazinele omului, pentru cardul care e si comutator de magazin. */
   magazine: MagazinDeAles[];
   poateAdaugaMagazin: boolean;
   plan: string;
+  /** Zilele ramase din testarea gratuita in curs, socotite pe server; `null` cand magazinul nu e in testare. */
+  zileTestare?: number | null;
   smsoEnabled?: boolean;
   /** In ce calitate lucreaza omul in magazin: din ea se face meniul (etapa E7 a lucrarii „magazine si roluri”). */
   calitate: Calitate | null;
@@ -189,21 +192,7 @@ export function Sidebar({ currentBusiness, magazine, poateAdaugaMagazin, plan, s
         })}
       </nav>
 
-      {plan === "free" && (
-        <div className="mx-3 mb-2 rounded-xl border border-primary/20 bg-gradient-to-br from-primary/10 to-primary/5 p-3">
-          <div className="mb-1.5 flex items-center gap-2">
-            <Zap className="h-3.5 w-3.5 flex-shrink-0 text-primary" />
-            <span className="text-xs font-semibold text-foreground">Fara abonament activ</span>
-          </div>
-          <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">
-            Alege un plan ca sa iti pastrezi magazinul online.
-          </p>
-          <Link href="/dashboard/settings#abonament"
-            className="block rounded-lg bg-primary py-1.5 text-center text-xs font-semibold text-white transition-colors hover:bg-primary/90">
-            Alege un plan
-          </Link>
-        </div>
-      )}
+      {plan === "free" && <CardFaraPlanPlatit zileTestare={zileTestare} className="mx-3 mb-2" />}
 
       <div className="px-3 pb-1">
         <div className="relative">

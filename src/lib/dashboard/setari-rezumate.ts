@@ -1,6 +1,7 @@
 import type { CookieBannerConfig } from "@/lib/cookie-consent";
 import type { PaymentMethodEntry, PaymentMethodType } from "@/lib/payment-methods";
-import { PLAN_LABELS } from "@/lib/plans";
+import { ETICHETA_TESTARE, PLAN_LABELS } from "@/lib/plans";
+import { eTestareActiva } from "@/lib/abonament/forma";
 import { TIPURI_POLITICI, politicaAreText } from "@/lib/storefront/policy-index";
 import { formatPrice } from "@/lib/utils/format";
 import type { IdSectiuneSetari } from "./setari-sectiuni";
@@ -57,6 +58,10 @@ const PLATA_PE_SCURT: Record<PaymentMethodType, string> = {
   revolut: "card",
   payu: "card",
   viva: "card",
+  librapay: "card",
+  ingwebpay: "card",
+  egenius: "card",
+  gpwebpay: "card",
   klarna: "Klarna",
   tbi: "rate tbi",
 };
@@ -77,7 +82,7 @@ function ziua(iso: string): string | null {
   return d.toLocaleDateString("ro-RO", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Bucharest" });
 }
 
-export function rezumateSetari(d: DatePentruRezumate): RezumateSetari {
+export function rezumateSetari(d: DatePentruRezumate, acum: number = Date.now()): RezumateSetari {
   const platite = [...new Set(d.plati.filter((p) => p.enabled).map((p) => PLATA_PE_SCURT[p.type]))];
   /* Cate pagini de politici se arata in magazin. O politica fara text propriu NU e goala: o umple modelul generat;
      doar cea stinsa din sectiune dispare. Aceeasi regula ca in vitrina si in sitemap (`politicaAreText`). */
@@ -85,10 +90,16 @@ export function rezumateSetari(d: DatePentruRezumate): RezumateSetari {
   const eAbonat = d.plan !== null && d.plan !== "free" && d.plan !== "trial";
   const ziuaPlatii = eAbonat && d.urmatoareaPlata ? ziua(d.urmatoareaPlata) : null;
   const facturare = !eAbonat ? null : d.plataRestanta ? "Plată restantă" : ziuaPlatii ? `Următoarea plată: ${ziuaPlatii}` : null;
+  /* Testarea gratuita (readusa pe 08.12.2026) e tot `free`, cu data de sfarsit: se spune pe nume, cu ziua in care se
+     incheie. N-are rezumat de facturare: nu s-a platit nimic. */
+  const sfarsitTestare = !eAbonat && d.plan !== null && d.urmatoareaPlata
+    && eTestareActiva({ plan: d.plan, plan_expires_at: d.urmatoareaPlata }, acum) ? ziua(d.urmatoareaPlata) : null;
 
   return {
     general: d.numeCont?.trim() || "Nume necompletat",
-    plan: eAbonat ? `${PLAN_LABELS[d.plan as string] ?? d.plan}, plată ${d.planAnual ? "anuală" : "lunară"}` : "Fără abonament",
+    plan: eAbonat
+      ? `${PLAN_LABELS[d.plan as string] ?? d.plan}, plată ${d.planAnual ? "anuală" : "lunară"}`
+      : sfarsitTestare ? `${ETICHETA_TESTARE}, până pe ${sfarsitTestare}` : "Fără abonament",
     ...(facturare ? { facturare } : {}),
     securitate: d.verificareInDoiPasi ? "Verificare în doi pași pornită" : "Verificare în doi pași oprită",
     "tip-magazin": d.unSingurProdus ? (d.produsUnic ? `Un singur produs: ${d.produsUnic}` : "Un singur produs") : "Magazin cu catalog",

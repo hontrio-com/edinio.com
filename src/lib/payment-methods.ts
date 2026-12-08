@@ -1,6 +1,10 @@
 import { sumaInLimite, tbiGata, type LimiteTbi } from "@/lib/tbi/config";
 import { payuGata } from "@/lib/payu/config";
 import { vivaGata } from "@/lib/viva/config";
+import { librapayGata } from "@/lib/librapay/config";
+import { INGWEBPAY_TITLU_IMPLICIT, ingwebpayGata } from "@/lib/ingwebpay/config";
+import { EGENIUS_TITLU_IMPLICIT, egeniusGata } from "@/lib/egenius/config";
+import { GPWEBPAY_TITLU_IMPLICIT, gpwebpayGata } from "@/lib/gpwebpay/config";
 
 /**
  * "Metode de plata" — shared model.
@@ -16,9 +20,9 @@ import { vivaGata } from "@/lib/viva/config";
  *   merchant can then disable / reorder / rename them.
  */
 
-export type PaymentMethodType = "cash_on_delivery" | "netopia" | "stripe" | "ipay" | "klarna" | "revolut" | "tbi" | "payu" | "viva";
+export type PaymentMethodType = "cash_on_delivery" | "netopia" | "stripe" | "ipay" | "klarna" | "revolut" | "tbi" | "payu" | "viva" | "librapay" | "ingwebpay" | "egenius" | "gpwebpay";
 
-export const PAYMENT_PROCESSOR_TYPES = ["netopia", "stripe", "ipay", "klarna", "revolut", "tbi", "payu", "viva"] as const;
+export const PAYMENT_PROCESSOR_TYPES = ["netopia", "stripe", "ipay", "klarna", "revolut", "tbi", "payu", "viva", "librapay", "ingwebpay", "egenius", "gpwebpay"] as const;
 export type PaymentProcessorType = (typeof PAYMENT_PROCESSOR_TYPES)[number];
 
 export type PaymentMethodEntry = {
@@ -40,6 +44,14 @@ export const PAYMENT_METHOD_DEFAULT_LABELS: Record<PaymentMethodType, string> = 
   payu: "Card online (PayU)",
   /* Viva (05.12.2026): pe pagina lor clientul plateste cu cardul, Apple Pay sau Google Pay. */
   viva: "Card online (Viva)",
+  /* LibraPay (05.12.2026): pe pagina lor clientul plateste cu cardul (Visa ori Mastercard), in lei. */
+  librapay: "Card online (LibraPay)",
+  /* ING WebPay (06.12.2026): pe pagina bancii clientul plateste cu cardul, in lei. Acelasi text ca in panou. */
+  ingwebpay: INGWEBPAY_TITLU_IMPLICIT,
+  /* UniCredit eGenius (07.12.2026): pe pagina bancii clientul plateste cu cardul, in lei. Acelasi text ca in panou. */
+  egenius: EGENIUS_TITLU_IMPLICIT,
+  /* BCR GP webpay (07.12.2026): pe pagina GP webpay clientul plateste cu cardul, in lei. Acelasi text ca in panou. */
+  gpwebpay: GPWEBPAY_TITLU_IMPLICIT,
 };
 
 const ALL_TYPES: PaymentMethodType[] = ["cash_on_delivery", ...PAYMENT_PROCESSOR_TYPES];
@@ -66,6 +78,10 @@ const LEGACY_CODE_MAP: Record<string, PaymentMethodType> = {
   tbi: "tbi",
   payu: "payu",
   viva: "viva",
+  librapay: "librapay",
+  ingwebpay: "ingwebpay",
+  egenius: "egenius",
+  gpwebpay: "gpwebpay",
 };
 
 function coerceEntry(x: unknown): PaymentMethodEntry | null {
@@ -143,6 +159,10 @@ export type ConfiguratiiProcesatoare = {
   tbi_config?: unknown;
   payu_config?: unknown;
   viva_config?: unknown;
+  librapay_config?: unknown;
+  ingwebpay_config?: unknown;
+  egenius_config?: unknown;
+  gpwebpay_config?: unknown;
 };
 
 /**
@@ -172,6 +192,18 @@ export function processorReadiness(cfg: ConfiguratiiProcesatoare | null | undefi
     payu: payuGata(cfg?.payu_config),
     /* Regula intreaga sta in `vivaGata`: cele patru chei SI sursa de plata creata pentru contul si mediul de acum. */
     viva: vivaGata(cfg?.viva_config),
+    /* Regula intreaga sta in `librapayGata`: datele comerciantului SI cheia cu care se semneaza cererea si se verifica raspunsul. */
+    librapay: librapayGata(cfg?.librapay_config),
+    /* Regula intreaga sta in `ingwebpayGata`: utilizatorul API, parola scrisa SI date de acces pe care ING nu le-a
+       refuzat (cu ele refuzate metoda nu se mai ofera: fiecare incercare ar trimite inca o data parola gresita). */
+    ingwebpay: ingwebpayGata(cfg?.ingwebpay_config),
+    /* Regula intreaga sta in `egeniusGata`: ID-ul de comerciant, parola API scrisa SI date de acces pe care banca nu
+       le-a refuzat (cu ele refuzate metoda nu se mai ofera). Notificarile nu intra: starea o afla intrebarea. */
+    egenius: egeniusGata(cfg?.egenius_config),
+    /* Regula intreaga sta in `gpwebpayGata`: numarul de comerciant, cheia privata si parola ei scrise, certificatul
+       GP webpay citibil SI chei pe care GP webpay nu le-a respins. Serviciul web nu intra: fara el plata merge, numai
+       starea se afla din raspunsul adus de client. */
+    gpwebpay: gpwebpayGata(cfg?.gpwebpay_config),
   };
 }
 
@@ -192,6 +224,10 @@ export const RUTA_PORNIRE_PLATA: Record<PaymentProcessorType, string> = {
   tbi: "/api/tbi/start",
   payu: "/api/payu/start",
   viva: "/api/viva/start",
+  librapay: "/api/librapay/start",
+  ingwebpay: "/api/ingwebpay/start",
+  egenius: "/api/egenius/start",
+  gpwebpay: "/api/gpwebpay/start",
 };
 
 /**
@@ -309,7 +345,7 @@ export const DEFAULT_CARD_DISCOUNT: CardDiscountConfig = { enabled: false, type:
  * signal (see smartbill.actions.ts), so Klarna belongs here — it is auto-captured at
  * checkout, i.e. paid upfront just like the card processors.
  */
-const CARD_DISCOUNT_METHODS = new Set<PaymentMethodType>(["netopia", "stripe", "ipay", "klarna", "revolut", "payu", "viva"]);
+const CARD_DISCOUNT_METHODS = new Set<PaymentMethodType>(["netopia", "stripe", "ipay", "klarna", "revolut", "payu", "viva", "librapay", "ingwebpay", "egenius", "gpwebpay"]);
 
 export function isCardPaymentMethod(method: string | null | undefined): boolean {
   return !!method && CARD_DISCOUNT_METHODS.has(method as PaymentMethodType);

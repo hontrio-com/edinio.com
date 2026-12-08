@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { abonamentulMagazinului, motivInactivMagazin } from "@/lib/abonament/magazin";
+import { eTestareExpirata } from "@/lib/abonament/forma";
 import { CacheScurt } from "@/lib/utils/cache-scurt";
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -99,6 +100,10 @@ export async function motivContInactiv(businessId: string): Promise<string | nul
   const motiv = motivInactivMagazin(abonament, [biz.suspended_until]);
   if (!motiv) return raspunde(businessId, null);
 
+  /* Testarea gratuita incheiata (readusa pe 08.12.2026) se spune pe nume; un magazin fara abonament n-a avut-o. */
+  if (motiv === "trial" && abonament.stare !== "lipsa" && eTestareExpirata(abonament)) {
+    return raspunde(businessId, "Testarea gratuită s-a încheiat, deci nu se mai pot emite expedieri. Alege un plan din Setări > Abonament.");
+  }
   return raspunde(businessId, motiv === "trial"
     ? "Magazinul nu are un abonament activ, deci nu se mai pot emite expedieri. Alege un plan din Setări > Abonament."
     : "Abonamentul nu este activ, deci nu se mai pot emite expedieri. Reactivează-l din Setări > Abonament.");

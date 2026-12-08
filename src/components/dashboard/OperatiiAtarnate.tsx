@@ -153,7 +153,7 @@ export function OperatiiAtarnate({
                 {deschis === op.id ? (
                   <div className="mt-3 space-y-2">
                     <label className="block text-xs text-muted-foreground" htmlFor={`motiv-${op.id}`}>
-                      Ce ai verificat în contul {op.furnizor}?
+                      Ce ai verificat în contul {op.nume}?
                     </label>
                     <input
                       id={`motiv-${op.id}`}
@@ -232,7 +232,7 @@ export function OperatiiAtarnate({
                 <li key={r.id} className="rounded-lg bg-background p-3 ring-1 ring-black/10">
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <span className="text-sm font-medium text-foreground">
-                      {etichetaFel(r.fel)} la {r.furnizor}
+                      {etichetaFel(r.fel)} la {r.nume}
                     </span>
                     <span className="text-xs text-muted-foreground">
                       {formatDateTime(r.creatLa)}
@@ -279,15 +279,10 @@ function etichetaFel(fel: OperatieAtarnata["fel"]): string {
     : "Operația";
 }
 
-/** Numele caselor de facturare si al contabilitatii, cum le stie omul (restul raman cu id-ul lor). */
-const NUME_FURNIZOR: Record<string, string> = {
-  smartbill: "SmartBill", oblio: "Oblio", fgo: "fGO", facturis: "Facturis",
-  factureaza: "Factureaza.ro", easybill: "easybill", saga: "SAGA",
-};
-
 function eticheta(op: OperatieAtarnata): string {
   // `in_curs` si `necunoscut` nu inseamna acelasi lucru pentru cel care citeste:
   // primul e „a plecat si nu s-a mai auzit nimic", al doilea „a raspuns prost".
   const stare = op.stare === "in_curs" ? "a plecat și nu s-a mai auzit nimic" : "răspunsul nu a ajuns";
-  return `${etichetaFel(op.fel)} la ${NUME_FURNIZOR[op.furnizor] ?? op.furnizor}: ${stare}`;
+  /* Numele vine de pe server (`numeFurnizor`, acelasi din mesajele registrului): „BCR GP webpay”, nu `gpwebpay`. */
+  return `${etichetaFel(op.fel)} la ${op.nume}: ${stare}`;
 }

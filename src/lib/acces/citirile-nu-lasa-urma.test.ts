@@ -302,6 +302,12 @@ const ARATA_A_CITIRE_DAR_SCHIMBA: Readonly<Record<string, string>> = {
   "src/lib/actions/easysales.actions.ts::verificaDateleEasySales": "rescrie starea legaturii cu easySales",
   "src/lib/actions/google-analytics.actions.ts::verificaGaApiSecret": "rescrie starea cheii de masurare",
   "src/lib/actions/notice.actions.ts::checkNoticeWhatsappStatus": "rescrie starea legaturii WhatsApp",
+  "src/lib/actions/ingwebpay.actions.ts::verificaLegaturaIngwebpay": "bifeaza legatura verificata ori, la refuzul bancii, opreste platile si anunta comerciantul",
+  "src/lib/actions/ingwebpay.actions.ts::verificaPlataIngwebpay": "aplica raspunsul bancii pe plata: poate marca o comanda platita ori rambursata",
+  "src/lib/actions/egenius.actions.ts::verificaLegaturaEgenius": "bifeaza legatura verificata ori, la refuzul bancii, opreste platile si anunta comerciantul",
+  "src/lib/actions/egenius.actions.ts::verificaPlataEgenius": "aplica raspunsul bancii pe plata: poate marca o comanda platita ori rambursata",
+  "src/lib/actions/gpwebpay.actions.ts::verificaLegaturaGpwebpay": "bifeaza legatura verificata si serviciul web ori, la refuzul bancii, opreste platile si anunta comerciantul",
+  "src/lib/actions/gpwebpay.actions.ts::verificaPlataGpwebpay": "aplica raspunsul bancii pe plata: poate marca o comanda platita ori rambursata",
 };
 
 test("o functie cu nume de citire care lasa urma in jurnal e hotarata: `citire(...)` sau scrisa ca fapta", () => {

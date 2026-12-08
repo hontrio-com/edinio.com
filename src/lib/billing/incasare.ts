@@ -59,6 +59,14 @@ export function tipIncasareOblio(paymentMethod: string | null | undefined): stri
     payu: "Card",
     /* Viva: plata online pe pagina lor, cu cardul (ori Apple Pay / Google Pay, tot carduri). */
     viva: "Card",
+    /* LibraPay: plata online pe pagina lor, numai cu cardul (Visa ori Mastercard). */
+    librapay: "Card",
+    /* ING WebPay: plata online pe pagina bancii, numai cu cardul. */
+    ingwebpay: "Card",
+    /* UniCredit eGenius: plata online pe pagina bancii, numai cu cardul. */
+    egenius: "Card",
+    /* BCR GP webpay: plata online pe pagina GP webpay, numai cu cardul. */
+    gpwebpay: "Card",
   };
   return map[paymentMethod ?? ""] ?? "Alta incasare banca";
 }

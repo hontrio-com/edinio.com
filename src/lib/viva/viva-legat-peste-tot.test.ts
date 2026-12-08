@@ -298,3 +298,31 @@ describe("plasarea comenzii, Setarile, panoul", () => {
     for (const m of corpPornire.match(/mesaj: "[^"]*"/g) ?? []) assert.ok(!/[ăâîșț]/.test(m), m);
   });
 });
+
+describe("⚠⚠ porniri sosite deodata (08.12.2026, reteta de la ING WebPay)", () => {
+  test("indexul „in pregatire” e acelasi in migratie, in cod si in baza de proba, iar pornirea reciteste INAINTE de Viva", () => {
+    const m = readFileSync("migrations/2027-03-05-pornirile-deodata.sql", "utf8");
+    assert.match(m, /create unique index if not exists viva_plati_in_pregatire_idx\s+on public\.viva_plati \(order_id\) where stare = 'creata';/);
+    const s = viu("src/lib/viva/server.ts");
+    assert.ok(s.includes('const INDEX_IN_PREGATIRE = "viva_plati_in_pregatire_idx";'));
+    assert.ok(readFileSync("src/lib/viva/server.test.ts", "utf8")
+      .includes('{ nume: "viva_plati_in_pregatire_idx", coloane: ["order_id"], unde: (r) => r.stare === "creata" },'), "baza de proba nu mai are indexul din migratie");
+    const pornire = s.slice(s.indexOf("export async function pornestePlataViva"), s.indexOf("async function inchideIncercarileInlocuite"));
+    assert.ok(pornire.includes('if (eI?.code === "23505" && eI.message.includes(INDEX_IN_PREGATIRE)) {'));
+    /* Ordinea: randurile moarte se inchid, randul se scrie, platile se recitesc, abia apoi pleaca cererea la Viva. */
+    const locuri = [
+      "inchidePornireaViva(admin, x, MOTIV_PORNIRE_NEINCHEIATA)",
+      'stare: "creata",',
+      ".limit(lista.length + 1);",
+      "acum.some((x) => x.id !== plata.id && !stiute.has(x.id))",
+      "await creeazaComandaViva(cfg, corp)",
+    ].map((bucata) => pornire.indexOf(bucata));
+    assert.ok(locuri.every((l) => l > 0), `lipseste o bucata: ${locuri.join(", ")}`);
+    assert.deepEqual([...locuri].sort((a, b) => a - b), locuri, `ordinea s-a schimbat: ${locuri.join(", ")}`);
+    /* Inchiderea e conditionata de stare: un rand care a primit intre timp raspunsul Viva nu se atinge. */
+    const inchide = s.slice(s.indexOf("async function inchidePornireaViva"), s.indexOf("export async function pornestePlataViva"));
+    assert.ok(inchide.length > 0 && inchide.includes('.eq("id", plata.id).eq("stare", "creata")'));
+    /* Cronul inchide randurile uitate cu acelasi motiv, pe nume. */
+    assert.ok(viu("src/app/api/cron/viva-reconciliere/route.ts").includes('.update({ stare: "eroare", motiv: MOTIV_PORNIRE_NEINCHEIATA })'));
+  });
+});

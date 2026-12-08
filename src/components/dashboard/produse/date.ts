@@ -178,8 +178,10 @@ export function aplicaSchimbarea(stare: StareLista, s: SchimbareProduse, filtruS
 /** Limita de produse a magazinului. Un plan fara limita nu are una (`null`, la cine o primeste). */
 export interface LimitaPlan {
   limita: number;
-  /** Numele planului, cum il stie omul („Basic"); `null` la un magazin fara abonament. */
+  /** Numele planului, cum il stie omul („Basic"); `null` la un magazin fara abonament si in testarea gratuita. */
   plan: string | null;
+  /** Testarea gratuita: limita e a planului Basic, iar nota vorbeste de testare (vezi `limitaDeProduse`). */
+  testare?: boolean;
 }
 
 /** La limita, aproape de ea (de la 90%), sau departe. Fara limita, mereu departe. */

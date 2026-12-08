@@ -49,7 +49,7 @@ export default function TemePage() {
       <HeroPagina
         title="Teme gata de folosit pentru magazinul tău"
         lead={`${pluralRo(teme.length, "temă", "teme")} făcute pentru domenii diferite, de la modă și electronice la mobilă și piese auto. Fiecare are un magazin demo pe care îl poți vizita.`}
-        cta={{ label: "Începe acum", href: "/register" }}
+        cta={{ label: "Începe gratuit", href: "/register" }}
         secundara={{ label: "Vezi temele", href: "#teme" }}
         dedesubt={<BandaDublaTeme randuri={RANDURI_BANDA} />}
       />

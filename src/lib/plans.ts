@@ -1,3 +1,5 @@
+import { eTestareActiva } from "@/lib/abonament/forma";
+
 export const PLANS = ["free", "basic", "premium", "ultra"] as const;
 export type PlanId = (typeof PLANS)[number];
 
@@ -7,9 +9,9 @@ export function isPremiumPlan(plan: string | null | undefined): boolean {
 }
 
 /*
- * ⚠ `free` NU MAI E O OFERTA (12.10.2026): testarea gratuita de 15 zile a fost scoasa.
- * Raman pe `free` conturile fara abonament: cele care nu si-au terminat onboarding-ul si
- * testarile acordate inainte, care expira cel tarziu pe 27.10.2026.
+ * `free` fara data = FARA ABONAMENT (contul care nu si-a terminat inscrierea, magazinul fara plan). `free` CU data e
+ * testarea gratuita (scoasa pe 12.10.2026, readusa pe 08.12.2026): numele ei il da `etichetaPlanului`, din forma
+ * abonamentului, nu tabelul de aici, care vede doar planul.
  */
 export const PLAN_LABELS: Record<string, string> = {
   free: "Fără abonament",
@@ -19,6 +21,25 @@ export const PLAN_LABELS: Record<string, string> = {
   ultra: "Ultra",
   domain: "Domeniu",
 };
+
+/** Numele testarii gratuite, oriunde se arata un plan (panou, setari, limita de produse). */
+export const ETICHETA_TESTARE = "Testare gratuită";
+
+/**
+ * Cate zile tine testarea gratuita (readusa pe 08.12.2026). Textele site-ului, ale centrului de ajutor si ale
+ * e-mailurilor spun „15 zile” in clar; proba `src/lib/abonament/testare-gratuita.test.ts` le tine la pas cu numarul.
+ */
+export const ZILE_TESTARE = 15;
+
+/** Numele de aratat pentru un abonament: „Testare gratuită” cat tine testarea, altfel numele planului. */
+export function etichetaPlanului(
+  a: { plan: string; plan_expires_at: string | null } | null | undefined,
+  acum: number = Date.now(),
+): string {
+  if (!a) return PLAN_LABELS.free;
+  if (eTestareActiva(a, acum)) return ETICHETA_TESTARE;
+  return PLAN_LABELS[a.plan] ?? a.plan;
+}
 
 export const PLAN_PRICES: Record<string, number> = {
   free: 0,

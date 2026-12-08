@@ -40,7 +40,7 @@ import { RUTA_PORNIRE_PLATA, type PaymentProcessorType } from "@/lib/payment-met
 import { ReincearcaPlata } from "@/components/storefront/ReincearcaPlata";
 
 /** Procesatorii care trimit aici la esec SI isi apara incercarile. Vezi nota de la `reincercare`. */
-const PROCESATORI_CU_REINCERCARE: ReadonlySet<string> = new Set<PaymentProcessorType>(["stripe", "ipay", "klarna", "revolut", "payu", "viva"]);
+const PROCESATORI_CU_REINCERCARE: ReadonlySet<string> = new Set<PaymentProcessorType>(["stripe", "ipay", "klarna", "revolut", "payu", "viva", "librapay", "ingwebpay", "egenius", "gpwebpay"]);
 
 // Order confirmation is personal + transient — keep it out of search.
 // `openGraph`/`twitter` se sting explicit: nedeclarate, pagina ar fi mostenit
@@ -335,6 +335,18 @@ export default async function ConfirmPage({ params, searchParams }: Props) {
    *
    * ⚠ Numai la procesatorii care trimit aici la esec SI isi apara incercarile: Stripe si PayU refolosesc pagina
    * deschisa, iar iPay, Revolut si Klarna refuza o incercare noua cat timp cea veche mai poate aduce bani.
+   * LibraPay (05.12.2026): o plata aprobata opreste alta, iar una refuzata nu mai poate aduce bani; despre o pagina
+   * LibraPay lasata deschisa nu putem afla nimic (n-au API de intrebat), deci o a doua plata a aceleiasi comenzi nu
+   * se atinge de comanda si ajunge la comerciant ca plata in plus (`docs/plati/LIBRAPAY.md`).
+   * ING WebPay (06.12.2026): pornirea intreaba intai banca despre platile deschise ale comenzii. Una platita duce
+   * la confirmare, una cu pagina inca vie se refoloseste, si abia apoi se inregistreaza una noua
+   * (`pornestePlataIngwebpay`, `docs/plati/INGWEBPAY.md`).
+   * UniCredit eGenius (07.12.2026): la fel, pornirea intreaba intai banca despre platile deschise ale comenzii, si nu
+   * porneste alta cat pagina bancii i-a spus clientului „reusit” fara bani vazuti (`pornestePlataEgenius`,
+   * `docs/plati/EGENIUS.md`).
+   * BCR GP webpay (07.12.2026): pornirea intreaba intai serviciul web despre fiecare plata deschisa a comenzii (una
+   * platita duce la confirmare, una fara raspuns opreste plata noua) si nu porneste alta cat GP webpay a semnat
+   * „reusit” fara bani vazuti (`pornestePlataGp`, `docs/plati/GPWEBPAY.md`).
    * Netopia nu trimite niciodata aici, iar tbi e o cerere de CREDIT: un buton de un clic dupa un refuz al
    * bancii ar fi insemnat cereri repetate pe numele omului.
    *

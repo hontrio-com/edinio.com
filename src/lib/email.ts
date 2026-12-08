@@ -271,7 +271,15 @@ export async function sendOrderConfirmationToCustomer(
                 ? "Card online (PayU)"
                 : order.payment_method === "viva"
                   ? "Card online (Viva)"
-                  : "ramburs la livrare";
+                  : order.payment_method === "librapay"
+                    ? "Card online (LibraPay)"
+                    : order.payment_method === "ingwebpay"
+                      ? "Card online (ING WebPay)"
+                      : order.payment_method === "egenius"
+                        ? "Card online (UniCredit eGenius)"
+                        : order.payment_method === "gpwebpay"
+                          ? "Card online (BCR GP webpay)"
+                          : "ramburs la livrare";
 
   const { subject, intro, heading } = renderTemplate(sender, "order_confirmation", {
     subject: `Comanda ta ${order.order_number} a fost primita`,
@@ -1351,6 +1359,10 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
   tbi: "Plata in rate (tbi bank)",
   payu: "Card online (PayU)",
   viva: "Card online (Viva)",
+  librapay: "Card online (LibraPay)",
+  ingwebpay: "Card online (ING WebPay)",
+  egenius: "Card online (UniCredit eGenius)",
+  gpwebpay: "Card online (BCR GP webpay)",
 };
 
 export async function sendNewOrderEmail(

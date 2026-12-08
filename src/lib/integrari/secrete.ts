@@ -118,6 +118,21 @@ export const CAMPURI_SECRETE: Record<string, readonly string[]> = {
   fedex_config: ["client_secret"],
   fgo_config: ["private_key"],
   gls_config: ["password"],
+  /* ING WebPay: `password`, parola utilizatorului API. Utilizatorul, versiunea datelor de acces si intrerupatorul
+     (`acces_refuzat_la`) NU sunt secrete: panoul le arata. ⚠ Numele e IDENTIC in `IngwebpayConfig` si in
+     `privat.campuri_secrete`. */
+  ingwebpay_config: ["password"],
+  /* UniCredit eGenius: `api_password` (parola API, cu care se intreaba banca si se intorc banii) si `secret_notificari`
+     (cu el se verifica notificarile bancii). ID-ul de comerciant, felul platii, versiunea datelor de acces si
+     intrerupatorul (`acces_refuzat_la`) NU sunt secrete: panoul le arata. ⚠ Numele sunt IDENTICE in `EgeniusConfig`
+     si in `privat.campuri_secrete` (migratia `migrations/2027-03-03-egenius.sql`). */
+  egenius_config: ["api_password", "secret_notificari"],
+  /* BCR GP webpay: `cheie_privata` (cheia magazinului, PEM criptat: cu ea se semneaza formularul platii, intrebarile si
+     rambursarile) si `parola_cheii` (o deschide). Numarul de comerciant, mediul, cheia publica GPE (aceeasi pentru toti
+     comerciantii), versiunea datelor de semnare si intrerupatorul (`chei_refuzate_la`) NU sunt secrete: panoul le
+     arata. ⚠ Numele sunt IDENTICE in `GpwebpayConfig` si in `privat.campuri_secrete` (migratia
+     `migrations/2027-03-04-gpwebpay.sql`). */
+  gpwebpay_config: ["cheie_privata", "parola_cheii"],
   /* Innoship: o singura cheie de API, trimisa ca `X-Api-Key` la fiecare cerere.
      ⚠ `webhook_secret` NU intra aici, desi se cripteaza in repaus: e partea
      secreta din URL-ul pe care comerciantul trebuie sa-l copieze in portalul
@@ -126,6 +141,10 @@ export const CAMPURI_SECRETE: Record<string, readonly string[]> = {
   innoship_config: ["api_key"],
   ipay_config: ["password"],
   klarna_config: ["password", "authorization_token"],
+  /* LibraPay: `merchant_key` (cheia cu care se semneaza cererea si se verifica raspunsul, in hexazecimal). Terminalul,
+     ID-ul de comerciant, numele, URL-ul si e-mailul NU sunt secrete: intra in semnatura, dar omul trebuie sa le poata
+     reciti. ⚠ Numele e IDENTIC in `LibrapayConfig` si in `privat.campuri_secrete`. */
+  librapay_config: ["merchant_key"],
   netopia_config: ["api_key", "pos_signature"],
   notice_config: ["api_token"],
   oblio_config: ["client_secret"],
@@ -182,11 +201,11 @@ export const CAMPURI_SECRETE: Record<string, readonly string[]> = {
      legat. Acelasi rationament ca la `fedex_config.client_id`. Nici `account_number`
      („Shipper Number", sase caractere) nu e credentiala — el se tipareste pe fiecare
      eticheta si pe fiecare factura UPS pe care o primeste. */
+  ups_config: ["client_secret"],
   /* Viva: `api_key` (Basic: rambursari, sursa de plata, cheia notificarilor) si `client_secret` (tokenul OAuth2 al
      platilor). `merchant_id` si `client_id` NU sunt secrete: omul trebuie sa le poata reciti. Sursa de plata si cheia
      notificarilor le scrie serverul. ⚠ Numele sunt IDENTICE in `VivaConfig` si in `privat.campuri_secrete`. */
   viva_config: ["api_key", "client_secret"],
-  ups_config: ["client_secret"],
   woot_config: ["public_key", "secret_key"],
 };
 

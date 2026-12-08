@@ -73,6 +73,13 @@ const IN_ASTEPTARE = [
   // PayU (`orders.payu_order_id`, `payu_config` pe setari, tabelul `payu_plati`) si Viva (`orders.viva_order_code`,
   // `viva_config` pe setari, tabelul `viva_plati`) au intrat in productie pe 05.12.2026, la lansarea lor: mutate in
   // `migrations/`, cuprinse de baseline.
+  //
+  // LibraPay (`orders.librapay_order`, `librapay_config`, `librapay_plati`), ING WebPay (`orders.ingwebpay_order_id`,
+  // `ingwebpay_config`, `ingwebpay_plati`, `ingwebpay_refuzuri`), UniCredit eGenius (`orders.egenius_order_id`,
+  // `egenius_config`, `egenius_plati`), BCR GP webpay (`orders.gpwebpay_order_id`, `gpwebpay_config`,
+  // `gpwebpay_plati`), indexurile pornirilor deodata (PayU si Viva) si testarea gratuita
+  // (`users_profile.testarea_folosita_la`, `porneste_testarea`) au intrat in productie pe 08.12.2026, la lansarea
+  // unica: mutate in `migrations/`, cuprinse de baseline.
 ];
 
 /** `tabela.coloana` pentru fiecare `alter table ... add column` din migratiile in asteptare. */

@@ -380,6 +380,7 @@
 @source "../lib/edinio-marketing/server/ritm-reincercari.ts";
 @source "../lib/edinio-marketing/server/versiuni-api.ts";
 @source "../lib/editor-magazin/noduri.ts";
+@source "../lib/egenius/config.ts";
 @source "../lib/emag/etichete.ts";
 @source "../lib/emag/queue.ts";
 @source "../lib/emag/rute.ts";
@@ -445,7 +446,9 @@
 @source "../lib/google-merchant/taxonomy.ts";
 @source "../lib/google-merchant/types.ts";
 @source "../lib/gpsr/index.ts";
+@source "../lib/gpwebpay/config.ts";
 @source "../lib/gtin.ts";
+@source "../lib/ingwebpay/config.ts";
 @source "../lib/innoship/client.ts";
 @source "../lib/innoship/expediere.ts";
 @source "../lib/innoship/preturi.ts";
@@ -463,6 +466,7 @@
 @source "../lib/klaviyo-sync.ts";
 @source "../lib/klaviyo.ts";
 @source "../lib/latimi-imagini.ts";
+@source "../lib/librapay/config.ts";
 @source "../lib/mailchimp-ecommerce.ts";
 @source "../lib/mailchimp-sync.ts";
 @source "../lib/mailchimp.ts";

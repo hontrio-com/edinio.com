@@ -3603,6 +3603,115 @@ export type Database = {
         }
         Relationships: []
       }
+      egenius_plati: {
+        /* UniCredit eGenius: cate un rand pe INCERCARE; `id` e si `order.id` trimis bancii.
+           ⚠ `intors_bani` e `null` cand s-au intors bani si NU stim cat; 0 = nimic intors. `incasat_bani` = cel mai mare
+           total luat vazut la banca. `sesiune_id` si `indicator_succes` nu se dau browserului.
+           Migratia: migrations/2027-03-03-egenius.sql. */
+        Row: {
+          autorizat_bani: number | null
+          business_id: string
+          cod_refuz: string | null
+          contestata: boolean
+          created_at: string
+          id: string
+          incasat_bani: number | null
+          indicator_succes: string | null
+          interogata_la: string | null
+          intors_bani: number | null
+          istoric: Json
+          mediu: string
+          merchant_id: string
+          moneda: string
+          motiv: string | null
+          notificata_la: string | null
+          operatie: string
+          order_id: string | null
+          order_number: string
+          semnal: string | null
+          sesiune_id: string | null
+          stare: string
+          status_banca: string | null
+          succes_pagina_la: string | null
+          suma_bani: number
+          updated_at: string
+          valabila_pana: string | null
+        }
+        Insert: {
+          autorizat_bani?: number | null
+          business_id: string
+          cod_refuz?: string | null
+          contestata?: boolean
+          created_at?: string
+          id?: string
+          incasat_bani?: number | null
+          indicator_succes?: string | null
+          interogata_la?: string | null
+          intors_bani?: number | null
+          istoric?: Json
+          mediu: string
+          merchant_id: string
+          moneda?: string
+          motiv?: string | null
+          notificata_la?: string | null
+          operatie: string
+          order_id?: string | null
+          order_number: string
+          semnal?: string | null
+          sesiune_id?: string | null
+          stare?: string
+          status_banca?: string | null
+          succes_pagina_la?: string | null
+          suma_bani: number
+          updated_at?: string
+          valabila_pana?: string | null
+        }
+        Update: {
+          autorizat_bani?: number | null
+          business_id?: string
+          cod_refuz?: string | null
+          contestata?: boolean
+          created_at?: string
+          id?: string
+          incasat_bani?: number | null
+          indicator_succes?: string | null
+          interogata_la?: string | null
+          intors_bani?: number | null
+          istoric?: Json
+          mediu?: string
+          merchant_id?: string
+          moneda?: string
+          motiv?: string | null
+          notificata_la?: string | null
+          operatie?: string
+          order_id?: string | null
+          order_number?: string
+          semnal?: string | null
+          sesiune_id?: string | null
+          stare?: string
+          status_banca?: string | null
+          succes_pagina_la?: string | null
+          suma_bani?: number
+          updated_at?: string
+          valabila_pana?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egenius_plati_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "egenius_plati_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       emag_awb: {
         Row: {
           awb_number: string | null
@@ -4491,6 +4600,106 @@ export type Database = {
         Adaugate de mana, din `migrations/2027-01-30-conector-hontrio.sql` (vezi nota de la
         `indexnow_trimise` despre de ce nu se regenereaza fisierul intreg).
       */
+      gpwebpay_plati: {
+        /* BCR GP webpay: cate un rand pe INCERCARE; `id` e si `MD` trimis bancii, `numar` e `ORDERNUMBER`
+           (din sirul `gpwebpay_numar_seq`, de la 500000000000001). ⚠ `intors_bani` e `null` cand s-au intors bani si NU
+           stim cat; 0 = nimic intors. `numar_contestat` = GPE a spus semnat ca numarul era deja folosit (PRCODE 14).
+           Migratia: migrations/2027-03-04-gpwebpay.sql. */
+        Row: {
+          business_id: string
+          cod_refuz: string | null
+          created_at: string
+          de_intrebat_la: string | null
+          id: string
+          interogata_la: string | null
+          intors_bani: number | null
+          istoric: Json
+          mediu: string
+          merchant_number: string
+          moneda: string
+          motiv: string | null
+          numar: number
+          numar_contestat: boolean
+          order_id: string | null
+          order_number: string
+          semnal: string | null
+          stare: string
+          status_banca: string | null
+          succes_semnat_la: string | null
+          suma_bani: number
+          trimisa_la: string | null
+          updated_at: string
+          versiune_chei: string | null
+        }
+        Insert: {
+          business_id: string
+          cod_refuz?: string | null
+          created_at?: string
+          de_intrebat_la?: string | null
+          id?: string
+          interogata_la?: string | null
+          intors_bani?: number | null
+          istoric?: Json
+          mediu: string
+          merchant_number: string
+          moneda?: string
+          motiv?: string | null
+          numar?: number
+          numar_contestat?: boolean
+          order_id?: string | null
+          order_number: string
+          semnal?: string | null
+          stare?: string
+          status_banca?: string | null
+          succes_semnat_la?: string | null
+          suma_bani: number
+          trimisa_la?: string | null
+          updated_at?: string
+          versiune_chei?: string | null
+        }
+        Update: {
+          business_id?: string
+          cod_refuz?: string | null
+          created_at?: string
+          de_intrebat_la?: string | null
+          id?: string
+          interogata_la?: string | null
+          intors_bani?: number | null
+          istoric?: Json
+          mediu?: string
+          merchant_number?: string
+          moneda?: string
+          motiv?: string | null
+          numar?: number
+          numar_contestat?: boolean
+          order_id?: string | null
+          order_number?: string
+          semnal?: string | null
+          stare?: string
+          status_banca?: string | null
+          succes_semnat_la?: string | null
+          suma_bani?: number
+          trimisa_la?: string | null
+          updated_at?: string
+          versiune_chei?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gpwebpay_plati_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gpwebpay_plati_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hontrio_coduri: {
         Row: {
           amprenta: string
@@ -4617,6 +4826,141 @@ export type Database = {
           url?: string
         }
         Relationships: []
+      }
+      ingwebpay_plati: {
+        /* ⚠ `intors_bani` e `null` cand s-au intors bani si NU stim cat (ori raspunsul ING se contrazice); 0 = nimic
+           intors. `null` nu e niciodata „nimic intors”. Migratia: migrations/2027-03-02-ingwebpay.sql. */
+        Row: {
+          action_code: number | null
+          action_code_descriere: string | null
+          adresa_plata: string | null
+          business_id: string
+          created_at: string
+          depus_bani: number | null
+          id: string
+          ing_order_id: string | null
+          interogata_la: string | null
+          intors_bani: number | null
+          istoric: Json
+          mediu: string
+          moneda: string
+          motiv: string | null
+          numar_ing: string | null
+          numar_trimis: string | null
+          order_id: string | null
+          order_number: string
+          semnal: string | null
+          stare: string
+          status_ing: number | null
+          suma_bani: number
+          updated_at: string
+          utilizator: string
+          valabila_pana: string | null
+        }
+        Insert: {
+          action_code?: number | null
+          action_code_descriere?: string | null
+          adresa_plata?: string | null
+          business_id: string
+          created_at?: string
+          depus_bani?: number | null
+          id?: string
+          ing_order_id?: string | null
+          interogata_la?: string | null
+          intors_bani?: number | null
+          istoric?: Json
+          mediu: string
+          moneda?: string
+          motiv?: string | null
+          numar_ing?: string | null
+          numar_trimis?: string | null
+          order_id?: string | null
+          order_number: string
+          semnal?: string | null
+          stare?: string
+          status_ing?: number | null
+          suma_bani: number
+          updated_at?: string
+          utilizator: string
+          valabila_pana?: string | null
+        }
+        Update: {
+          action_code?: number | null
+          action_code_descriere?: string | null
+          adresa_plata?: string | null
+          business_id?: string
+          created_at?: string
+          depus_bani?: number | null
+          id?: string
+          ing_order_id?: string | null
+          interogata_la?: string | null
+          intors_bani?: number | null
+          istoric?: Json
+          mediu?: string
+          moneda?: string
+          motiv?: string | null
+          numar_ing?: string | null
+          numar_trimis?: string | null
+          order_id?: string | null
+          order_number?: string
+          semnal?: string | null
+          stare?: string
+          status_ing?: number | null
+          suma_bani?: number
+          updated_at?: string
+          utilizator?: string
+          valabila_pana?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ingwebpay_plati_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ingwebpay_plati_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ingwebpay_refuzuri: {
+        /* ING WebPay: cate verificari la rand nu a primit ING pentru un cont (magazin, mediu,
+           utilizatorul API cu litere mici). Numai pentru server. Migratia: migrations/2027-03-02-ingwebpay.sql. */
+        Row: {
+          business_id: string
+          mediu: string
+          refuzuri: number
+          ultimul_la: string
+          utilizator: string
+        }
+        Insert: {
+          business_id: string
+          mediu: string
+          refuzuri?: number
+          ultimul_la?: string
+          utilizator: string
+        }
+        Update: {
+          business_id?: string
+          mediu?: string
+          refuzuri?: number
+          ultimul_la?: string
+          utilizator?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ingwebpay_refuzuri_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       intentii_publicare: {
         Row: {
@@ -4813,6 +5157,135 @@ export type Database = {
             columns: ["business_id"]
             isOneToOne: false
             referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      librapay_plati: {
+        Row: {
+          action: string | null
+          aprobare: string | null
+          aprobat_bani: number | null
+          autorizata_la: string | null
+          backref: string
+          business_id: string
+          created_at: string
+          declarata_anulata_la: string | null
+          descriere: string
+          formular_la: string | null
+          hotarare: string | null
+          hotarare_la: string | null
+          id: string
+          incasat_bani: number | null
+          incasata_la: string | null
+          int_ref: string | null
+          intoarcere_la: string | null
+          intors_bani: number | null
+          intors_la: string | null
+          istoric: Json
+          mediu: string
+          mesaj: string | null
+          moneda: string
+          motiv: string | null
+          order_id: string | null
+          order_number: string
+          ordin: string
+          rc: string | null
+          rrn: string | null
+          stare: string
+          suma_bani: number
+          terminal: string
+          timestamp_librapay: string | null
+          ultima_notificare_la: string | null
+          updated_at: string
+        }
+        Insert: {
+          action?: string | null
+          aprobare?: string | null
+          aprobat_bani?: number | null
+          autorizata_la?: string | null
+          backref: string
+          business_id: string
+          created_at?: string
+          declarata_anulata_la?: string | null
+          descriere: string
+          formular_la?: string | null
+          hotarare?: string | null
+          hotarare_la?: string | null
+          id?: string
+          incasat_bani?: number | null
+          incasata_la?: string | null
+          int_ref?: string | null
+          intoarcere_la?: string | null
+          intors_bani?: number | null
+          intors_la?: string | null
+          istoric?: Json
+          mediu: string
+          mesaj?: string | null
+          moneda?: string
+          motiv?: string | null
+          order_id?: string | null
+          order_number: string
+          ordin: string
+          rc?: string | null
+          rrn?: string | null
+          stare?: string
+          suma_bani: number
+          terminal: string
+          timestamp_librapay?: string | null
+          ultima_notificare_la?: string | null
+          updated_at?: string
+        }
+        Update: {
+          action?: string | null
+          aprobare?: string | null
+          aprobat_bani?: number | null
+          autorizata_la?: string | null
+          backref?: string
+          business_id?: string
+          created_at?: string
+          declarata_anulata_la?: string | null
+          descriere?: string
+          formular_la?: string | null
+          hotarare?: string | null
+          hotarare_la?: string | null
+          id?: string
+          incasat_bani?: number | null
+          incasata_la?: string | null
+          int_ref?: string | null
+          intoarcere_la?: string | null
+          intors_bani?: number | null
+          intors_la?: string | null
+          istoric?: Json
+          mediu?: string
+          mesaj?: string | null
+          moneda?: string
+          motiv?: string | null
+          order_id?: string | null
+          order_number?: string
+          ordin?: string
+          rc?: string | null
+          rrn?: string | null
+          stare?: string
+          suma_bani?: number
+          terminal?: string
+          timestamp_librapay?: string | null
+          ultima_notificare_la?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "librapay_plati_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "librapay_plati_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
             referencedColumns: ["id"]
           },
         ]
@@ -5819,12 +6292,16 @@ export type Database = {
           innoship_status_code: string | null
           innoship_track_url: string | null
           internal_notes: string | null
+          ingwebpay_order_id: string | null
+          egenius_order_id: string | null
+          gpwebpay_order_id: string | null
           ipay_order_id: string | null
           ipay_order_number: string | null
           netopia_ntp_id: string | null
           items: Json
           klarna_order_id: string | null
           klarna_session_id: string | null
+          librapay_order: string | null
           notes: string | null
           oblio_invoice_link: string | null
           oblio_invoice_number: string | null
@@ -6087,12 +6564,16 @@ export type Database = {
           innoship_status_code?: string | null
           innoship_track_url?: string | null
           internal_notes?: string | null
+          ingwebpay_order_id?: string | null
+          egenius_order_id?: string | null
+          gpwebpay_order_id?: string | null
           ipay_order_id?: string | null
           ipay_order_number?: string | null
           netopia_ntp_id?: string | null
           items: Json
           klarna_order_id?: string | null
           klarna_session_id?: string | null
+          librapay_order?: string | null
           notes?: string | null
           oblio_invoice_link?: string | null
           oblio_invoice_number?: string | null
@@ -6355,12 +6836,16 @@ export type Database = {
           innoship_status_code?: string | null
           innoship_track_url?: string | null
           internal_notes?: string | null
+          ingwebpay_order_id?: string | null
+          egenius_order_id?: string | null
+          gpwebpay_order_id?: string | null
           ipay_order_id?: string | null
           ipay_order_number?: string | null
           netopia_ntp_id?: string | null
           items?: Json
           klarna_order_id?: string | null
           klarna_session_id?: string | null
+          librapay_order?: string | null
           notes?: string | null
           oblio_invoice_link?: string | null
           oblio_invoice_number?: string | null
@@ -7900,6 +8385,9 @@ export type Database = {
           themarketer_config: Json | null
           free_shipping_threshold: number | null
           gls_config: Json | null
+          ingwebpay_config: Json | null
+          egenius_config: Json | null
+          gpwebpay_config: Json | null
           innoship_config: Json | null
           packeta_config: Json | null
           pepita_config: Json
@@ -7913,6 +8401,7 @@ export type Database = {
           ipay_config: Json | null
           klarna_config: Json | null
           klaviyo_config: Json | null
+          librapay_config: Json | null
           mailchimp_config: Json | null
           marketing_config: Json | null
           min_order_amount: number | null
@@ -7994,6 +8483,9 @@ export type Database = {
           themarketer_config?: Json | null
           free_shipping_threshold?: number | null
           gls_config?: Json | null
+          ingwebpay_config?: Json | null
+          egenius_config?: Json | null
+          gpwebpay_config?: Json | null
           innoship_config?: Json | null
           packeta_config?: Json | null
           pepita_config?: Json
@@ -8007,6 +8499,7 @@ export type Database = {
           ipay_config?: Json | null
           klarna_config?: Json | null
           klaviyo_config?: Json | null
+          librapay_config?: Json | null
           mailchimp_config?: Json | null
           marketing_config?: Json | null
           min_order_amount?: number | null
@@ -8088,6 +8581,9 @@ export type Database = {
           themarketer_config?: Json | null
           free_shipping_threshold?: number | null
           gls_config?: Json | null
+          ingwebpay_config?: Json | null
+          egenius_config?: Json | null
+          gpwebpay_config?: Json | null
           innoship_config?: Json | null
           packeta_config?: Json | null
           pepita_config?: Json
@@ -8101,6 +8597,7 @@ export type Database = {
           ipay_config?: Json | null
           klarna_config?: Json | null
           klaviyo_config?: Json | null
+          librapay_config?: Json | null
           mailchimp_config?: Json | null
           marketing_config?: Json | null
           min_order_amount?: number | null
@@ -9056,6 +9553,7 @@ export type Database = {
           role: string
           stripe_customer_id: string | null
           suspended_until: string | null
+          testarea_folosita_la: string | null
           updated_at: string
         }
         Insert: {
@@ -9080,6 +9578,7 @@ export type Database = {
           role?: string
           stripe_customer_id?: string | null
           suspended_until?: string | null
+          testarea_folosita_la?: string | null
           updated_at?: string
         }
         Update: {
@@ -9104,6 +9603,7 @@ export type Database = {
           role?: string
           stripe_customer_id?: string | null
           suspended_until?: string | null
+          testarea_folosita_la?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -9402,6 +9902,29 @@ export type Database = {
         Returns: undefined
       }
       jsonb_merge_config: { Args: { p_business_id: string; p_column: string; p_patch: Json }; Returns: undefined }
+      /* ING WebPay (migrations/2027-03-02-ingwebpay.sql): datele de acces. `ingwebpay_noteaza_refuz`
+         intoarce `{ refuzuri, oprit_acum }` (socoteala contului si daca chemarea asta a pus intrerupatorul);
+         `ingwebpay_noteaza_primire` intoarce `true` cand a bifat legatura verificata. */
+      ingwebpay_noteaza_refuz: {
+        Args: { p_business_id: string; p_mediu: string; p_utilizator: string; p_versiune: string; p_opreste: boolean; p_mesaj: string }
+        Returns: Json
+      }
+      ingwebpay_noteaza_primire: { Args: { p_business_id: string; p_mediu: string; p_utilizator: string; p_versiune: string }; Returns: boolean }
+      /* UniCredit eGenius (migrations/2027-03-03-egenius.sql): intrerupatorul datelor de acces.
+         `egenius_noteaza_refuz` intoarce `true` cand chemarea asta a pus intrerupatorul; `egenius_noteaza_primire`
+         intoarce `true` cand a bifat legatura verificata. */
+      egenius_noteaza_refuz: { Args: { p_business_id: string; p_merchant_id: string; p_versiune: string; p_mesaj: string }; Returns: boolean }
+      egenius_noteaza_primire: { Args: { p_business_id: string; p_merchant_id: string; p_versiune: string }; Returns: boolean }
+      /* BCR GP webpay (migrations/2027-03-04-gpwebpay.sql): numarul unei plati noi (pentru verificarea
+         legaturii, din acelasi sir ca platile) si intrerupatorul cheilor. `gpwebpay_noteaza_refuz` intoarce `true` cand
+         chemarea asta a pus intrerupatorul; `gpwebpay_noteaza_primire` intoarce `true` cand a schimbat configurarea
+         (`p_serviciu_web`: '' = nu atinge, 'da', 'nu'; `p_verificata` = GPE a primit semnatura noastra). */
+      gpwebpay_numar_nou: { Args: Record<PropertyKey, never>; Returns: number }
+      gpwebpay_noteaza_refuz: { Args: { p_business_id: string; p_merchant_number: string; p_versiune: string; p_mesaj: string }; Returns: boolean }
+      gpwebpay_noteaza_primire: {
+        Args: { p_business_id: string; p_merchant_number: string; p_versiune: string; p_serviciu_web: string; p_verificata: boolean }
+        Returns: boolean
+      }
       /* easySales (migrations/2026-10-13-easysales-fundatia.sql): coada comasata si zavorul emiterii tokenului.
          `easysales_ia_emiterea` intoarce id-ul zavorului sau NULL cand altcineva emite. */
       easysales_pune_in_coada: { Args: { p_business: string; p_op: string; p_cheie: string; p_prioritate?: number }; Returns: undefined }
@@ -9480,6 +10003,9 @@ export type Database = {
       accepta_invitatia_in_echipa: { Args: { p_amprenta: string; p_cont: string; p_email: string }; Returns: Json }
       muta_proprietatea_magazinului: { Args: { p_magazin: string; p_de_la: string; p_catre: string }; Returns: Json }
       aduce_planul_contului_la_zi: { Args: { p_cont: string }; Returns: undefined }
+      /* Testarea gratuita (migrations/2027-03-06-testarea-gratuita.sql): doar pentru cheia de
+         serviciu. Intoarce data de sfarsit a testarii care asteapta magazinul contului, sau `null` cand nu i se cuvine. */
+      porneste_testarea: { Args: { p_cont: string; p_zile: number }; Returns: string | null }
       stoc_combinatie: { Args: { p_combinatie: Json }; Returns: number }
       combinatie_aprinsa: { Args: { p_combinatie: Json }; Returns: boolean }
       orders_venit_zilnic: { Args: { bid: string; p_zile: number; p_deplasare?: number }; Returns: unknown }

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { areCuiDeFacturare, type FirmaFacturare } from "@/lib/billing/firma-abonament";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -18,6 +19,10 @@ import { citesteLoculPentruDemo, motivulLimitei } from "@/lib/teme/limita-demo";
 import { aplicaTema } from "@/lib/actions/store-design.actions";
 import { abonamentulMagazinului, abonamentulSeCitesteDePeCont } from "@/lib/abonament/magazin";
 import { abonamentulPentruMagazinNou } from "@/lib/abonament/magazin-nou";
+import { magazinulAreTestarea, pornesteTestarea } from "@/lib/abonament/testare";
+import { puneLaCoada } from "@/lib/edinio-marketing/server/coada-conversii";
+import { destinatiiActive } from "@/lib/edinio-marketing/server/destinatii-active";
+import { consimtamantulCererii, martoriiCererii } from "@/lib/edinio-marketing/server/consimtamant-server";
 import { eAbonamentPlatitActiv } from "@/lib/abonament/forma";
 import { magazinulMeu, magazinulNumit } from "@/lib/acces/magazin";
 import { DOAR_PROPRIETARUL, type Cerinta } from "@/lib/acces/cerinte";
@@ -128,6 +133,11 @@ export async function createBusiness(data: {
    * scrie. `business_name` de mai sus ramane numele afisat (`store_name`).
    */
   firma?: FirmaFacturare;
+  /**
+   * Omul a ales testarea gratuita pe pagina de plan (readusa pe 08.12.2026). E doar o cerere: DREPTUL il hotaraste
+   * baza (`porneste_testarea`), iar o plata care asteapta magazinul trece inaintea ei.
+   */
+  testare?: boolean;
 }) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -155,14 +165,15 @@ export async function createBusiness(data: {
 
   /*
     ═══════════════════════════════════════════════════════════════════════════
-    ⚠ FARA PLATA, FARA MAGAZIN (12.10.2026: testarea gratuita a fost scoasa)
+    ⚠ FARA PLATA SAU TESTARE, FARA MAGAZIN
     ═══════════════════════════════════════════════════════════════════════════
 
-    Pana atunci, cine nu venea de la o plata confirmata primea 15 zile gratuite
-    (plan `free` + `plan_expires_at`). Acum magazinul se creeaza NUMAI cand:
+    Pe 12.10.2026 testarea gratuita a fost scoasa, iar pe 08.12.2026 a fost readusa
+    (vezi mai jos). Magazinul se creeaza NUMAI cand:
       - Stripe confirma plata sesiunii cu care s-a intors omul, sau
       - omul are deja un abonament platit care ASTEAPTA un magazin (webhook-ul a
-        ajuns primul, ori l-a asezat un administrator).
+        ajuns primul, ori l-a asezat un administrator), sau
+      - omul a ales testarea gratuita si baza i-o da (primul magazin, o data).
 
     ⚠ DIN ETAPA E3 (docs/magazine-si-roluri/PLAN.md) ABONAMENTUL E AL MAGAZINULUI,
     iar fiecare magazin nou CONSUMA o plata. Pana atunci ajungea „contul are un
@@ -183,9 +194,6 @@ export async function createBusiness(data: {
 
     SE INTREABA STRIPE, nu clientul: `data.sesiuneStripe` e doar un id. Un id
     inventat sau al altcuiva da „n-a platit".
-
-    ⚠ PENTRU READUCEREA TESTARII: vezi istoricul fisierului inainte de 12.10.2026
-    (scrierea atomica a trialului, conditionata in UPDATE, si `trial_start`).
   */
   const adminDb = createAdminClient();
   const plata = data.sesiuneStripe
@@ -193,6 +201,7 @@ export async function createBusiness(data: {
     : ({ ok: false, motiv: "fara-sesiune" } as const);
 
   const abonament = await abonamentulPentruMagazinNou(adminDb, user.id, plata);
+  let testarePornita = false;
   if (!abonament.ok) {
     if (abonament.motiv === "indisponibil") {
       return {
@@ -203,7 +212,34 @@ export async function createBusiness(data: {
     if (abonament.motiv === "plata-folosita") {
       return { error: "Plata aceasta a creat deja un magazin. Reîncarcă pagina ca să intri în panou." };
     }
-    return { error: "Ca să creezi magazinul, alege un plan și finalizează plata." };
+    /*
+      ═══ ⚠ TESTAREA GRATUITA (readusa pe 08.12.2026), NUMAI PE „N-A PLATIT” ═══
+
+      Se ajunge aici doar cand STIM ca nu e nicio plata (`fara-plata`): o plata confirmata sau un abonament platit care
+      asteapta a trecut deja pe ramura de sus, iar „nu stiu” (`indisponibil`) a iesit mai devreme. Cine tocmai a
+      platit nu primeste, deci, si o testare (nici `trial_start` langa `purchase` pentru acelasi om).
+
+      ⚠ NUMAI PRIMUL MAGAZIN: „Adaugă un magazin” ramane platit (hotararea lui). Baza o verifica si ea.
+
+      ⚠ DREPTUL IL HOTARASTE BAZA (`porneste_testarea`, vezi `lib/abonament/testare.ts`), intr-o tranzactie: o
+      citire facuta aici si o scriere facuta dupa ar fi lasat loc unei a doua cereri intre ele. Randul scris de ea
+      ASTEAPTA magazinul, iar declansatorul il muta pe magazin chiar in tranzactia care il creeaza, ca pe o plata.
+    */
+    if (data.testare !== true || areMagazin.fel !== "fara-magazin") {
+      return { error: "Ca să creezi magazinul, alege un plan și finalizează plata." };
+    }
+    const pornire = await pornesteTestarea(adminDb, user.id);
+    if (pornire.fel === "eroare") {
+      await logError({ action: "createBusiness.testare", message: pornire.mesaj, userId: user.id, severity: "critical" });
+      return { error: "Nu am putut porni testarea gratuită. Datele magazinului sunt păstrate; încearcă din nou." };
+    }
+    if (pornire.fel === "refuzata") {
+      return {
+        error: "Perioada de testare gratuită a fost folosită deja pe acest cont. Alege un plan ca să creezi magazinul.",
+        testareRefuzata: true as const,
+      };
+    }
+    testarePornita = true;
   }
 
   const { data: business, error: bizError } = await supabase
@@ -361,7 +397,8 @@ export async function createBusiness(data: {
   // `onboarding_completed` e o coloana PRIVILEGIATA: clientul utilizatorului nu
   // mai are voie s-o scrie (vezi migrations/2026-08-04-blocare-escaladare-rol.sql),
   // asa ca trecem prin service role. Planul NU se atinge aici: l-a scris webhook-ul
-  // Stripe (sau exista deja), iar fara el n-am fi ajuns pana aici (poarta de sus).
+  // Stripe sau `porneste_testarea` (ori exista deja), iar fara el n-am fi ajuns pana
+  // aici (poarta de sus).
   const { error: profileError } = await adminDb
     .from("users_profile")
     .update({ onboarding_completed: true } as never)
@@ -402,11 +439,41 @@ export async function createBusiness(data: {
   }
 
   /*
+    ═══ ⚠ TESTAREA SE RAPORTEAZA DUPA CE A SCRIS CHIAR BAZA ═══
+
+    `trial_start` pleaca numai daca magazinul a luat CHIAR randul testarii (sursa `testare`). Daca intre pornire si
+    creare a sosit o plata care astepta, declansatorul a dat-o pe ea magazinului (o plata bate o testare), iar atunci
+    omul n-a inceput o testare: a cumparat, iar conversia ei o trimite webhook-ul.
+
+    `event_id` e id-ul magazinului, ACELASI pe care il foloseste browserul (`onboarding/plan/page.tsx`, dupa
+    `trialRaportat` intors de aici): furnizorii unesc cele doua drumuri si numara UN trial, nu doua.
+
     ⚠ `purchase` NU se pune aici. Suma adevarata o stie doar webhook-ul Stripe, din
     cat s-a incasat; citita din alta parte ar fi o presupunere raportata ca venit.
   */
+  const trialRaportat = testarePornita && (await magazinulAreTestarea(adminDb, business.id));
+  if (trialRaportat) {
+    const anteturi = await headers();
+    /* ⚠ Hotararea se citeste O data: si amprenta, si poarta atarna de ea. */
+    const consim = await consimtamantulCererii();
+    await puneLaCoada(
+      { name: "trial_start", plan_id: "free", event_id: business.id },
+      {
+        ctx: {
+          ip: anteturi.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
+          userAgent: anteturi.get("user-agent"),
+        },
+        amprentaOmului: consim?.vid ?? user.id,
+        /* ⚠ Vezi nota din `auth.actions.ts`: `_fbc` leaga testarea de reclama platita. */
+        martori: await martoriiCererii(),
+      },
+      destinatiiActive(),
+      { fel: "cookie", stare: consim },
+    );
+  }
+
   revalidatePath("/dashboard", "layout");
-  return { success: true, businessId: business.id, slug: business.slug };
+  return { success: true, businessId: business.id, slug: business.slug, trialRaportat };
 }
 
 /*

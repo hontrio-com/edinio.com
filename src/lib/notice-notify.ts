@@ -74,6 +74,10 @@ const NOTICE_PAYMENT_LABELS: Record<string, string> = {
   tbi: "Rate prin tbi bank",
   payu: "Card online (PayU)",
   viva: "Card online (Viva)",
+  librapay: "Card online (LibraPay)",
+  ingwebpay: "Card online (ING WebPay)",
+  egenius: "Card online (UniCredit eGenius)",
+  gpwebpay: "Card online (BCR GP webpay)",
   bank_transfer: "Transfer bancar",
 };
 

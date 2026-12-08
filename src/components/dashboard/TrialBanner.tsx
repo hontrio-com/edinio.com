@@ -10,7 +10,9 @@ interface Props {
 }
 
 /*
-  Cat a mai ramas din perioada de testare.
+  Cat a mai ramas din testarea gratuita (readusa pe 08.12.2026, `docs/testare-gratuita/TESTAREA-GRATUITA.md`). Se
+  arata cat magazinul e pe `free` cu o data de sfarsit (`eTestare`); testarea tine 15 zile (`ZILE_TESTARE`), deci banda
+  e acolo de la prima zi.
 
   ⚠ ACEEASI FORMA ca la plata esuata si la suspendare (`BandaCont`): pana acum
   fiecare avea propriul desen, iar banda asta era un degrade rosu-portocaliu la
@@ -29,12 +31,12 @@ export function TrialBanner({ planExpiresAt, zileRamase }: Props) {
   const ton: TonBanda = expirat ? "urgent" : urgent ? "atentie" : "informare";
 
   const titlu = expirat
-    ? "Perioada de testare a expirat"
-    : `${zileRamase} ${zileRamase === 1 ? "zi ramasa" : "zile ramase"} din perioada de testare`;
+    ? "Perioada de testare gratuită a expirat"
+    : `${zileRamase} ${zileRamase === 1 ? "zi rămasă" : "zile rămase"} din testarea gratuită`;
 
   const detaliu = expirat
-    ? "Magazinul tau nu mai este vizibil clientilor. Alege un plan ca sa-l repornesti."
-    : <>Alege un plan pana pe {formatDate(planExpiresAt)} ca sa ramai online. Anulezi oricand.</>;
+    ? "Magazinul tău nu mai este vizibil clienților. Alege un plan ca să-l repornești."
+    : <>Alege un plan până pe {formatDate(planExpiresAt)} ca să rămâi online. Anulezi oricând.</>;
 
   return (
     <BandaCont

@@ -55,6 +55,15 @@ import { rambourseazaPrinPayu } from "@/lib/actions/payu.actions";
 import { PayuComandaPanel } from "@/components/dashboard/payu/PayuComandaPanel";
 import { rambourseazaPrinViva } from "@/lib/actions/viva.actions";
 import { VivaComandaPanel } from "@/components/dashboard/viva/VivaComandaPanel";
+import { LibrapayComandaPanel } from "@/components/dashboard/librapay/LibrapayComandaPanel";
+import { IngwebpayComandaPanel } from "@/components/dashboard/ingwebpay/IngwebpayComandaPanel";
+import { rambourseazaPrinEgenius } from "@/lib/actions/egenius.actions";
+import { EgeniusComandaPanel } from "@/components/dashboard/egenius/EgeniusComandaPanel";
+import { PORTAL_EGENIUS } from "@/lib/egenius/cuvinte";
+import { rambourseazaPrinGpwebpay } from "@/lib/actions/gpwebpay.actions";
+import { GpwebpayComandaPanel } from "@/components/dashboard/gpwebpay/GpwebpayComandaPanel";
+import { NUME_GPWEBPAY, PORTAL_GPWEBPAY } from "@/lib/gpwebpay/cuvinte";
+import { CUM_SE_INTORC_BANII_ING } from "@/lib/ingwebpay/panou";
 import { WootAwbModal } from "@/components/dashboard/WootAwbModal";
 import { CargusAwbModal } from "@/components/dashboard/CargusAwbModal";
 import { DpdAwbModal } from "@/components/dashboard/DpdAwbModal";
@@ -677,6 +686,10 @@ export function OrderDetailClient({
   const [refundingPayu, startPayuRefundTransition] = useTransition();
   const [showVivaRefund, setShowVivaRefund] = useState(false);
   const [refundingViva, startVivaRefundTransition] = useTransition();
+  const [showEgeniusRefund, setShowEgeniusRefund] = useState(false);
+  const [refundingEgenius, startEgeniusRefundTransition] = useTransition();
+  const [showGpwebpayRefund, setShowGpwebpayRefund] = useState(false);
+  const [refundingGpwebpay, startGpwebpayRefundTransition] = useTransition();
   const [refundingKlarna, startKlarnaRefundTransition] = useTransition();
   const [refundingIpay, startIpayRefundTransition] = useTransition();
   const [refundingNetopia, startNetopiaRefundTransition] = useTransition();
@@ -1347,6 +1360,57 @@ export function OrderDetailClient({
     });
   }
 
+  /**
+   * ⚠ Acelasi buton, pentru UniCredit eGenius. Muta BANI; selectorul de status de alaturi doar eticheta. Serverul
+   * intreaba intai banca si trimite numai ce n-a fost inca intors din plata comenzii (`ramburseazaPlataEgenius`).
+   */
+  function handleEgeniusRefund() {
+    setShowEgeniusRefund(false);
+    startEgeniusRefundTransition(async () => {
+      let result: Awaited<ReturnType<typeof rambourseazaPrinEgenius>>;
+      try {
+        result = await rambourseazaPrinEgenius(order.id);
+      } catch {
+        toast.error(
+          `Nu am primit răspuns, deci nu știm dacă rambursarea a plecat. Verifică plata în ${PORTAL_EGENIUS} `
+          + "înainte să încerci din nou.",
+          { duration: 14000 },
+        );
+        router.refresh();
+        return;
+      }
+      if (!result.success) { toast.error(result.error ?? "Rambursarea nu a putut fi trimisă.", { duration: 14000 }); router.refresh(); return; }
+      toast.success(result.mesaj ?? "Rambursarea a fost trimisă la UniCredit eGenius.", { duration: 12000 });
+      router.refresh();
+    });
+  }
+
+  /**
+   * ⚠ Acelasi buton, pentru BCR GP webpay. Muta BANI; selectorul de status de alaturi doar eticheta. Serverul intreaba
+   * intai serviciul web si trimite rambursarea numai pentru plata comenzii incasata intreaga, din care nu s-a intors
+   * nimic (`ramburseazaPlataGp`): GP webpay rambureaza din Edinio numai TOATA plata.
+   */
+  function handleGpwebpayRefund() {
+    setShowGpwebpayRefund(false);
+    startGpwebpayRefundTransition(async () => {
+      let result: Awaited<ReturnType<typeof rambourseazaPrinGpwebpay>>;
+      try {
+        result = await rambourseazaPrinGpwebpay(order.id);
+      } catch {
+        toast.error(
+          `Nu am primit răspuns, deci nu știm dacă rambursarea a plecat. Verifică plata în ${PORTAL_GPWEBPAY} `
+          + "înainte să încerci din nou.",
+          { duration: 14000 },
+        );
+        router.refresh();
+        return;
+      }
+      if (!result.success) { toast.error(result.error ?? "Rambursarea nu a putut fi trimisă.", { duration: 14000 }); router.refresh(); return; }
+      toast.success(result.mesaj ?? `Rambursarea a fost trimisă la ${NUME_GPWEBPAY}.`, { duration: 12000 });
+      router.refresh();
+    });
+  }
+
   function handleResendInvoice(email: string) {
     startResendInvoiceTransition(async () => {
       let result: Awaited<ReturnType<typeof resendSmartbillEmail>>;
@@ -1524,16 +1588,20 @@ export function OrderDetailClient({
   const ALTI_CURIERI_LA_VEDERE = 8;
   const altiCurieriAratati = totiCurierii ? otherCouriers : otherCouriers.slice(0, ALTI_CURIERI_LA_VEDERE);
 
-  /* O rambursare prin procesator: aceeasi cutie pentru toate patru, cu vorbele fiecaruia. */
+  /*
+   * O rambursare prin procesator: aceeasi cutie pentru toti, cu vorbele fiecaruia. `text` inlocuieste propozitia cu
+   * totalul comenzii acolo unde serverul nu trimite totalul (UniCredit eGenius trimite ce a ramas de intors la banca).
+   */
   const cutieRambursare = (o: {
     prin: string; deschisa: boolean; inCurs: boolean; deschide: () => void; renunta: () => void; confirma: () => void;
+    text?: string;
   }) => (
     o.deschisa ? (
       <div className={NOTA_PERICOL}>
         <AlertTriangle className="h-4 w-4 flex-shrink-0 text-destructive" />
         <p className="min-w-[12rem] flex-1 text-xs text-foreground">
-          Se trimit {Number(order.total).toFixed(2)} lei înapoi cumpărătorului, prin {o.prin}.
-          Banii pleacă acum și nu pot fi rechemați.
+          {o.text ?? <>Se trimit {Number(order.total).toFixed(2)} lei înapoi cumpărătorului, prin {o.prin}.
+          Banii pleacă acum și nu pot fi rechemați.</>}
         </p>
         <button type="button" onClick={o.confirma} disabled={o.inCurs} className={BUTON_PERICOL_PLIN}>
           {o.inCurs ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
@@ -2395,6 +2463,29 @@ export function OrderDetailClient({
           {order.payment_method === "viva" && (
             <VivaComandaPanel key={`viva-${order.payment_status}-${order.viva_order_code ?? ""}`} businessId={businessId} orderId={order.id} />
           )}
+          {/* LibraPay (05.12.2026): fara buton de rambursare. LibraPay nu are un apel de incasare ori de anulare;
+              caseta spune ce e de facut in Internet Banking si tine declaratia „Am anulat plata la LibraPay”. */}
+          {order.payment_method === "librapay" && (
+            <LibrapayComandaPanel key={`librapay-${order.payment_status}-${order.status}-${order.librapay_order ?? ""}`} businessId={businessId} orderId={order.id} />
+          )}
+          {/* ING WebPay (06.12.2026): fara buton de rambursare. Banca nu are un apel de rambursare; caseta spune ce e
+              de facut in consola ING si are „Verifică la ING”, care intreaba banca despre plata si aplica raspunsul
+              exact ca verificarea automata (banca nu trimite notificari). */}
+          {order.payment_method === "ingwebpay" && (
+            <IngwebpayComandaPanel key={`ingwebpay-${order.payment_status}-${order.status}-${order.ingwebpay_order_id ?? ""}`} businessId={businessId} orderId={order.id} />
+          )}
+          {/* UniCredit eGenius (07.12.2026): fiecare plata a comenzii, cu „Verifică la bancă” (intreaba banca si aplica
+              raspunsul, ca verificarea automata) si rambursarea platilor in plus ori nelegate de comanda. Plata care a
+              platit comanda se rambureaza din caseta „Plată”, mai jos. */}
+          {order.payment_method === "egenius" && (
+            <EgeniusComandaPanel key={`egenius-${order.payment_status}-${order.status}-${order.egenius_order_id ?? ""}`} businessId={businessId} orderId={order.id} />
+          )}
+          {/* BCR GP webpay (07.12.2026): fiecare plata a comenzii, cu „Verifică la bancă” (intreaba serviciul web si
+              aplica raspunsul, ca verificarea automata) si rambursarea platilor in plus ori nelegate de comanda. Plata
+              care a platit comanda se rambureaza din caseta „Plată”, mai jos. */}
+          {order.payment_method === "gpwebpay" && (
+            <GpwebpayComandaPanel key={`gpwebpay-${order.payment_status}-${order.status}-${order.gpwebpay_order_id ?? ""}`} businessId={businessId} orderId={order.id} />
+          )}
 
           {/* Plata: cum s-a platit, in ce stare e (de unde se si schimba) si, unde se poate, banii inapoi. */}
           <section className={cn(SECTIUNE, "p-5")}>
@@ -2511,6 +2602,69 @@ export function OrderDetailClient({
                   deschide: () => setShowVivaRefund(true), renunta: () => setShowVivaRefund(false), confirma: handleVivaRefund,
                 })}
               </div>
+            )}
+            {/*
+              UniCredit eGenius (07.12.2026): butonul intoarce TOT ce n-a fost inca intors din plata comenzii, dupa ce
+              intreaba banca. O rambursare partiala se face din portalul bancii; Edinio o afla singur.
+            */}
+            {poateAnula && order.payment_method === "egenius"
+              && order.payment_status === "paid"
+              && Boolean(order.egenius_order_id) && (
+              <div className="mt-3">
+                {cutieRambursare({
+                  prin: "UniCredit eGenius", deschisa: showEgeniusRefund, inCurs: refundingEgenius,
+                  deschide: () => setShowEgeniusRefund(true), renunta: () => setShowEgeniusRefund(false), confirma: handleEgeniusRefund,
+                  text: "Se întorc cumpărătorului, prin UniCredit eGenius, banii plății comenzii care nu s-au întors încă: Edinio "
+                    + "întreabă întâi banca și trimite numai ce a rămas de întors acolo. Banii pleacă acum și nu pot fi rechemați.",
+                })}
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                  O rambursare parțială se face din {PORTAL_EGENIUS}; Edinio o află singur, iar comanda trece la „Rambursată”
+                  numai când s-au întors toți banii.
+                </p>
+              </div>
+            )}
+            {/*
+              BCR GP webpay (07.12.2026): butonul intoarce TOATA plata comenzii, numai daca serviciul web o arata incasata
+              intreaga si fara bani intorsi. O rambursare partiala se face din portalul GP webpay; Edinio vede plata
+              rambursata in parte (fara suma) si nu mai trimite nimic pentru ea.
+            */}
+            {poateAnula && order.payment_method === "gpwebpay"
+              && order.payment_status === "paid"
+              && Boolean(order.gpwebpay_order_id) && (
+              <div className="mt-3">
+                {cutieRambursare({
+                  prin: NUME_GPWEBPAY, deschisa: showGpwebpayRefund, inCurs: refundingGpwebpay,
+                  deschide: () => setShowGpwebpayRefund(true), renunta: () => setShowGpwebpayRefund(false), confirma: handleGpwebpayRefund,
+                  text: `Se întorc cumpărătorului, prin ${NUME_GPWEBPAY}, toți banii plății comenzii. Edinio întreabă întâi banca și `
+                    + "trimite rambursarea numai dacă plata e încasată întreagă și nu s-a întors nimic din ea. Banii pleacă acum și nu pot fi rechemați.",
+                })}
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                  Din Edinio se întoarce numai toată plata. O rambursare parțială se face din {PORTAL_GPWEBPAY}; comanda trece la
+                  „Rambursată” numai când banca arată toți banii întorși.
+                </p>
+              </div>
+            )}
+            {/*
+              LibraPay (05.12.2026): FARA buton de rambursare. LibraPay nu are un apel de anulare, deci banii se intorc
+              numai din Internet Banking. Se spune aici, langa selectorul de stare, ca „Rambursată” sa nu fie luata
+              drept o rambursare trimisa: e doar eticheta.
+            */}
+            {order.payment_method === "librapay" && order.payment_status === "paid" && (
+              <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+                Banii se întorc clientului numai din Internet Banking, la LibraPay (Comenzi, apoi „Anulează”). Starea de aici e
+                doar o etichetă: schimb-o în „Rambursată” după ce ai anulat plata acolo.
+              </p>
+            )}
+            {/*
+              ING WebPay (06.12.2026): FARA buton de rambursare. Banca nu are un apel de rambursare, deci banii se
+              intorc numai din consola ei. Edinio afla singur (cronul intreaba fiecare plata incasata), iar caseta
+              platilor are „Verifică la ING” pentru cine vrea sa afle pe loc.
+            */}
+            {order.payment_method === "ingwebpay" && order.payment_status === "paid" && (
+              <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+                Banii se întorc clientului numai {CUM_SE_INTORC_BANII_ING}. Edinio află singur, în câteva ore, ori pe loc
+                cu „Verifică la ING” din caseta plăților: când s-au întors toți banii, comanda trece la „Rambursată”.
+              </p>
             )}
           </section>
 

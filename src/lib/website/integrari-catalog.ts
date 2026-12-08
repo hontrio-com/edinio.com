@@ -265,35 +265,39 @@ export const INTEGRARI: Integrare[] = [
     stare: "activa",
     descriere: "Adaugi Smart Checkout în magazin pentru metodele de plată disponibile în Viva.com.",
   },
+  /* ⚠ 05.12.2026: LibraPay livrată (pagina de plată a băncii, cu datele fiecărui magazin), deci „activa” și mutată lângă celelalte plăți livrate. Textul e cel anunțat, neatins. */
+  {
+    cheie: "libraPay",
+    categorie: "plati",
+    stare: "activa",
+    descriere: "Le oferi clienților plata cu cardul prin soluția eCommerce Libra Internet Bank.",
+  },
+  /* ⚠ 06.12.2026: ING WebPay livrată (pagina de plată a băncii, cu utilizatorul API al fiecărui magazin), deci „activa”. Textul e cel anunțat, neatins. */
   {
     cheie: "ingWebPay",
     categorie: "plati",
-    stare: "in-curand",
+    stare: "activa",
     descriere: "Le oferi clienților plata online prin serviciul eCommerce ING WebPay.",
+  },
+  /* ⚠ 07.12.2026: UniCredit eGenius livrată (pagina de plată a băncii, cu ID-ul de comerciant al fiecărui magazin), deci „activa” și mutată lângă celelalte plăți livrate. Textul e cel anunțat, neatins. */
+  {
+    cheie: "unicredit",
+    categorie: "plati",
+    stare: "activa",
+    descriere: "Conectezi serviciul eCommerce UniCredit direct la checkout-ul magazinului.",
+  },
+  /* ⚠ 07.12.2026: BCR GP webpay livrată (pagina de plată GP webpay, cu numărul de comerciant și cheile fiecărui magazin), deci „activa” și mutată lângă celelalte plăți livrate. Textul e cel anunțat, neatins. */
+  {
+    cheie: "bcr",
+    categorie: "plati",
+    stare: "activa",
+    descriere: "Accepți plăți online prin GP Webpay, soluția Global Payments disponibilă prin BCR.",
   },
   {
     cheie: "euplatesc",
     categorie: "plati",
     stare: "in-curand",
     descriere: "Le oferi clienților plata online prin procesatorul românesc EuPlătesc.",
-  },
-  {
-    cheie: "unicredit",
-    categorie: "plati",
-    stare: "in-curand",
-    descriere: "Conectezi serviciul eCommerce UniCredit direct la checkout-ul magazinului.",
-  },
-  {
-    cheie: "libraPay",
-    categorie: "plati",
-    stare: "in-curand",
-    descriere: "Le oferi clienților plata cu cardul prin soluția eCommerce Libra Internet Bank.",
-  },
-  {
-    cheie: "bcr",
-    categorie: "plati",
-    stare: "in-curand",
-    descriere: "Accepți plăți online prin GP Webpay, soluția Global Payments disponibilă prin BCR.",
   },
 
   /* ── Facturare ─────────────────────────────────────────────────────────── */

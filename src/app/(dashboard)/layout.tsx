@@ -14,7 +14,7 @@ import { avatarUtilizator } from "@/lib/avatar-blob";
 import { TrialBanner } from "@/components/dashboard/TrialBanner";
 import { PaymentPastDueBanner } from "@/components/dashboard/PaymentPastDueBanner";
 import { abonamentulMagazinului, abonamenteleMagazinelor, motivInactivMagazin } from "@/lib/abonament/magazin";
-import { ABONAMENT_NECITIT } from "@/lib/abonament/forma";
+import { ABONAMENT_NECITIT, eTestare, eTestareActiva } from "@/lib/abonament/forma";
 import { esteAdminConfirmat } from "@/lib/admin-guard";
 import { sesiuneCurentaNeconfirmata } from "@/lib/auth/cere-mfa";
 import { ScrollToTop } from "@/components/dashboard/ScrollToTop";
@@ -142,6 +142,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
    * magazine, fiecare are planul, limita si plata lui. Fara niciun magazin nu e nimic de citit si nimic de blocat.
    */
   const abonament = currentBusiness ? await abonamentulMagazinului(supabase, currentBusiness.id) : ABONAMENT_NECITIT;
+  /* Testarea gratuita in curs: zilele ramase, socotite o data, aici (meniurile le arata, `null` = nu e in testare). */
+  const zileTestare = eTestareActiva(abonament) ? zileRamase(abonament.plan_expires_at) : null;
 
   // Blocheaza COMPLET dashboard-ul cand magazinul e inactiv: fara abonament, plan gratuit expirat
   // SAU abonament platit neplatit (perioada de gratie expirata → magazin oprit).
@@ -325,6 +327,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             magazine={magazineDeAles}
             poateAdaugaMagazin={poateAdaugaMagazin}
             plan={abonament.plan}
+            zileTestare={zileTestare}
             smsoEnabled={smsoEnabled}
             calitate={calitateMeniu}
             unreadSupportCount={unreadSupportCount}
@@ -339,7 +342,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           lipit doar in interiorul lui.
         */
         sus={[
-          abonament.plan === "free" && abonament.plan_expires_at ? (
+          eTestare(abonament) && abonament.plan_expires_at ? (
             <TrialBanner key="proba" planExpiresAt={abonament.plan_expires_at} zileRamase={zileRamase(abonament.plan_expires_at)} />
           ) : null,
           suspendedBusiness?.suspended_until ? (
@@ -355,6 +358,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
                browserului. */
             avatarSvg={avatarUtilizator(user.id, 28)}
             plan={abonament.plan}
+            zileTestare={zileTestare}
             recentOrders={recentOrders}
             notifications={notifications}
             ordersSeenAt={comenziVazuteLa}

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
-import { getProductLimit } from "@/lib/plan-limits";
+import { limitaDeProduse } from "@/lib/plan-limits";
 import { abonamentulMagazinului, numaraProduseleMagazinului } from "@/lib/abonament/magazin";
 import { pluralRo } from "@/lib/utils/format";
 import { externalIdDemo } from "./import-demo";
@@ -84,7 +84,8 @@ export async function citesteContextulPentruDemo(
   if (abonament.stare === "necitit") return { error: "planul: nu s-a putut citi" };
   if (eCoduri) return { error: `produsele demo: ${eCoduri.message}` };
   const produse = await numaraProduseleMagazinului(supabase, businessId);
-  return { limita: getProductLimit(abonament.plan), produse, coduri: (coduri ?? []).map((c) => c.external_id) };
+  /* In testarea gratuita, limita planului Basic: datele demo ale temei incap (`limitaDeProduse`). */
+  return { limita: limitaDeProduse(abonament), produse, coduri: (coduri ?? []).map((c) => c.external_id) };
 }
 
 /**

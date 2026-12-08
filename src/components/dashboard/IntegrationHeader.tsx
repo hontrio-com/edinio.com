@@ -61,6 +61,13 @@ const LOGOS: Record<string, { src: string; alt: string; filter?: string }> = {
   tbi: { src: "/integrations/tbi.svg", alt: "tbi bank" },
   payu: { src: "/integrations/payu.png", alt: "PayU" },
   viva: { src: "/integrations/viva.png", alt: "Viva" },
+  librapay: { src: "/integrations/librapay.png", alt: "LibraPay" },
+  /* Sigla mica (400×99): cea mare, `ing.webp`, are 3840×955 px pentru un locas de 32 px inaltime. */
+  ingwebpay: { src: "/integrations/ing-mic.webp", alt: "ING WebPay" },
+  /* Sigla UniCredit (272×53): simbolul si cuvantul, fara margini goale. */
+  egenius: { src: "/integrations/unicredit.png", alt: "UniCredit eGenius" },
+  /* Sigla BCR mica (400×146): cuvantul si simbolul, fara margini goale. */
+  gpwebpay: { src: "/integrations/bcr-mic.webp", alt: "BCR GP webpay" },
   mailchimp: { src: "/integrations/mailchimp.svg", alt: "Mailchimp" },
   brevo: { src: "/integrations/brevo.svg", alt: "Brevo" },
   klaviyo: { src: "/integrations/klaviyo.svg", alt: "Klaviyo" },

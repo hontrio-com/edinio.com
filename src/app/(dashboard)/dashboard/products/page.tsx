@@ -9,11 +9,12 @@ import { aplicaFiltreProduse, citesteFiltreProduse, ordoneazaProduse, PRODUSE_PE
 import { COLOANE_PRODUS, produsDinRand, type LimitaPlan } from "@/components/dashboard/produse/date";
 import { ListaProduse } from "@/components/dashboard/produse/ListaProduse";
 import type { PiataDePublicat } from "@/components/dashboard/produse/lot";
-import { getProductLimit } from "@/lib/plan-limits";
+import { limitaDeProduse } from "@/lib/plan-limits";
 import { PLAN_LABELS } from "@/lib/plans";
 import { Skeleton } from "@/components/ui/skeleton";
 import { magazinulCurent } from "@/lib/acces/magazin-curent";
-import { planulMagazinului } from "@/lib/abonament/magazin";
+import { abonamentulMagazinului } from "@/lib/abonament/magazin";
+import { eTestareActiva } from "@/lib/abonament/forma";
 
 export const metadata = { title: "Produse" };
 
@@ -41,11 +42,14 @@ export default async function ProductsPage({
   if (!bizRow) redirect("/dashboard");
 
   /* Planul si limita lui sunt ale MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md). */
-  const plan = await planulMagazinului(supabase, bizRow.id);
-  const limitaPlanului = getProductLimit(plan);
+  const abonament = await abonamentulMagazinului(supabase, bizRow.id);
+  const plan = abonament.plan;
+  /* In testarea gratuita, limita planului Basic (`limitaDeProduse`), iar nota vorbeste de testare, nu de un plan. */
+  const limitaPlanului = limitaDeProduse(abonament);
+  const testare = eTestareActiva(abonament);
   /* Un magazin fara abonament n-are un plan de numit: nota spune atunci „fara abonament”, nu „planul Fără abonament”. */
   const limita: LimitaPlan | null = Number.isFinite(limitaPlanului)
-    ? { limita: limitaPlanului, plan: plan === "free" || plan === "trial" ? null : PLAN_LABELS[plan] ?? null }
+    ? { limita: limitaPlanului, plan: testare || plan === "free" || plan === "trial" ? null : PLAN_LABELS[plan] ?? null, testare }
     : null;
 
   const setari = Array.isArray(bizRow.store_settings) ? bizRow.store_settings[0] : bizRow.store_settings;

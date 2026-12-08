@@ -64,7 +64,7 @@ export type FurnizorOperatie =
   | "cargus" | "sameday" | "fancourier" | "dpd" | "woot" | "colete" | "gls" | "pallex" | "ecolet"
   | "posta" | "innoship" | "packeta" | "smartship" | "shipo" | "fedex" | "ups" | "dhl" | "curiera" | "epacket"
   | "smartbill" | "oblio" | "fgo" | "facturis" | "factureaza" | "easybill" | "saga"
-  | "stripe" | "netopia" | "ipay" | "klarna" | "revolut" | "payu" | "viva"
+  | "stripe" | "netopia" | "ipay" | "klarna" | "revolut" | "payu" | "viva" | "egenius" | "gpwebpay"
   | "trendyol" | "aboutyou" | "olx" | "gmc" | "emag" | "okazii" | "altex"
   | "proba";
 
@@ -377,9 +377,15 @@ const NUME_FURNIZOR_FACTURARE: Partial<Record<string, string>> = {
   factureaza: "Factureaza.ro", easybill: "easybill", saga: "SAGA",
 };
 
+/** Procesatorii de plati, cum ii stie omul din panou (o rambursare blocata ii spune in ce cont sa se uite). */
+const NUME_PROCESATOR: Partial<Record<string, string>> = {
+  stripe: "Stripe", netopia: "Netopia", ipay: "BT iPay", klarna: "Klarna", revolut: "Revolut",
+  payu: "PayU", viva: "Viva.com", egenius: "UniCredit eGenius", gpwebpay: "BCR GP webpay",
+};
+
 /** Numele furnizorului in mesajele pentru om; id-ul ramane doar cand nu-i stim numele. */
-function numeFurnizor(furnizor: string): string {
-  return NUME_CURIER[furnizor as CurierPropriu] || NUME_FURNIZOR_FACTURARE[furnizor] || furnizor;
+export function numeFurnizor(furnizor: string): string {
+  return NUME_CURIER[furnizor as CurierPropriu] || NUME_FURNIZOR_FACTURARE[furnizor] || NUME_PROCESATOR[furnizor] || furnizor;
 }
 
 /**
@@ -593,6 +599,8 @@ export interface OperatieAtarnata {
   id: string;
   fel: FelOperatie;
   furnizor: FurnizorOperatie;
+  /** Numele furnizorului, cum il stie omul (`numeFurnizor`): panoul nu arata id-ul (`gpwebpay`, `fancourier`). */
+  nume: string;
   stare: "in_curs" | "necunoscut";
   cheie: string;
   incercari: number;
@@ -621,6 +629,8 @@ export interface RefuzOperatie {
   id: string;
   fel: FelOperatie;
   furnizor: FurnizorOperatie;
+  /** Numele furnizorului, cum il stie omul (`numeFurnizor`). */
+  nume: string;
   mesaj: string;
   incercari: number;
   creatLa: string;
@@ -686,6 +696,7 @@ export async function refuzuriPeComanda(
       id: String(r.id),
       fel: r.fel as FelOperatie,
       furnizor: r.furnizor as FurnizorOperatie,
+      nume: numeFurnizor(String(r.furnizor)),
       // Fara mesaj n-am ce arata: un chenar rosu gol sperie fara sa lamureasca.
       mesaj: (r.ultima_eroare as string | null)?.trim() || "",
       incercari: Number(r.incercari ?? 0),
@@ -765,6 +776,7 @@ export async function operatiiAtarnate(
       id: String(r.id),
       fel: r.fel as FelOperatie,
       furnizor: r.furnizor as FurnizorOperatie,
+      nume: numeFurnizor(String(r.furnizor)),
       stare: r.stare as "in_curs" | "necunoscut",
       cheie: String(r.cheie),
       incercari: Number(r.incercari ?? 0),

@@ -224,7 +224,7 @@ export function FacturisConfigClient({
       <Sectiune pas={3} titlu="Încasarea" descriere="Factura unei comenzi plătite deja cu cardul poate pleca direct încasată.">
         <RandComutator
           titlu="Marchează factura încasată la plata online cu cardul"
-          text="Când la emitere comanda e plătită cu cardul (Netopia, Stripe, BT iPay, Klarna, Revolut, PayU, Viva), înregistrăm încasarea în Facturis, legată de factură. Rambursul îl marchezi tu, când primești banii."
+          text="Când la emitere comanda e plătită cu cardul (Netopia, Stripe, BT iPay, Klarna, Revolut, PayU, Viva, LibraPay, ING WebPay, UniCredit eGenius, BCR GP webpay), înregistrăm încasarea în Facturis, legată de factură. Rambursul îl marchezi tu, când primești banii."
           activ={!!form.mark_paid_online}
           onChange={(v) => set("mark_paid_online", v)}
         />

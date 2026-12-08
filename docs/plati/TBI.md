@@ -161,6 +161,10 @@ cazuta. Documentatia nu spune daca tbi repeta vestile; plasa e cronul care intre
 * **Fara adresa si CNP in cerere**: Fusion Pay nu le cere, pagina tbi le ia de la om.
 * Anularea si rambursarea au butoane proprii in pagina comenzii; schimbarea starii comenzii nu cheama
   banca.
+* **Textul unui raspuns necitibil** (pagina de eroare a unei porti din fata bancii) ajunge in `detaliu` fara
+  HTML si cu entitatile desfacute (08.12.2026, lansat): trece prin `plati/text-din-raspuns.ts`, comun cu
+  ING, eGenius, PayU si Viva. O pagina Akamai masurata la ING scria `Reference&#32;&#35;30...`; desfacut,
+  ramane referinta pe care o cere suportul. Proba: o pagina de poarta cu entitati la trimiterea cererii.
 
 ---
 

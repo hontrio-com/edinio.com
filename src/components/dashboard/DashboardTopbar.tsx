@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell, LogOut, ChevronDown, X, Menu, ShoppingCart, Settings,
-  CreditCard, Megaphone, LifeBuoy, ShieldCheck, Zap,
+  CreditCard, Megaphone, LifeBuoy, ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { markNotificationsRead, markOrderNotificationsSeen } from "@/lib/actions/notification.actions";
@@ -19,7 +19,8 @@ import { ButonHontrio, RandHontrio } from "@/components/dashboard/ButonHontrio";
 import { intrareActiva, meniuPentru } from "@/lib/navigatie-panou";
 import { areVoie, type Calitate } from "@/lib/acces/cerinte";
 import { formatPrice } from "@/lib/utils/format";
-import { PLAN_LABELS as PLAN_NAMES } from "@/lib/plans";
+import { ETICHETA_TESTARE, PLAN_LABELS as PLAN_NAMES } from "@/lib/plans";
+import { CardFaraPlanPlatit } from "@/components/dashboard/CardFaraPlanPlatit";
 import type { Database } from "@/types/database.types";
 
 type Business = Database["public"]["Tables"]["businesses"]["Row"];
@@ -63,6 +64,8 @@ interface Props {
   /** Chipul utilizatorului, desenat pe server din id-ul lui (vezi `@/lib/avatar-blob`). */
   avatarSvg: string;
   plan: string;
+  /** Zilele ramase din testarea gratuita in curs, socotite pe server; `null` cand magazinul nu e in testare. */
+  zileTestare?: number | null;
   recentOrders: OrderNotif[];
   notifications: PlatformNotif[];
   ordersSeenAt?: string | null;
@@ -77,7 +80,7 @@ interface Props {
   isAdmin?: boolean;
 }
 
-export function DashboardTopbar({ userFullName, avatarSvg, plan, recentOrders, notifications, ordersSeenAt = null, currentBusiness, magazine, poateAdaugaMagazin, smsoEnabled = false, unreadSupportCount = 0, isAdmin = false, calitate }: Props) {
+export function DashboardTopbar({ userFullName, avatarSvg, plan, zileTestare = null, recentOrders, notifications, ordersSeenAt = null, currentBusiness, magazine, poateAdaugaMagazin, smsoEnabled = false, unreadSupportCount = 0, isAdmin = false, calitate }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -101,7 +104,8 @@ export function DashboardTopbar({ userFullName, avatarSvg, plan, recentOrders, n
   const notifRef = useRef<HTMLDivElement>(null);
   const userRef = useRef<HTMLDivElement>(null);
 
-  const planLabel = PLAN_NAMES[plan] ?? plan;
+  /* In testarea gratuita planul e tot `free`: eticheta spune „Testare gratuită”, nu „Fără abonament”. */
+  const planLabel = zileTestare !== null && zileTestare > 0 ? ETICHETA_TESTARE : PLAN_NAMES[plan] ?? plan;
   const planCls = PLAN_BADGE_STYLES[plan] ?? PLAN_BADGE_STYLES.free;
   /* ⚠ Doar PRENUMELE in bara: „Iordachescu Robert-Andrei" taia jumatate din
      latimea barii si se termina oricum in trei puncte. Numele intreg ramane in
@@ -582,19 +586,7 @@ export function DashboardTopbar({ userFullName, avatarSvg, plan, recentOrders, n
 
         {/* Upgrade banner (free plan) */}
         {plan === "free" && (
-          <div className="mx-3 mb-3 p-3 rounded-xl bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/20">
-            <div className="flex items-center gap-2 mb-1.5">
-              <Zap className="h-3.5 w-3.5 text-primary flex-shrink-0" />
-              <span className="text-xs font-semibold text-foreground">Fara abonament activ</span>
-            </div>
-            <p className="text-[11px] text-muted-foreground leading-relaxed mb-2">
-              Alege un plan ca sa iti pastrezi magazinul online.
-            </p>
-            <Link href="/dashboard/settings#abonament"
-              className="block text-center text-xs font-semibold text-white bg-primary hover:bg-primary/90 rounded-lg py-1.5 transition-colors">
-              Alege un plan
-            </Link>
-          </div>
+          <CardFaraPlanPlatit zileTestare={zileTestare} className="mx-3 mb-3" laApasare={() => setMobileOpen(false)} />
         )}
 
         {/* Settings */}

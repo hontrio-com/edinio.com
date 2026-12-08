@@ -157,18 +157,18 @@ export function BillingSection({ plan, planExpiresAt, interval = "monthly", paym
         <div className="bg-card ring-1 ring-foreground/10 rounded-xl px-5 py-5 flex items-start gap-3">
           <AlertCircle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
           <div>
-            <p className="text-sm font-semibold text-foreground mb-0.5">Testare gratuita</p>
+            <p className="text-sm font-semibold text-foreground mb-0.5">Testare gratuită</p>
             <p className="text-xs text-muted-foreground leading-relaxed">
               {planExpiresAt ? (
                 <>
-                  Perioada de testare expira pe{" "}
+                  Testarea gratuită se încheie pe{" "}
                   <span className="font-medium text-foreground">
                     {new Date(planExpiresAt).toLocaleDateString("ro-RO", { day: "numeric", month: "long", year: "numeric" })}
                   </span>
-                  . Alege un plan din sectiunea{" "}
+                  . Alege un plan din secțiunea{" "}
                 </>
               ) : (
-                <>Alege un plan din sectiunea{" "}</>
+                <>Alege un plan din secțiunea{" "}</>
               )}
               <button
                 type="button"
@@ -180,7 +180,7 @@ export function BillingSection({ plan, planExpiresAt, interval = "monthly", paym
               >
                 Plan
               </button>{" "}
-              pentru a continua dupa expirare.
+              ca magazinul să rămână online după aceea.
             </p>
           </div>
         </div>

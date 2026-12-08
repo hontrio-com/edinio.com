@@ -176,6 +176,18 @@ describe("configurarea", () => {
     assert.match(greseliConfigViva({ ...citesteConfigViva(plin), merchant_id: "123" }) ?? "", /Merchant ID/);
     assert.match(greseliConfigViva({ ...citesteConfigViva(plin), client_id: "" }) ?? "", /Client ID/);
   });
+  test("⚠ un secret care incepe cu marcajul `enc.v1.` nu se primeste la salvare: in baza ar ramane necifrat si s-ar citi gol", () => {
+    const c = citesteConfigViva(plin);
+    const api = greseliConfigViva({ ...c, api_key: "enc.v1.ww0EBwMCx2" });
+    const secret = greseliConfigViva({ ...c, client_secret: "enc.v1.ww0EBwMCx2qz" });
+    /* Textul incepe cu numele campului: actiunea de salvare il leaga de campul bun dupa inceput. */
+    assert.match(api ?? "", /^API Key nu poate începe cu „enc\.v1\.”/);
+    assert.match(secret ?? "", /^Client Secret nu poate începe cu „enc\.v1\.”/);
+    /* Numai marcajul din fata: aceleasi litere in alta parte a cheii sunt o cheie ca oricare alta. */
+    assert.equal(greseliConfigViva({ ...c, api_key: "xenc.v1.ab", client_secret: "secretenc.v1." }), null);
+    /* Golul inseamna in continuare „pastreaza-le pe cele salvate”. */
+    assert.equal(greseliConfigViva({ ...c, api_key: "", client_secret: "" }), null);
+  });
   test("gata doar cu sursa facuta pentru acelasi cont si mediu", () => {
     const c = citesteConfigViva(plin);
     assert.equal(vivaGata({ ...plin, sursa_pentru: sursaPentru(c) }), true);

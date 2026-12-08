@@ -31,7 +31,7 @@ export * from "./ajutor-tipuri";
 
 
 /**
- * Centrul de ajutor Edinio: 451 de ghiduri, în nouă categorii.
+ * Centrul de ajutor Edinio: 455 de ghiduri, în nouă categorii.
  *
  * ═══ DE UNDE VIN TEXTELE ═══
  *

@@ -9,7 +9,7 @@ import { maybeSyncBrevoProduct, maybeSyncBrevoProductsBulk } from "@/lib/brevo-s
 import { maybeSyncKlaviyoProduct, maybeSyncKlaviyoProductsBulk } from "@/lib/klaviyo-sync";
 import { createClient } from "@/lib/supabase/server";
 import { bucatiDeIduri } from "@/lib/supabase/id-chunks";
-import { getProductLimit } from "@/lib/plan-limits";
+import { limitaDeProduse } from "@/lib/plan-limits";
 import { deleteOrphanImages } from "@/lib/r2-cleanup";
 import type { DefinitiePersonalizare } from "@/lib/customization/definitie";
 import { logError } from "@/lib/error-logger";
@@ -31,7 +31,7 @@ import { problemaPersonalizarii } from "@/lib/customization/salvare";
 import { magazinulMeu } from "@/lib/acces/magazin";
 import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
 import { detaliulCate, detaliulPretului, detaliulPreturilorInMasa, detaliulNumelui } from "@/lib/echipa/detalii-jurnal";
-import { numaraProduseleMagazinului, planulMagazinului } from "@/lib/abonament/magazin";
+import { abonamentulMagazinului, numaraProduseleMagazinului } from "@/lib/abonament/magazin";
 
 interface ProductData {
   name: string;
@@ -155,8 +155,8 @@ export async function createProduct(businessId: string, data: ProductData) {
 
   // Check plan product limit. Planul e al MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md), deci si
   // limita se numara pe magazin: al doilea magazin are abonamentul si limita lui. Vezi `lib/abonament/magazin.ts`.
-  const plan = await planulMagazinului(supabase, businessId);
-  const limit = getProductLimit(plan);
+  // Din abonamentul intreg: in testarea gratuita limita e a planului Basic (`limitaDeProduse`).
+  const limit = limitaDeProduse(await abonamentulMagazinului(supabase, businessId));
   const count = await numaraProduseleMagazinului(supabase, businessId);
 
   if (limit !== Infinity && count >= limit) {
@@ -343,8 +343,8 @@ export async function duplicateProduct(productId: string, businessId: string) {
 
   // Check plan product limit. Planul e al MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md), deci si
   // limita se numara pe magazin: al doilea magazin are abonamentul si limita lui. Vezi `lib/abonament/magazin.ts`.
-  const plan = await planulMagazinului(supabase, businessId);
-  const limit = getProductLimit(plan);
+  // Din abonamentul intreg: in testarea gratuita limita e a planului Basic (`limitaDeProduse`).
+  const limit = limitaDeProduse(await abonamentulMagazinului(supabase, businessId));
   const count = await numaraProduseleMagazinului(supabase, businessId);
 
   if (limit !== Infinity && count >= limit) {

@@ -202,7 +202,7 @@ describe("Toti procesatorii, aceeasi regula si aceeasi purtare", () => {
      *
      * ⚠ TREI FORME, DINTRE CARE DOAR DOUA SUNT PAZA:
      *  - `comenzi`: cronul citeste comenzile PLATITE prin procesatorul lui si intreaba de ele.
-     *  - `plati`: procesatorii cu tabel propriu de plati (PayU, Viva) trec prin TOATE platile
+     *  - `plati`: procesatorii cu tabel propriu de plati (PayU, Viva, ING WebPay) trec prin TOATE platile
      *    incasate, nu doar prin cea care a platit comanda. E paza mai larga: vede si banii intorsi
      *    ai unei plati IN PLUS ori NELEGATE de comanda, pe care forma `comenzi` nu-i vede (masurat pe
      *    mediul de test PayU, comanda demo #1365). Cronul PayU a avut forma `comenzi` pana pe
@@ -211,6 +211,11 @@ describe("Toti procesatorii, aceeasi regula si aceeasi purtare", () => {
      *  - `vesti`: tbi. Cronul lui n-are nicio trecere despre banii intorsi: rambursarea se afla
      *    numai din vestile bancii (starile 4-6, la `refundLink`). E o exceptie DECLARATA, nu o
      *    paza. Daca tbi capata o trecere, randul se muta pe forma ei (proba o cere).
+     *    La fel LibraPay (05.12.2026): nu are niciun API de intrebat (manualul are doar formularul si
+     *    raspunsul semnat), deci cronul lui nu poate afla bani intorsi. Anularile se afla numai din
+     *    notificarile LibraPay, iar pe comanda nu scriu nimic singure: comerciantul e anuntat.
+     *    De aceea o plata LibraPay nelegata de comanda nu se mai judeca niciodata a doua oara
+     *    (vezi `src/lib/librapay/stari.ts`).
      */
     type Paza =
       | { cron: string; forma: "comenzi" }
@@ -225,6 +230,17 @@ describe("Toti procesatorii, aceeasi regula si aceeasi purtare", () => {
       payu: { cron: "src/app/api/cron/payu-reconciliere/route.ts", forma: "plati", tabel: "payu_plati", verifica: "verificaRambursarilePayu" },
       viva: { cron: "src/app/api/cron/viva-reconciliere/route.ts", forma: "plati", tabel: "viva_plati", verifica: "verificaRambursarileViva" },
       tbi: { cron: "src/app/api/cron/tbi-reconciliere/route.ts", forma: "vesti" },
+      librapay: { cron: "src/app/api/cron/librapay-reconciliere/route.ts", forma: "vesti" },
+      /* ING WebPay (06.12.2026): banca nu trimite nicio veste, deci trecerea asta e SINGURUL drum pe care se afla
+         banii intorsi din consola ING. */
+      ingwebpay: { cron: "src/lib/ingwebpay/reconciliere.ts", forma: "plati", tabel: "ingwebpay_plati", verifica: "verificaBaniiIntorsiIngwebpay" },
+      /* UniCredit eGenius (07.12.2026): notificarile bancii doar grabesc o intrebare; banii intorsi din portalul ei se
+         afla tot intreband, iar trecerea asta e paza lor (si pentru platile in plus ori nelegate de comanda). */
+      egenius: { cron: "src/lib/egenius/reconciliere.ts", forma: "plati", tabel: "egenius_plati", verifica: "intreabaSiAplicaEgenius" },
+      /* BCR GP webpay (07.12.2026): GP webpay nu trimite nicio veste serverului; banii intorsi din portalul lui se afla
+         numai intreband serviciul web, iar trecerea asta e paza lor (si pentru platile in plus ori nelegate de comanda).
+         Un magazin fara serviciu web n-are paza: fisa o spune, iar caseta platii il trimite in portal. */
+      gpwebpay: { cron: "src/lib/gpwebpay/reconciliere.ts", forma: "plati", tabel: "gpwebpay_plati", verifica: "intreabaSiAplicaGp" },
     };
     assert.deepEqual(Object.keys(PAZA).sort(), [...PAYMENT_PROCESSOR_TYPES].sort(),
       "un procesator de plati n-are paza banilor intorsi declarata aici");
@@ -260,6 +276,12 @@ describe("Toti procesatorii, aceeasi regula si aceeasi purtare", () => {
       /* PayU si Viva: regula se cheama din modulul comun al vestilor si al cronului. */
       "src/lib/payu/server.ts",
       "src/lib/viva/server.ts",
+      /* ING WebPay: regula se cheama din modulul comun al intoarcerii, al cronului si al panoului. */
+      "src/lib/ingwebpay/server.ts",
+      /* UniCredit eGenius: la fel, din modulul comun al intoarcerii, al notificarii, al cronului si al panoului. */
+      "src/lib/egenius/server.ts",
+      /* BCR GP webpay: la fel, din modulul comun al intoarcerii, al cronului si al panoului. */
+      "src/lib/gpwebpay/server.ts",
     ]) {
       assert.match(viu(f), /from "@\/lib\/plati\/banii-s-au-intors"/, `${f} nu foloseste regula comuna`);
     }
@@ -273,7 +295,8 @@ describe("Toti procesatorii, aceeasi regula si aceeasi purtare", () => {
     const o = viu("src/lib/actions/order.actions.ts");
     for (const n of [
       "rambourseazaPrinNetopia", "rambourseazaPrinIpay",
-      "rambourseazaPrinKlarna", "rambourseazaPrinRevolut", "rambourseazaPrinPayu", "rambourseazaPrinViva",
+      "rambourseazaPrinKlarna", "rambourseazaPrinRevolut", "rambourseazaPrinPayu", "rambourseazaPrinViva", "rambourseazaPrinEgenius",
+      "rambourseazaPrinGpwebpay",
     ]) {
       assert.ok(!o.includes(n), `schimbarea de status cheama ${n}`);
     }

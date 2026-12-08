@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { uploadToR2, deleteFromR2, r2KeyFromUrl } from "@/lib/r2";
-import { getProductLimit } from "@/lib/plan-limits";
+import { limitaDeProduse } from "@/lib/plan-limits";
 import { logError } from "@/lib/error-logger";
 import { parseCsv } from "@/lib/import/csv";
 import { parseTabular, recordsToCsv } from "@/lib/import/tabular";
@@ -25,7 +25,7 @@ import {
   type StagedProduct,
   type ValidationSummary,
 } from "@/lib/import/types";
-import { planulMagazinului } from "@/lib/abonament/magazin";
+import { abonamentulMagazinului } from "@/lib/abonament/magazin";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
 import { citire } from "@/lib/acces/cerinte";
@@ -173,22 +173,22 @@ export async function previewMapping(
     return { error: "Nu am putut reinterpreta fisierul" };
   }
 
-  const [cats, { count }, planulMagazinuluiAcesta] = await Promise.all([
+  const [cats, { count }, abonamentulMagazinuluiAcesta] = await Promise.all([
     // Windowed past the 1000-row PostgREST cap so "categorii noi" counts stay
     // correct for stores with big imported taxonomies.
     fetchAllRowsStrict("import.validate.categories", (from, to) =>
       supabase.from("categories").select("id, name").eq("business_id", businessId).order("id").range(from, to)
     ),
     supabase.from("products").select("id", { count: "exact", head: true }).eq("business_id", businessId),
-    /* Planul e al MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md). */
-    planulMagazinului(supabase, businessId),
+    /* Planul e al MAGAZINULUI (etapa E3 din docs/magazine-si-roluri/PLAN.md); testarea are limita Basic. */
+    abonamentulMagazinului(supabase, businessId),
   ]);
 
   const existingCategories = new Set(cats.map((c) => c.name.toLowerCase()));
   const summary = validateStaged(products, {
     existingCategories,
     currentCount: count ?? 0,
-    limit: getProductLimit(planulMagazinuluiAcesta),
+    limit: limitaDeProduse(abonamentulMagazinuluiAcesta),
   });
 
   return { sample: products.slice(0, SAMPLE_SIZE), summary };

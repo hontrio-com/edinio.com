@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, test } from "node:test";
 import { BazaInMemorie, type Rand } from "@/lib/probe/baza-in-memorie";
 import { uitaTokenurileViva } from "./client";
 import { citesteConfigViva, sursaPentru } from "./config";
-import { aplicaStareaViva, inchidePlataDeschisaViva, pornestePlataViva, ramburseazaPlataViva, verificaRambursarileViva, type RandPlata } from "./server";
+import {
+  aplicaStareaViva, inchidePlataDeschisaViva, pornestePlataViva, ramburseazaPlataViva, verificaRambursarileViva, MOTIV_PORNIRE_NEINCHEIATA,
+  type RandPlata,
+} from "./server";
 import { citesteComandaViva, jsonVivaSigur, type ComandaViva } from "./stari";
 
 /*
@@ -62,7 +65,10 @@ function bazaNoua(): BazaInMemorie {
         ultima_notificare_la: null, interogata_la: null, anulare_ceruta_la: null,
         created_at: x.clipa(), updated_at: x.clipa(),
       }),
-      unice: [{ nume: "viva_plati_order_code_idx", coloane: ["order_code"] }],
+      unice: [
+        { nume: "viva_plati_order_code_idx", coloane: ["order_code"] },
+        { nume: "viva_plati_in_pregatire_idx", coloane: ["order_id"], unde: (r) => r.stare === "creata" },
+      ],
       verifica: (r) => (["creata", "trimisa", "in_curs", "platita", "anulata", "eroare"].includes(String(r.stare)) ? null : "viva_plati_stare_check"),
       inainteDeScriere: (nou, vechi) => { if (vechi) nou.updated_at = new Date(Date.parse(String(vechi.updated_at)) + 1000 + Math.floor(Math.random() * 1000)).toISOString(); },
     });
@@ -209,6 +215,164 @@ describe("pornirea platii", () => {
     const r = await pornestePlataViva(baza as never, { orderId: COMANDA, businessId: MAGAZIN, ip: null });
     assert.deepEqual(r, { ok: true, adresa: `https://www.edinio.com/casa-lumen/confirm?orderId=${COMANDA}` });
     assert.equal(apeluri.length, 0);
+  });
+
+  // ─── Porniri deodata (08.12.2026, reteta de la ING WebPay) ──────────────────
+  const MIN = 60_000;
+  const SE_PREGATESTE = "Plata se pregateste. Reincearca in cateva secunde.";
+  const porneste = () => pornestePlataViva(baza as never, { orderId: COMANDA, businessId: MAGAZIN, ip: null });
+  const pagina = (cod: string) => `https://demo.vivapayments.com/web/checkout?ref=${cod}`;
+  /* Crearea unei comenzi de plata la Viva, numarata: o a doua ar insemna doua pagini de plata pe aceeasi comanda. */
+  const creari = () => apeluri.filter((a) => a.metoda === "POST" && a.cale === "/checkout/v2/orders").length;
+  const laViva = (cod: string, stateId: number) => text(`{"orderCode":${cod},"stateId":${stateId},"transactions":[]}`);
+
+  test("⚠ o plata „creata” de acum cateva secunde (dublul clic in zbor): nu se porneste a doua, iar randul ei ramane neatins", async () => {
+    /*
+     * Gasit de proba mutatiilor din 08.12.2026: la Viva lipsea (PayU o avea). Fara regula, randul pornirii in zbor ar fi
+     * fost inchis ca „mort”, iar pornirea aceasta ar fi deschis o a doua comanda de plata la Viva.
+     */
+    await seminte();
+    const inZbor = await plataPornita({ stare: "creata", stare_viva: null, order_code: null, adresa_plata: null, created_at: new Date(Date.now() - 5_000).toISOString() });
+    const r = await porneste();
+    assert.deepEqual(r, { ok: false, status: 409, mesaj: SE_PREGATESTE });
+    assert.equal(apeluri.length, 0);
+    assert.equal(proaspata(inZbor).stare, "creata");
+    assert.equal(proaspata(inZbor).motiv ?? null, null);
+  });
+
+  test("⚠⚠ porniri sosite IN ACEEASI CLIPA: una singura ajunge la Viva, celelalte cad pe indexul unic si se opresc", async () => {
+    await seminte();
+    let numar = 0;
+    peViva = (a) => (a.cale === "/checkout/v2/orders" ? text(`{"orderCode":111122223333000${++numar}}`) : json({}, 500));
+    const raspunsuri = await Promise.all([porneste(), porneste(), porneste()]);
+    const reusite = raspunsuri.filter((r) => r.ok);
+    assert.equal(reusite.length, 1, JSON.stringify(raspunsuri));
+    assert.deepEqual(reusite[0], { ok: true, adresa: pagina("1111222233330001") });
+    for (const r of raspunsuri) {
+      if (r.ok) continue;
+      assert.equal(r.status, 409);
+      assert.equal(r.mesaj, SE_PREGATESTE);
+    }
+    /* O singura comanda de plata la Viva si un singur rand: pornirile oprite n-au lasat nimic in urma. */
+    assert.equal(creari(), 1);
+    assert.equal(apeluri.length, 1);
+    assert.equal(plati().length, 1);
+    assert.equal(plati()[0].stare, "trimisa");
+    assert.equal(notificari().length, 0);
+  });
+
+  test("⚠⚠ o pornire care a terminat intre citirea si scrierea mea (cat am intrebat Viva de plata veche): recitirea de dupa scriere o vede si ma opresc", async () => {
+    await seminte();
+    /*
+     * ⚠ CEASUL. Intr-o baza adevarata randul scris acum e cel mai nou; baza de proba isi da insa singura clipele
+     * (`clipa()`), mai vechi decat „acum”. Celelalte doua randuri primesc deci clipe de dinaintea ceasului ei: asa
+     * ordinea e cea adevarata (al meu, cea strecurata, cea veche), iar recitirea e pusa la incercare cinstit (cu o
+     * limita prea mica l-ar vedea numai pe al meu).
+     */
+    const ceasulBazei = Date.parse(baza.clipa());
+    const inainteCu = (ms: number) => new Date(ceasulBazei - ms).toISOString();
+    /* O plata veche pe aceeasi suma: pornirea o intreaba la Viva (refolosirea), afla ca a expirat si vrea una noua. */
+    const veche = await plataPornita({ created_at: inainteCu(30 * MIN) });
+    const STRECURATA = "2222333344445555";
+    let pusa = false;
+    peViva = (a) => {
+      if (a.cale === "/checkout/v2/orders") return text('{"orderCode":9999888877776666}');
+      if (a.cale !== "/checkout/v2/transactions") return json({}, 500);
+      if (!pusa) {
+        /* Cat astept eu raspunsul Viva, alta pornire a aceleiasi comenzi isi termina treaba: are pagina ei. */
+        pusa = true;
+        baza.from("viva_plati").insert({
+          business_id: MAGAZIN, order_id: COMANDA, order_number: "#1368", mediu: "test", merchant_id: MERCHANT, cod_sursa: "5277",
+          suma_bani: 7695, stare: "trimisa", stare_viva: "0", order_code: STRECURATA, adresa_plata: pagina(STRECURATA),
+          valabila_pana: new Date(Date.now() + 25 * MIN).toISOString(), created_at: inainteCu(1000),
+        }).then(() => undefined);
+      }
+      return text(viaExpirata);
+    };
+    const r = await porneste();
+    assert.deepEqual(r, { ok: false, status: 409, mesaj: SE_PREGATESTE });
+    assert.equal(creari(), 0, "a doua pagina de plata a ajuns la Viva");
+    /* Randul meu e inchis ca nepornit, cu motivul lui; al celeilalte porniri e neatins. */
+    const strecurata = plati().find((x) => x.order_code === STRECURATA)!;
+    const alMeu = plati().find((x) => x.id !== veche.id && x.id !== strecurata.id)!;
+    assert.equal(alMeu.stare, "eroare");
+    assert.match(String(alMeu.motiv), /^O altă pornire a plății acestei comenzi a ajuns prima la Viva/);
+    assert.equal(strecurata.stare, "trimisa");
+    assert.equal(proaspata(veche).stare, "anulata");
+    assert.equal(plati().length, 3);
+    /* Ordinea e cea dintr-o baza adevarata: randul meu e cel mai nou. */
+    assert.ok(alMeu.created_at > strecurata.created_at);
+
+    /* Clientul reia: pornirea urmatoare o vede, o intreaba si ii refoloseste pagina. Tot nicio comanda noua la Viva. */
+    peViva = (a) => {
+      if (a.cale === "/checkout/v2/orders") return text('{"orderCode":9999888877776666}');
+      return a.cale === "/checkout/v2/transactions" ? laViva(STRECURATA, 0) : json({}, 500);
+    };
+    assert.deepEqual(await porneste(), { ok: true, adresa: pagina(STRECURATA) });
+    assert.equal(creari(), 0);
+    assert.equal(plati().length, 3);
+  });
+
+  test("⚠ recitirea de dupa scriere cade (baza): pornirea se opreste inainte de Viva, iar randul ei se inchide", async () => {
+    await seminte();
+    const veche = await plataPornita();
+    let stricata = false;
+    peViva = (a) => {
+      if (a.cale === "/checkout/v2/orders") return text('{"orderCode":9999888877776666}');
+      if (a.cale !== "/checkout/v2/transactions") return json({}, 500);
+      /* Dupa raspunsul Viva despre plata veche, urmatoarea citire a platilor (recitirea) nu mai raspunde. */
+      if (!stricata) { stricata = true; baza.cade("viva_plati", "select"); }
+      return text(viaExpirata);
+    };
+    const r = await porneste();
+    assert.deepEqual(r, { ok: false, status: 503, mesaj: "Nu am putut pregati plata. Reincearca peste cateva momente." });
+    assert.equal(creari(), 0);
+    const alMeu = plati().find((x) => x.id !== veche.id)!;
+    assert.equal(alMeu.stare, "eroare");
+    assert.match(String(alMeu.motiv), /^Plata nu a putut fi pregătită \(baza de date nu a răspuns\)/);
+  });
+
+  test("⚠ un rand „creata” ramas de la o pornire MOARTA (mai vechi de un minut) se inchide si nu tine comanda fara plata", async () => {
+    await seminte();
+    const moarta = await plataPornita({ stare: "creata", stare_viva: null, order_code: null, adresa_plata: null, created_at: new Date(Date.now() - 2 * MIN).toISOString() });
+    peViva = (a) => (a.cale === "/checkout/v2/orders" ? text('{"orderCode":1111222233334444}') : json({}, 500));
+    const r = await porneste();
+    assert.deepEqual(r, { ok: true, adresa: pagina("1111222233334444") });
+    assert.equal(proaspata(moarta).stare, "eroare");
+    assert.equal(proaspata(moarta).motiv, MOTIV_PORNIRE_NEINCHEIATA);
+    assert.deepEqual(plati().map((x) => x.stare).sort(), ["eroare", "trimisa"]);
+    assert.equal(creari(), 1);
+  });
+
+  test("⚠ daca randul vechi „creata” nu se lasa inchis (baza cade, ori pornirea aceea tocmai a terminat), nu se merge mai departe peste el", async () => {
+    await seminte();
+    await plataPornita({ stare: "creata", stare_viva: null, order_code: null, adresa_plata: null, created_at: new Date(Date.now() - 2 * MIN).toISOString() });
+    baza.cade("viva_plati", "update");
+    const r = await porneste();
+    assert.deepEqual(r, { ok: false, status: 409, mesaj: SE_PREGATESTE });
+    assert.equal(apeluri.length, 0);
+    assert.equal(plati().length, 1);
+    assert.equal(plati()[0].stare, "creata");
+  });
+
+  test("⚠⚠ pornirea „moarta” nu era moarta: isi termina treaba cat intreb eu Viva. Randul ei nu se mai lasa inchis, deci ma opresc (pagina ei exista)", async () => {
+    await seminte();
+    /* O plata veche pe aceeasi suma (o intreb la Viva) si una „creata” de acum doua minute, care pare moarta. */
+    const veche = await plataPornita();
+    const lenesa = await plataPornita({ stare: "creata", stare_viva: null, order_code: null, adresa_plata: null, created_at: new Date(Date.now() - 2 * MIN).toISOString() });
+    peViva = (a) => {
+      if (a.cale === "/checkout/v2/orders") return text('{"orderCode":9999888877776666}');
+      if (a.cale !== "/checkout/v2/transactions") return json({}, 500);
+      /* Cat astept eu raspunsul Viva, pornirea „moarta” primeste raspunsul ei si isi scrie pagina. */
+      baza.schimba("viva_plati", (x) => x.id === lenesa.id, { stare: "trimisa", stare_viva: "0", order_code: "3333444455556666", adresa_plata: pagina("3333444455556666") });
+      return text(viaExpirata);
+    };
+    const r = await porneste();
+    assert.deepEqual(r, { ok: false, status: 409, mesaj: SE_PREGATESTE });
+    assert.equal(creari(), 0);
+    assert.equal(plati().length, 2);
+    assert.equal(proaspata(lenesa).stare, "trimisa");
+    assert.equal(proaspata(veche).stare, "anulata");
   });
 
   test("refuzurile de dinainte de Viva: comanda platita, anulata, alta metoda, Viva negata, sursa lipsa, suma sub minim", async () => {

@@ -71,7 +71,9 @@ construit pe platforma care se inchide.
    pe care n-o puteam lega).
    * O plata deschisa (trimisa/in curs), pe acelasi mediu, punct si suma, cu mai mult de 10 minute ramase, se
      reverifica la PayU si se REFOLOSESTE: dublul clic nu face a doua plata.
-   * Alta „creata” in ultimele 60 s: 409 „Plata se pregateste”.
+   * Alta „creata” in ultimele 60 s (o pornire in zbor): 409 „Plata se pregateste”.
+   * ⚠⚠ Doua porniri sosite DEODATA nu ajung amandoua la PayU (08.12.2026, lansat): vezi „Reparatiile din
+     08.12.2026”, mai jos.
    * Plata deja facuta (platita sau autorizata): 409, cu trimitere la confirmare. ⚠ Afara de plata din care s-au
      intors TOTI banii (rambursari finalizate cat toata suma): ea nu mai opreste o plata noua.
 3. **Intoarcerea** (`/api/payu/intoarcere/<id>`): nu se crede parametrul `error` singur; se citeste starea la PayU,
@@ -100,6 +102,47 @@ construit pe platforma care se inchide.
    rambursarile existente la PayU si se ramburseaza doar restul (suma minus rambursarile neanulate);
    `extRefundId` = `edn-r-<8>-<n>` (PayU e idempotent pe el), prin registrul de operatii externe (furnizor `payu`).
    Starea comenzii se schimba abia cand PayU confirma (FINALIZED), prin notificare ori cron, cu `baniiSAuIntors`.
+
+## Reparatiile din 08.12.2026 (LANSATE pe 08.12.2026, la lansarea unica)
+
+Cerute de proprietar dupa raportul ING. Au plecat la productie impreuna cu procesatorii noi.
+
+**1. Pornirile sosite deodata.** Refolosirea platii deschise era o citire urmata de o scriere: doua cereri sosite in
+aceeasi clipa (dublul clic pe „Incearca din nou”, doua file) citeau amandoua „nicio plata deschisa” si deschideau
+fiecare cate o comanda la PayU, adica doua pagini de plata vii pe aceeasi comanda. Citit din cod, nu masurat (la ING
+s-a masurat pe simulator, 06.12.2026). Reteta e cea de la ING WebPay:
+
+* indexul unic partial `payu_plati_in_pregatire_idx` (`order_id`, unde `stare = 'creata'`): a doua scriere cade cu
+  23505, iar pornirea ei raspunde 409 „Plata se pregateste. Reincearca in cateva secunde.”;
+* dupa scriere, platile comenzii se RECITESC (cele mai noi `lista.length + 1`). Una nestiuta e a unei porniri care a
+  terminat intre citirea si scrierea mea (cat am intrebat PayU de plata veche): ea are deja pagina ei, deci randul meu
+  se inchide („eroare”, cu motiv) si raspunsul e 409. O recitire picata inchide randul si raspunde 503;
+* un rand „creata” mai vechi de un minut e al unei porniri moarte: se inchide inainte de scriere, conditionat pe stare
+  (altfel indexul ar tine comanda fara plata pana la cron). Daca nu se lasa inchis (baza a cazut, ori pornirea aceea
+  tocmai a primit raspunsul PayU), pornirea se opreste cu 409. Cronul inchide la fel randurile uitate (2 ore), cu
+  acelasi motiv (`MOTIV_PORNIRE_NEINCHEIATA`).
+
+O pornire lenta al carei rand s-a inchis intre timp nu mai poate scrie „trimisa”: raspunde 503, iar comanda deschisa
+la PayU (NEW) expira singura in 24 h; clientul nu i-a primit pagina.
+
+**Migratia** `migrations/2027-03-05-pornirile-deodata.sql` (indexurile PayU si Viva, aditiva) s-a aplicat INAINTE de
+deploy, pe 08.12.2026, dupa ce interogarea din fisier n-a gasit nicio comanda cu doua plati „creata” (nu era
+inca nicio plata PayU).
+Antetul ei spune ce face codul vechi in fereastra dintre migratie si deploy.
+
+**2. `enc.v1.` la salvare.** Un secret care incepe cu marcajul `enc.v1.` nu s-ar cifra in baza (`privat.cripteaza` il
+socoteste deja cifrat): ar sta acolo in clar si s-ar citi gol. La PayU il opreste deja forma cheii (numai litere si
+cifre, `CHEIE_VALIDA`); o proba tine regula pe loc.
+
+**3. Textul raspunsului.** O pagina de eroare a unei porti din fata PayU poate scrie cu entitati HTML
+(`Reference&#32;&#35;30...`, masurat la ING pe 07.12.2026). Fragmentul din mesajul comerciantului trece acum prin
+`plati/text-din-raspuns.ts` (comun cu ING, eGenius, Viva si tbi): fara HTML, cu entitatile desfacute.
+
+**Probele:** 6 porniri pe baza in memorie cu indexul declarat (trei deodata = o singura comanda la PayU si doua 409; o
+pornire terminata intre citire si scriere; recitirea picata; randul mort inchis; inchiderea picata; pornirea „moarta”
+care nu era moarta), recensamantul (indexul in migratie, in cod si in baza de proba, ordinea pasilor, cronul), marcajul
+`enc.v1.` si pagina portii cu entitati. **Proba mutatiilor** (08.12.2026): 17 reguli stricate pe rand, toate prinse,
+intre ele indexul scos din baza de proba (deci proba „in aceeasi clipa” chiar intercaleaza pornirile).
 
 ## Regulile banilor (`hotarasteBanii`, pura, probata)
 
@@ -151,10 +194,10 @@ Un status necunoscut se scrie in jurnal si nu se aplica.
 
 ## Probele
 
-* 168 de probe PayU: semnatura (16, vectori socotiti cu `md5sum`/`sha256sum`), starile si regulile banilor (28),
-  cererea si configurarea (15), clientul (20, cu `fetch` simulat, pe raspunsurile masurate), serverul cap-coada pe
-  baza in memorie (60), recensamantul legaturilor (29, cu forma cronului si cu „inainte de orice marcare se intreaba
-  de rambursari”).
+* 177 de probe PayU: semnatura (16, vectori socotiti cu `md5sum`/`sha256sum`), starile si regulile banilor (28),
+  cererea si configurarea (16), clientul (21, cu `fetch` simulat, pe raspunsurile masurate), serverul cap-coada pe
+  baza in memorie (66), recensamantul legaturilor (30, cu forma cronului si cu „inainte de orice marcare se intreaba
+  de rambursari”). Cele adaugate pe 08.12.2026: vezi „Reparatiile din 08.12.2026”.
 * Recensamintele comune: PayU e in paza rambursarilor, in regula unica a banilor, in lista actiunilor de rambursare
   separate de selectorul de stare, in cache-urile de token pe cheia comuna. Recensamantul pazei din cron cerea
   „comenzile platite”; dupa forma noua a cronului cere, la PayU si Viva, trecerea prin platile incasate, iar lista

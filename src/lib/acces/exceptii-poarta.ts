@@ -71,6 +71,11 @@ export const ACTIUNI_EXCEPTATE: Readonly<Record<string, NumeFel>> = Object.fromE
   ...pe("auth", "cont", "sendMfaOtp", "verifyAndEnableMfaEmail", "verifyAndDisableMfaEmail", "schimbaParola", "deleteAccount", "trackOnboardingStep"),
   ...pe("announcement", "cont", "markAnnouncementsSeen", "getUnreadAnnouncementsCount"),
   ...pe("plata-onboarding", "cont", "verificaPlataOnboarding"),
+  /*
+   * Pagina de plan intreaba ce-i poate oferi omului pe langa planuri (testarea gratuita, ori un plan platit care ii
+   * asteapta deja magazinul): raspunde doar despre contul lui.
+   */
+  ...pe("testare", "cont", "ofertaPasuluiDePlan"),
   ...pe("store", "cont", "updateProfileName"),
   ...pe("tur-actualizare", "cont", "marcheazaTurulVazut"),
   /* Omul fara niciun magazin isi redeschide pasii de deschidere a unui magazin: atinge doar contul lui. */
@@ -113,6 +118,10 @@ export const RUTE_EXCEPTATE: ReadonlyArray<{ tipar: RegExp; fel: NumeFel; nota?:
   { tipar: /^src\/app\/api\/(ipay|klarna|netopia|revolut|tbi)\/(start|return|callback|notify|notificare)\//, fel: "furnizor", nota: "plata cumparatorului si intoarcerea de la procesator" },
   { tipar: /^src\/app\/api\/payu\/(start|intoarcere|notificare)\//, fel: "furnizor", nota: "plata cumparatorului prin PayU, intoarcerea si notificarile semnate" },
   { tipar: /^src\/app\/api\/viva\/(start|intoarcere|notificare)\//, fel: "furnizor", nota: "plata cumparatorului prin Viva, intoarcerea si notificarile (verificate in API)" },
+  { tipar: /^src\/app\/api\/librapay\/(start|formular|intoarcere|notificare)\//, fel: "furnizor", nota: "plata cumparatorului prin LibraPay: formularul semnat, intoarcerea si notificarile (verificate prin semnatura)" },
+  { tipar: /^src\/app\/api\/ingwebpay\/(start|intoarcere)\//, fel: "furnizor", nota: "plata cumparatorului prin ING WebPay si intoarcerea lui (starea se intreaba la banca, adresa nu dovedeste nimic)" },
+  { tipar: /^src\/app\/api\/egenius\/(start|plata|intoarcere|notificare)\//, fel: "furnizor", nota: "plata cumparatorului prin UniCredit eGenius: pagina-punte, intoarcerea si notificarile (starea se intreaba la banca; adresa si notificarea nu dovedesc nimic)" },
+  { tipar: /^src\/app\/api\/gpwebpay\/(start|plata|intoarcere)\//, fel: "furnizor", nota: "plata cumparatorului prin BCR GP webpay: formularul semnat si intoarcerea clientului (raspunsul se verifica cu certificatul GP webpay; adresa singura nu dovedeste nimic)" },
   { tipar: /^src\/app\/api\/stripe\/(order-checkout|return)\//, fel: "furnizor", nota: "plata cumparatorului prin Stripe Connect" },
   { tipar: /^src\/app\/api\/hontrio\/v1\//, fel: "furnizor", nota: "API-ul pentru Hontrio: jetonul lui" },
   { tipar: /^src\/app\/api\/pepita\/(comenzi|produse|stoc)\//, fel: "furnizor", nota: "feedurile si comenzile Pepita: cheia din adresa" },

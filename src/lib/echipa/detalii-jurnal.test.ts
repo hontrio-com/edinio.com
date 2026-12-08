@@ -5,7 +5,7 @@ import path from "node:path";
 
 import {
   detaliulBranduluiSters, detaliulCate, detaliulCategorieiSterse, detaliulComenziiSterse, detaliulNumelui, detaliulPlanului,
-  detaliulPretului, detaliulPreturilorInMasa, detaliulRambursarii,
+  detaliulPlatiiDeclarateAnulate, detaliulPretului, detaliulPreturilorInMasa, detaliulRambursarii,
 } from "./detalii-jurnal";
 import { FAPTE_CU_DETALIU, detaliileRandului, modululRandului, textulRandului } from "./etichete-jurnal";
 
@@ -75,6 +75,7 @@ test("pagina jurnalului are un text si un modul pentru fiecare fapta noua, iar d
     "produse.pret_schimbat", "produse.preturi_schimbate", "produse.produs_sters", "produse.produse_sterse",
     "comenzi.comanda_stearsa", "comenzi.exportate", "clienti.exportati", "clienti.date_sterse",
     "produse.categorie_stearsa", "produse.brand_sters", "media.fisiere_sterse", "comenzi.plata_rambursata",
+    "comenzi.plata_declarata_anulata",
     "abonament.plata_pornita", "abonament.pagina_de_plati", "abonament.plata_reincercata", "abonament.domeniu_plata_pornita",
   ] as const;
   for (const cheie of noi) {
@@ -139,6 +140,35 @@ test("⚠ o rambursare lasa urma cu suma, de indata ce procesatorul a primit-o",
   const iUrmaTbi = tbi.indexOf('actiune: "comenzi.plata_rambursata", permisiune: "comenzi.anuleaza",');
   assert.ok(iReusita > 0 && iUrmaTbi > iReusita && iUrmaTbi - iReusita < 600, "tbi: urma se scrie numai la o rambursare reusita");
   assert.ok(tbi.includes('detaliulRambursarii(comanda?.order_number, p.tip === "partial" ? Number(p.suma) : null, "tbi bank")'));
+});
+
+test("⚠ o plata DECLARATA anulata (LibraPay) lasa urma o singura data si nu spune „rambursat”", () => {
+  /* Comerciantul a anulat-o in Internet Banking, iar Edinio doar tine minte: de aici nu a plecat niciun ban. */
+  assert.deepEqual(detaliulPlatiiDeclarateAnulate("#1040", 24.13, "LibraPay"), { nume: "#1040", ce: "24,13 lei, anulată la LibraPay" });
+  assert.deepEqual(detaliulPlatiiDeclarateAnulate("EM-77", 1200, "LibraPay"), { nume: "comanda EM-77", ce: "1.200,00 lei, anulată la LibraPay" });
+  /* Fara suma (ori cu una fara sens) nu se inventeaza una. */
+  assert.deepEqual(detaliulPlatiiDeclarateAnulate(null, null, "LibraPay"), { ce: "anulată la LibraPay" });
+  assert.deepEqual(detaliulPlatiiDeclarateAnulate("#1040", 0, "LibraPay"), { nume: "#1040", ce: "anulată la LibraPay" });
+  assert.deepEqual(detaliulPlatiiDeclarateAnulate("#1040", Number.NaN, "LibraPay"), { nume: "#1040", ce: "anulată la LibraPay" });
+  assert.equal(textulRandului("comenzi.plata_declarata_anulata"), "A declarat o plată anulată la procesator");
+  assert.ok(!textulRandului("comenzi.plata_declarata_anulata").toLowerCase().includes("rambursa"));
+  assert.equal(
+    detaliileRandului({ rol: "manager", ...detaliulPlatiiDeclarateAnulate("#1040", 24.13, "LibraPay") }),
+    "#1040, 24,13 lei, anulată la LibraPay",
+  );
+
+  const cod = sursa("src/lib/actions/librapay.actions.ts");
+  const iRegula = cod.indexOf("const r = await declaraPlataAnulataLibrapay(admin, plata.id, order.business_id);");
+  const iRefuz = cod.indexOf("if (!r.ok) return { success: false, error: r.mesaj };");
+  const iSchimbat = cod.indexOf("if (r.schimbat) {");
+  const iUrma = cod.indexOf('actiune: "comenzi.plata_declarata_anulata", permisiune: "comenzi.anuleaza",');
+  /* Dupa refuzuri, si numai cand declaratia a fost scrisa ACUM: a doua apasare gaseste plata deja anulata si nu mai lasa rand. */
+  assert.ok(iRegula > 0 && iRefuz > iRegula && iSchimbat > iRefuz && iUrma > iSchimbat && iUrma - iSchimbat < 200, "urma se scrie numai la o declaratie care a schimbat ceva");
+  assert.ok(cod.includes('detaliulPlatiiDeclarateAnulate(order.order_number, Number(plata.suma_bani) / 100, "LibraPay")'));
+  assert.equal(cod.split('actiune: "comenzi.plata_declarata_anulata"').length - 1, 1, "un singur loc scrie urma");
+  /* Iar regula chiar spune daca a schimbat ceva. */
+  const regula = sursa("src/lib/librapay/server.ts");
+  assert.ok(regula.includes('const DEJA: RezultatDeclarare = { ok: true, mesaj: "Plata era deja trecută ca anulată.", schimbat: false };'));
 });
 
 test("⚠ abonamentul: plata pornita, pagina de plati deschisa si plata reincercata lasa urma in jurnalul magazinului", () => {

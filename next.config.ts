@@ -363,7 +363,7 @@ const nextConfig: NextConfig = {
     // Permissive where third parties need it (Stripe, Netopia, FB/TikTok/Google
     // pixels, Supabase realtime), but locks the dangerous directives: no plugins,
     // base-uri/form-action pinned to self, framing restricted to same origin.
-    const csp = [
+    const directive = [
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline' 'unsafe-eval' https:",
       "style-src 'self' 'unsafe-inline' https:",
@@ -406,10 +406,60 @@ const nextConfig: NextConfig = {
         numai gazda masurata ca fiind blocata. Iar nota de mai jos ramane
         adevarata: cat timp `script-src` are `'unsafe-inline'`, directiva asta
         cumpara putin — dar acum nu mai si costa.
+
+        ═══ LIBRAPAY (05.12.2026) ═══
+
+        Plata LibraPay nu are o adresa la care sa trimitem clientul: manualul lor
+        cere un FORMULAR trimis prin POST din browserul lui catre `pay_auth.php`.
+        Pagina noastra `/api/librapay/formular/<plata>` face exact asta, deci cele
+        doua gazde din manual (reala si de test) sunt trecute aici, cu numele lor.
+        Fara ele, browserul blocheaza trimiterea si plata nu porneste (tacut: se
+        vede numai in consola). Sunt aceleasi ca in `LIBRAPAY_GAZDE`
+        (`src/lib/librapay/config.ts`); proba `librapay-legat-peste-tot` le tine
+        lipite.
+
+        ═══ BCR GP WEBPAY (07.12.2026) ═══
+
+        La fel: plata BCR porneste dintr-un formular semnat, trimis prin POST din
+        browserul clientului la `order.do` pe poarta Global Payments. Pagina noastra
+        `/api/gpwebpay/plata/<plata>` il trimite. Cele doua gazde (reala si de test)
+        sunt `GP_GAZDA_REALA` si `GP_GAZDA_TEST` (`src/lib/gpwebpay/config.ts`); proba
+        `gpwebpay-legat-peste-tot` le tine lipite.
       */
-      "form-action 'self' https://www.facebook.com",
+      "form-action 'self' https://www.facebook.com https://secure.librapay.ro https://merchant.librapay.ro https://3dsecure.gpwebpay.com https://test.3dsecure.gpwebpay.com",
       "frame-ancestors 'self'",
-    ].join("; ");
+    ];
+    const csp = directive.join("; ");
+    /*
+      ═══ PAGINILE FORMULARELOR DE PLATA AU `form-action https:` (LibraPay 06.12.2026, BCR GP webpay 07.12.2026) ═══
+
+      ⚠ MASURAT IN CHROME, cu simulatorul de poarta: `form-action` nu se aplica numai adresei din
+      `action`, ci si REDIRECTARII cu care raspunde gazda la trimiterea formularului. Formularul
+      pleaca (gazda il primeste si il prelucreaza), dar daca raspunsul e o redirectare catre o gazda
+      nelistata, Chrome o opreste: clientul ramane pe pagina noastra, cu un buton care „nu face
+      nimic”, si singurul semn e in consola. Cu gazda listata, aceeasi redirectare trece.
+
+      Nu stim cum raspunde `pay_auth.php`: manualul nu spune, fara cont de test nu se poate masura,
+      si nimic nu ne asigura ca gazda de test si cea reala raspund la fel (o proba reusita pe test
+      n-ar dovedi nimic despre real). La fel `order.do` de la GP webpay: manualul spune numai ca
+      plata porneste cu formularul, nu si cum raspunde poarta (pe ce gazde redirecteaza). De aceea
+      paginile formularelor, si NUMAI ele, primesc `form-action https:`; restul politicii e cel de
+      mai sus, neschimbat. Pe fiecare pagina exista un singur formular, al nostru, cu `action` pus de
+      server dintr-o constanta: directiva nu apara nimic acolo, dar ar putea opri plata.
+
+      ⚠ GAZDELE LIBRAPAY SI GP WEBPAY RAMAN SI IN POLITICA GENERALA, dinadins. Daca o platforma ar trimite
+      AMBELE antete in loc sa-l inlocuiasca pe primul, browserul le-ar aplica pe amandoua (adica
+      intersectia lor): cu gazdele acolo, formularul tot pleaca, exact ca inainte de regula asta.
+      Fara ele, plata n-ar mai porni deloc.
+
+      ⚠ ORDINEA REGULILOR CONTEAZA: pentru aceeasi cheie de antet, Next o aplica pe ULTIMA care se
+      potriveste (docs, „Header Overriding Behavior”), deci regulile paginilor stau DUPA cea generala.
+      Probele `librapay-legat-peste-tot` si `gpwebpay-legat-peste-tot` tin si ordinea, si directiva.
+    */
+    const FORM_ACTION_FORMULAR_PLATA = "form-action https:";
+    const cspFormularPlata = directive
+      .map((d) => (d.startsWith("form-action ") ? FORM_ACTION_FORMULAR_PLATA : d))
+      .join("; ");
     return [
       {
         source: "/(.*)",
@@ -420,6 +470,15 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
           { key: "Content-Security-Policy", value: csp },
         ],
+      },
+      /* DUPA regula generala (vezi nota de la `cspFormularPlata`). */
+      {
+        source: "/api/gpwebpay/plata/:plata",
+        headers: [{ key: "Content-Security-Policy", value: cspFormularPlata }],
+      },
+      {
+        source: "/api/librapay/formular/:plata",
+        headers: [{ key: "Content-Security-Policy", value: cspFormularPlata }],
       },
       {
         source: "/:path*.(jpg|jpeg|png|gif|svg|webp|avif|ico|woff|woff2)",

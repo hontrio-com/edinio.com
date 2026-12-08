@@ -55,6 +55,8 @@ interface Props {
   numeMagazin: string;
   /** Celelalte magazine ale omului: de aici poate trece in ele (etapa E5 a lucrarii „magazine si roluri”). */
   alteMagazine: { id: string; nume: string }[];
+  /** Magazinul a fost pe testarea gratuita, iar ea s-a incheiat (`eTestareExpirata`, citit pe server). */
+  testareExpirata?: boolean;
 }
 
 /**
@@ -140,7 +142,9 @@ export function MagazinInactivPentruEchipa({ numeMagazin, alteMagazine, userEmai
   );
 }
 
-export function ReactivateClient({ reason, success, currentPlan, userEmail, magazinId, numeMagazin, alteMagazine }: Props) {
+export function ReactivateClient({
+  reason, success, currentPlan, userEmail, magazinId, numeMagazin, alteMagazine, testareExpirata = false,
+}: Props) {
   const router = useRouter();
   const [selectedPlan, setSelectedPlan] = useState<string>(
     PAID_PLANS.some((p) => p.id === currentPlan) ? currentPlan : "premium"
@@ -195,11 +199,16 @@ export function ReactivateClient({ reason, success, currentPlan, userEmail, maga
     );
   }
 
-  /* `trial` = cont pe `free` cu data trecuta. Pana pe 12.10.2026 scria „Perioada de testare a expirat";
-     testarea gratuita a fost scoasa atunci, deci textul spune doar ce e adevarat pentru oricine. */
-  const title = reason === "trial" ? "Magazinul tău nu are un abonament activ" : "Abonamentul tau a expirat";
-  const subtitle =
-    reason === "trial"
+  /* `trial` = magazin fara abonament, ori pe `free` cu data trecuta. Testarea gratuita (scoasa pe 12.10.2026, readusa
+     pe 08.12.2026) se spune pe nume numai cand chiar a fost una (`testareExpirata`, din randul magazinului): un magazin
+     ramas fara abonament din alt motiv n-a avut nicio testare. */
+  const title = testareExpirata
+    ? "Perioada de testare gratuită a expirat"
+    : reason === "trial" ? "Magazinul tău nu are un abonament activ" : "Abonamentul tau a expirat";
+  /* Ca ceilalti, subtitlul spune ce are omul de facut: ca datele raman o spune randul de dedesubt, pentru toti. */
+  const subtitle = testareExpirata
+    ? "Alege un plan ca să repornești magazinul și să continui să vinzi."
+    : reason === "trial"
       ? "Alege un plan ca sa reactivezi magazinul si sa continui sa vinzi."
       : "Reia plata ca sa reactivezi magazinul si accesul la panou.";
 

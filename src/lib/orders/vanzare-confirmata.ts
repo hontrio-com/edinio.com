@@ -49,8 +49,15 @@
  * negativa ar fi taiat tacut rambursul la prima greseala de scriere.
  */
 /* tbi (15.11.2026): vanzarea e APROBAREA finantarii; pana atunci cererea poate fi respinsa.
-   PayU (05.12.2026): vanzarea e plata COMPLETED; o plata anulata pe pagina lor nu e vanzare. */
-export const PLATI_ONLINE = ["netopia", "stripe", "revolut", "klarna", "ipay", "tbi", "payu", "viva"] as const;
+   PayU (05.12.2026): vanzarea e plata COMPLETED; o plata anulata pe pagina lor nu e vanzare.
+   LibraPay (05.12.2026): vanzarea e APROBAREA verificata prin semnatura; un card refuzat nu e vanzare.
+   ING WebPay (06.12.2026): vanzarea e plata pe care banca o raporteaza INCASATA cand o intrebam; o plata respinsa ori
+   parasita pe pagina bancii nu e vanzare.
+   UniCredit eGenius (07.12.2026): vanzarea e plata pe care banca o arata INCASATA cand o intrebam (notificarea doar
+   grabeste intrebarea); banii doar blocati (pre-autorizare) nu sunt inca vanzare, nici o plata respinsa ori parasita.
+   BCR GP webpay (07.12.2026): vanzarea e plata pe care serviciul web o arata INCASATA (ori raspunsul semnat adus de
+   client, cand serviciul web nu e pornit); un „reusit” semnat fara bani vazuti nu e inca vanzare. */
+export const PLATI_ONLINE = ["netopia", "stripe", "revolut", "klarna", "ipay", "tbi", "payu", "viva", "librapay", "ingwebpay", "egenius", "gpwebpay"] as const;
 
 /** Metoda asta asteapta o incasare online inainte sa fie o vanzare? */
 export function asteaptaIncasareOnline(metoda: string | null | undefined): boolean {

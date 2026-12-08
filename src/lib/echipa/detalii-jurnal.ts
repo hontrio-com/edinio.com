@@ -85,6 +85,15 @@ export function detaliulRambursarii(numarComanda: string | number | null | undef
   return { ...detaliulComenziiSterse(numarComanda), ce: `${cat}, prin ${prin}` };
 }
 
+/**
+ * O plata DECLARATA anulata la procesator (LibraPay): comerciantul a anulat-o in contul lui, iar Edinio doar tine minte.
+ * Nu e o rambursare trimisa de aici, deci nu spune „rambursat”.
+ */
+export function detaliulPlatiiDeclarateAnulate(numarComanda: string | number | null | undefined, suma: number | null, la: string): DetaliuJurnal {
+  const cat = suma !== null && Number.isFinite(suma) && suma > 0 ? `${lei(suma)}, ` : "";
+  return { ...detaliulComenziiSterse(numarComanda), ce: `${cat}anulată la ${la}` };
+}
+
 /** Plata unui abonament: planul si felul in care se plateste. */
 export function detaliulPlanului(numePlan: string | null | undefined, interval: "monthly" | "annual"): DetaliuJurnal {
   const plan = (numePlan ?? "").trim().slice(0, 60);

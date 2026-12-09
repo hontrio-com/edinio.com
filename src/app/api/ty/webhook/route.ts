@@ -5,6 +5,9 @@ import { verifyTrendyolWebhook } from "@/lib/trendyol/webhooks";
 import { extractPackages, ingestPackage } from "@/lib/trendyol/orders";
 import { loadTrendyolContext } from "@/lib/trendyol/sync";
 import type { TrendyolConfig } from "@/lib/trendyol/types";
+import { cuLoc } from "@/lib/intrari/locuri";
+
+export const maxDuration = 60;
 
 /**
  * Trendyol order webhook. Registered per merchant with `?businessId=…`. Trendyol
@@ -17,7 +20,7 @@ import type { TrendyolConfig } from "@/lib/trendyol/types";
  * NOTE: the path deliberately avoids the word "trendyol" — Trendyol rejects
  * webhook URLs containing "Trendyol", "Dolap" or "localhost".
  */
-export async function POST(request: NextRequest) {
+async function primeste(request: NextRequest) {
   const ok = () => NextResponse.json({ received: true });
   const businessId = request.nextUrl.searchParams.get("businessId");
   const rawBody = await request.text();
@@ -48,4 +51,12 @@ export async function POST(request: NextRequest) {
   if (!ctx) return ok();
   for (const pkg of packages) await ingestPackage(admin, ctx, pkg);
   return ok();
+}
+
+/**
+ * ⚠ 09.12.2026: cel mult 10 cereri in lucru pe instanta; peste, tot 200, pe loc, fara baza: Trendyol isi opreste singur webhook-ul dupa refuzuri repetate; pachetul il aduce sondarea.
+ * Vezi src/lib/intrari/locuri.ts.
+ */
+export async function POST(req: NextRequest) {
+  return cuLoc("trendyol-webhook", 10, () => primeste(req), { plin: () => NextResponse.json({ received: true }) });
 }

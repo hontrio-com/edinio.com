@@ -8,6 +8,9 @@ import { cheiaDefinitiva, cheieMiniatura, esteCheieProvizorie } from "@/lib/cust
 import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { verificaPermisul } from "@/lib/customization/permis-incarcare";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 /*
  * ═══ ⚠ AICI SE VERIFICA CE S-A INCARCAT CU ADEVARAT ═══
  *

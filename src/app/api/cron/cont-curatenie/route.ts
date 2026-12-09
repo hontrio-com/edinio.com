@@ -3,6 +3,9 @@ import { verificaCron } from "@/lib/cron-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logError } from "@/lib/error-logger";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cron: lucru pe loturi, cat plafonul platformei. */
+export const maxDuration = 300;
+
 /**
  * Curatenia zonei de cont: retentia, pe bune.
  *

@@ -3,6 +3,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { pornestePlataViva } from "@/lib/viva/server";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /**
  * Porneste plata Viva a unei comenzi: creeaza comanda de plata la Viva si intoarce adresa paginii Smart Checkout
  * (`redirectUrl`). Clientul se intoarce la `/api/viva/intoarcere/<succes|esec>` (caile sursei de plata), iar

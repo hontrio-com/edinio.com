@@ -4,6 +4,9 @@ import { conturilePornite } from "@/lib/cont/origine";
 import { vineDePeMagazin } from "@/lib/cont/cerere";
 import { inchideSesiune, stergeCookieContului } from "@/lib/cont/sesiune";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): contul cumparatorului. */
+export const maxDuration = 30;
+
 /**
  * Iesirea din cont.
  *

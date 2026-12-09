@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { clientPentruIntrari } from "@/lib/supabase/admin";
 import { normalizeNoticePhone } from "@/lib/notice";
 import { asazaRaspunsurile, asazaApelul } from "@/lib/notice-raspunsuri";
+import { magazinulSecretului } from "@/lib/intrari/magazinul-secretului";
+import { cuLoc, mesajPierdut } from "@/lib/intrari/locuri";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 15;
 
 /**
  * Ce ne cheama notice.ro inapoi.
@@ -85,25 +88,22 @@ function normalizeDelivery(raw: string): "delivered" | "failed" | "sent" | "read
   return "sent";
 }
 
-type Admin = ReturnType<typeof createAdminClient>;
-
-async function resolveBusinessId(admin: Admin, secret: string): Promise<string | null> {
-  const { data } = await admin
-    .from("store_settings")
-    .select("business_id")
-    .eq("notice_config->>webhook_secret" as never, secret)
-    .limit(1);
-  const row = (data?.[0] as { business_id: string } | undefined) ?? undefined;
-  return row?.business_id ?? null;
-}
-
 async function handle(req: NextRequest): Promise<NextResponse> {
   const url = new URL(req.url);
   const secret = url.searchParams.get("secret") || url.searchParams.get("token");
   if (!secret) return ok();
 
-  const admin = createAdminClient();
-  const businessId = await resolveBusinessId(admin, secret);
+  /* ⚠ 09.12.2026: magazinul din memoria instantei, nu din vederea care decripteaza configurarea tuturor
+     magazinelor la fiecare raport de livrare. O cadere raspunde tot 200 (vezi POST), dar lasa un rand in
+     jurnal. Vezi src/lib/intrari/magazinul-secretului.ts. */
+  const admin = clientPentruIntrari();
+  let businessId: string | null;
+  try {
+    businessId = await magazinulSecretului(admin, "notice_config", secret);
+  } catch (e) {
+    mesajPierdut("notice/webhook", "magazinul nu s-a putut cauta", e instanceof Error ? e.message : String(e));
+    return ok();
+  }
   if (!businessId) return ok();
 
   const payload = await parseBody(req);
@@ -162,12 +162,14 @@ async function handle(req: NextRequest): Promise<NextResponse> {
 }
 
 export async function POST(req: NextRequest) {
-  try {
-    return await handle(req);
-  } catch {
-    // Always 200 so notice.ro doesn't retry-storm us on our own errors.
-    return ok();
-  }
+  return cuLoc("notice-webhook", 20, async () => {
+    try {
+      return await handle(req);
+    } catch {
+      // Always 200 so notice.ro doesn't retry-storm us on our own errors.
+      return ok();
+    }
+  }, { plin: ok });
 }
 
 // Some providers verify a webhook with a GET first — answer 200.

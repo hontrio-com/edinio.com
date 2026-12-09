@@ -4,6 +4,9 @@ import type { NetopiaIpnPayload } from "@/lib/netopia";
 import { verifyNetopiaIpn } from "@/lib/netopia-ipn";
 import { aplicaStatusulNetopia } from "@/lib/netopia-aplica-statusul";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /**
  * Notificarea server-catre-server a Netopia (IPN).
  *

@@ -7,6 +7,9 @@ import { consumaLimita } from "@/lib/utils/limita-durabila";
 import { esteCategorieDeAles, estePrioritate } from "@/lib/support/tichete";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cerere scurta. */
+export const maxDuration = 30;
+
 export async function POST(req: NextRequest) {
   const user = await getCachedUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

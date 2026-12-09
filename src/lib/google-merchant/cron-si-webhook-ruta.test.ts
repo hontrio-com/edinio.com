@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test, describe, before, after, beforeEach } from "node:test";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import { golesteMemoriileScurte } from "@/lib/intrari/memorie-scurta";
+import { golesteLocurile, ocupaLoc } from "@/lib/intrari/locuri";
 
 /**
  * CRONUL `gmc-sync` SI WEBHOOK-UL GOOGLE MERCHANT, RULATE CHIAR ELE.
@@ -38,6 +40,10 @@ let surse: Record<string, string[] | undefined> = {};
 /** Se cheama la fiecare trimitere catre Google: aici „se razgandeste” comerciantul in timpul rularii. */
 let inTimpulTrimiterii: (() => void) | null = null;
 const laGoogle: { metoda: string; cale: string; corp: unknown }[] = [];
+/** Fiecare cerere primita de baza de proba, in ordine. */
+const laBaza: { metoda: string; cale: string }[] = [];
+/** Baza „cazuta”: raspunde 503 la orice, ca PostgREST fara conexiuni. */
+let bazaCazuta = false;
 
 /* ── baza PostgREST de proba ─────────────────────────────────────────────── */
 
@@ -138,6 +144,8 @@ const baza = http.createServer((req, res) => {
     const unul = (req.headers.accept ?? "").includes("vnd.pgrst.object");
     const lista = (randuri: Rand[]) => (unul ? json(randuri.length ? 200 : 406, randuri[0] ?? { message: "gol" }) : json(200, randuri));
     const cuRaspuns = /return=representation/.test(String(req.headers.prefer ?? ""));
+    laBaza.push({ metoda: req.method ?? "", cale });
+    if (bazaCazuta) return json(503, { message: "baza de proba: cazuta" });
     try {
       if (cale === "rpc/revendica_din_coada") return json(200, coada.map((r) => ({ ...r })));
       const tabele = TABELE() as Record<string, Rand[]>;
@@ -266,6 +274,10 @@ beforeEach(() => {
   laTrimitere = {}; laCitire = {}; stareLaGoogle = {}; abonariExistente = {}; abonareRefuzata = {}; surse = {};
   inTimpulTrimiterii = null;
   laGoogle.length = 0;
+  laBaza.length = 0;
+  bazaCazuta = false;
+  golesteMemoriileScurte();
+  golesteLocurile();
   delete process.env.GMC_WEBHOOK_SECRET;
 });
 
@@ -770,5 +782,80 @@ describe("webhook-ul de stare a produselor", () => {
     }
     assert.equal(JSON.stringify(gmc), inainte);
     assert.equal(laGoogle.length, 0);
+  });
+
+  test("⚠ un val pe acelasi cont: magazinele se cer bazei O DATA, nu la fiecare notificare (08.12.2026)", async () => {
+    contComun();
+
+    const raspunsuri = await Promise.all(["x1", "x2", "y1", "y2"].map((o) => POST(notificare("secret-webhook", mesaj(o)))));
+
+    assert.deepEqual(raspunsuri.map((r) => r.status), [200, 200, 200, 200]);
+    const cautari = () => laBaza.filter((c) => c.cale === "store_settings").length;
+    assert.equal(cautari(), 1, "fiecare notificare a decriptat din nou configurarea tuturor magazinelor");
+    assert.ok(gmc.every((g) => g.status === "active"), "o notificare n-a ajuns la oferta ei");
+
+    await POST(notificare("secret-webhook", mesaj("x1")));
+    assert.equal(cautari(), 1, "magazinele contului nu s-au tinut minte");
+  });
+
+  test("⚠ baza cazuta: 200, o singura cerere (fara reincercarile bibliotecii) si nimic tinut minte", async () => {
+    contComun();
+    bazaCazuta = true;
+
+    const r = await POST(notificare("secret-webhook", mesaj("x1")));
+
+    assert.equal(r.status, 200, "un 503 l-ar pune pe Google sa reia notificarea, iar la o pana lunga, zile la rand");
+    assert.equal(laBaza.length, 1, "biblioteca a reluat singura cererea intr-o baza cazuta");
+    assert.equal(laGoogle.length, 0);
+
+    bazaCazuta = false;
+    const dupa = await POST(notificare("secret-webhook", mesaj("x1")));
+    assert.equal(dupa.status, 200, "cautarea cazuta a ramas tinuta minte");
+    assert.equal(gmc.find((g) => g.offer_id === "x1")!.status, "active");
+  });
+
+  test("⚠ Google cade sau ne limiteaza: 200, starea ramane, iar DOAR oferta anuntata trece la cron", async () => {
+    contComun();
+
+    for (const cod of [500, 429]) {
+      gmc.find((g) => g.offer_id === "x1")!.last_status_at = minuteInUrma(5);
+      laCitire = { x1: cod };
+      const r = await POST(notificare("secret-webhook", mesaj("x1")));
+      assert.equal(r.status, 200, `la ${cod}, un 503 l-ar fi pus pe Google sa reia notificarea`);
+      const x1 = gmc.find((g) => g.offer_id === "x1")!;
+      assert.equal(x1.status, "pending", `la ${cod}, starea s-a scris dintr-un raspuns cazut`);
+      assert.equal(x1.last_status_at, null, `la ${cod}, oferta n-a trecut la cron`);
+    }
+    assert.deepEqual(gmc.filter((g) => g.last_status_at === null).map((g) => g.offer_id), ["x1"]);
+  });
+
+  test("⚠ locurile instantei pline: confirmat pe loc, fara baza si fara Google", async () => {
+    contComun();
+    const ocupate = Array.from({ length: 25 }, () => ocupaLoc("gmc-webhook", 25));
+    assert.ok(ocupate.every(Boolean));
+
+    const r = await POST(notificare("secret-webhook", mesaj("x1")));
+
+    assert.equal(r.status, 200, "un 503 l-ar pune pe Google sa reia notificarea");
+    assert.equal(laBaza.length, 0);
+    assert.equal(laGoogle.length, 0);
+    for (const elibereaza of ocupate) elibereaza!();
+    assert.equal((await POST(notificare("secret-webhook", mesaj("x1")))).status, 200, "locurile nu s-au eliberat");
+  });
+
+  test("fara oferta, de doua ori in 10 minute: catalogul se da la reverificat o singura data", async () => {
+    contComun();
+    await POST(notificare("secret-webhook", mesaj(null)));
+    assert.equal(gmc.filter((g) => g.last_status_at === null).length, 4);
+    /* Intre timp cronul a recitit doua oferte. */
+    gmc[0].last_status_at = minuteInUrma(1);
+    gmc[1].last_status_at = minuteInUrma(1);
+    const scrieri = () => laBaza.filter((c) => c.metoda === "PATCH").length;
+    const inainte = scrieri();
+
+    await POST(notificare("secret-webhook", mesaj(null)));
+
+    assert.equal(gmc.filter((g) => g.last_status_at === null).length, 2, "catalogul s-a rescris la a doua notificare");
+    assert.equal(scrieri(), inainte);
   });
 });

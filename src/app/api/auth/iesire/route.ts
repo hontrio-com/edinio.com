@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { COOKIE_ASTEPTARE } from "@/lib/auth/sesiune-asteptare";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cerere scurta. */
+export const maxDuration = 30;
+
 /**
  * Iesirea din cont.
  *

@@ -9,6 +9,9 @@ import { esteChiarPdf } from "@/lib/billing/factura-comenzii";
 import { descarcaEtichetaOkazii } from "@/lib/okazii/client";
 import { contextOkazii } from "@/lib/okazii/sync";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 /**
  * Eticheta AWB-ului facut prin Okazii (livrarea prin Okazii), adusa de la ei la fiecare cerere.
  *

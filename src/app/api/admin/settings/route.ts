@@ -5,6 +5,9 @@ import { logAudit } from "@/lib/audit";
 import type { Json } from "@/types/database.types";
 import { setariPentruBrowser, type PlatformSetting } from "@/lib/setari-platforma";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): panoul de administrare. */
+export const maxDuration = 60;
+
 export async function GET() {
   const admin = await requireAdminApi();
   if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

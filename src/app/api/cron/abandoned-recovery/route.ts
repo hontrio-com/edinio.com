@@ -24,6 +24,9 @@ import {
 import { urlDezabonare } from "@/lib/recovery-unsubscribe";
 import { abonamenteleMagazinelor } from "@/lib/abonament/magazin";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cron: lucru pe loturi, cat plafonul platformei. */
+export const maxDuration = 300;
+
 type Admin = SupabaseClient<Database>;
 
 function verifyCron(req: NextRequest): boolean {

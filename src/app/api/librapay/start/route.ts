@@ -3,6 +3,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { pornestePlataLibrapay } from "@/lib/librapay/server";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /**
  * Porneste plata LibraPay a unei comenzi: scrie randul platii (cu `ORDER`-ul ei) si intoarce adresa paginii NOASTRE
  * care trimite formularul semnat la LibraPay (`/api/librapay/formular/<plata>`). LibraPay nu are o adresa de plata de

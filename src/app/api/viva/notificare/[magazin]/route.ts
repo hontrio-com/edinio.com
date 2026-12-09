@@ -7,6 +7,9 @@ import { cheiaNotificarilorViva, citesteComandaLaViva, codulComenziiTranzactieiV
 import { citesteNotificareaViva } from "@/lib/viva/stari";
 import { aplicaStareaViva, configPotrivita, verificaRambursarileViva, type RandPlata } from "@/lib/viva/server";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /**
  * Notificarile Viva („webhooks”) ale unui magazin: o singura adresa pe magazin, pusa de comerciant in contul lui
  * (Settings > API Access > Webhooks), pentru evenimentele 1796 (plata reusita), 1798 (plata refuzata) si 1797

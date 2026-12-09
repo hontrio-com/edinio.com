@@ -5,6 +5,9 @@ import { contacteleMele } from "@/lib/cont/date";
 import { profilulContului } from "@/lib/cont/profil";
 import type { AdresaProfil } from "@/lib/cont/profil-reguli";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): contul cumparatorului. */
+export const maxDuration = 30;
+
 /**
  * Formularul de comanda intreaba, la deschidere: „trebuie sa intru in cont ca sa
  * pot trimite?"

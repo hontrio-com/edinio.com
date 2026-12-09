@@ -6,6 +6,9 @@ import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { consumaLimita } from "@/lib/utils/limita-durabila";
 import { verificaPermisul } from "@/lib/customization/permis-incarcare";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 /*
  * ═══ ⚠ CAPATUL ASTA NU MAI PRIMESTE OCTETI ═══
  *

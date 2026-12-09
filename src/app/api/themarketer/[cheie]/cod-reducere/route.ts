@@ -6,6 +6,9 @@ import { citesteCererea, codNou } from "@/lib/themarketer/coduri";
 import { insemneaza } from "@/lib/themarketer/server";
 import { json, poarta, text } from "@/lib/themarketer/ruta";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cerere scurta. */
+export const maxDuration = 30;
+
 /**
  * Generatorul de coduri de reducere unice, chemat de theMarketer:
  * `/api/themarketer/<cheie>/cod-reducere?key=<REST_KEY>&value=10&type=1&expiration_date=2026-12-31`.

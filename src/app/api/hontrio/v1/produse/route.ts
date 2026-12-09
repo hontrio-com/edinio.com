@@ -1,6 +1,9 @@
 import { autentifica, citestePaginarea, eroare, picat, raspuns } from "@/lib/hontrio/api";
 import { paginaProduse } from "@/lib/hontrio/produse";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 /**
  * Catalogul magazinului, pe pagini: `?actualizate_dupa=<ISO>&dupa=<id>&limita=<1-100>`.
  * Forma: `{ produse: ProdusHontrio[], urmatorul: string | null }`, vezi docs/hontrio/CONECTOR.md.

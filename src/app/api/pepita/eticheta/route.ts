@@ -7,6 +7,9 @@ import { logError } from "@/lib/error-logger";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 import { VEDE_COMENZI_DIN_AFARA } from "@/lib/acces/cerinte";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 export const runtime = "nodejs";
 
 /**

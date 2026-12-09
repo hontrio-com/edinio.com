@@ -5,6 +5,9 @@ import { finalizeRevolutOrder } from "@/lib/revolut-finalize";
 import { citireCazuta } from "@/lib/supabase/citire";
 import { logError } from "@/lib/error-logger";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /**
  * Browser return target after the Revolut hosted checkout. We confirm the order
  * state (server-side, with the merchant's key) and mark it paid. The

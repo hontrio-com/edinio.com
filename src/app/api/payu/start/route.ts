@@ -3,6 +3,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { pornestePlataPayu } from "@/lib/payu/server";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /**
  * Porneste plata PayU a unei comenzi: creeaza comanda la PayU si intoarce adresa paginii lor
  * (`redirectUrl`). Clientul se intoarce la `/api/payu/intoarcere/<plata>`, iar notificarile semnate

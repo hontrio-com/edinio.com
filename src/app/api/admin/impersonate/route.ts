@@ -13,6 +13,9 @@ import {
   valoareMarcaj,
 } from "@/lib/auth/marcaj-impersonare";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): panoul de administrare. */
+export const maxDuration = 60;
+
 /**
  * Impersonare de cont, pentru suport.
  *

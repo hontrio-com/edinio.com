@@ -4,6 +4,9 @@ import { adreseleDeIntoarcere, hontrioConfigurat } from "@/lib/hontrio/config";
 import { COOKIE_CERERE, DURATA_CERERE_MS, citesteCererea, serializeazaCererea } from "@/lib/hontrio/cerere";
 import { ecranEroareAutorizare } from "@/lib/hontrio/ecran";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 /**
  * Intrarea in autorizarea Hontrio (RFC 6749, 4.1.1): aici trimite Hontrio comerciantul.
  *

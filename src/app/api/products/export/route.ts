@@ -4,6 +4,9 @@ import { refuzaDacaMfaNeconfirmat } from "@/lib/auth/cere-mfa";
 import { parseShippingClasses } from "@/lib/shipping/rules";
 import { magazinulNumit } from "@/lib/acces/magazin";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): lucru in masa (export sau trimitere catre toti). */
+export const maxDuration = 300;
+
 // Complete product catalogue export → CSV.
 // Column headers intentionally match the import auto-mapper synonyms (see
 // src/lib/import/presets.ts), so an exported file re-imports cleanly (round-trip).

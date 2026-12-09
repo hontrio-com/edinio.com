@@ -5,6 +5,9 @@ import { emiteFacturaPlatforma } from "@/lib/billing/factura-platforma";
 import { logAudit } from "@/lib/audit";
 import { magazinulContului } from "@/lib/acces/magazin-curent";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): panoul de administrare. */
+export const maxDuration = 60;
+
 // PATCH: update invoice status (cancel = void)
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const admin = await requireAdminApi();

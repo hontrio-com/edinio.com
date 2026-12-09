@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdminApi } from "@/lib/admin-guard";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): panoul de administrare. */
+export const maxDuration = 60;
+
 export async function GET(req: NextRequest) {
   // Era singura ruta /api/admin/** cu verificare proprie, scrisa inline si
   // bazata pe o singura sursa. Trece acum prin aceeasi garda ca restul.

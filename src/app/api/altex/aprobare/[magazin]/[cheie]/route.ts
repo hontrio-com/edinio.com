@@ -5,6 +5,9 @@ import { altexGloballyEnabled, citesteConfigulAltex } from "@/lib/altex/config";
 import { cheiaSePotriveste, formaCheii, idProdusDinApel } from "@/lib/altex/aprobare";
 import { contextAltex, verificaAprobarile } from "@/lib/altex/oferte";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cerere scurta. */
+export const maxDuration = 30;
+
 /**
  * Apelul Altex la aprobarea sau respingerea unui produs: `POST /api/altex/aprobare/<magazin>/<cheie>`.
  *

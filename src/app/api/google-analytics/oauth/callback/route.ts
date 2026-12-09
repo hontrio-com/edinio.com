@@ -9,6 +9,9 @@ import { eStareDeAdmin } from "@/lib/admin-analytics/stare-oauth";
 import { aterizareAdminGa4 } from "@/lib/admin-analytics/aterizare-oauth";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeu } = poartaIntegrarii("Google Analytics");
 

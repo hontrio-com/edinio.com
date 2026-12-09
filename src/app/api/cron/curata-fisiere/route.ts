@@ -8,6 +8,9 @@ import { cheileComenzii, deSters, pragulComenzilor, LUNI_PE_COMANDA, ZILE_ORFAN 
 import { cheieMiniatura } from "@/lib/customization/fisiere-private";
 import { cheieEticheta, PREFIX_ETICHETE } from "@/lib/pepita/eticheta";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cron: lucru pe loturi, cat plafonul platformei. */
+export const maxDuration = 300;
+
 /**
  * Sterge fisierele incarcate de cumparatori care nu mai au de ce sa existe.
  *

@@ -6,6 +6,9 @@ import { citesteComandaLaViva } from "@/lib/viva/client";
 import { codComandaViva, MESAJ_PLATA_NEFINALIZATA, mesajRefuzViva, ultimulRefuzViva } from "@/lib/viva/stari";
 import { adreseleConfirmarii, aplicaStareaViva, configPotrivita, type RandPlata } from "@/lib/viva/server";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /**
  * Unde se intoarce clientul de pe pagina Viva: caile sursei de plata create de Edinio (`/succes` ori `/esec`). Viva
  * adauga `t` (tranzactia), `s` (codul comenzii de plata), `lang`, `eventId` si `eci` (masurat pe demo, 05.12.2026:

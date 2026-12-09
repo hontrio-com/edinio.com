@@ -12,6 +12,7 @@ import { citesteNotificarea } from "@/lib/emag/notificari";
 import { aduUnRetur } from "@/lib/emag/rma";
 import { scrieStatusurile } from "@/lib/emag/statusuri";
 import type { EmagComanda, EmagOfertaCitita } from "@/lib/emag/types";
+import { cuLoc } from "@/lib/intrari/locuri";
 
 /**
  * Notificările eMAG.
@@ -85,7 +86,7 @@ function ipulApelantului(req: NextRequest): string | null {
 
 export const maxDuration = 30;
 
-export async function POST(req: NextRequest) {
+async function primeste(req: NextRequest) {
   if (!emagGloballyEnabled()) {
     return NextResponse.json({ ok: true, oprit: true });
   }
@@ -300,4 +301,12 @@ async function noteazaSemnalul(
   } catch {
     /* Urma nu merită să coste o notificare. */
   }
+}
+
+/**
+ * ⚠ 09.12.2026: cel mult 10 cereri in lucru pe instanta; peste, tot 200, pe loc, fara baza: comanda o aduce cronul eMAG in cel mult un minut (vezi „200, nu 500” mai sus).
+ * Vezi src/lib/intrari/locuri.ts.
+ */
+export async function POST(req: NextRequest) {
+  return cuLoc("emag-webhook", 10, () => primeste(req), { plin: () => NextResponse.json({ ok: true, amanat: "aglomerat" }) });
 }

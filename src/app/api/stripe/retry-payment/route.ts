@@ -5,6 +5,9 @@ import { magazinulNumit } from "@/lib/acces/magazin";
 import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
 import { clientulStripeAlMagazinului } from "@/lib/abonament/client-stripe";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 // „Reia plata" din bannerul de plata restanta. Duce userul DIRECT la pagina
 // hosted a facturii deschise (past-due), unde poate plati pe loc cu un card nou;
 // plata reusita declanseaza `invoice.payment_succeeded` → abonamentul se

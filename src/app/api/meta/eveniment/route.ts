@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { clientPentruIntrari } from "@/lib/supabase/admin";
 import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { dupaRaspuns } from "@/lib/marketplace/dupa-raspuns";
 import { logError } from "@/lib/error-logger";
@@ -7,6 +7,9 @@ import { parseMetaPixelId, type MarketingConfig } from "@/lib/marketing-config";
 import { PLATFORM_ORIGIN } from "@/lib/seo";
 import { trimiteLaMeta } from "@/lib/facebook/capi";
 import { citesteCererea, evenimentDinBrowser, adresaEAMagazinului } from "@/lib/facebook/eveniment-browser";
+import { cuLoc } from "@/lib/intrari/locuri";
+
+export const maxDuration = 15;
 
 /*
   ═══════════════════════════════════════════════════════════════════════════════
@@ -36,7 +39,7 @@ async function magazinul(slug: string): Promise<Magazin> {
   const acum = Date.now();
   const tinut = cache.get(slug);
   if (tinut && tinut.pana > acum) return tinut.magazin;
-  const admin = createAdminClient();
+  const admin = clientPentruIntrari();
   const { data: biz } = await admin.from("businesses").select("id, slug, custom_domain").eq("slug", slug).maybeSingle();
   let magazin: Magazin = null;
   if (biz) {
@@ -60,7 +63,7 @@ async function magazinul(slug: string): Promise<Magazin> {
 /** Un refuz al lui Meta se scrie in jurnal o data la zece minute pe magazin, nu la fiecare vizita. */
 const ultimulJurnal = new Map<string, number>();
 
-export async function POST(req: NextRequest) {
+async function primeste(req: NextRequest) {
   const ip = clientIp(req);
   if (!rateLimit(`meta-eveniment:${ip}`, 240, 60_000)) return new NextResponse(null, { status: 429 });
 
@@ -103,4 +106,9 @@ export async function POST(req: NextRequest) {
   }, "meta.capi.eveniment", magazin.businessId);
 
   return new NextResponse(null, { status: 204 });
+}
+
+/** ⚠ 09.12.2026: cel mult 50 cereri in lucru pe instanta; peste, 503 pe loc. Vezi src/lib/intrari/locuri.ts. */
+export async function POST(req: NextRequest) {
+  return cuLoc("meta-eveniment", 50, () => primeste(req));
 }

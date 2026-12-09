@@ -7,6 +7,9 @@ import { schimbaCodul } from "@/lib/hontrio/conexiuni";
 import { citesteMagazinul, type MagazinHontrio } from "@/lib/hontrio/magazin";
 import { mesajul } from "@/lib/hontrio/api";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 /**
  * Schimbul codului pe jeton (RFC 6749, 4.1.3 si 5; RFC 7636, 4.5).
  *

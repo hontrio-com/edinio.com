@@ -4,6 +4,9 @@ import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { consumaLimita } from "@/lib/utils/limita-durabila";
 import { pornesteCerereaTbi } from "@/lib/tbi/server";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /**
  * Porneste plata in rate prin tbi bank: trimite cererea de finantare si intoarce adresa paginii
  * tbi, catre care formularul trimite clientul. Comanda e deja scrisa (neplatita) de formular.

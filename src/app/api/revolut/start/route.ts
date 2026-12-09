@@ -5,6 +5,9 @@ import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { consumaLimita } from "@/lib/utils/limita-durabila";
 import { logError } from "@/lib/error-logger";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /**
  * Starts a Revolut payment: creates a Merchant order (capture_mode=automatic) and
  * returns the hosted `checkout_url`. The browser is sent there; Revolut redirects

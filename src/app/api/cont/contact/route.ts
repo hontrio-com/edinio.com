@@ -9,6 +9,9 @@ import { leagaComenzile } from "@/lib/cont/comenzi";
 import { eLimitaDeIp, MESAJ_PREA_MULTE, parolaDinCont } from "@/lib/cont/autentificare";
 import { logError } from "@/lib/error-logger";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): contul cumparatorului. */
+export const maxDuration = 30;
+
 /**
  * Contactele contului: adaugarea unuia nou (in doi pasi, cu cod) si scoaterea.
  *

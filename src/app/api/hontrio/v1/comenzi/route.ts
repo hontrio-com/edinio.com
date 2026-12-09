@@ -1,6 +1,9 @@
 import { autentifica, citestePaginarea, eroare, picat, raspuns } from "@/lib/hontrio/api";
 import { paginaComenzi } from "@/lib/hontrio/comenzi";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 /**
  * Comenzile magazinului, pe pagini, fara date personale: `?actualizate_dupa=<ISO>&dupa=<id>&limita=<1-200>`.
  * Forma: `{ comenzi: ComandaHontrio[], urmatorul: string | null }`, vezi docs/hontrio/CONECTOR.md.

@@ -5,6 +5,9 @@ import { finalizeKlarnaOrder } from "@/lib/klarna-finalize";
 import { citireCazuta } from "@/lib/supabase/citire";
 import { logError } from "@/lib/error-logger";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /**
  * Browser return target after the Klarna hosted page. Klarna appends the
  * authorization_token; here we place the order and capture it (server-side, with

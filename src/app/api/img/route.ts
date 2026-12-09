@@ -10,6 +10,9 @@ import {
   latimeaVariantei, calitateaVariantei, type FormatVarianta,
 } from "@/lib/latimi-imagini";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 export const runtime = "nodejs";
 
 const R2_PUBLIC_URL = process.env.R2_PUBLIC_URL ?? "";

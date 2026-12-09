@@ -5,6 +5,9 @@ import { magazinulNumit } from "@/lib/acces/magazin";
 import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
 import { clientulStripeAlMagazinului } from "@/lib/abonament/client-stripe";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 // Portalul Stripe al MAGAZINULUI numit de pagina (`business_id`): fiecare magazin are abonamentul si clientul lui
 // Stripe (etapa E3), deci portalul arata doar abonamentul acelui magazin. Magazinul nu se ia din cookie (etapa E5): cu
 // doua file pe doua magazine, „Gestioneaza abonamentul” ar fi deschis abonamentul celuilalt.

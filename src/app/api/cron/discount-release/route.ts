@@ -4,6 +4,9 @@ import { createClient } from "@supabase/supabase-js";
 import { cuponulSePoateElibera, ORE_PANA_LA_ELIBERARE, type ComandaDeMaturat } from "./reguli";
 import { logError } from "@/lib/error-logger";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cron: lucru pe loturi, cat plafonul platformei. */
+export const maxDuration = 300;
+
 /**
  * Da inapoi utilizarile de cupon ramase agatate de plati online care nu s-au
  * incheiat niciodata.

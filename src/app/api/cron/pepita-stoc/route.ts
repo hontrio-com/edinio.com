@@ -4,6 +4,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { logError } from "@/lib/error-logger";
 import { reproceseaza } from "@/lib/pepita/ingest";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cron: lucru pe loturi, cat plafonul platformei. */
+export const maxDuration = 300;
+
 /**
  * Duce la capat scaderea de stoc a comenzilor Pepita la care n-a apucat sa se faca.
  *

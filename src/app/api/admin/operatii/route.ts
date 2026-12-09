@@ -5,6 +5,9 @@ import { requireAdminApi } from "@/lib/admin-guard";
 import { deblocheazaOperatie } from "@/lib/operatii/registru";
 import { logError } from "@/lib/error-logger";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): panoul de administrare. */
+export const maxDuration = 60;
+
 /**
  * Operatiile externe atarnate, peste TOATE magazinele.
  *

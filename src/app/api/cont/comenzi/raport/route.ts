@@ -9,6 +9,9 @@ import { foaiaExportului } from "@/lib/orders/export-comenzi";
 import { ziuaDeAzi } from "@/lib/zi-romaneasca";
 import { logError } from "@/lib/error-logger";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): contul cumparatorului: documente sau fisiere. */
+export const maxDuration = 60;
+
 /**
  * Raportul de comenzi al contului, ca fisier .xlsx (cerut de un magazin, 23.11.2026).
  *

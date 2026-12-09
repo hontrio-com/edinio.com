@@ -1,6 +1,9 @@
 import { autentifica, eroare, picat, raspuns } from "@/lib/hontrio/api";
 import { citesteMagazinul } from "@/lib/hontrio/magazin";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 /** Datele magazinului legat de jeton. Forma: `MagazinHontrio`, vezi docs/hontrio/CONECTOR.md. */
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

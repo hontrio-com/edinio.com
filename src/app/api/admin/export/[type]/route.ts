@@ -6,6 +6,9 @@ import type { AuditAction } from "@/lib/audit";
 import { planurileConturilor } from "@/lib/abonament/magazin";
 import { numeleMagazinului } from "@/lib/magazine-multiple/lista";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): lucru in masa (export sau trimitere catre toti). */
+export const maxDuration = 300;
+
 type ExportType = "users" | "invoices" | "orders";
 
 function escapeCsvValue(value: unknown): string {

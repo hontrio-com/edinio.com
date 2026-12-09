@@ -6,6 +6,9 @@ import { addDomainToVercel, removeDomainFromVercel, type MetodaConectare } from 
 import { valideazaDomeniuClient } from "@/lib/platform-hosts";
 import { magazinulMeu } from "@/lib/acces/magazin";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 /**
  * Metoda de conectare, asa cum a ales-o clientul.
  *

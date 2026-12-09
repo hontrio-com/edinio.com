@@ -6,6 +6,9 @@ import { getHppSession, getOmOrder, klarnaReady, toKlarnaOrderInput, toMinor, KL
 import { finalizeKlarnaOrder, reiaKlarnaInAsteptare } from "@/lib/klarna-finalize";
 import { baniiSAuIntors, type ComandaAtinsa } from "@/lib/plati/banii-s-au-intors";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cron: lucru pe loturi, cat plafonul platformei. */
+export const maxDuration = 300;
+
 /**
  * Plasa de siguranta pentru platile Klarna.
  *

@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { resellerCall } from "@/lib/reseller";
 import { getCachedUser } from "@/lib/supabase/cached-queries";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 /*
  * Lista de preturi TLD e IDENTICA pentru toti utilizatorii si se schimba de
  * cateva ori pe an. Fara cache, fiecare deschidere a sectiunii de domenii — sau

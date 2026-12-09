@@ -5,6 +5,9 @@ import { finalizeRevolutOrder } from "@/lib/revolut-finalize";
 import { citireCazuta, intrebareFaraSens } from "@/lib/supabase/citire";
 import { logError } from "@/lib/error-logger";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /**
  * Revolut Merchant signed webhook (`ORDER_COMPLETED`). Registered per merchant with
  * `?businessId=…`, so we load the right signing secret. The HMAC-SHA256 signature is

@@ -9,6 +9,7 @@ import { patchAboutYouConfig } from "@/lib/aboutyou/config";
 import { EroareCitireBaza } from "@/lib/supabase/rand-citit";
 import { logError } from "@/lib/error-logger";
 import type { AboutYouConfig } from "@/lib/aboutyou/types";
+import { cuLoc } from "@/lib/intrari/locuri";
 
 /**
  * About You signed webhook. Registered per merchant with `?businessId=…`, so we
@@ -30,7 +31,7 @@ import type { AboutYouConfig } from "@/lib/aboutyou/types";
  */
 export const maxDuration = 30;
 
-export async function POST(request: NextRequest) {
+async function primeste(request: NextRequest) {
   const ok = () => NextResponse.json({ received: true });
   const businessId = request.nextUrl.searchParams.get("businessId");
   const rawBody = await request.text();
@@ -281,4 +282,9 @@ function deSemnalat(cheie: string): boolean {
   if (ultim != null && acum - ultim < SASE_ORE) return false;
   semnalatLa.set(cheie, acum);
   return true;
+}
+
+/** ⚠ 09.12.2026: cel mult 20 cereri in lucru pe instanta; peste, 503 pe loc. Vezi src/lib/intrari/locuri.ts. */
+export async function POST(req: NextRequest) {
+  return cuLoc("aboutyou-webhook", 20, () => primeste(req));
 }

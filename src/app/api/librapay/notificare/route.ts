@@ -6,6 +6,9 @@ import { logError } from "@/lib/error-logger";
 import { campuriDinCerere } from "@/lib/librapay/primire";
 import { primesteMesajulLibrapay } from "@/lib/librapay/server";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /**
  * Notificarile LibraPay („IPN”). Manualul (capitolul III): raspunsul platii, identic cu cel de la intoarcerea
  * clientului, „is sent by POST repeatedly until the merchant's server responds with the message "1"”. Adresa o pune

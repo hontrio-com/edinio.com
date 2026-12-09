@@ -7,6 +7,7 @@ import { dupaRaspuns } from "@/lib/marketplace/dupa-raspuns";
 import { citesteConfigEasySales, depozitDinSupabase } from "@/lib/easysales/depozit";
 import { citesteCorpulMarginit, corpulRaspunsului, primesteLivrarea, type DepsPrimire } from "@/lib/easysales/webhook";
 import { prelucreazaInboxul } from "@/lib/easysales/inbox";
+import { cuLoc } from "@/lib/intrari/locuri";
 
 /**
  * Livrarile easySales: `POST /api/easysales/webhook?businessId=<uuid>&t=<jeton>` (planul, §6).
@@ -21,7 +22,7 @@ import { prelucreazaInboxul } from "@/lib/easysales/inbox";
  */
 export const maxDuration = 30;
 
-export async function POST(req: NextRequest) {
+async function primeste(req: NextRequest) {
   const businessId = req.nextUrl.searchParams.get("businessId");
   const jeton = req.nextUrl.searchParams.get("t");
 
@@ -76,4 +77,9 @@ export async function POST(req: NextRequest) {
   const r = await primesteLivrarea(deps, { businessId, jeton, corpBrut: corp, antetSemnatura: req.headers.get("signature") });
   /* ⚠ `{"success": true}`, nu alt corp: altfel easySales noteaza livrarea esuata (vezi `corpulRaspunsului`). */
   return NextResponse.json(corpulRaspunsului(r.status), { status: r.status });
+}
+
+/** ⚠ 09.12.2026: cel mult 20 cereri in lucru pe instanta; peste, 503 pe loc. Vezi src/lib/intrari/locuri.ts. */
+export async function POST(req: NextRequest) {
+  return cuLoc("easysales-webhook", 20, () => primeste(req));
 }

@@ -8,6 +8,9 @@ import { detectImageMime, MAX_PIXELI } from "@/lib/utils/file-signature";
 import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { consumaLimita } from "@/lib/utils/limita-durabila";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 /**
  * `folder` vine de la client si intra in cheia obiectului R2. Nefiltrat, un
  * `folder` de forma "../../products/<alt-user>" scria in prefixul ALTUI

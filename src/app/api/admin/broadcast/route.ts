@@ -4,6 +4,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { logAudit } from "@/lib/audit";
 import { planurileConturilor } from "@/lib/abonament/magazin";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): lucru in masa (export sau trimitere catre toti). */
+export const maxDuration = 300;
+
 interface BroadcastBody {
   subject: string;
   message: string;

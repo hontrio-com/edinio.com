@@ -6,6 +6,9 @@ import { logError } from "@/lib/error-logger";
 import { sendAutomationEmail } from "@/lib/email-automations";
 import { ruleazaEmailurileAutomate } from "@/lib/emailuri-automate/rulare";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cron: lucru pe loturi, cat plafonul platformei. */
+export const maxDuration = 300;
+
 // Verify cron secret to prevent unauthorized calls
 function verifyCron(req: NextRequest): boolean {
   // Vezi src/lib/cron-auth.ts: varianta de dinainte trecea cand CRON_SECRET

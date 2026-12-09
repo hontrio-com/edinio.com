@@ -11,6 +11,9 @@ import { citesteSuportDinBaza } from "@/lib/suport/server";
 import { identitateaPentru } from "@/lib/suport/semnaturi";
 import type { RaspunsIdentitate } from "@/lib/suport/tipuri-chat";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): contul cumparatorului. */
+export const maxDuration = 30;
+
 /**
  * Butonul de chat intreaba, la deschidere: „cine e omul asta, ca sa-i spun furnizorului de chat?”
  *

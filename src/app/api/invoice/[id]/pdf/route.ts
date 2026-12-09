@@ -4,6 +4,9 @@ import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 import { refuzaDacaMfaNeconfirmat } from "@/lib/auth/cere-mfa";
 import { getInvoicePdfUrl, getSmartbillAuthHeader, isSmartbillConfigured } from "@/lib/smartbill";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }

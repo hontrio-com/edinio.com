@@ -7,6 +7,9 @@ import { conexiuneaJetonului, revocaConexiunea } from "@/lib/hontrio/conexiuni";
 import { eroare, jetonulDinCerere, mesajul, raspuns } from "@/lib/hontrio/api";
 import { formaJetonuluiValida } from "@/lib/hontrio/jetoane";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 /**
  * Deconectarea facuta din Hontrio: jetonul cererii se revoca pe loc.
  *

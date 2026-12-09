@@ -6,6 +6,9 @@ import { clientiiStripeAiContului } from "@/lib/abonament/client-stripe";
 import { anuleazaAbonamenteleClientilor, platileStripe } from "@/lib/abonament/plati-stripe";
 import { echipeleMagazinelorContului } from "@/lib/echipa/stergere-cont";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): stergerea contului anuleaza abonamentele Stripe si sterge in cascada. */
+export const maxDuration = 300;
+
 /*
  * STERGEREA UNUI CONT DIN PANOUL DE ADMIN.
  *

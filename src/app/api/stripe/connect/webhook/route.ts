@@ -9,6 +9,9 @@ import { comandaPlatiiStripe } from "@/lib/stripe-banii-s-au-intors";
 import type { Database } from "@/types/database.types";
 import type Stripe from "stripe";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /*
  * ═══ ⚠⚠ EVENIMENTELE INTRA IN FORMA VECHE, DESI NOI CEREM UNA NOUA (16.09.2026) ═══
  *

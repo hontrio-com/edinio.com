@@ -5,6 +5,9 @@ import { Resend } from "resend";
 import { logAudit } from "@/lib/audit";
 import { buildAdminNotifyHtml } from "@/lib/email";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): panoul de administrare. */
+export const maxDuration = 60;
+
 let _resend: Resend | null = null;
 function getResend(): Resend {
   if (!_resend) _resend = new Resend(process.env.RESEND_API_KEY);

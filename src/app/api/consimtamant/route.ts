@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { clientPentruIntrari } from "@/lib/supabase/admin";
 import { logError } from "@/lib/error-logger";
 import { serializeaza, validVid, VERSIUNE, type Metoda, type Stare } from "@/lib/edinio-marketing/consimtamant/stare";
 import { NUME_COOKIE, atributeCookie, eCookieDeMaturat } from "@/lib/edinio-marketing/consimtamant/cookie";
 import { scrubLaAbandon } from "@/lib/edinio-marketing/server/coada-conversii";
+import { cuLoc } from "@/lib/intrari/locuri";
+
+export const maxDuration = 15;
 
 /*
   ═══════════════════════════════════════════════════════════════════════════════
@@ -52,7 +55,7 @@ const METODE: Metoda[] = ["t", "r", "p", "w"];
 */
 const PE_ORA = 30;
 
-export async function POST(req: NextRequest) {
+async function primeste(req: NextRequest) {
   if (!rateLimit(`consimtamant:${clientIp(req)}`, PE_ORA, 3_600_000)) {
     return NextResponse.json({ error: "prea multe cereri" }, { status: 429 });
   }
@@ -255,12 +258,12 @@ export async function POST(req: NextRequest) {
 async function stingeVizitatorul(vizitator: string): Promise<boolean> {
   try {
     /*
-      ⚠ CLIENTUL SE FACE INAUNTRUL LUI `try`. `createAdminClient()` ARUNCA daca
+      ⚠ CLIENTUL SE FACE INAUNTRUL LUI `try`. `clientPentruIntrari()` (adica `createAdminClient`) ARUNCA daca
       lipseste variabila de mediu; construit afara, ar fi doborat toata ruta cu
       500 — tocmai pe calea de RETRAGERE, unde raspunsul mai poarta si cookie-ul
       reconfirmat si stergerile de la furnizori.
     */
-    const admin = createAdminClient();
+    const admin = clientPentruIntrari();
 
     /*
       ═══ ⚠ `.throwOnError()`, ALTFEL `retras: true` E O MINCIUNA ═══
@@ -321,4 +324,9 @@ async function stingeVizitatorul(vizitator: string): Promise<boolean> {
     });
     return false;
   }
+}
+
+/** ⚠ 09.12.2026: cel mult 50 cereri in lucru pe instanta; peste, 503 pe loc. Vezi src/lib/intrari/locuri.ts. */
+export async function POST(req: NextRequest) {
+  return cuLoc("consimtamant", 50, () => primeste(req));
 }

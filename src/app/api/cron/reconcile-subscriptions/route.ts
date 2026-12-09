@@ -7,6 +7,9 @@ import { logError } from "@/lib/error-logger";
 import { alegeDeVerificat, type AbonamentDeReconciliat, type MagazinRand } from "@/lib/subscriptions/reconciliere";
 import { toateAbonamentele } from "@/lib/abonament/magazin";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cron: lucru pe loturi, cat plafonul platformei. */
+export const maxDuration = 300;
+
 /**
  * Plasa de siguranta pentru sincronizarea abonamentelor Stripe -> Edinio.
  *

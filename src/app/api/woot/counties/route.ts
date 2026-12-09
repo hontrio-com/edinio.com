@@ -4,6 +4,9 @@ import { logError } from "@/lib/error-logger";
 import { rateLimit, clientIpFromHeaders } from "@/lib/utils/rate-limit";
 import { headers } from "next/headers";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cerere scurta. */
+export const maxDuration = 30;
+
 /*
  * Judetele Romaniei nu se schimba. Ruta era publica, neautentificata si
  * nelimitata, iar fiecare cerere insemna o invocare de functie plus o cerere

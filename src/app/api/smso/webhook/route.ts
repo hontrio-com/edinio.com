@@ -5,6 +5,9 @@ import { semnaturaCheii } from "@/lib/utils/cheie-neghicibila";
 import { stareaLivrarii } from "@/lib/smso-urma";
 import { numarNormalizat, tineMinteDezabonarea, ceruOprirea } from "@/lib/sms-dezabonare";
 import { logError } from "@/lib/error-logger";
+import { cuLoc } from "@/lib/intrari/locuri";
+
+export const maxDuration = 15;
 
 /**
  * Rapoartele de livrare si raspunsurile primite, de la SMSO.
@@ -37,7 +40,7 @@ const ok = () => NextResponse.json({ received: true });
  * acelasi „STOP” indiferent prin ce furnizor i-a venit mesajul.
  */
 
-export async function POST(request: NextRequest) {
+async function primeste(request: NextRequest) {
   const url = request.nextUrl;
   const businessId = url.searchParams.get("b");
   const semnatura = url.searchParams.get("s");
@@ -144,4 +147,12 @@ export async function POST(request: NextRequest) {
   }
 
   return ok();
+}
+
+/**
+ * ⚠ 09.12.2026: cel mult 20 cereri in lucru pe instanta; peste, tot 200, pe loc, fara baza: un raport de livrare reluat la nesfarsit n-ajuta pe nimeni (vezi capul fisierului).
+ * Vezi src/lib/intrari/locuri.ts.
+ */
+export async function POST(req: NextRequest) {
+  return cuLoc("smso-webhook", 20, () => primeste(req), { plin: ok });
 }

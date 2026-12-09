@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { clientPentruIntrari } from "@/lib/supabase/admin";
+import { magazinulSecretului } from "@/lib/intrari/magazinul-secretului";
+import { cuLoc, mesajPierdut } from "@/lib/intrari/locuri";
 import { logError } from "@/lib/error-logger";
 import { aplicaUrmarire, type ComandaDeUrmarit } from "@/lib/innoship/aplica-urmarire";
 import type { UrmarireInnoship } from "@/lib/innoship/client";
@@ -52,6 +54,8 @@ import type { UrmarireInnoship } from "@/lib/innoship/client";
  */
 
 export const dynamic = "force-dynamic";
+/* Un lot are cel mult 500 de urmariri; ce nu incape in minut ramane pe seama cronului de urmarire. */
+export const maxDuration = 60;
 
 /**
  * ⚠ PLAFON PE CORP, verificat INAINTE de citire.
@@ -117,12 +121,21 @@ function secreteEgale(primit: string, asteptat: string): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
-export async function POST(req: NextRequest): Promise<NextResponse> {
+/**
+ * ⚠ 09.12.2026: cel mult 10 loturi in lucru pe instanta; peste, tot 200, pe loc, fara baza (vezi „DE CE SE
+ * RASPUNDE MEREU 200” mai sus si src/lib/intrari/locuri.ts). Lotul refuzat il aduce cronul de urmarire.
+ */
+export async function POST(req: NextRequest) {
+  return cuLoc("innoship-track", 10, () => primeste(req), { plin: () => ok() });
+}
+
+async function primeste(req: NextRequest): Promise<NextResponse> {
   const secret = secretulCererii(req);
   /* Fail-closed: fara secret nu se citeste nici macar corpul. */
   if (!secret) return ok();
 
-  const admin = createAdminClient();
+  /* 10 secunde pe cerere, fara reincercarile bibliotecii: o baza cazuta se vede repede, iar lotul il aduce cronul. */
+  const admin = clientPentruIntrari(10_000);
   const magazinCerut = new URL(req.url).searchParams.get("business")?.trim() ?? "";
 
   /*
@@ -144,11 +157,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   let businessId: string | undefined;
 
   if (magazinCerut) {
-    const { data: rand } = await admin
+    const { data: rand, error: eRand } = await admin
       .from("store_settings")
       .select("business_id, innoship_config")
       .eq("business_id", magazinCerut)
       .maybeSingle();
+    if (eRand) {
+      mesajPierdut("innoship/track", "magazinul nu s-a putut citi", eRand.message);
+      return ok();
+    }
     const asteptat = ((rand?.innoship_config as { webhook_secret?: unknown } | null)?.webhook_secret ?? "") as string;
     if (typeof asteptat === "string" && asteptat && secreteEgale(secret, asteptat)) {
       businessId = rand?.business_id as string;
@@ -158,14 +175,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
      * ⚠ Secretul se cauta pe valoarea DECRIPTATA: vederea `store_settings`
      * decripteaza pentru `service_role`, iar in tabelul privat sta cifrat. Cautat pe
      * cel cifrat, n-ar potrivi niciodata nimic, si webhookul ar tacea la nesfarsit,
-     * fara nicio eroare. Vezi `notice_config->>webhook_secret`.
+     * fara nicio eroare.
+     *
+     * ⚠ 09.12.2026: raspunsul se tine minte pe instanta (`magazinulSecretului`), ca decriptarea tuturor
+     * magazinelor sa nu se mai faca la fiecare lot.
      */
-    const { data: setari } = await admin
-      .from("store_settings")
-      .select("business_id")
-      .eq("innoship_config->>webhook_secret" as never, secret)
-      .limit(1);
-    businessId = (setari?.[0] as { business_id: string } | undefined)?.business_id;
+    try {
+      businessId = (await magazinulSecretului(admin, "innoship_config", secret)) ?? undefined;
+    } catch (e) {
+      mesajPierdut("innoship/track", "magazinul nu s-a putut cauta", e instanceof Error ? e.message : String(e));
+      return ok();
+    }
   }
 
   if (!businessId) return ok();

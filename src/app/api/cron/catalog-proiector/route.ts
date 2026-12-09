@@ -4,6 +4,9 @@ import { createClient } from "@supabase/supabase-js";
 import { proiecteazaCoada, MAX_COADA_PE_RULARE } from "@/lib/storefront/catalog/proiector";
 import { rezumaCoada, refaCuvinteleCozii } from "@/lib/storefront/catalog/rezumat";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cron: lucru pe loturi, cat plafonul platformei. */
+export const maxDuration = 300;
+
 /**
  * Goleste coada de reproiectat a catalogului.
  *

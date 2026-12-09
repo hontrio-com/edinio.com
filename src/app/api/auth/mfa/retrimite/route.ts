@@ -11,6 +11,9 @@ import {
 } from "@/lib/auth/sesiune-asteptare";
 import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cerere scurta. */
+export const maxDuration = 30;
+
 /**
  * „Trimite alt cod" de pe /login/mfa.
  *

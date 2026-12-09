@@ -6,6 +6,9 @@ import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { consumaLimita } from "@/lib/utils/limita-durabila";
 import { logError } from "@/lib/error-logger";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   /*
    * Ruta e publica si nu cere sesiune, iar cele trei verificari de mai jos

@@ -7,6 +7,9 @@ import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { consumaLimita, mesajLimita } from "@/lib/utils/limita-durabila";
 import { magazinulMeu } from "@/lib/acces/magazin";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cerere scurta. */
+export const maxDuration = 30;
+
 export async function POST(req: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

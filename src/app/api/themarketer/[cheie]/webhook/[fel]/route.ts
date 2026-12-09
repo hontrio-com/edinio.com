@@ -1,10 +1,13 @@
-import { createAdminClient } from "@/lib/supabase/admin";
+import { clientPentruIntrari } from "@/lib/supabase/admin";
 import { logError } from "@/lib/error-logger";
 import { FELURI_WEBHOOK, type FelWebhook } from "@/lib/themarketer/chei";
 import { modulPornit } from "@/lib/themarketer/config";
 import { insemneaza } from "@/lib/themarketer/server";
 import { json, poarta, text } from "@/lib/themarketer/ruta";
 import { adreseDinWebhook } from "@/lib/themarketer/webhook";
+import { cuLoc } from "@/lib/intrari/locuri";
+
+export const maxDuration = 15;
 
 /**
  * Webhookurile theMarketer (Settings → Webhooks la ei): `/api/themarketer/<cheie>/webhook/<fel>`, cu
@@ -29,7 +32,7 @@ const MOTIV: Record<FelWebhook, "dezabonare" | "email_respins" | "reclamatie_spa
 /** Un corp de webhook e mic; peste atat nu e de la ei. */
 const MARIME_MAXIMA = 64 * 1024;
 
-export async function POST(req: Request, ctx: { params: Promise<{ cheie: string; fel: string }> }) {
+async function primeste(req: Request, ctx: { params: Promise<{ cheie: string; fel: string }> }) {
   const { cheie, fel } = await ctx.params;
   const p = await poarta(cheie, "webhook", 600);
   if (!p.ok) return p.raspuns;
@@ -52,7 +55,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ cheie: string;
   await insemneaza(businessId, "ultim_webhook_la");
   if (adrese.length === 0) return json({ ok: true, scrise: 0 });
 
-  const { data, error } = await createAdminClient().rpc("themarketer_dezaboneaza", {
+  const { data, error } = await clientPentruIntrari().rpc("themarketer_dezaboneaza", {
     p_business: businessId,
     p_emailuri: adrese,
     p_motiv: MOTIV[fel as FelWebhook],
@@ -63,4 +66,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ cheie: string;
     return json({ status: "Temporarily unavailable" }, 503);
   }
   return json({ ok: true, scrise: Number(data) || 0 });
+}
+
+/** ⚠ 09.12.2026: cel mult 20 cereri in lucru pe instanta; peste, 503 pe loc. Vezi src/lib/intrari/locuri.ts. */
+export async function POST(req: Request, ctx: { params: Promise<{ cheie: string; fel: string }> }) {
+  return cuLoc("themarketer-webhook", 20, () => primeste(req, ctx));
 }

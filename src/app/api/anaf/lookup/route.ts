@@ -6,6 +6,9 @@ import { rateLimit } from "@/lib/utils/rate-limit";
 import { consumaLimita } from "@/lib/utils/limita-durabila";
 import { CacheScurt } from "@/lib/utils/cache-scurt";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): ANAF raspunde uneori in zeci de secunde. */
+export const maxDuration = 60;
+
 /**
  * Interogarea ANAF pentru PANOU (Setari > date firma, cumparare domeniu).
  *

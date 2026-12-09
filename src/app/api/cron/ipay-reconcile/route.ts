@@ -7,6 +7,9 @@ import { ipayGetOrderStatus, resolveIpayStatus, ipayReady, toBani, ipayMonedaInL
 import { baniiSAuIntors, type ComandaAtinsa } from "@/lib/plati/banii-s-au-intors";
 import { factureazaDupaPlata } from "@/lib/invoice-on-payment";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cron: lucru pe loturi, cat plafonul platformei. */
+export const maxDuration = 300;
+
 // iPay has no webhook — this reconciles orders where the customer paid but never
 // returned to the finish route (closed tab). It polls getOrderStatusExtended for
 // recent pending iPay orders and marks the paid ones.

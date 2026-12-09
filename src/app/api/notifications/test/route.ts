@@ -5,6 +5,9 @@ import { baseTemplateForTest } from "@/lib/email";
 import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { consumaLimita, mesajLimita } from "@/lib/utils/limita-durabila";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cerere scurta. */
+export const maxDuration = 30;
+
 /**
  * Trimite un email de proba, ca sa se vada ca notificarile functioneaza.
  *

@@ -7,6 +7,9 @@ import { getStripe } from "@/lib/stripe";
 import { baniiSAuIntors, type ComandaAtinsa } from "@/lib/plati/banii-s-au-intors";
 import type Stripe from "stripe";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cron: lucru pe loturi, cat plafonul platformei. */
+export const maxDuration = 300;
+
 /**
  * Plasa de siguranta pentru platile cu cardul prin Stripe: prinde comenzile in
  * care clientul a platit dar marcarea nu s-a facut — webhook Connect nelivrat

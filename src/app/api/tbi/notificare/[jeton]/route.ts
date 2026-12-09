@@ -9,6 +9,9 @@ import { descifreazaDeLaTbi } from "@/lib/tbi/cripto";
 import { citesteVesteaTbi } from "@/lib/tbi/stari";
 import { aplicaVesteaTbi, hashJeton } from "@/lib/tbi/server";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /**
  * Vestile tbi Fusion Pay („Status Updates"): fiecare schimbare de stare a unei cereri de finantare
  * (la `statusURL`) si a unei rambursari (la `refundLink`). Corpul: `{ "data": "<criptat>" }`.

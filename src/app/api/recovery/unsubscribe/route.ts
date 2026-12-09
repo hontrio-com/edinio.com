@@ -4,6 +4,9 @@ import type { Database } from "@/types/database.types";
 import { verificaDezabonare } from "@/lib/recovery-unsubscribe";
 import { logError } from "@/lib/error-logger";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cerere scurta. */
+export const maxDuration = 30;
+
 // One-click email unsubscribe from abandoned-cart recovery messages. The link is
 // included in recovery emails as ?b=<businessId>&e=<email>. Idempotent: a duplicate
 // insert simply violates the unique index and is ignored.

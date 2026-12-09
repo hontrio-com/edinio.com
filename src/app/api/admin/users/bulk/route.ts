@@ -6,6 +6,9 @@ import { logAudit } from "@/lib/audit";
 import { oglindestePeCont, scrieAbonament, tintaContului } from "@/lib/abonament/scriere";
 import { magazineleTintei } from "@/lib/abonament/eveniment";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): lucru in masa (export sau trimitere catre toti). */
+export const maxDuration = 300;
+
 interface BulkBody {
   user_ids: string[];
   action: "change_plan" | "change_role";

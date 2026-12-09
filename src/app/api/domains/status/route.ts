@@ -6,6 +6,9 @@ import { getDomainStatus, repairDomainOnVercel, sanatateDomeniu, type DomainStat
 import { magazinulMeu } from "@/lib/acces/magazin";
 import type { Cerinta } from "@/lib/acces/cerinte";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 /**
  * Adevarul despre un domeniu, cerut de la Vercel si de la DNS-ul public — nu
  * dedus din baza noastra.

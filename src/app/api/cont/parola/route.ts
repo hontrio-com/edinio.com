@@ -11,6 +11,9 @@ import { logError } from "@/lib/error-logger";
 import { clientIp } from "@/lib/utils/rate-limit";
 import { adresaEmailValida, sesiuneExpirata, vineDePeMagazin } from "@/lib/cont/cerere";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): contul cumparatorului. */
+export const maxDuration = 30;
+
 /**
  * Parola contului.
  *

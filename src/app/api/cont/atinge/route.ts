@@ -3,6 +3,9 @@ import { magazinulCereriiDeCont } from "@/lib/cont/magazinul-cererii";
 import { sesiuneCurenta, roteste } from "@/lib/cont/sesiune";
 import { vineDePeMagazin } from "@/lib/cont/cerere";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): contul cumparatorului. */
+export const maxDuration = 30;
+
 /**
  * Roteste jetonul de sesiune.
  *

@@ -1,5 +1,8 @@
 import { metodaGresita, primesteComanda } from "@/lib/pepita/ruta-comenzi";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 /**
  * Adresa pe care Pepita impinge comenzile: `/api/pepita/comenzi/<cheie>`.
  *

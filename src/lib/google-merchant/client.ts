@@ -31,11 +31,20 @@ export function motivulErorii(json: unknown): string | undefined {
   return undefined;
 }
 
+/**
+ * Cat asteapta o cerere catre Google pana renunta. ⚠ Fara limita (pana la 09.12.2026), o cerere agatata
+ * tinea functia Vercel pana la plafonul ei de 300 de secunde, cu memoria platita tot timpul. Google
+ * raspunde de obicei sub o secunda; depasirea iese ca o cadere de retea (`status: 0`), pe care cronul si
+ * webhook-ul o trateaza deja ca trecatoare.
+ */
+export const TERMEN_GOOGLE_MS = 15_000;
+
 async function call<T = Record<string, unknown>>(
   accessToken: string,
   method: "GET" | "POST" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
+  termenMs = TERMEN_GOOGLE_MS,
 ): Promise<ApiResult<T>> {
   try {
     const res = await fetch(`${BASE}${path}`, {
@@ -46,6 +55,7 @@ async function call<T = Record<string, unknown>>(
       },
       body: body ? JSON.stringify(body) : undefined,
       cache: "no-store",
+      signal: AbortSignal.timeout(termenMs),
     });
     const text = await res.text();
     let json: Record<string, unknown> & { error?: { message?: string } } = {};
@@ -167,9 +177,11 @@ export interface MerchantProductStatus {
   };
 }
 
-export function getProduct(accessToken: string, accountId: string, lang: string, feedLabel: string, offerId: string) {
+export function getProduct(
+  accessToken: string, accountId: string, lang: string, feedLabel: string, offerId: string, termenMs?: number,
+) {
   const name = productName(accountId, lang, feedLabel, offerId);
-  return call<MerchantProductStatus & Record<string, unknown>>(accessToken, "GET", `/${V.products}/${name}`);
+  return call<MerchantProductStatus & Record<string, unknown>>(accessToken, "GET", `/${V.products}/${name}`, undefined, termenMs);
 }
 
 // Normalize a Merchant API product status into our simplified shape.

@@ -8,6 +8,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { logError } from "@/lib/error-logger";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): contul cumparatorului: documente sau fisiere. */
+export const maxDuration = 60;
+
 export const runtime = "nodejs";
 
 /**

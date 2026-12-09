@@ -4,6 +4,9 @@ import { consumaLimita } from "@/lib/utils/limita-durabila";
 import { getCachedUser } from "@/lib/supabase/cached-queries";
 import net from "net";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 const TLDS = [".ro", ".com"];
 
 const WHOIS_SERVERS: Record<string, string> = {

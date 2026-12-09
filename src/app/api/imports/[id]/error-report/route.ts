@@ -3,6 +3,9 @@ import { createClient } from "@/lib/supabase/server";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 import { citire } from "@/lib/acces/cerinte";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 // Download a CSV of the rows that failed or were skipped during an import.
 // Auth + ownership are enforced by RLS (owner-only SELECT on product_import_rows).
 

@@ -6,6 +6,9 @@ import { poartaEtichetei } from "@/lib/orders/poarta-eticheta";
 import { raspunsEticheta } from "@/lib/orders/raspuns-eticheta";
 import { magazinulMeu } from "@/lib/acces/magazin";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const orderId = searchParams.get("orderId");

@@ -55,6 +55,12 @@ interface TokenResponse {
   error_description?: string;
 }
 
+/**
+ * Cat asteapta o cerere de token la Google. ⚠ Fara limita (pana la 09.12.2026), o cerere agatata tinea functia
+ * Vercel pana la plafonul ei, cu memoria platita tot timpul. Depasirea iese prin `catch`, ca o pana de retea.
+ */
+const TERMEN_TOKEN_MS = 10_000;
+
 export async function exchangeCode(
   code: string,
 ): Promise<{ accessToken: string; refreshToken: string | null; email: string | null; scope: string } | { error: string }> {
@@ -62,6 +68,7 @@ export async function exchangeCode(
     const res = await fetch(TOKEN_URL, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      signal: AbortSignal.timeout(TERMEN_TOKEN_MS),
       body: new URLSearchParams({
         code,
         client_id: clientId(),
@@ -95,6 +102,7 @@ export async function getAccessToken(refreshToken: string): Promise<string | nul
     const res = await fetch(TOKEN_URL, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      signal: AbortSignal.timeout(TERMEN_TOKEN_MS),
       body: new URLSearchParams({
         refresh_token: refreshToken,
         client_id: clientId(),
@@ -132,6 +140,7 @@ export async function obtineTokenul(refreshToken: string): Promise<{ token: stri
     const res = await fetch(TOKEN_URL, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      signal: AbortSignal.timeout(TERMEN_TOKEN_MS),
       body: new URLSearchParams({
         refresh_token: refreshToken,
         client_id: clientId(),

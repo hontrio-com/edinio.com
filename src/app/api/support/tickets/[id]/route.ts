@@ -3,6 +3,9 @@ import { createClient } from "@/lib/supabase/server";
 import { getCachedUser } from "@/lib/supabase/cached-queries";
 import { logError } from "@/lib/error-logger";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cerere scurta. */
+export const maxDuration = 30;
+
 /*
  * Valorile acceptate de constrangerea CHECK din baza. Se verifica AICI, nu doar
  * acolo, din doua motive:

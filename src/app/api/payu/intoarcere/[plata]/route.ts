@@ -5,6 +5,9 @@ import { citesteConfigPayu } from "@/lib/payu/config";
 import { citesteComandaLaPayu } from "@/lib/payu/client";
 import { adreseleConfirmarii, aplicaStareaPayu, configPotrivita, type RandPlata } from "@/lib/payu/server";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /**
  * Unde se intoarce clientul de pe pagina PayU (`continueUrl`). Starea platii se INTREABA la PayU (cu
  * cheile magazinului), se aplica pe acelasi drum ca notificarea, si omul merge pe pagina de confirmare.

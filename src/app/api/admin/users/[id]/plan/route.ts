@@ -7,6 +7,9 @@ import { abonamentulDeAratatAlContului } from "@/lib/abonament/magazin";
 import { oglindestePeCont, scrieAbonament, tintaContului } from "@/lib/abonament/scriere";
 import { magazineleTintei } from "@/lib/abonament/eveniment";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): panoul de administrare. */
+export const maxDuration = 60;
+
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const admin = await requireAdminApi();
   if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

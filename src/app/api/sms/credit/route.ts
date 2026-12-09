@@ -5,6 +5,9 @@ import { checkCredit } from "@/lib/smso";
 import type { SmsoConfig } from "@/lib/smso";
 import { magazinulMeu } from "@/lib/acces/magazin";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cerere scurta. */
+export const maxDuration = 30;
+
 export async function GET(req: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

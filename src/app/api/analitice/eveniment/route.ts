@@ -5,7 +5,10 @@ import { eCerereDeActiune, seMasoaraVizita } from "@/lib/storefront/vizita-de-ma
 import { esteProprietarulMagazinului } from "@/lib/analitice/proprietar";
 import { scrieEvenimentAnalitic } from "@/lib/analitice/scrie";
 import { FELURI_DIN_BROWSER, type FelDinBrowser } from "@/lib/analitice/semnal";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { clientPentruIntrari } from "@/lib/supabase/admin";
+import { cuLoc } from "@/lib/intrari/locuri";
+
+export const maxDuration = 10;
 
 /*
   ═══════════════════════════════════════════════════════════════════════════
@@ -29,7 +32,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
   e publica, iar `site_analytics` e deja a cincea tabela ca marime.
 */
 
-export async function POST(req: NextRequest) {
+async function primeste(req: NextRequest) {
   let corp: { businessId?: unknown; fel?: unknown; productId?: unknown; path?: unknown };
   try {
     corp = await req.json();
@@ -51,7 +54,7 @@ export async function POST(req: NextRequest) {
 
   /* Magazinul trebuie sa existe; altfel oricine ar putea umple tabela cu
      id-uri inventate, iar cheia straina ar respinge randul abia la scriere. */
-  const { data: magazin } = await createAdminClient()
+  const { data: magazin } = await clientPentruIntrari()
     .from("businesses")
     .select("id, user_id")
     .eq("id", businessId)
@@ -82,4 +85,9 @@ export async function POST(req: NextRequest) {
   });
 
   return NextResponse.json({ ok: true, masurat: true });
+}
+
+/** ⚠ 09.12.2026: cel mult 50 cereri in lucru pe instanta; peste, 503 pe loc. Vezi src/lib/intrari/locuri.ts. */
+export async function POST(req: NextRequest) {
+  return cuLoc("analitice-eveniment", 50, () => primeste(req));
 }

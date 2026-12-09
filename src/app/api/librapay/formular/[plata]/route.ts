@@ -3,6 +3,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { formularulPlatiiLibrapay } from "@/lib/librapay/server";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /**
  * Pagina care trimite formularul semnat al unei plati la LibraPay (`pay_auth.php`). Aici ajunge clientul de la
  * `/api/librapay/start`; pagina se trimite singura. Fisa: `docs/plati/LIBRAPAY.md`.

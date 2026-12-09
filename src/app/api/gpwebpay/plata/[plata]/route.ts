@@ -3,6 +3,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { formularulPlatiiGp } from "@/lib/gpwebpay/server";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /**
  * Pagina care trimite formularul semnat al unei plati BCR GP webpay la poarta Global Payments (`order.do`). Aici
  * ajunge clientul de la `/api/gpwebpay/start`; pagina se trimite singura. Fisa: `docs/plati/GPWEBPAY.md`.

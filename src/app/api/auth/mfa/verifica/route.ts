@@ -12,6 +12,9 @@ import { COOKIE_SESIUNE, cuDurataNoastra } from "@/lib/supabase/cookie-sesiune";
 import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { COOKIE_INVITATIE, caleaInvitatieiInAsteptare } from "@/lib/echipa/invitatie-in-asteptare";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cerere scurta. */
+export const maxDuration = 30;
+
 /**
  * Verificarea codului din email — pasul doi al autentificarii.
  *

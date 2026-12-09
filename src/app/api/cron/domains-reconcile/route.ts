@@ -11,6 +11,9 @@ import {
 import { fetchAllRowsStrict } from "@/lib/supabase/fetch-all";
 import { logError } from "@/lib/error-logger";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cron: lucru pe loturi, cat plafonul platformei. */
+export const maxDuration = 300;
+
 // Plasa de siguranta pentru domeniile custom.
 //
 // Pe 2026-08-07, `atelierullarisei.ro` a stat doua zile complet cazut — nici

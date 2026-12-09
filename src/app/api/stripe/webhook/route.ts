@@ -21,6 +21,9 @@ import {
 } from "@/lib/abonament/evenimente-stripe";
 import { indiciiDinMetadate, seAnuleazaLaSchimbare } from "@/lib/abonament/eveniment";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): factura fiscala in after(); taiata la mijloc, nu se mai emite. */
+export const maxDuration = 300;
+
 function capitalize(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

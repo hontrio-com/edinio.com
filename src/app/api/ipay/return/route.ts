@@ -6,6 +6,9 @@ import {
   ipayGetOrderStatus, resolveIpayStatus, ipayActionMessage, ipayReady, toBani, IPAY_CURRENCY, type IPayConfig,
 } from "@/lib/ipay";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /**
  * Browser return target after the iPay hosted page. iPay has no server-to-server
  * webhook, so this route is where the payment result is read (with the merchant's

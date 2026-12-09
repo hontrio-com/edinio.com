@@ -47,9 +47,13 @@ test("⚠⚠ si drumul VECHI de cautare a magazinului ramane", () => {
   /*
    * Selectorul `business` e nou si nimeni nu-l are inca in portal. Daca ruta ar cere doar forma
    * noua, ar fi acelasi dezastru tacut ca mai sus.
+   *
+   * ⚠ 09.12.2026: cautarea dupa secretul decriptat s-a mutat in `magazinulSecretului`, care o tine
+   * minte pe instanta (valul Google Merchant din 08.12). Filtrul pe `innoship_config->>webhook_secret`
+   * e acolo si e probat cu o baza de proba in `src/lib/intrari/intrari.test.ts`.
    */
   const s = sursa(RUTA);
-  assert.match(s, /innoship_config->>webhook_secret/, "cautarea dupa secretul decriptat a disparut");
+  assert.match(s, /magazinulSecretului\(admin, "innoship_config", secret\)/, "cautarea dupa secretul decriptat a disparut");
 });
 
 test("⚠⚠ TOATE iesirile raman 200", () => {
@@ -57,10 +61,16 @@ test("⚠⚠ TOATE iesirile raman 200", () => {
    * Hotarare a proprietarului, si scrisa in cap de fisier: politica de reincercare a lor nu e
    * documentata, iar un 4xx la un lot de zeci de comenzi ar reface TOT lotul, la nesfarsit.
    * Singurul constructor de raspuns e `ok()`.
+   *
+   * ⚠ 09.12.2026: si plafonul de loturi in lucru raspunde cu `ok()`. Prima lui forma raspundea 503,
+   * printr-un ajutor din alt fisier, pe care cele doua afirmatii de mai jos nu-l vedeau.
    */
   const s = sursa(RUTA);
   assert.doesNotMatch(s, /status:\s*[45]\d\d/, "a aparut un raspuns de eroare: invita la furtuna de reincercari");
   assert.doesNotMatch(s, /NextResponse\.json\((?!\{ ok: true)/, "exista un al doilea fel de a raspunde");
+  assert.doesNotMatch(s, /raspunsAglomerat\(/, "un raspuns 503 a intrat printr-un ajutor");
+  assert.match(s, /cuLoc\("innoship-track", \d+, \(\) => primeste\(req\), \{ plin: \(\) => ok\(\) \}\)/,
+    "peste plafon, ruta nu mai raspunde cu `ok()`");
 });
 
 /* ── 2. Ce s-a intarit ────────────────────────────────────────────────────── */

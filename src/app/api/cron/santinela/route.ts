@@ -18,6 +18,9 @@ import { hrefProdus } from "@/lib/storefront/permalinkuri";
 import { permalinkuriMagazinDupaId, prefixProdusMagazin } from "@/lib/storefront/prefix-produs-server";
 import type { Permalinkuri } from "@/lib/storefront/permalinkuri";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cron: lucru pe loturi, cat plafonul platformei. */
+export const maxDuration = 300;
+
 /**
  * SANTINELA: cere paginile importante si verifica CE CONTIN, nu doar ca raspund.
  *

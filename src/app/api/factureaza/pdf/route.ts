@@ -7,6 +7,9 @@ import { pdfFactura } from "@/lib/factureaza/client";
 import { acreditari, configurareaMagazinului } from "@/lib/factureaza/server";
 import { magazinulMeuSauNimic } from "@/lib/acces/magazin";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): furnizor extern sau fisier. */
+export const maxDuration = 60;
+
 /**
  * PDF-ul unui document Factureaza.ro (factura sau stornarea ei), pentru comerciant.
  *

@@ -9,6 +9,9 @@ import { antetulSemnaturii, verificaSemnaturaPayu } from "@/lib/payu/semnatura";
 import { citesteNotificareaPayu } from "@/lib/payu/stari";
 import { aplicaStareaPayu, confirmaVesteaLaPayu, verificaRambursarilePayu, type RandPlata } from "@/lib/payu/server";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /**
  * Notificarile PayU („IPN”): fiecare schimbare de stare a unei plati (PENDING, WAITING_FOR_CONFIRMATION,
  * COMPLETED, CANCELED) si a rambursarilor ei. Adresa (`notifyUrl`) e data de noi la crearea platii, cu id-ul

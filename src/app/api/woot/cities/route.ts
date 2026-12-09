@@ -3,6 +3,9 @@ import { fetchCities } from "@/lib/woot";
 import { logError } from "@/lib/error-logger";
 import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cerere scurta. */
+export const maxDuration = 30;
+
 /*
  * Acelasi rationament ca la /api/woot/counties: nomenclator public si stabil,
  * ruta publica si nelimitata. Cache pe judet, in memoria procesului (NU

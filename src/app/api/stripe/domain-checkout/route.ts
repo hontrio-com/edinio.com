@@ -6,6 +6,9 @@ import { noteazaFaptaCuDetaliu } from "@/lib/acces/jurnal";
 import { detaliulNumelui } from "@/lib/echipa/detalii-jurnal";
 import { magazinulMeu } from "@/lib/acces/magazin";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 interface DomainCheckoutBody {
   domain: string;
   tld: string;

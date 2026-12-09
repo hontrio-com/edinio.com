@@ -6,6 +6,9 @@ import { logError } from "@/lib/error-logger";
 import { clientIp } from "@/lib/utils/rate-limit";
 import { adresaEmailValida, vineDePeMagazin } from "@/lib/cont/cerere";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): contul cumparatorului. */
+export const maxDuration = 30;
+
 /**
  * „Vreau cont": emailul si parola aleasa. Contul NU se creeaza aici, ci abia dupa
  * codul de pe email (`/api/cont/pas`), cand adresa e dovedita.

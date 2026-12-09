@@ -6,6 +6,9 @@ import { revolutReady, getOrder, toMinor, REVOLUT_CURRENCY, type RevolutConfig }
 import { finalizeRevolutOrder } from "@/lib/revolut-finalize";
 import { baniiSAuIntors, type ComandaAtinsa } from "@/lib/plati/banii-s-au-intors";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cron: lucru pe loturi, cat plafonul platformei. */
+export const maxDuration = 300;
+
 /** Cat timp se pazeste o comanda platita pentru o rambursare facuta in portalul lor. */
 const ZILE_RAMBURSARE = 120;
 /** ⚠ Plafon mic dinadins: paza rambursarilor n-are voie sa infometeze plasa despre bani neincasati. */

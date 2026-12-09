@@ -23,6 +23,9 @@ import { patchTrendyolConfig } from "@/lib/trendyol/config";
 import { reconciliazaRetururile, treceRetururile } from "@/lib/trendyol/retururi";
 import type { TrendyolConfig, TrendyolStoreFront } from "@/lib/trendyol/types";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cron: lucru pe loturi, cat plafonul platformei. */
+export const maxDuration = 300;
+
 type Admin = SupabaseClient<Database>;
 
 // Trendyol rate limit: 50 requests / 10s per endpoint. Pace conservatively and cap

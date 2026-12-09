@@ -6,6 +6,9 @@ import { curataProfilul, greseliProfil } from "@/lib/cont/profil-reguli";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logError } from "@/lib/error-logger";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): contul cumparatorului. */
+export const maxDuration = 30;
+
 /**
  * Salveaza profilul: numele, telefonul si adresa de livrare.
  *

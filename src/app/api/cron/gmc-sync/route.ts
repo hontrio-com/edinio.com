@@ -18,6 +18,9 @@ import { DEFAULT_CONTENT_LANGUAGE, DEFAULT_COUNTRY, DEFAULT_FEED_LABEL, type Goo
 import { permalinkuriDin } from "@/lib/storefront/permalinkuri";
 import { esteProdusDemo } from "@/lib/teme/produse-demo";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): cron: lucru pe loturi, cat plafonul platformei. */
+export const maxDuration = 300;
+
 type Admin = SupabaseClient<Database>;
 const QUEUE_BATCH = 100;
 const STATUS_BATCH = 40;

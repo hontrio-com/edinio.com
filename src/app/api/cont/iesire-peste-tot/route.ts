@@ -5,6 +5,9 @@ import { vineDePeMagazin } from "@/lib/cont/cerere";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logError } from "@/lib/error-logger";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): contul cumparatorului. */
+export const maxDuration = 30;
+
 /**
  * „Iesi de pe toate dispozitivele": inchide TOATE sesiunile contului, si pe cea
  * de aici.

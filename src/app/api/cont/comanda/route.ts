@@ -7,6 +7,9 @@ import { cerereaDeAnulareProcesataExtern, dupaAnulareaDinCont } from "@/lib/cont
 import { logError } from "@/lib/error-logger";
 import { esteUuid } from "@/lib/supabase/ids";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): anularea din cont poate trece prin procesatorul de plata. */
+export const maxDuration = 60;
+
 /**
  * Anularea unei comenzi `pending`, din contul cumparatorului (H5).
  *

@@ -5,6 +5,9 @@ import { sesiuneExpirata, vineDePeMagazin } from "@/lib/cont/cerere";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logError } from "@/lib/error-logger";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): contul cumparatorului. */
+export const maxDuration = 30;
+
 /**
  * Schimba preferintele de comunicare ale cumparatorului.
  *

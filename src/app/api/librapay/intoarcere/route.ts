@@ -4,6 +4,9 @@ import { rateLimit, clientIp } from "@/lib/utils/rate-limit";
 import { campuriDinCerere } from "@/lib/librapay/primire";
 import { primesteMesajulLibrapay } from "@/lib/librapay/server";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 /**
  * Unde se intoarce clientul de pe pagina LibraPay (`BACKREF`). LibraPay il trimite inapoi cu raspunsul platii in
  * adresa (GET; manualul: prin POST numai daca `BACKREF` are deja variabile GET, iar al nostru nu are). Fisa:

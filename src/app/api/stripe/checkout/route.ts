@@ -18,6 +18,9 @@ import { detaliulPlanului } from "@/lib/echipa/detalii-jurnal";
 import { PLAN_LABELS } from "@/lib/plans";
 import { poateAdaugaMagazine } from "@/lib/magazine-multiple/comutator-functie";
 
+/* Plafonul functiei (09.12.2026, vezi src/lib/intrari/durate.test.ts): plata: procesatorul raspunde in cateva secunde. */
+export const maxDuration = 60;
+
 export async function POST(req: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

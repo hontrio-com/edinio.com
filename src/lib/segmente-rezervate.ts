@@ -125,6 +125,19 @@ export const EXTENSII_STATICE = /\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff|wo
 export const FISIERE_PUSH_THEMARKETER: ReadonlySet<string> = new Set(["/firebase-messaging-sw.js", "/firebase-config.js"]);
 
 /**
+ * Pictogramele cerute DIN OFICIU la radacina unui domeniu, fara sa fie anuntate in pagina: `/favicon.ico`
+ * (orice browser, si robotul de pictograme al Google cand nu poate folosi ce anunta pagina) si
+ * `/apple-touch-icon(-precomposed).png` (iOS, la „Adauga pe ecranul principal”).
+ *
+ * In `public/` acestea sunt ale EDINIO. Pe gazdele platformei raman fisiere statice; pe un domeniu PROPRIU
+ * proxy-ul le rescrie spre vitrina (`/<slug>/favicon.ico`), unde ruta magazinului trimite la pictograma lui
+ * sau raspunde 404. Pana pe 10.12.2026 `esafe.ro/favicon.ico` era pictograma Edinio, iar Google o arata langa
+ * „esafe.ro” in cautare. Vezi `lib/storefront/pictograma-magazin.ts`. ⚠ EXACT aceste trei cai, nimic pe
+ * prefix: alt `.png` sau `.ico` ramane fisier static.
+ */
+export const PICTOGRAME_DIN_OFICIU: ReadonlySet<string> = new Set(["/favicon.ico", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"]);
+
+/**
  * Primul segment al unei cai („/floraria-mea/product/x" → „floraria-mea";
  * „/" → „"), DECODIFICAT.
  *

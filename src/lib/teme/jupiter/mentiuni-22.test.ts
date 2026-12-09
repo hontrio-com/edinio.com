@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { temaDupaCheie } from "../teme";
+import { pictogramaDin } from "@/lib/storefront/pictograma-magazin";
 
 /*
  * Etapa 22 din `docs/editor-magazin/PLAN.md`, mentiunile lui: faviconul demo-ului nu se vedea (sigla lata, in cei 16 px ai
@@ -41,7 +42,13 @@ test("1. simbolul umple patratul: cu margini, la 16 px ramanea o bila de 9 px", 
 });
 
 test("1. magazinul pune faviconul inaintea siglei, iar tema nu-l duce la comercianti", () => {
-  assert.match(cod("src/app/(public)/[slug]/layout.tsx"), /\?\.favicon_url \|\| data\.logo_url;/);
+  /*
+   * Regula sta din 10.12.2026 in `pictogramaDin` (o foloseste si `/favicon.ico` de pe domeniul propriu): layout-ul o
+   * cheama cu setarile si logo-ul, iar ordinea (favicon, apoi sigla) e probata pe functie, nu pe textul layout-ului.
+   */
+  assert.match(cod("src/app/(public)/[slug]/layout.tsx"), /const favicon = pictogramaDin\(settings\?\.page_content \?\? null, data\.logo_url\);/);
+  assert.equal(pictogramaDin({ favicon_url: FAVICON }, tema.siglaDemo), FAVICON);
+  assert.equal(pictogramaDin({}, tema.siglaDemo), tema.siglaDemo);
   assert.doesNotMatch(cod("src/lib/actions/store-design.actions.ts"), /setariDemo/);
 });
 

@@ -10,7 +10,7 @@ import { isPlatformHost, esteGazdaDeDesfasurare, bareHost as gazdaFaraPort } fro
 import { CacheScurt } from "@/lib/utils/cache-scurt";
 import { ecranDomeniuNeconectat, ecranMagazinNepublicat } from "@/lib/ecran-domeniu";
 import { poartaMfaApi, poartaMfaActiuneServer } from "@/lib/auth/poarta-mfa";
-import { EXTENSII_STATICE, FISIERE_PUSH_THEMARKETER, NON_STORE_SEGMENTS, primulSegment } from "@/lib/segmente-rezervate";
+import { EXTENSII_STATICE, FISIERE_PUSH_THEMARKETER, NON_STORE_SEGMENTS, PICTOGRAME_DIN_OFICIU, primulSegment } from "@/lib/segmente-rezervate";
 import { slugDemoDupaGazda } from "@/lib/teme/gazde-demo";
 import {
   ANTET_ROBOTS,
@@ -163,6 +163,12 @@ export async function proxy(request: NextRequest) {
     && EXTENSII_STATICE.test(request.nextUrl.pathname)
     /* Cele doua fisiere push theMarketer merg mai departe, la rescrierea domeniului propriu. */
     && !FISIERE_PUSH_THEMARKETER.has(request.nextUrl.pathname)
+    /*
+     * Pictogramele cerute din oficiu (`/favicon.ico`, `/apple-touch-icon.png`) merg mai departe NUMAI pe un
+     * domeniu propriu, unde se rescriu spre ruta magazinului: in `public/` sunt ale Edinio. Pe gazdele
+     * platformei raman fisiere statice, fara nicio cautare in baza. Vezi `PICTOGRAME_DIN_OFICIU`.
+     */
+    && !(PICTOGRAME_DIN_OFICIU.has(request.nextUrl.pathname) && !isPlatformHost(request.headers.get("host")))
   ) {
     return NextResponse.next();
   }
@@ -553,7 +559,12 @@ export async function proxy(request: NextRequest) {
  * Excluderea utila (sa nu platim proxy pentru fisiere statice) s-a mutat in
  * `proxy()`, unde se poate uita la METODA cererii — lucru pe care `config.matcher`
  * nu-l poate face. Vezi `pareFisierStatic`.
+ *
+ * ⚠ `favicon.ico` NU mai e exclus (10.12.2026). Exclus, `/favicon.ico` nu ajungea deloc in proxy, deci pe
+ * domeniul unui comerciant se servea mereu cel din `public/`, adica pictograma Edinio, iar Google o arata in
+ * cautare langa domeniul lui. Acum intra si se opreste la filtrul static de la inceputul lui `proxy()`, cu
+ * exceptia domeniilor proprii. Vezi `PICTOGRAME_DIN_OFICIU`.
  */
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image).*)"],
 };

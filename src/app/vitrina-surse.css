@@ -582,6 +582,7 @@
 @source "../lib/sameday/client.ts";
 @source "../lib/sameday/mesajul-de-validare.ts";
 @source "../lib/sameday/ultima-mila.ts";
+@source "../lib/segmente-rezervate.ts";
 @source "../lib/sentry/client.ts";
 @source "../lib/sentry/optiuni.ts";
 @source "../lib/sentry/raporteaza.ts";
@@ -708,6 +709,7 @@
 @source "../lib/storefront/marimi-bannere.ts";
 @source "../lib/storefront/permalinkuri-server.ts";
 @source "../lib/storefront/permalinkuri.ts";
+@source "../lib/storefront/pictograma-magazin.ts";
 @source "../lib/storefront/policy-index.ts";
 @source "../lib/storefront/policy-links.ts";
 @source "../lib/storefront/prag-transport-gratuit.ts";

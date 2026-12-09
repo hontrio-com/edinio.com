@@ -395,6 +395,63 @@ describe("pe domeniul propriu magazinul e indexabil", () => {
   });
 });
 
+describe("pictogramele cerute din oficiu: pe domeniul propriu ale magazinului, pe platforma ale noastre", () => {
+  /*
+   * Pana pe 10.12.2026 `/favicon.ico` era scos din matcher si, oricum, static: `esafe.ro/favicon.ico` era pictograma
+   * Edinio din `public/`, iar Google o arata in cautare langa domeniul comerciantului. Vezi `PICTOGRAME_DIN_OFICIU`.
+   */
+  const caleRescrisa = (r: Response) => {
+    const h = r.headers.get("x-middleware-rewrite");
+    return h ? new URL(h).pathname : null;
+  };
+
+  for (const cale of ["/favicon.ico", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"]) {
+    test(`${cale} pe domeniul propriu se rescrie spre ruta magazinului, fara noindex`, async () => {
+      const r = await proxy(cerere(`https://magazin-client.ro${cale}`));
+      assert.equal(r.status, 200);
+      assert.equal(caleRescrisa(r), `/cu-domeniu${cale}`);
+      assert.equal(robots(r), null);
+    });
+  }
+
+  test("pe www.domeniu, pictograma e trimisa la apex, ca orice alta cale a magazinului", async () => {
+    const r = await proxy(cerere("https://www.magazin-client.ro/favicon.ico"));
+    assert.equal(r.status, 308);
+    assert.equal(r.headers.get("location"), "https://magazin-client.ro/favicon.ico");
+  });
+
+  test("pe un domeniu necunoscut nu se serveste pictograma Edinio: raspunsul e 404", async () => {
+    const r = await proxy(cerere("https://strain-pictograma.ro/favicon.ico"));
+    assert.equal(r.status, 404);
+    assert.equal(caleRescrisa(r), null);
+  });
+
+  test("pe gazdele platformei raman fisierele din public/: fara rescriere, fara redirect si fara nicio intrebare catre baza", async () => {
+    const inainte = interogariMagazine();
+    for (const gazda of ["https://www.edinio.com", "https://edinio.com", "http://localhost:3000", "https://edinio-git-ramura.vercel.app"]) {
+      for (const cale of ["/favicon.ico", "/apple-touch-icon.png"]) {
+        const r = await proxy(cerere(`${gazda}${cale}`));
+        assert.equal(r.status, 200, `${gazda}${cale}`);
+        assert.equal(caleRescrisa(r), null, `${gazda}${cale} a fost rescris`);
+        assert.equal(r.headers.get("location"), null, `${gazda}${cale} a fost redirectat`);
+      }
+    }
+    assert.equal(interogariMagazine(), inainte, "proxy-ul a intrebat baza pentru o pictograma de pe platforma");
+  });
+
+  test("pe domeniul propriu, orice alt fisier static ramane static: se rescriu NUMAI cele trei cai", async () => {
+    for (const cale of ["/favicon-32x32.png", "/logo.png", "/teme/jupiter/favicon.png", "/cu-domeniu/favicon.ico", "/favicon.ico.png"]) {
+      const r = await proxy(cerere(`https://magazin-client.ro${cale}`));
+      assert.equal(caleRescrisa(r), null, `${cale} a fost rescris`);
+    }
+  });
+
+  test("matcher-ul nu mai scoate `favicon.ico` din proxy (altfel cererea nu ajunge deloc la rescriere)", async () => {
+    const { config } = await import("./proxy");
+    assert.ok(config.matcher.every((m) => !m.includes("favicon")), JSON.stringify(config.matcher));
+  });
+});
+
 describe("gazdele de desfasurare (*.vercel.app) sunt noindex in intregime", () => {
   /*
     ⚠ Slugurile de aici sunt alese ca proba sa nu poata trece VACUU:

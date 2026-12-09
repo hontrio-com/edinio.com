@@ -5,6 +5,7 @@
 import "../../vitrina.css";
 import { headers } from "next/headers";
 import { incarcaAntetMagazin, setarileDin } from "@/lib/storefront/antet-magazin";
+import { pictogramaDin } from "@/lib/storefront/pictograma-magazin";
 import { FacebookPixel } from "@/components/public/FacebookPixel";
 import { TikTokPixel } from "@/components/public/TikTokPixel";
 import { TheMarketerTracking } from "@/components/public/TheMarketerTracking";
@@ -70,7 +71,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const data = await incarcaAntetMagazin(slug);
   if (!data) return {};
   const settings = setarileDin<{ page_content: unknown }>(data);
-  const favicon = ((settings?.page_content ?? null) as { favicon_url?: string | null } | null)?.favicon_url || data.logo_url;
+  // Pictograma din editor, altfel logo-ul. Aceeasi regula serveste si `/favicon.ico` pe domeniul propriu.
+  const favicon = pictogramaDin(settings?.page_content ?? null, data.logo_url);
   // Google Search Console "HTML tag" verification, set in Settings > SEO.
   const seo = parseStoreSeo(settings?.page_content ?? null);
 
@@ -149,6 +151,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
    * `/favicon.ico` din oficiu cand pagina nu declara nicio pictograma, iar `ico`
    * e in `EXTENSII_STATICE`, deci proxy-ul nu rescrie calea si se serveste
    * fisierul din `public/` — al nostru. Aia se repara in proxy, nu aici.
+   *
+   * REPARAT pe 10.12.2026, in proxy: pe un domeniu propriu `/favicon.ico` si
+   * `/apple-touch-icon(-precomposed).png` se rescriu spre ruta magazinului, care
+   * trimite la aceeasi pictograma ca eticheta de aici, sau raspunde 404. Pana
+   * atunci Google arata pictograma Edinio langa „esafe.ro”. Vezi
+   * `PICTOGRAME_DIN_OFICIU`.
    */
   meta.icons = favicon ? { icon: favicon } : undefined;
   /*

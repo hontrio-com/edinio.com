@@ -3725,7 +3725,8 @@ AS $function$
    cross join filtru f
    where c.business_id = p_business
      and (not f.fara_img or c.are_imagine)
-     and (not f.fara_stoc_ascuns or not c.fara_stoc)
+     -- Ascuns pentru stoc, dar cu un cod EGAL cu o bucata a cautarii: se arata, cu „Stoc epuizat”. Vezi 2027-03-07.
+     and (not f.fara_stoc_ascuns or not c.fara_stoc or (c.coduri && (select b from bucati)))
      and (c.category is null or c.category <> all (f.ascunse))
      and (f.categorii is null or c.category = any (f.categorii))
      and (f.pmin is null or c.price_min >= f.pmin)
@@ -13553,6 +13554,23 @@ create table if not exists privat.esafe_20261126_variante_inainte (
   updated_at timestamp with time zone,
   copiat_la timestamp with time zone);
 
+create table if not exists privat.esafe_20261210_porniri_inainte (
+  id uuid,
+  sku text,
+  page_sections jsonb,
+  stock_quantity integer,
+  updated_at timestamp with time zone,
+  copiat_la timestamp with time zone);
+
+create table if not exists privat.esafe_20261210_stoc_inainte (
+  id uuid not null,
+  sku text,
+  track_inventory boolean,
+  stock_quantity integer,
+  variants jsonb,
+  updated_at timestamp with time zone,
+  copiat_la timestamp with time zone);
+
 create table if not exists privat.ritm_extern (
   cheie text not null,
   fereastra_ms bigint not null,
@@ -16489,6 +16507,7 @@ alter table privat.cont_instiintare add constraint cont_instiintare_pkey PRIMARY
 alter table privat.cont_jurnal add constraint cont_jurnal_pkey PRIMARY KEY (id);
 alter table privat.cont_poza add constraint cont_poza_pkey PRIMARY KEY (cont_id);
 alter table privat.cont_sesiune add constraint cont_sesiune_pkey PRIMARY KEY (id);
+alter table privat.esafe_20261210_stoc_inainte add constraint esafe_20261210_stoc_inainte_pkey PRIMARY KEY (id);
 alter table privat.ritm_extern add constraint ritm_extern_pkey PRIMARY KEY (cheie);
 alter table privat.saga_apel_in_curs add constraint saga_apel_in_curs_pkey PRIMARY KEY (business_id);
 alter table privat.store_settings add constraint store_settings_pkey PRIMARY KEY (id);
@@ -17923,6 +17942,7 @@ CREATE TRIGGER set_viva_plati_updated_at BEFORE UPDATE ON public.viva_plati FOR 
 -- ── RLS ───────────────────────────────────────────────────
 alter table privat.esafe_20261123_categorii_inainte enable row level security;
 alter table privat.esafe_20261126_variante_inainte enable row level security;
+alter table privat.esafe_20261210_stoc_inainte enable row level security;
 alter table privat.saga_apel_in_curs enable row level security;
 alter table privat.store_settings enable row level security;
 alter table public.abandoned_carts enable row level security;

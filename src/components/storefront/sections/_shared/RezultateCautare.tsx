@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { cdnImage } from "@/lib/cdn-image";
 import { formatPrice, formatPriceRange } from "@/lib/utils/format";
 import { useStorefrontOptional } from "@/components/storefront/StorefrontProvider";
-import { buildProductSearchIndex, queryProductSearchIndex } from "@/lib/storefront/product-search";
-import { documentDeCautare } from "@/lib/storefront/catalog/doc-cautare";
+import { buildProductSearchIndex } from "@/lib/storefront/product-search";
+import { cautaCuAscunsele, documentDeCautare } from "@/lib/storefront/catalog/doc-cautare";
 import { cautaSugestii } from "@/lib/actions/cautare-storefront.actions";
 import type { StorefrontProduct } from "@/lib/storefront/product.types";
 import { usePermalinkuri } from "@/components/storefront/PermalinkuriMagazin";
@@ -57,6 +57,8 @@ export function RezultateCautare({
    */
   const peServer = catalog?.catalogPeServer === true;
   const produse = peServer ? undefined : catalog?.visibleProducts;
+  // Ascunse pentru stoc: apar doar la codul lor EXACT, ca in grila. Vezi `cautaCuAscunsele`.
+  const ascunse = peServer ? undefined : catalog?.ascunsePentruStoc;
 
   const index = useMemo(
     () => buildProductSearchIndex((produse ?? []).map(documentDeCautare)),
@@ -76,10 +78,11 @@ export function RezultateCautare({
    */
   const gasiteLocal = useMemo(() => {
     if (!produse || text.trim().length < MIN_LITERE) return null;
-    const potriviri = queryProductSearchIndex(index, text);
+    const { potriviri, gasiteAscunse } = cautaCuAscunsele(index, text, ascunse ?? []);
     if (!potriviri) return null;
     const lista = produse
       .filter((p) => potriviri.has(p.id))
+      .concat(gasiteAscunse)
       // Departajare pe id: scoruri egale sunt banale, iar fara ea panoul putea
       // arata alta ordine decat grila pentru aceeasi cautare. Vezi
       // lib/storefront/catalog/sortare.ts.
@@ -88,7 +91,7 @@ export function RezultateCautare({
         || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
       .slice(0, MAX_REZULTATE);
     return { lista, total: potriviri.size };
-  }, [produse, index, text]);
+  }, [produse, ascunse, index, text]);
 
   /*
    * Pe palierul server, aceleasi rezultate vin de la server, prin ACELASI motor.

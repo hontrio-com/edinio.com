@@ -228,6 +228,16 @@ export interface StorefrontContextValue extends StoreChromeValue {
   products: StorefrontProduct[];
   /** Dupa regulile de vizibilitate din editor (fara imagini / fara stoc). */
   visibleProducts: StorefrontProduct[];
+  /**
+   * Produsele scoase din `visibleProducts` NUMAI fiindca n-au stoc („Ascunde produsele fara
+   * stoc”). Nu apar in liste, dar cautarea dupa codul lor EXACT le gaseste, cu „Stoc epuizat”:
+   * vezi `ascunseGasiteDupaCod` in `doc-cautare.ts`.
+   *
+   * Doar pe palierul client; pe palierul server e mereu gol, fiindca acolo regula o aplica
+   * baza (`catalog_candidati`). Cerut, nu optional: un loc care construieste contextul si l-ar
+   * uita ar face panoul de cautare sa nu le mai gaseasca, fara nicio eroare.
+   */
+  ascunsePentruStoc: StorefrontProduct[];
   filteredProducts: StorefrontProduct[];
   paginatedProducts: StorefrontProduct[];
   /**

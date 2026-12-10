@@ -324,16 +324,23 @@ test("migratia: cuvintele lungi aleg candidatii si langa cele scurte; cele numai
   assert.match(cauta, /b\.id in \(select privat\.magazinele_in_care_sunt_membru\(\)\)/, "poarta magazinului nepublicat, cu membrii echipei, ramane");
 });
 
-test("schema de referinta are aceleasi doua functii ca migratia", () => {
+test("schema de referinta are aceleasi doua functii ca migratiile", () => {
   // Tiparele de mai sus se citesc din migratie; ce ruleaza in productie e ce spune schema de referinta (CI o compara cu baza).
   const referinta = readFileSync(path.resolve(process.cwd(), "migrations/000-schema-baseline.sql"), "utf8").replace(/\r\n/g, "\n");
+  /*
+   * `catalog_candidati` s-a mai schimbat o data dupa 2027-02-21, intr-un singur rand: produsele ascunse pentru stoc
+   * se gasesc dupa codul exact (2027-03-07, eSAFE 10.12.2026). Restul corpului e acelasi, deci tiparele de mai sus,
+   * citite din 2027-02-21, raman valabile; proba din `cautarea-ascunse-pentru-stoc.test.ts` o verifica rand cu rand.
+   */
+  const ultima = readFileSync(path.resolve(process.cwd(), "migrations/2027-03-07-cautarea-dupa-cod-si-fara-stoc.sql"), "utf8").replace(/\r\n/g, "\n");
   const corp = (sql: string, nume: string) => {
     const i = sql.search(new RegExp(`function public\\.${nume}\\(`, "i"));
     assert.ok(i >= 0, nume);
     const inceput = sql.indexOf("$function$", i);
     return sql.slice(inceput, sql.indexOf("$function$", inceput + 10));
   };
-  for (const f of ["catalog_candidati", "catalog_cauta"]) {
-    assert.equal(corp(referinta, f), corp(MIGRATIE, f), `${f}: schema de referinta nu e cea din migratie`);
-  }
+  assert.equal(corp(referinta, "catalog_candidati"), corp(ultima, "catalog_candidati"),
+    "catalog_candidati: schema de referinta nu e cea din 2027-03-07");
+  assert.equal(corp(referinta, "catalog_cauta"), corp(MIGRATIE, "catalog_cauta"),
+    "catalog_cauta: schema de referinta nu e cea din 2027-02-21");
 });

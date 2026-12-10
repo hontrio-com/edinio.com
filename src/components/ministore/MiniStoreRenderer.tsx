@@ -9,8 +9,8 @@ import { cdnImage } from "@/lib/cdn-image";
 import { formatPrice, whatsappLink } from "@/lib/utils/format";
 import { getRecoverableCart } from "@/lib/actions/abandoned-cart.actions";
 import { parseProductSections, resolveSectionProducts } from "@/lib/store-sections";
-import { buildProductSearchIndex, queryProductSearchIndex } from "@/lib/storefront/product-search";
-import { documentDeCautare } from "@/lib/storefront/catalog/doc-cautare";
+import { buildProductSearchIndex } from "@/lib/storefront/product-search";
+import { cautaCuAscunsele, documentDeCautare } from "@/lib/storefront/catalog/doc-cautare";
 import { fbTrack, ttqTrack, gtagEvent, mktrEvent } from "@/lib/marketing";
 import { semnaleazaInceputulComenzii } from "@/lib/analitice/semnal";
 import type { BusinessPublic } from "@/lib/storefront/business-public";
@@ -109,6 +109,8 @@ const ConturEditor = dynamic(() => import("@/components/storefront/ConturEditor"
  */
 const FARA_FATETE: Fateta[] = [];
 const FARA_JETOANE: string[] = [];
+/** Din acelasi motiv: lista goala a produselor ascunse pentru stoc, cu aceeasi referinta. */
+const FARA_PRODUSE: StorefrontProduct[] = [];
 
 type OptiuniDeVarianta = { name: string; values: string[] }[];
 
@@ -798,25 +800,41 @@ function StoreContent({ business, products, storeSettings, basePath: basePathPro
     () => (numeStinseDeLaServer ? new Set(numeStinseDeLaServer) : numeCategoriiAscunse(categories ?? [])),
     [numeStinseDeLaServer, categories],
   );
-  const visibleProducts = useMemo(() => {
+  /*
+   * Lista vizibila si, separat, produsele ascunse NUMAI fiindca n-au stoc.
+   *
+   * Cele din urma nu apar in nicio lista, dar cautarea dupa codul lor EXACT le gaseste
+   * (`cautaCuAscunsele`, eSAFE 10.12.2026). Se impart intr-o singura trecere, ca regulile
+   * de vizibilitate sa ramana scrise intr-un singur loc: un produs dintr-o categorie stinsa
+   * ori fara imagine nu ajunge in a doua lista, oricat stoc ar avea.
+   */
+  const { visibleProducts, ascunsePentruStoc } = useMemo(() => {
     // Pe palierul server comutatoarele de vizibilitate au fost deja aplicate in
     // interogare; reaplicate aici n-ar strica nimic, dar ar sugera ca lista e
     // intreaga, ceea ce nu mai e adevarat.
-    if (peServer) return products;
-    if (!hideNoImage && !hideNoStock && numeCategoriiStinse.size === 0) return products;
-    return products.filter((p) => {
+    if (peServer) return { visibleProducts: products, ascunsePentruStoc: FARA_PRODUSE };
+    if (!hideNoImage && !hideNoStock && numeCategoriiStinse.size === 0) {
+      return { visibleProducts: products, ascunsePentruStoc: FARA_PRODUSE };
+    }
+    const vizibile: StorefrontProduct[] = [];
+    const ascunse: StorefrontProduct[] = [];
+    for (const p of products) {
       // Produsele dintr-o categorie stinsa ies din TOATE suprafetele vizitatorului
       // (grila, fatete, cautare, sectiuni), exact ca produsele fara imagine cand
       // comutatorul acela e pornit. Pagina lor de produs ramane accesibila prin
       // link direct — pentru „nu se mai vinde deloc" exista `is_active` pe produs.
-      if (p.category && numeCategoriiStinse.has(p.category)) return false;
+      if (p.category && numeCategoriiStinse.has(p.category)) continue;
       if (hideNoImage) {
         const imgs = Array.isArray(p.images) ? (p.images as unknown[]).filter(Boolean) : [];
-        if (imgs.length === 0) return false;
+        if (imgs.length === 0) continue;
       }
-      if (hideNoStock && isProductOutOfStock(p)) return false;
-      return true;
-    });
+      if (hideNoStock && isProductOutOfStock(p)) {
+        ascunse.push(p);
+        continue;
+      }
+      vizibile.push(p);
+    }
+    return { visibleProducts: vizibile, ascunsePentruStoc: ascunse };
   }, [products, hideNoImage, hideNoStock, isProductOutOfStock, peServer, numeCategoriiStinse]);
 
   // Category hierarchy — built from the categories table (parent_id) + product
@@ -1095,11 +1113,19 @@ function StoreContent({ business, products, storeSettings, basePath: basePathPro
     () => (peServer ? null : buildProductSearchIndex(visibleProducts.map(documentDeCautare))),
     [visibleProducts, peServer],
   );
-  // null = empty query (no search filtering); otherwise product id → relevance.
-  const searchMatches = useMemo(
-    () => (searchIdx ? queryProductSearchIndex(searchIdx, deferredSearch) : null),
-    [searchIdx, deferredSearch],
+  /*
+   * null = empty query (no search filtering); otherwise product id → relevance.
+   *
+   * Cu produsele ascunse pentru stoc care au codul cautat EXACT (`gasiteAscunse`): ele intra
+   * in context langa cele vizibile, deci trec prin aceleasi filtre si aceeasi sortare. Fara
+   * cautare lista lor e goala, deci catalogul ramane exact cel de pana acum.
+   */
+  const cautarea = useMemo(
+    () => (searchIdx ? cautaCuAscunsele(searchIdx, deferredSearch, ascunsePentruStoc) : null),
+    [searchIdx, deferredSearch, ascunsePentruStoc],
   );
+  const searchMatches = cautarea?.potriviri ?? null;
+  const gasiteAscunse = cautarea?.gasiteAscunse ?? FARA_PRODUSE;
   /*
    * „Se cauta acum?" — din adresa pe palierul server, din motorul local pe client.
    *
@@ -1139,7 +1165,8 @@ function StoreContent({ business, products, storeSettings, basePath: basePathPro
     if (peServer) return products;
     const pMin = priceMin.trim() ? parseFloat(priceMin) : null;
     const pMax = priceMax.trim() ? parseFloat(priceMax) : null;
-    return visibleProducts.filter(p => {
+    const baza = gasiteAscunse.length > 0 ? visibleProducts.concat(gasiteAscunse) : visibleProducts;
+    return baza.filter(p => {
       const matchesSearch = !searchMatches || searchMatches.has(p.id);
       const matchesCategory = categoryFilter === "toate"
         || (catTree.subtreeByName[categoryFilter] ?? [categoryFilter]).includes(p.category ?? "");
@@ -1158,7 +1185,7 @@ function StoreContent({ business, products, storeSettings, basePath: basePathPro
       const matchesStock = !inStockOnly || !isProductOutOfStock(p);
       return matchesSearch && matchesCategory && matchesPrice && matchesSale && matchesStock;
     });
-  }, [visibleProducts, searchMatches, categoryFilter, catTree.subtreeByName, priceMin, priceMax, onSaleOnly, inStockOnly, isProductOutOfStock, peServer, products]);
+  }, [visibleProducts, gasiteAscunse, searchMatches, categoryFilter, catTree.subtreeByName, priceMin, priceMax, onSaleOnly, inStockOnly, isProductOutOfStock, peServer, products]);
 
   // Filtered products
   const filteredProducts = useMemo(() => {
@@ -1685,6 +1712,7 @@ function StoreContent({ business, products, storeSettings, basePath: basePathPro
 
     products,
     visibleProducts,
+    ascunsePentruStoc,
     filteredProducts,
     paginatedProducts,
     // Pe palierul client sunt chiar lungimile listelor. Cand felierea trece pe

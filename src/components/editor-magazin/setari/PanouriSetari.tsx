@@ -462,7 +462,7 @@ const RANDURI_CATALOG = [
   {
     cheie: "hide_out_of_stock_products",
     titlu: "Ascunde produsele fără stoc",
-    ajutor: "Produsele cu stocul epuizat nu mai apar în liste; rămân accesibile prin link direct.",
+    ajutor: "Produsele cu stocul epuizat nu mai apar în liste; rămân accesibile prin link direct și la căutarea după codul lor exact.",
   },
   {
     cheie: "show_empty_categories",

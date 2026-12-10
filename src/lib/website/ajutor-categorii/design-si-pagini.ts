@@ -502,7 +502,7 @@ export const DESIGN_SI_PAGINI: CategorieAjutor = {
           ],
           detalii: [
             { titlu: "Ascunde produsele fără imagini", text: "Oprită din start. Când o pornești, produsele care nu au nicio imagine nu mai apar în listele magazinului. Este utilă imediat după un import, până apuci să adaugi pozele." },
-            { titlu: "Ascunde produsele fără stoc", text: "Oprită din start. Când o pornești, produsele cu stoc epuizat nu mai apar în listele magazinului." },
+            { titlu: "Ascunde produsele fără stoc", text: "Oprită din start. Când o pornești, produsele cu stoc epuizat nu mai apar în listele magazinului. Căutarea după codul exact al unui produs îl găsește în continuare, cu eticheta „Stoc epuizat”: cine scrie codul întreg știe ce caută." },
             { titlu: "Arată și categoriile goale", text: "Oprită din start. Pornită, categoriile fără produse apar în meniuri și în banda de categorii. Categoriile ascunse din Produse > Categorii nu apar în niciun caz." },
             { titlu: "Produsele nu se șterg", text: "Opțiunile doar le scot din liste. Produsele rămân accesibile prin link direct, deci o campanie care trimite spre un produs ascuns funcționează în continuare." },
             { titlu: "Eticheta categoriei pe carduri", text: "Comutatorul „Categoria pe card” ține de aspectul cardurilor, deci se reglează în fila „Stil” a editorului, la „Cardul de produs”." },

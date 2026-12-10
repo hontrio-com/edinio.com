@@ -110,6 +110,7 @@ export function SectionPreviewFrame({
 
       products,
       visibleProducts: products,
+      ascunsePentruStoc: [],
       filteredProducts: items,
       paginatedProducts: items,
       // Previzualizarea are mereu catalogul demo intreg in memorie, deci

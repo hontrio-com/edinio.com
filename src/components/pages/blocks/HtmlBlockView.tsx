@@ -23,7 +23,8 @@ export function HtmlBlockView({ block, preview }: { block: HtmlBlock; preview?: 
   if (preview || cereIzolare(block.html, block.js)) {
     return (
       <BlockShell style={block.style}>
-        <SandboxEmbed html={block.html} css={block.css} js={block.js} />
+        {/* In editor clicul trece de cadru la bloc, ca blocul sa se poata selecta (`faraClic`). */}
+        <SandboxEmbed html={block.html} css={block.css} js={block.js} faraClic={preview === true} />
       </BlockShell>
     );
   }

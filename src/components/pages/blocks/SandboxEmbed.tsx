@@ -15,11 +15,18 @@ export function SandboxEmbed({
   css,
   js,
   minHeight = 60,
+  faraClic = false,
 }: {
   html?: string;
   css?: string;
   js?: string;
   minHeight?: number;
+  /**
+   * In editor (11.12.2026): cadrul lasa clicul, trecerea mouse-ului si clicul dreapta sa treaca la pagina de dedesubt.
+   * Un `<iframe>` isi tine evenimentele lui, deci editorul (care asculta pe documentul paginii) nu afla ca s-a dat clic
+   * pe bloc: „Cod personalizat” nu se mai putea selecta ca sa fie modificat. Pe magazinul public ramane interactiv.
+   */
+  faraClic?: boolean;
 }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const nonce = useId();
@@ -71,7 +78,7 @@ ${js ? `<script>try{${js}}catch(e){if(window.console)console.error(e);}<\/script
       className="w-full block"
       loading="lazy"
       referrerPolicy="no-referrer"
-      style={{ height, border: 0 }}
+      style={{ height, border: 0, ...(faraClic ? { pointerEvents: "none" as const } : null) }}
       scrolling="no"
     />
   );

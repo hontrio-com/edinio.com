@@ -446,10 +446,11 @@ export const INTEGRARI: Integrare[] = [
     stare: "activa",
     descriere: "Sincronizezi produsele cu Meta pentru reclame dinamice pe Facebook și Instagram.",
   },
+  /* OptinMonster, livrat pe 13.12.2026. Textul e al clientului, neatins. */
   {
     cheie: "optinMonster",
     categorie: "marketing",
-    stare: "in-curand",
+    stare: "activa",
     descriere: "Afișezi pop-up-uri și formulare targetate pentru abonări, oferte și recuperarea vizitatorilor.",
   },
 
@@ -689,6 +690,12 @@ export const SINONIME: Partial<Record<LogoKey, string[]>> = {
   googleMerchant: ["shopping"],
   facebookCatalog: ["feed"],
   googleAnalytics: ["ga4"],
+  /* OptinMonster (13.12.2026). `popup`: descrierea spune „pop-up-uri”, iar omul scrie cuvantul legat, care
+     nu e subsir in forma cu cratima. `abonare`: formularele campaniilor se arata in magazin, iar abonatii
+     ajung in Mesaje prin webhook (`api/optinmonster/webhook`); descrierea spune „abonări”, alta forma.
+     ⚠ `newsletter` NU intra: cuvantul sta pe platformele care TRIMIT scrisorile, iar OptinMonster doar
+     aduna adresele. */
+  optinMonster: ["popup", "abonare"],
 
   /* ── Email marketing ───────────────────────────────────────────────────────
      `newsletter`: cuvântul cădea la ZERO. Nu e o afirmație despre ce face

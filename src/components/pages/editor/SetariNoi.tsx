@@ -2,8 +2,9 @@
 
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import type {
-  BlockStyle, BundlesBlock, ContactBlock, CouriersBlock, NewsletterBlock, PaymentsBlock, TrustBlock, TrustItem,
+  BlockStyle, BundlesBlock, ContactBlock, CouriersBlock, NewsletterBlock, OptinMonsterBlock, PaymentsBlock, TrustBlock, TrustItem,
 } from "@/lib/pages/blocks.types";
+import { campaniaDin, campanieValida } from "@/lib/optinmonster/config";
 import { ANIMATII } from "@/lib/pages/animatii";
 import { cn } from "@/lib/utils/cn";
 import { CampCuloare } from "./CampCuloare";
@@ -303,6 +304,50 @@ export function SetariPlatiCurieri({ block: b, patch, setStyle, fel, active }: {
       <Segmentat label="Aspect" value={b.layout ?? "logos"} onChange={(v) => patch({ layout: v })}
         options={[{ value: "logos", label: "Doar sigle" }, { value: "cards", label: "Sigle cu nume" }]} />
       <Toggle label="Sigle alb-negru (colorate la atingere)" checked={!!b.grayscale} onChange={(v) => patch({ grayscale: v })} />
+      <ControaleAspect style={b.style} onChange={setStyle} />
+    </div>
+  );
+}
+
+/* ─── Campanie OptinMonster ────────────────────────────────────────────────── */
+
+/**
+ * Blocul tine doar identificatorul campaniei. Omul poate lipi orice ii da OptinMonster (identificatorul,
+ * locul `<div id="om-…-holder">`, codul campaniei, o legatura MonsterLink): se pastreaza numai identificatorul.
+ * Ce nu se recunoaste ramane in camp cum a fost scris, ca omul sa-l poata corecta; pe magazin nu ajunge
+ * (`prepareBlocksForPublic` lasa numai forma buna).
+ */
+export function SetariOptinMonster({ block: b, patch, setStyle, stare }: {
+  block: OptinMonsterBlock; patch: Patch<OptinMonsterBlock>; setStyle: (s: BlockStyle) => void;
+  stare: { legat: boolean; pornit: boolean; domeniu: boolean };
+}) {
+  const scris = b.campanie ?? "";
+  const buna = campanieValida(scris);
+  const nota = !stare.legat
+    ? "OptinMonster nu e conectat, deci blocul nu apare în magazin. Conectează-l din Integrări > OptinMonster."
+    : !stare.domeniu
+      ? "Campaniile OptinMonster apar numai pe domeniul propriu al magazinului. Conectează un domeniu din Setări, apoi pornește OptinMonster din Integrări."
+      : !stare.pornit
+        ? "OptinMonster e oprit în Integrări, deci campania nu apare în magazin."
+        : "Campania apare în magazin pe domeniul tău, după acordul vizitatorului pentru cookie-urile de marketing. În editor vezi doar locul ei.";
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg border border-border bg-muted/40 p-3 text-[11px] leading-relaxed text-muted-foreground">{nota}</div>
+      <Text
+        label="Campania"
+        value={scris}
+        onChange={(v) => patch({ campanie: campaniaDin(v) || v.trim().slice(0, 60) })}
+        placeholder="de exemplu: abcd1234efgh5678ijkl"
+        ajutor={scris === ""
+          ? "În OptinMonster, deschide campania de tip „Inline” și mergi la Publish, Any Site, Global Embed. Lipește aici codul „HTML Placeholder” de acolo sau doar identificatorul campaniei."
+          : buna
+            ? "Campania se desenează aici, în locul blocului."
+            : "Nu arată ca identificatorul unei campanii (20 de litere și cifre)."}
+      />
+      <p className="text-[11px] leading-relaxed text-muted-foreground">
+        Blocul e pentru campaniile „Inline”. Ferestrele, barele și celelalte tipuri apar singure, fără bloc. Cât timp
+        campania nu se afișează, blocul nu ocupă loc în pagină. Blocarea conținutului (Content Locking) nu se aplică aici.
+      </p>
       <ControaleAspect style={b.style} onChange={setStyle} />
     </div>
   );

@@ -42,7 +42,11 @@ export interface DateBlocuri {
   categorii: string[];
   forms: FormDef[];
   pachete: PachetPagina[];
-  integrari: { furnizori: string[]; plati: MetodaAfisata[]; curieri: MetodaAfisata[] };
+  integrari: {
+    furnizori: string[]; plati: MetodaAfisata[]; curieri: MetodaAfisata[];
+    /** OptinMonster: contul legat, comutatorul pornit, si daca magazinul are domeniu propriu (numai acolo apare). */
+    optinmonster: { legat: boolean; pornit: boolean; domeniu: boolean };
+  };
   legaturi: Omit<DateLegaturi, "businessId">;
   randuriProduse: { id: string; titlu: string; oprit: boolean }[];
   isAdmin: boolean;
@@ -234,7 +238,10 @@ async function incarcaDateBlocuri(
     categorii: cats.map((c) => c.name),
     forms,
     pachete: pacheteMap.editor ?? [],
-    integrari: { furnizori, plati: integrari.plati, curieri: integrari.curieri },
+    integrari: {
+      furnizori, plati: integrari.plati, curieri: integrari.curieri,
+      optinmonster: { ...integrari.optinmonster, domeniu: !!business.custom_domain },
+    },
     legaturi: {
       pagini: (pagini ?? []).map((p) => ({ titlu: p.title, slug: p.slug, publicata: p.is_published })),
       categorii: cats.map((c) => c.name),

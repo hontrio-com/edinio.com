@@ -8388,6 +8388,7 @@ export type Database = {
           ingwebpay_config: Json | null
           egenius_config: Json | null
           gpwebpay_config: Json | null
+          optinmonster_config: Json | null
           innoship_config: Json | null
           packeta_config: Json | null
           pepita_config: Json
@@ -8486,6 +8487,7 @@ export type Database = {
           ingwebpay_config?: Json | null
           egenius_config?: Json | null
           gpwebpay_config?: Json | null
+          optinmonster_config?: Json | null
           innoship_config?: Json | null
           packeta_config?: Json | null
           pepita_config?: Json
@@ -8584,6 +8586,7 @@ export type Database = {
           ingwebpay_config?: Json | null
           egenius_config?: Json | null
           gpwebpay_config?: Json | null
+          optinmonster_config?: Json | null
           innoship_config?: Json | null
           packeta_config?: Json | null
           pepita_config?: Json

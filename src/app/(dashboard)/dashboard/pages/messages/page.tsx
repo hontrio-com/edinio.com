@@ -79,8 +79,8 @@ export default async function PageMessagesPage({
     .range(deLa, panaLa);
 
   /*
-   * DE UNDE A VENIT fiecare mesaj: formularul, pagina sau newsletterul. Doua citiri
-   * mici, numai pentru randurile paginii curente.
+   * DE UNDE A VENIT fiecare mesaj: formularul, pagina, newsletterul sau o campanie
+   * OptinMonster. Doua citiri mici, numai pentru randurile paginii curente.
    */
   const idForme = [...new Set((subs ?? []).map((s) => s.form_id).filter((x): x is string => !!x))];
   const idPagini = [...new Set((subs ?? []).map((s) => s.page_id).filter((x): x is string => !!x))];
@@ -94,10 +94,12 @@ export default async function PageMessagesPage({
   const laOra = new Intl.DateTimeFormat("ro-RO", { timeZone: "Europe/Bucharest", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
   const list = (subs ?? []).map((s) => {
-    const d = s.data as { fields?: SubField[]; newsletter?: boolean; loc?: unknown } | null;
+    const d = s.data as { fields?: SubField[]; newsletter?: boolean; optinmonster?: boolean; loc?: unknown } | null;
     // Fara pagina: un „Conținut liber” din magazin (etapa 9), cu locul scris la trimitere.
     const pagina = s.page_id ? titluPagina.get(s.page_id) : typeof d?.loc === "string" ? d.loc : undefined;
-    const sursa = d?.newsletter ? `Newsletter${pagina ? ` · ${pagina}` : ""}`
+    // La un abonat trimis de OptinMonster, „locul” e titlul campaniei (src/lib/optinmonster/primire.ts).
+    const sursa = d?.optinmonster ? `OptinMonster${pagina ? ` · ${pagina}` : ""}`
+      : d?.newsletter ? `Newsletter${pagina ? ` · ${pagina}` : ""}`
       : [s.form_id ? numeForma.get(s.form_id) ?? "Formular șters" : "Formular de contact", pagina].filter(Boolean).join(" · ");
     return {
       id: s.id,

@@ -65,7 +65,7 @@ export const INTEGRARI_IN_JURNAL = [
   "About You", "Altex", "BaseLinker", "BCR GP webpay", "Brevo", "Cargus", "Catalog Facebook", "Chat în magazin", "Colete Online", "Curiera", "DHL Express", "DPD",
   "E-mailurile magazinului", "easybill", "easySales", "eColet", "eMAG", "e-packet", "Factureaza.ro", "Facturis",
   "FAN Courier", "FedEx", "fGO", "GLS", "Google Analytics", "Google Merchant", "Hontrio", "ING WebPay", "Innoship", "iPay", "Klarna",
-  "Klaviyo", "LibraPay", "Mailchimp", "Meta (Conversions API)", "Netopia", "notice.ro", "Oblio", "Okazii.ro", "OLX", "Packeta", "Pall-Ex",
+  "Klaviyo", "LibraPay", "Mailchimp", "Meta (Conversions API)", "Netopia", "notice.ro", "Oblio", "Okazii.ro", "OLX", "OptinMonster", "Packeta", "Pall-Ex",
   "PayU", "Pepita", "Pixeli și etichete de marketing", "Poșta Română", "Revolut", "SAGA", "Sameday", "Shipo", "SmartBill", "SmartShip",
   "SMSO", "Stripe", "tbi bank", "theMarketer", "TikTok (Events API)", "Trendyol", "UniCredit eGenius", "UPS", "Viva", "Woot",
 ] as const;

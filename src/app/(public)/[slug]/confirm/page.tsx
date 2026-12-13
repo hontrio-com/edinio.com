@@ -36,6 +36,9 @@ import { ComandaPentruChat } from "@/components/public/ComandaPentruChat";
 import { numeleMetodei } from "@/lib/cont/plata";
 import { incarcaAntetMagazin, setarileDin } from "@/lib/storefront/antet-magazin";
 import { vitrinaSuport, type SetariSuportBrute } from "@/lib/suport/config";
+import { optinMonsterPeCerere } from "@/lib/optinmonster/vitrina";
+import { VanzareOptinMonster } from "@/components/public/VanzareOptinMonster";
+import { parseCookieBannerConfig } from "@/lib/cookie-consent";
 import { RUTA_PORNIRE_PLATA, type PaymentProcessorType } from "@/lib/payment-methods";
 import { ReincearcaPlata } from "@/components/storefront/ReincearcaPlata";
 
@@ -186,6 +189,17 @@ export default async function ConfirmPage({ params, searchParams }: Props) {
    */
   const comandaPentruChat =
     vitrinaSuport(setarileDin<SetariSuportBrute>(await incarcaAntetMagazin(slug)))?.date.comanda === true;
+  /*
+   * OptinMonster, „Atribuirea veniturilor”: valoarea si numarul comenzii pleaca la OptinMonster, ca
+   * comerciantul sa vada ce campanie a dus la vanzare. ⚠ Aceeasi hotarare ca in layout
+   * (`optinMonsterPeCerere`: numai pe domeniul propriu, niciodata la un magazin oprit), tinuta minte pe
+   * randare, deci nici aici nu e un drum nou la baza. Bannerul de cookie-uri se citeste din acelasi rand de
+   * antet: evenimentul asteapta acordul pentru marketing.
+   */
+  const omVenituri = (await optinMonsterPeCerere(slug))?.venituri === true;
+  const cereAcordMarketing = parseCookieBannerConfig(
+    setarileDin<{ cookie_banner_config?: unknown }>(await incarcaAntetMagazin(slug))?.cookie_banner_config,
+  ).enabled;
 
   const { data: storeSettings } = await createAdminClient()
     .from("store_settings")
@@ -493,6 +507,13 @@ export default async function ConfirmPage({ params, searchParams }: Props) {
             valoarea ei (scrise oricum pe pagina), numai la magazinele cu chat si cu „Comanda abia plasata” pornita.
           */}
           {orderNumber && comandaPentruChat && <ComandaPentruChat slug={slug} numar={orderNumber} total={formatPrice(displayTotal)} plata={numeleMetodei(metodaPlata) ?? undefined} />}
+          {/*
+            OptinMonster: vanzarea, pentru atribuirea veniturilor. ⚠ Numai pentru o vanzare confirmata, ca la
+            pixeli, si nu pentru o comanda de marketplace (clientul aceleia n-a vazut nicio campanie din magazin).
+          */}
+          {orderId && orderNumber && vanzareConfirmata && omVenituri && !clientDeMarketplace(sursaComenzii) && (
+            <VanzareOptinMonster slug={slug} orderId={orderId} numar={orderNumber} total={displayTotal} cereAcord={cereAcordMarketing} />
+          )}
           {orderId && vanzareConfirmata && (
             <FbPurchaseEvent
               continutMeta={continutMeta}

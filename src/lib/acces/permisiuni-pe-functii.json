@@ -52,6 +52,7 @@
     "src/app/(dashboard)/dashboard/features/oblio/page.tsx": "integrari.vede",
     "src/app/(dashboard)/dashboard/features/okazii/page.tsx": "integrari.vede",
     "src/app/(dashboard)/dashboard/features/olx/page.tsx": "integrari.vede",
+    "src/app/(dashboard)/dashboard/features/optinmonster/page.tsx": "integrari.vede",
     "src/app/(dashboard)/dashboard/features/packeta/page.tsx": "integrari.vede",
     "src/app/(dashboard)/dashboard/features/page.tsx": "integrari.vede",
     "src/app/(dashboard)/dashboard/features/pallex/page.tsx": "integrari.vede",
@@ -704,6 +705,9 @@
     "src/lib/actions/operatii.actions.ts::deblocheazaOperatieAction": "comenzi.awb|comenzi.facturi",
     "src/lib/actions/operatii.actions.ts::operatiiAtarnateAction": "comenzi.vede",
     "src/lib/actions/operatii.actions.ts::refuzuriPeComandaAction": "comenzi.vede",
+    "src/lib/actions/optinmonster.actions.ts::deconecteazaOptinMonster": "integrari.administreaza",
+    "src/lib/actions/optinmonster.actions.ts::salveazaOptinMonster": "integrari.administreaza",
+    "src/lib/actions/optinmonster.actions.ts::schimbaAdresaOptinMonster": "integrari.administreaza",
     "src/lib/actions/order.actions.ts::deleteOrder": "comenzi.anuleaza",
     "src/lib/actions/order.actions.ts::getOrderEditContext": "comenzi.editeaza",
     "src/lib/actions/order.actions.ts::searchOrderProducts": "comenzi.editeaza",
@@ -964,28 +968,28 @@
   },
   "roluri": {
     "administrator": {
-      "are": 957,
+      "are": 961,
       "refuzat": 3,
       "depinde": 1
     },
     "manager": {
-      "are": 641,
-      "refuzat": 317,
+      "are": 642,
+      "refuzat": 320,
       "depinde": 3
     },
     "agent-vanzari": {
       "are": 318,
-      "refuzat": 640,
+      "refuzat": 644,
       "depinde": 3
     },
     "responsabil-produse": {
       "are": 181,
-      "refuzat": 777,
+      "refuzat": 781,
       "depinde": 3
     },
     "operator-comenzi": {
       "are": 290,
-      "refuzat": 669,
+      "refuzat": 673,
       "depinde": 2
     }
   }

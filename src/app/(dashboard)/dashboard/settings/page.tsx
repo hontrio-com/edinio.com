@@ -10,6 +10,7 @@ import { parseCookieBannerConfig, detectConsentCategories, magazinulAreGoogleAds
 import { furnizorPornit, suportGata } from "@/lib/suport/config";
 import { numeleFurnizorului } from "@/lib/suport/furnizori";
 import { vitrinaTheMarketer, type SetariTMBrute } from "@/lib/themarketer/vitrina";
+import { vitrinaOptinMonster, type SetariOMBrute } from "@/lib/optinmonster/config";
 import { incarcaStareaConturilor } from "@/lib/actions/cont-client.actions";
 import { parseShippingClasses, parseShippingRules } from "@/lib/shipping/rules";
 import type { MarketingConfig } from "@/lib/marketing-config";
@@ -58,11 +59,6 @@ type ProfilSetari = ProfilCont & Pick<RandAbonament, "plan" | "plan_interval" | 
  * interogare de un rand pusa inaintea celorlalte (inainte mergeau in paralel) —
  * in schimb scheletul pleaca imediat, nu dupa produse.
  */
-/** Campurile publice ale configurarii theMarketer, in forma citita de vitrina. */
-function tmPublic(c: unknown): SetariTMBrute {
-  const x = (c ?? {}) as { enabled?: unknown; tracking_key?: unknown; urmarire?: unknown };
-  return { tm_activ: x.enabled, tm_cheie: x.tracking_key, tm_urmarire: x.urmarire };
-}
 
 export default async function SettingsPage({ searchParams }: Props) {
   const { plan_success, domain_success, sectiune } = await searchParams;
@@ -171,7 +167,7 @@ async function ContinutSetari({
    * omul in lista hotaraste rolul lui (`setari-sectiuni.ts`); ce poate SALVA hotaraste serverul, la fiecare actiune.
    * Setarile magazinului le citeste oricum orice om din echipa (asa e si in baza): aici nu ajunge niciun secret.
    */
-  const { data: bizRow } = await magazinulCurent(supabase, userId, ORICE_MEMBRU, "id, user_id, business_name, slug, store_name, store_city, store_address, store_county, tagline, description, cover_url, logo_url, primary_color, address, city, county, phone, whatsapp, email, cui, reg_com, custom_domain, social, features, store_settings(store_policies, order_number_format, vat_enabled, vat_rate, prices_include_vat, show_vat_breakdown, notifications_config, shipping_enabled, free_shipping_threshold, min_order_amount, shipping_zones, shipping_classes, shipping_rules, fan_courier_config, dpd_config, cargus_config, sameday_config, woot_config, colete_config, gls_config, pallex_config, ecolet_config, posta_config, curiera_config, epacket_config, innoship_config, packeta_config, smartship_config, shipo_config, fedex_config, ups_config, dhl_config, payment_methods, netopia_config, stripe_config, ipay_config, klarna_config, revolut_config, tbi_config, payu_config, viva_config, librapay_config, ingwebpay_config, egenius_config, gpwebpay_config, card_discount_config, cod_discount_config, cod_fee_config, cookie_banner_config, marketing_config, email_config, page_content, suport_config)");
+  const { data: bizRow } = await magazinulCurent(supabase, userId, ORICE_MEMBRU, "id, user_id, business_name, slug, store_name, store_city, store_address, store_county, tagline, description, cover_url, logo_url, primary_color, address, city, county, phone, whatsapp, email, cui, reg_com, custom_domain, social, features, store_settings(store_policies, order_number_format, vat_enabled, vat_rate, prices_include_vat, show_vat_breakdown, notifications_config, shipping_enabled, free_shipping_threshold, min_order_amount, shipping_zones, shipping_classes, shipping_rules, fan_courier_config, dpd_config, cargus_config, sameday_config, woot_config, colete_config, gls_config, pallex_config, ecolet_config, posta_config, curiera_config, epacket_config, innoship_config, packeta_config, smartship_config, shipo_config, fedex_config, ups_config, dhl_config, payment_methods, netopia_config, stripe_config, ipay_config, klarna_config, revolut_config, tbi_config, payu_config, viva_config, librapay_config, ingwebpay_config, egenius_config, gpwebpay_config, card_discount_config, cod_discount_config, cod_fee_config, cookie_banner_config, marketing_config, email_config, page_content, suport_config, tm_activ:themarketer_config->enabled, tm_cheie:themarketer_config->>tracking_key, tm_urmarire:themarketer_config->urmarire, om_activ:optinmonster_config->activ, om_cont:optinmonster_config->>cont, om_utilizator:optinmonster_config->>utilizator)");
 
   /* Planul e al magazinului curent; fara magazin, „fara abonament” (ca un cont nou). */
   const abonament = bizRow ? await abonamentulMagazinului(supabase, bizRow.id) : ABONAMENT_NECITIT;
@@ -203,6 +199,26 @@ async function ContinutSetari({
   const business = bizRow ? { id: bizRow.id, business_name: bizRow.business_name, address: bizRow.address, city: bizRow.city, county: bizRow.county, phone: bizRow.phone, email: bizRow.email, cui: bizRow.cui, reg_com: bizRow.reg_com, custom_domain: bizRow.custom_domain } : null;
   const rawSettings = bizRow?.store_settings;
   const storeSettings = Array.isArray(rawSettings) ? rawSettings[0] ?? null : rawSettings ?? null;
+  /*
+   * Ce aprinde categoria „Marketing” a bannerului, in afara pixelilor: aceleasi doua reguli ca in vitrina.
+   *
+   * ⚠ Campurile vin prin cale JSON din select (`tm_*`, `om_*`). Pana pe 13.12.2026 pagina citea
+   * `storeSettings.themarketer_config`, coloana care NU era in select: valoarea lipsea mereu, deci un magazin
+   * care avea numai theMarketer nu vedea „Marketing” aici, desi bannerul din vitrina o arata.
+   *
+   * ⚠ OptinMonster se incarca numai pe domeniul propriu (`optinMonsterPeGazda`), deci fara domeniu nu aprinde nimic.
+   */
+  const tmInVitrina = vitrinaTheMarketer(storeSettings as SetariTMBrute | null) !== null;
+  const omInVitrina = !!bizRow?.custom_domain && vitrinaOptinMonster(storeSettings as SetariOMBrute | null) !== null;
+  /* Numele de sub „Marketing”, in aceeasi ordine ca in bannerul din vitrina (layoutul magazinului). */
+  const mcBanner = (storeSettings?.marketing_config ?? null) as MarketingConfig | null;
+  const furnizoriMarketing = [
+    magazinulAreGoogleAds(mcBanner) && "Google Ads",
+    mcBanner?.facebook_pixel_id?.trim() && "Facebook",
+    mcBanner?.tiktok_pixel_id?.trim() && "TikTok",
+    tmInVitrina && "theMarketer",
+    omInVitrina && "OptinMonster",
+  ].filter((x): x is string => !!x);
   /* ⚠ Pornita ACUM, ca sa mearga in paralel cu produsele de mai jos; asteptata la sfarsit. */
   const stareConturiPromisa = business?.id
     ? incarcaStareaConturilor(business.id).catch(() => null)
@@ -524,11 +540,12 @@ async function ContinutSetari({
       cookieCategories={detectConsentCategories(
         storeSettings?.marketing_config as MarketingConfig | null,
         undefined,
-        /* Aceeasi regula ca in vitrina: theMarketer cu urmarirea pornita aduce categoria „Marketing”. */
-        vitrinaTheMarketer(tmPublic(storeSettings?.themarketer_config)) !== null,
+        /* Aceeasi regula ca in vitrina: theMarketer cu urmarirea pornita sau OptinMonster aduc categoria „Marketing”. */
+        tmInVitrina || omInVitrina,
         /* Chatul de suport pornit aduce categoria „Functionale”, ca in vitrina (`suportGata`: aceeasi regula). */
         suportGata(storeSettings?.suport_config),
       )}
+      furnizoriMarketing={furnizoriMarketing}
       furnizorChat={(() => {
         const f = furnizorPornit(storeSettings?.suport_config);
         return f ? numeleFurnizorului(f) : undefined;

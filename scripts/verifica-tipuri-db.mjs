@@ -80,6 +80,10 @@ const IN_ASTEPTARE = [
   // `gpwebpay_plati`), indexurile pornirilor deodata (PayU si Viva) si testarea gratuita
   // (`users_profile.testarea_folosita_la`, `porneste_testarea`) au intrat in productie pe 08.12.2026, la lansarea
   // unica: mutate in `migrations/`, cuprinse de baseline.
+  //
+  // OptinMonster (`optinmonster_config` pe setari, 13.12.2026): scrisa, NEAPLICATA in productie. Se aplica INAINTEA
+  // codului (coloana intra in selectul antetului vitrinei), apoi se muta in `migrations/` si iese de aici.
+  "docs/marketing/2027-03-08-optinmonster.sql",
 ];
 
 /** `tabela.coloana` pentru fiecare `alter table ... add column` din migratiile in asteptare. */

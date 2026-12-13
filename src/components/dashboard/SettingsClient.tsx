@@ -373,6 +373,8 @@ interface Props {
   areGoogleAds?: boolean;
   /** Furnizorul chatului pornit in magazin („Tidio”), numit in categoria „Functionale”, ca in bannerul din vitrina. */
   furnizorChat?: string;
+  /** Ce sta sub „Marketing” la magazinul asta, pe nume, ca in bannerul din vitrina. Gol sau lipsa = lista generala. */
+  furnizoriMarketing?: string[];
   storeSeo: StoreSeo;
   seoDefaults: { title: string; description: string; ogImage: string | null };
   seoPreviewUrl: string;
@@ -414,7 +416,7 @@ function ComingSoon({ title }: { title: string }) {
   );
 }
 
-export function SettingsClient({ profile, email, businessId, businessData, storePolicies, vatSettings, notificationsConfig, shippingConfig, activeCourierIds, paymentMethods, paymentReadiness, cardDiscount, codDiscount, codFee, cookieBanner, cookieCategories, areGoogleAds, furnizorChat, stareaConturilor, storeSeo, seoDefaults, seoPreviewUrl, emailInitial, storeMode, oneProductId, products, shippingCategories, mfaEmailEnabled, planSuccess, domainSuccess, sectiuneCeruta, permalinkuri, adresaMagazin, rezumate, numeMagazin = "", echipa = null, contulAreParola = true, testareActiva = false }: Props) {
+export function SettingsClient({ profile, email, businessId, businessData, storePolicies, vatSettings, notificationsConfig, shippingConfig, activeCourierIds, paymentMethods, paymentReadiness, cardDiscount, codDiscount, codFee, cookieBanner, cookieCategories, areGoogleAds, furnizorChat, furnizoriMarketing, stareaConturilor, storeSeo, seoDefaults, seoPreviewUrl, emailInitial, storeMode, oneProductId, products, shippingCategories, mfaEmailEnabled, planSuccess, domainSuccess, sectiuneCeruta, permalinkuri, adresaMagazin, rezumate, numeMagazin = "", echipa = null, contulAreParola = true, testareActiva = false }: Props) {
   /*
     SECTIUNILE OMULUI (etapa E8 a lucrarii „magazine si roluri”): proprietarul le are pe toate; un om din echipa, pe
     cele ale rolului lui. Calitatea vine din cadrul panoului (`CalitateaMea`). E doar confort: serverul refuza oricum
@@ -1989,7 +1991,7 @@ export function SettingsClient({ profile, email, businessId, businessData, store
                   )}
                   {cookieCategories.includes("marketing") && (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-muted text-xs font-medium text-foreground">
-                      <Zap className="h-3.5 w-3.5 text-purple-500" /> Marketing (Google Ads, Facebook, TikTok)
+                      <Zap className="h-3.5 w-3.5 text-purple-500" /> Marketing ({furnizoriMarketing && furnizoriMarketing.length > 0 ? furnizoriMarketing.join(", ") : "Google Ads, Facebook, TikTok"})
                     </span>
                   )}
                   {cookieCategories.includes("functional") && (

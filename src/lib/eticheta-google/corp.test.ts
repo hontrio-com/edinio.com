@@ -801,7 +801,8 @@ describe("cablarea din vitrina si din panou", () => {
 
   test("⚠ bannerul spune ca eticheta Google Ads porneste si fara acord, acolo unde chiar porneste", () => {
     assert.ok(layout.includes("googleAdsInainteDeAcord={etichetaGoogle?.inainteDeAcord === true}"));
-    assert.ok(layout.includes('const furnizoriMarketing = [adsConversionId && "Google Ads", fbPixelId && "Facebook", ttPixelId && "TikTok", tm && "theMarketer"]'));
+    /* 13.12.2026: OptinMonster sta si el sub „Marketing”, pe nume, ca omul sa stie pentru ce isi da acordul. */
+    assert.ok(layout.includes('const furnizoriMarketing = [adsConversionId && "Google Ads", fbPixelId && "Facebook", ttPixelId && "TikTok", tm && "theMarketer", om && "OptinMonster"]'));
     assert.ok(banner.includes("desc={descriereMarketing(furnizoriMarketing, googleAdsInainteDeAcord)}"));
     assert.ok(banner.includes("return googleAdsInainteDeAcord ? `${baza} ${NOTA_GOOGLE_ADS}` : baza;"));
     /* ⚠ Si in bara de la primul nivel: cine apasa „Refuza” direct de acolo nu deschide panoul cu categorii. */
@@ -817,7 +818,8 @@ describe("cablarea din vitrina si din panou", () => {
 
   test("⚠ cine n-a fost intrebat de marketing e intrebat o data: bannerul primeste ce arata magazinul acum", () => {
     /* Regula e in `bannerDecis` si se probeaza ruland-o (`cookie-consent-neintrebate.test.ts`); aici, cablarea. */
-    assert.ok(layout.includes("const marketingDoarGoogleAds = Boolean(adsConversionId) && !fbPixelId && !ttPixelId && tm === null;"));
+    /* 13.12.2026: un magazin cu OptinMonster avea deja categoria „Marketing” din alt motiv decat Google Ads. */
+    assert.ok(layout.includes("const marketingDoarGoogleAds = Boolean(adsConversionId) && !fbPixelId && !ttPixelId && tm === null && om === null;"));
     assert.ok(layout.includes("marketingDoarGoogleAds={marketingDoarGoogleAds}"));
     assert.ok(banner.includes("if (bannerDecis(slug, { categorii: aratate, marketingDoarGoogleAds: marketingDoarGoogleAds === true })) {"));
     assert.ok(banner.includes("const aratate = cheieCategorii.split(\",\").filter(Boolean) as ConsentCategory[];"));

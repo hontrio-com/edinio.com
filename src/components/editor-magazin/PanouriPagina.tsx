@@ -47,6 +47,7 @@ const integrariSetari = (d: DateBlocuri) => ({
   furnizori: d.integrari.furnizori,
   plati: d.integrari.plati.map((m) => m.nume),
   curieri: d.integrari.curieri.map((m) => m.nume),
+  optinmonster: d.integrari.optinmonster,
 });
 
 /**
@@ -200,6 +201,8 @@ export function integrariActive(date: DateBlocuri | null): Record<string, boolea
     newsletter: (date?.integrari.furnizori.length ?? 0) > 0,
     payments: (date?.integrari.plati.length ?? 0) > 0,
     couriers: (date?.integrari.curieri.length ?? 0) > 0,
+    /* Se poate adauga cu contul legat; daca se si vede (pornit, domeniu propriu) o spune panoul blocului. */
+    optinmonster: date?.integrari.optinmonster.legat === true,
   };
 }
 

@@ -53,6 +53,7 @@ const GHIDURI: Record<string, [categorie: string, ghid: string]> = {
   brevo: ["marketing-si-clienti", "cum-conectezi-brevo"],
   klaviyo: ["marketing-si-clienti", "cum-conectezi-klaviyo"],
   themarketer: ["marketing-si-clienti", "cum-conectezi-themarketer"],
+  optinmonster: ["marketing-si-clienti", "cum-conectezi-optinmonster"],
   "facebook-pixel": ["marketing-si-clienti", "cum-conectezi-facebook-pixel"],
   "tiktok-pixel": ["marketing-si-clienti", "cum-conectezi-tiktok-pixel"],
   "google-ads": ["marketing-si-clienti", "cum-conectezi-google-ads"],

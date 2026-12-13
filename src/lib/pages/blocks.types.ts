@@ -37,7 +37,9 @@ export type BlockType =
   | "payments"
   | "couriers"
   /* 01.10.2026: o sectiune a paginii principale, pusa pe pagina aleasa ca pagina principala. */
-  | "acasa";
+  | "acasa"
+  /* 13.12.2026: locul unei campanii „Inline” din OptinMonster. */
+  | "optinmonster";
 
 /**
  * Animatia la aparitie (25.09.2026). Se aplica pe orice bloc, prin `BlockShell`,
@@ -485,6 +487,19 @@ export interface CouriersBlock extends BaseBlock {
   grayscale?: boolean;
 }
 
+/**
+ * Locul unei campanii „Inline” din OptinMonster: in pagina ramane doar un element gol cu id-ul cerut de
+ * scriptul lor (`om-<campanie>-holder`), pe care scriptul il umple. Campania se face si se schimba in
+ * contul OptinMonster al comerciantului; aici se tine numai identificatorul ei (20 de litere si cifre).
+ *
+ * ⚠ Apare numai unde are voie scriptul lor: pe domeniul propriu al magazinului si dupa acordul de marketing
+ * (vezi `optinMonsterPeGazda`). In rest blocul nu lasa nimic in pagina.
+ */
+export interface OptinMonsterBlock extends BaseBlock {
+  type: "optinmonster";
+  campanie?: string;
+}
+
 export interface SocialBlock extends BaseBlock {
   type: "social";
   title?: string;
@@ -571,7 +586,7 @@ export type Block =
   | HeroBlock | HeadingBlock | TextBlock | ImageBlock | GalleryBlock
   | ButtonBlock | ColumnsBlock | SpacerBlock | DividerBlock | VideoBlock
   | MapBlock | FaqBlock | TrustBlock | ProductsBlock | SocialBlock | ContactBlock | HtmlBlock
-  | BundlesBlock | NewsletterBlock | PaymentsBlock | CouriersBlock | AcasaBlock;
+  | BundlesBlock | NewsletterBlock | PaymentsBlock | CouriersBlock | AcasaBlock | OptinMonsterBlock;
 
 /**
  * Ce fel de pagina e, pentru datele structurate.
@@ -645,6 +660,7 @@ export const BLOCK_META: Record<BlockType, BlockMeta> = {
   newsletter: { type: "newsletter", label: "Newsletter",  icon: "MailPlus",     category: "integrations" },
   payments: { type: "payments", label: "Metode de plată", icon: "CreditCard",   category: "integrations" },
   couriers: { type: "couriers", label: "Curierii noștri", icon: "Truck",        category: "integrations" },
+  optinmonster: { type: "optinmonster", label: "Campanie OptinMonster", icon: "Megaphone", category: "integrations" },
   heading:  { type: "heading",  label: "Titlu",           icon: "Heading",      category: "content" },
   text:     { type: "text",     label: "Text",            icon: "Type",         category: "content" },
   image:    { type: "image",    label: "Imagine",         icon: "Image",        category: "media" },
@@ -675,7 +691,7 @@ export const BLOCK_PALETTE_ORDER: BlockType[] = [
  * Blocurile care depind de o integrare activa. Apar in paleta intr-un grup al lor,
  * si numai cand integrarea e conectata (vezi `integrariPentruPagini`).
  */
-export const BLOCURI_INTEGRARI: BlockType[] = ["newsletter", "payments", "couriers"];
+export const BLOCURI_INTEGRARI: BlockType[] = ["newsletter", "payments", "couriers", "optinmonster"];
 
 /**
  * Blocurile care nu intra in coloane: fara coloane in coloane; eroul e pe toata latimea.
@@ -761,6 +777,8 @@ function buildBlock(id: string, type: BlockType): Block {
       return { id, type, html: "<!-- Scrie codul tau aici -->", css: "", js: "", style: { padding: "md" } };
     case "acasa":
       return { id, type, sectiune: "hero" };
+    case "optinmonster":
+      return { id, type, campanie: "", style: { padding: "md" } };
     default:
       return { id, type: "text", html: "" } as Block;
   }

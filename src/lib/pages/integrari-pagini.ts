@@ -2,6 +2,7 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkoutPaymentMethods, processorReadiness, type PaymentMethodType } from "@/lib/payment-methods";
+import { vitrinaOptinMonster } from "@/lib/optinmonster/config";
 
 /*
   ═══════════════════════════════════════════════════════════════════════════
@@ -36,6 +37,11 @@ export interface IntegrariPagini {
   newsletter: { mailchimp: boolean; brevo: boolean; klaviyo: boolean; themarketer: boolean };
   plati: MetodaAfisata[];
   curieri: MetodaAfisata[];
+  /**
+   * OptinMonster: `legat` = contul e conectat (blocul „Campanie OptinMonster” se poate adauga), `pornit` =
+   * si comutatorul din Integrari. Daca se si vede in magazin o hotaraste cererea (`optinMonsterPeCerere`).
+   */
+  optinmonster: { legat: boolean; pornit: boolean };
 }
 
 const LOGO_PLATA: Partial<Record<PaymentMethodType, string>> = {
@@ -83,6 +89,8 @@ export async function integrariPentruPagini(businessId: string): Promise<Integra
       /* ⚠ theMarketer: numai campurile publice, prin cale JSON. `rest_key` nu se cere: citita cu cheia de
          serviciu ar veni DECRIPTATA, iar aici nu e nevoie de ea (contul se leaga doar cu ea scrisa). */
       "tm_on:themarketer_config->enabled", "tm_cont:themarketer_config->>customer_id", "tm_surse:themarketer_config->abonati",
+      /* OptinMonster: numai cele doua numere publice si comutatorul; secretul webhookului nu se cere. */
+      "om_activ:optinmonster_config->activ", "om_cont:optinmonster_config->>cont", "om_utilizator:optinmonster_config->>utilizator",
     ].join(", "))
     .eq("business_id", businessId)
     .maybeSingle();
@@ -107,6 +115,10 @@ export async function integrariPentruPagini(businessId: string): Promise<Integra
     },
     plati,
     curieri,
+    optinmonster: {
+      legat: vitrinaOptinMonster({ ...r, om_activ: true }) !== null,
+      pornit: vitrinaOptinMonster(r) !== null,
+    },
   };
 }
 

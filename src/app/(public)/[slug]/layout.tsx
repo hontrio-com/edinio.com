@@ -39,6 +39,9 @@ import { MartorButonContact } from "@/components/storefront/suport/MartorButonCo
 import { ChatInMagazinProvider, type ModChat } from "@/components/storefront/suport/ChatInMagazin";
 import { vitrinaSuport, type SetariSuportBrute, type VitrinaSuport } from "@/lib/suport/config";
 import { numeleFurnizorului } from "@/lib/suport/furnizori";
+import { OptinMonsterLaCerere } from "@/components/storefront/optinmonster/OptinMonsterLaCerere";
+import { DoarLaMagazinPornit } from "@/components/storefront/optinmonster/DoarLaMagazinPornit";
+import { optinMonsterPeGazda, type SetariOMBrute } from "@/lib/optinmonster/config";
 import { whatsappLink } from "@/lib/utils/format";
 
 interface Props {
@@ -227,6 +230,7 @@ export default async function StoreLayout({ children, params }: Props) {
   let contRaw: unknown = null;
   let tm: VitrinaTM | null = null;
   let chat: VitrinaSuport | null = null;
+  let setariOM: SetariOMBrute | null = null;
 
   if (business) {
     const rawSettings = (business as unknown as { store_settings: { marketing_config: unknown; cookie_banner_config: unknown; google_analytics_config: unknown; cont_client_config?: unknown } | { marketing_config: unknown; cookie_banner_config: unknown; google_analytics_config: unknown; cont_client_config?: unknown }[] | null }).store_settings;
@@ -243,6 +247,8 @@ export default async function StoreLayout({ children, params }: Props) {
      */
     const oprit = !!business.suspended_until && new Date(business.suspended_until as string) < new Date();
     chat = oprit ? null : vitrinaSuport(settings as SetariSuportBrute | null);
+    /* OptinMonster: numai campurile publice (`om_*`), citite prin cale JSON. Gazda se judeca mai jos. */
+    setariOM = settings as SetariOMBrute | null;
     fbPixelId = mc?.facebook_pixel_id?.trim() || null;
     ttPixelId = mc?.tiktok_pixel_id?.trim() || null;
     googleTagId = mc?.google_tag_id?.trim() || null;
@@ -259,26 +265,43 @@ export default async function StoreLayout({ children, params }: Props) {
   // One gtag loader for all Google tags (Ads + GA4), deduplicated.
   const googleTagIds = [...new Set([googleTagId, gaMeasurementId, adsConversionId].filter((v): v is string => !!v))];
 
+  // Aceeasi intrebare ca la verificarea Search Console de mai sus, cu acelasi
+  // raspuns: `esteDomeniulPropriu` e singurul loc care o judeca.
+  const host = (await headers()).get("host");
+  const customDomain = (business?.custom_domain as string | null) ?? null;
+  /*
+   * OptinMonster (ferestre, bare, formulare de abonare facute de comerciant in contul lui). ⚠ NUMAI pe
+   * domeniul propriu al magazinului si niciodata la un magazin oprit: campaniile pot purta JavaScript scris
+   * de comerciant, iar pe gazda platformei toate magazinele si panoul stau pe aceeasi origine.
+   *
+   * Doua trepte. AICI, cea fara nicio citire (`optinMonsterPeGazda`: pornit si legat, domeniul propriu,
+   * nesuspendat): din ea afla bannerul ca are de cerut acordul pentru marketing. A doua, abonamentul
+   * magazinului, costa o citire si NU se asteapta aici: o face `DoarLaMagazinPornit`, in jurul scriptului,
+   * in paralel cu pagina (vezi mai jos, unde se deseneaza scriptul).
+   */
+  const om = optinMonsterPeGazda({
+    setari: setariOM,
+    peDomeniuPropriu: esteDomeniulPropriu(host, customDomain),
+    suspendatPana: (business?.suspended_until as string | null) ?? null,
+  });
+
   const cookieConfig = parseCookieBannerConfig(cookieRaw);
-  const consentCategories = detectConsentCategories(mc, gaMeasurementId, tm !== null, chat !== null);
+  /* ⚠ OptinMonster aprinde „Marketing” ca theMarketer: fara categorie in banner, nimeni n-ar putea da acordul. */
+  const consentCategories = detectConsentCategories(mc, gaMeasurementId, tm !== null || om !== null, chat !== null);
   /* Numele furnizorului de chat, pentru categoria „Functionale” din banner si pentru cartonasul de acord. */
   const furnizorChat = chat ? numeleFurnizorului(chat.cont.furnizor) : undefined;
   /* Ce sta sub „Marketing” in banner, pe nume: omul isi da acordul pentru ce citeste acolo. */
-  const furnizoriMarketing = [adsConversionId && "Google Ads", fbPixelId && "Facebook", ttPixelId && "TikTok", tm && "theMarketer"].filter((x): x is string => !!x);
+  const furnizoriMarketing = [adsConversionId && "Google Ads", fbPixelId && "Facebook", ttPixelId && "TikTok", tm && "theMarketer", om && "OptinMonster"].filter((x): x is string => !!x);
   /*
    * „Marketing” exista in banner numai din cauza Google Ads. Pana pe 25.11.2026 Google Ads nu aprindea nicio
    * categorie, deci vizitatorii de dinainte ai unui asemenea magazin n-au fost intrebati de marketing: bannerul
    * ii mai intreaba o data. Vezi `bannerDecis`.
    */
-  const marketingDoarGoogleAds = Boolean(adsConversionId) && !fbPixelId && !ttPixelId && tm === null;
+  const marketingDoarGoogleAds = Boolean(adsConversionId) && !fbPixelId && !ttPixelId && tm === null && om === null;
   const color = culoareMagazin(business?.primary_color);
   const storeName = (business?.store_name as string | null) ?? (business?.business_name as string | null) ?? "magazin";
 
   // Policy link must honour custom domains (proxy rewrites customdomain.ro/x → /slug/x).
-  // Aceeasi intrebare ca la verificarea Search Console de mai sus, cu acelasi
-  // raspuns: `esteDomeniulPropriu` e singurul loc care o judeca.
-  const host = (await headers()).get("host");
-  const customDomain = (business?.custom_domain as string | null) ?? null;
   const basePath = adreseFaraSlug(host, { slug, custom_domain: customDomain }) ? "" : `/${slug}`;
 
   /*
@@ -302,6 +325,8 @@ export default async function StoreLayout({ children, params }: Props) {
   // the gate is bypassed and trackers load unconditionally (merchant owns the
   // GDPR responsibility — a warning is shown in Settings → Banner Cookies).
   const requireConsent = cookieConfig.enabled;
+  /* Prefixele din Setari > Permalink-uri, din acelasi rand: nicio cerere in plus. */
+  const permalinkuri = permalinkuriDin(setarileDin<{ page_content: unknown }>(business)?.page_content);
   /*
    * Scriptul de pornire al etichetei Google, scris de SERVER in pagina (mai jos, la inceputul ei). `null` cand
    * magazinul n-are niciun ID Google. Vezi `lib/eticheta-google/corp.ts`.
@@ -375,6 +400,20 @@ export default async function StoreLayout({ children, params }: Props) {
           {tm && (
             <ConsentGate slug={slug} category="marketing" bypass={!requireConsent}><TheMarketerTracking cheie={tm.cheie} captura={tm.captura} /></ConsentGate>
           )}
+          {/*
+            OptinMonster: scriptul lor, dupa acordul pentru marketing, ca pixelii. `om` e `null` in afara
+            domeniului propriu al magazinului (vezi mai sus). ⚠ Prin `OptinMonsterLaCerere`: codul care il
+            porneste sta in bucata lui si nu ajunge la magazinele fara OptinMonster.
+            ⚠ Sub `DoarLaMagazinPornit`: un magazin oprit de abonament (ecranul „indisponibil”) nu primeste
+            scriptul. Citirea abonamentului se face acolo, in paralel cu pagina, nu in corpul layoutului.
+          */}
+          {om && business && (
+            <DoarLaMagazinPornit magazin={business.id as string}>
+              <ConsentGate slug={slug} category="marketing" bypass={!requireConsent}>
+                <OptinMonsterLaCerere cont={om.cont} utilizator={om.utilizator} slug={slug} prefixe={permalinkuri} cereAcord={requireConsent} />
+              </ConsentGate>
+            </DoarLaMagazinPornit>
+          )}
         </DoarInMagazinReal>
       </DoarInAfaraContului>
       {/*
@@ -382,8 +421,7 @@ export default async function StoreLayout({ children, params }: Props) {
         cu chat: la celelalte `CuChat` nu pune nimic in jurul paginilor (vezi functia, la coada fisierului).
       */}
       <CuChat mod={chat ? chat.aspect.buton : null}>
-        {/* Prefixele din Setari > Permalink-uri, din acelasi rand: nicio cerere in plus. */}
-        <PermalinkuriProvider valoare={permalinkuriDin(setarileDin<{ page_content: unknown }>(business)?.page_content)}>
+        <PermalinkuriProvider valoare={permalinkuri}>
           <ContulMagazinuluiProvider valoare={contulMagazinului}>
             {/* Pentru 404-ul si pagina de eroare a magazinului, care nu primesc slugul (vezi `IdentitateMagazin.tsx`). */}
             <IdentitateMagazinProvider valoare={{ nume: business ? storeName : null, culoare: color, culoareText: contrastOn(color), acasa: basePath || "/", insignaNetopia, creditAscuns }}>

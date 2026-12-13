@@ -634,6 +634,12 @@
 [data-editor-device="mobile"] .pg-ascuns-mobil::before { content: "Ascuns pe telefon"; }
 [data-editor-device="desktop"] .pg-ascuns-desktop::before { content: "Ascuns pe desktop"; }
 
+/* Blocul „Campanie OptinMonster” (13.12.2026): pana cand scriptul lor deseneaza campania in locul ei (acord
+   lipsa, regulile campaniei nu se potrivesc, campanie inchisa), blocul nu ocupa loc. Locul ramane in pagina
+   cu latimea lui (`height: 0`, nu `display: none`), ca scriptul sa-l gaseasca si sa-l poata masura.
+   Fara `:has()` (browsere vechi) regula cade cu totul, iar blocul gol isi pastreaza doar spatierea. */
+.pg-om-bloc:not(:has([data-edinio-om-inline] > div > *)) { height: 0; overflow: hidden; }
+
 /* Hero: imaginea de fundal se apropie lent. */
 @keyframes edinio-ken-burns { from { transform: scale(1); } to { transform: scale(1.12); } }
 .hero-ken-burns { animation: edinio-ken-burns 22s ease-out infinite alternate; }

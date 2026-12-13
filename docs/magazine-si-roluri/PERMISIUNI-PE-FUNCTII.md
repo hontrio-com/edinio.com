@@ -10,20 +10,20 @@ si, pe macar un drum, le cere pe toate.
 
 ## Pe scurt
 
-- trec prin poarta: **822 actiuni**, **38 rute** si **101 pagini** (961 in total);
-- nu trec prin poarta, cu motivul scris in `src/lib/acces/exceptii-poarta.ts`: 89 actiuni, 213 rute, 6 pagini
+- trec prin poarta: **825 actiuni**, **38 rute** si **102 pagini** (965 in total);
+- nu trec prin poarta, cu motivul scris in `src/lib/acces/exceptii-poarta.ts`: 89 actiuni, 215 rute, 6 pagini
   (vitrina, contul omului, panoul platformei, cronuri, webhookuri, contul cumparatorului).
 
 ## Pe roluri: la cate functii are voie fiecare
 
 | Rol | Are voie | Refuzat | Depinde de ce cere |
 |---|---:|---:|---:|
-| Proprietar | 961 | 0 | 0 |
-| Administrator | 957 | 3 | 1 |
-| Manager | 641 | 317 | 3 |
-| Agent de vanzari | 318 | 640 | 3 |
-| Responsabil produse | 181 | 777 | 3 |
-| Operator comenzi | 290 | 669 | 2 |
+| Proprietar | 965 | 0 | 0 |
+| Administrator | 961 | 3 | 1 |
+| Manager | 642 | 320 | 3 |
+| Agent de vanzari | 318 | 644 | 3 |
+| Responsabil produse | 181 | 781 | 3 |
+| Operator comenzi | 290 | 673 | 2 |
 
 „Depinde” = functiile cu cerinta socotita la rulare (jos): omul are voie la o parte din ce face functia.
 
@@ -71,11 +71,11 @@ si, pe macar un drum, le cere pe toate.
 | integrari | `integrari.administreaza` sau `produse.editeaza` (`SCHIMBA_LISTARI`) | 57 |  |  |
 | integrari | `integrari.vede` sau `comenzi.vede` (`VEDE_COMENZI_DIN_AFARA`) | 24 | 2 |  |
 | integrari | `integrari.vede` sau `produse.vede` (`VEDE_LISTARI`) | 41 |  |  |
-| integrari | `integrari.administreaza` | 260 | 7 | 1 |
+| integrari | `integrari.administreaza` | 263 | 7 | 1 |
 | integrari | `integrari.administreaza` sau `comenzi.editeaza` | 4 |  |  |
 | integrari | `integrari.administreaza` sau `mesaje.raspunde` | 2 |  |  |
 | integrari | `integrari.administreaza` sau `sms.trimite` |  | 1 |  |
-| integrari | `integrari.vede` | 70 |  | 66 |
+| integrari | `integrari.vede` | 70 |  | 67 |
 | integrari | `integrari.vede` sau `mesaje.vede` | 3 |  |  |
 | integrari | `integrari.vede` sau `statistici.vede` | 2 |  |  |
 | design | `design.editeaza` sau `pagini.editeaza` (`EDITEAZA_VITRINA`) | 3 |  | 1 |
@@ -444,7 +444,7 @@ si, pe macar un drum, le cere pe toate.
 - **pepita**: listaProdusePepita, verificaProdusePepita
 - **trendyol**: getTrendyolAttributeValues, getTrendyolCategoryAttributes, getTrendyolListingEditor, getTrendyolListings, getTrendyolProductIds, getTrendyolProductPage, searchTrendyolBrands, searchTrendyolCategories, suggestTrendyolAttributes, suggestTrendyolCategoryMap
 
-### `integrari.administreaza` (268)
+### `integrari.administreaza` (271)
 
 - dashboard/features/hontrio/autorizare
 - /api/google-analytics/oauth/callback GET
@@ -496,6 +496,7 @@ si, pe macar un drum, le cere pe toate.
 - **okazii**: conecteazaOkazii, deconecteazaOkazii, dezvaluieAdresaFeeduluiOkazii, pornesteFeedulOkazii, rotesteCheiaFeeduluiOkazii, salveazaAdresaRidicareOkazii, salveazaSetariOkazii
 - **olx-cont**: inlocuiesteOlxImagineFirma, puneOlxBannerFirma, puneOlxLogoFirma, salveazaOlxProfilFirma, stergeOlxImagineFirma
 - **olx**: buyOlxAdvertPacket, buyOlxCategoryPacket, buyOlxPaidFeature, disconnectOlx, lamuresteOlxPlata, renuntaLaOlxPlata, saveOlxSettings, startOlxOAuth
+- **optinmonster**: deconecteazaOptinMonster, salveazaOptinMonster, schimbaAdresaOptinMonster
 - **packeta**: disconnectPacketa, savePacketaConfig, testPacketaConnectionAction
 - **pallex**: disconnectPallex, savePallexConfig, testPallexConnectionAction
 - **payu**: deconecteazaPayu, salveazaConfigPayu, verificaLegaturaPayu
@@ -534,7 +535,7 @@ si, pe macar un drum, le cere pe toate.
 
 - /api/sms/test POST
 
-### `integrari.vede` (136)
+### `integrari.vede` (137)
 
 - dashboard/features/aboutyou
 - dashboard/features/altex
@@ -578,6 +579,7 @@ si, pe macar un drum, le cere pe toate.
 - dashboard/features/oblio
 - dashboard/features/okazii
 - dashboard/features/olx
+- dashboard/features/optinmonster
 - dashboard/features/packeta
 - dashboard/features
 - dashboard/features/pallex

@@ -13,7 +13,7 @@ import type {
   Block, BlockStyle, HeroBlock, HeadingBlock, TextBlock, ImageBlock, GalleryBlock,
   ButtonBlock, ColumnsBlock, SpacerBlock, DividerBlock, VideoBlock, MapBlock, FaqBlock,
   TrustBlock, ProductsBlock, SocialBlock, ContactBlock, HtmlBlock, ColumnItem, GalleryItem, GreutateFont,
-  BundlesBlock, NewsletterBlock, PaymentsBlock, CouriersBlock, AcasaBlock,
+  BundlesBlock, NewsletterBlock, PaymentsBlock, CouriersBlock, AcasaBlock, OptinMonsterBlock,
 } from "@/lib/pages/blocks.types";
 import { SECTIUNI_ACASA, VARIANTE_HERO } from "@/lib/pages/pagina-acasa";
 import { ProductPicker } from "./ProductPicker";
@@ -25,7 +25,7 @@ import { CampLink } from "./editor/CampLink";
 import { ControaleAnimatie, ControaleAspect } from "./editor/ControaleAspect";
 import { SetariHarta } from "./editor/SetariHarta";
 import { SetariFaq } from "./editor/SetariFaq";
-import { SetariBeneficii, SetariNewsletter, SetariPachete, SetariPlatiCurieri, StilFormular } from "./editor/SetariNoi";
+import { SetariBeneficii, SetariNewsletter, SetariOptinMonster, SetariPachete, SetariPlatiCurieri, StilFormular } from "./editor/SetariNoi";
 import { cereIzolare } from "@/lib/pages/cod-personalizat";
 import type { PachetPagina } from "@/lib/pages/resolve-bundles";
 import { cdnImage } from "@/lib/cdn-image";
@@ -110,7 +110,11 @@ function GalerieImagini({ items, onChange }: { items: GalleryItem[]; onChange: (
 /* ─── Main ─────────────────────────────────────────────────────────────────── */
 
 /** Ce stie editorul despre integrarile magazinului (doar nume, pentru explicatii). */
-export interface IntegrariEditor { furnizori: string[]; plati: string[]; curieri: string[] }
+export interface IntegrariEditor {
+  furnizori: string[]; plati: string[]; curieri: string[];
+  /** OptinMonster: contul legat, comutatorul pornit, magazinul are domeniu propriu. */
+  optinmonster: { legat: boolean; pornit: boolean; domeniu: boolean };
+}
 
 export function BlockSettings({ block, onChange, categories, forms, businessId, isAdmin, integrari, pachete, randuriProduse = [] }: {
   block: Block; onChange: (patch: Partial<Block>) => void; categories: string[]; forms: FormDef[]; businessId: string; isAdmin: boolean;
@@ -442,6 +446,8 @@ export function BlockSettings({ block, onChange, categories, forms, businessId, 
       return <SetariPlatiCurieri block={block as PaymentsBlock} patch={patch} setStyle={setStyle} fel="plati" active={integrari.plati} />;
     case "couriers":
       return <SetariPlatiCurieri block={block as CouriersBlock} patch={patch} setStyle={setStyle} fel="curieri" active={integrari.curieri} />;
+    case "optinmonster":
+      return <SetariOptinMonster block={block as OptinMonsterBlock} patch={patch} setStyle={setStyle} stare={integrari.optinmonster} />;
     case "products": {
       const b = block as ProductsBlock;
       return (

@@ -86,8 +86,8 @@ test("⚠ butonul se monteaza numai la magazinele cu chat, in afara contului si 
   assert.ok(invelis.startsWith('"use client"'), "invelisul trebuie sa fie componenta de client: altfel `dynamic` nu desparte codul");
   assert.match(viu("src/components/storefront/suport/ButonContactLaCerere.tsx"), /const ButonContact = dynamic\(\(\) => import\("\.\/ButonContact"\)\.then\(\(m\) => m\.ButonContact\), \{ ssr: false \}\);/);
   assert.match(viu("src/components/storefront/suport/ButonContactLaCerere.tsx"), /import type \{ ButonContact as ButonContactIntreg \} from "\.\/ButonContact";/);
-  /* Categoria de acord a chatului intra in banner. */
-  assert.match(l, /detectConsentCategories\(mc, gaMeasurementId, tm !== null, chat !== null\)/);
+  /* Categoria de acord a chatului intra in banner (al treilea argument: theMarketer si, din 13.12.2026, OptinMonster). */
+  assert.match(l, /detectConsentCategories\(mc, gaMeasurementId, tm !== null \|\| om !== null, chat !== null\)/);
 });
 
 test("⚠ scripturile de chat se incarca NUMAI de la gazdele furnizorilor", () => {

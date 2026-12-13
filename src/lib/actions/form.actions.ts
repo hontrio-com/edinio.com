@@ -237,10 +237,19 @@ export async function updateSubmission(
   if (!user) return { error: "Neautorizat" };
 
   const { data: mesaj } = await supabase
-    .from("page_form_submissions").select("business_id").eq("id", submissionId).maybeSingle();
+    .from("page_form_submissions").select("business_id, data").eq("id", submissionId).maybeSingle();
   if (!mesaj) return { error: "Neautorizat" };
   const { data: magazin } = await magazinulMeu(supabase, user.id, mesaj.business_id, "mesaje.raspunde");
   if (!magazin) return { error: "Neautorizat" };
+
+  /*
+   * Semnele sursei raman (newsletter, OptinMonster, locul din magazin): le scrie numai serverul, la primirea
+   * mesajului. Pana la 13.12.2026 corectarea rescria tot `data` cu campurile, iar un abonat de newsletter
+   * corectat din panou aparea apoi drept „Formular de contact”.
+   */
+  const vechi = mesaj.data && typeof mesaj.data === "object" && !Array.isArray(mesaj.data)
+    ? (mesaj.data as Record<string, unknown>)
+    : {};
 
   const clean = (fields ?? [])
     .filter((f) => f && typeof f.label === "string")
@@ -250,7 +259,7 @@ export async function updateSubmission(
   // Owner UPDATE is enforced by RLS; a non-owner update matches no rows.
   const { data, error } = await supabase
     .from("page_form_submissions")
-    .update({ data: { fields: clean } as never })
+    .update({ data: { ...vechi, fields: clean } as never })
     .eq("id", submissionId)
     .select("id");
   if (error) return { error: "Eroare la salvare." };

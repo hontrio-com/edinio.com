@@ -322,6 +322,11 @@ const API_FARA_POARTA = [
   "/api/okazii/feed/",
   "/api/altex/aprobare/",
   /*
+   * OptinMonster: abonatii pe care ii TRIMITE el, cu magazinul si secretul in cale. Il cheama serverele lor, fara
+   * cookie; aceeasi socoteala ca la Pepita.
+   */
+  "/api/optinmonster/webhook/",
+  /*
    * Hontrio: intrarea in autorizare, schimbul codului si rutele de citire. Le cheama serverul
    * Hontrio, cu jetonul lui, fara cookie; o sincronizare citeste zeci de pagini la rand, deci aceeasi
    * socoteala ca la Pepita. Intrarea in autorizare (`/autorizare`) e o navigare de browser, dar nu

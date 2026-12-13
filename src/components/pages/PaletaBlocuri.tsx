@@ -2,7 +2,7 @@
 
 import {
   Boxes, Code, Columns3, CreditCard, Heading, Home, Image as ImageIcon, Images, Mail, MailPlus, MapPin,
-  MessageCircleQuestion, Minus, MousePointerClick, MoveVertical, Package, Plug, Share2, ShieldCheck,
+  Megaphone, MessageCircleQuestion, Minus, MousePointerClick, MoveVertical, Package, Plug, Share2, ShieldCheck,
   Sparkles, Square, Truck, Type, Video,
 } from "lucide-react";
 import { SECTIUNI_ACASA } from "@/lib/pages/pagina-acasa";
@@ -20,7 +20,15 @@ import { BLOCK_META, BLOCK_PALETTE_ORDER, BLOCURI_INTEGRARI, EXCLUSE_DIN_COLOANE
 const ICONITE: Record<string, React.ElementType> = {
   Sparkles, Heading, Type, Image: ImageIcon, Images, MousePointerClick, Columns3,
   MoveVertical, Minus, Video, MapPin, MessageCircleQuestion, ShieldCheck, Package,
-  Share2, Mail, Code, Boxes, MailPlus, CreditCard, Truck, Home,
+  Share2, Mail, Code, Boxes, MailPlus, CreditCard, Truck, Home, Megaphone,
+};
+
+/** Ce ii lipseste magazinului ca sa poata adauga blocul unei integrari. */
+const LIPSA_INTEGRARII: Partial<Record<BlockType, string>> = {
+  newsletter: "Conectează Mailchimp, Brevo sau Klaviyo",
+  payments: "Nicio plată activă",
+  couriers: "Niciun curier pornit",
+  optinmonster: "Conectează OptinMonster",
 };
 
 export function IconitaBloc({ tip, className }: { tip: BlockType; className?: string }) {
@@ -32,7 +40,7 @@ export function PaletaBlocuri({ inColoana, estePaginaAcasa, integrareActiva, onB
   /** Se adauga intr-o coloana: fara blocurile care nu intra acolo si fara sectiunile paginii principale. */
   inColoana: boolean;
   estePaginaAcasa: boolean;
-  /** Ce integrari sunt pornite: newsletter, plati, curieri. */
+  /** Ce integrari sunt pornite: newsletter, plati, curieri, OptinMonster. */
   integrareActiva: Record<string, boolean>;
   onBloc: (tip: BlockType) => void;
   /** Sectiunile paginii principale; lipsa = grupul nu apare (in „Conținut liber” din magazin, etapa 9). */
@@ -85,7 +93,7 @@ export function PaletaBlocuri({ inColoana, estePaginaAcasa, integrareActiva, onB
         <div className={grila}>
           {BLOCURI_INTEGRARI.map((type) => {
             const activ = integrareActiva[type];
-            const lipsa = type === "newsletter" ? "Conectează Mailchimp, Brevo sau Klaviyo" : type === "payments" ? "Nicio plată activă" : "Niciun curier pornit";
+            const lipsa = LIPSA_INTEGRARII[type] ?? "Integrarea nu e pornită";
             return (
               <button key={type} type="button" disabled={!activ} onClick={() => onBloc(type)} title={activ ? undefined : lipsa}
                 className="flex flex-col items-center gap-2 rounded-xl border border-border p-4 transition-colors hover:border-primary hover:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-border disabled:hover:bg-transparent">

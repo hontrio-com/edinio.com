@@ -71,6 +71,7 @@ const FISIERELE_INTEGRARILOR: Readonly<Record<string, IntegrareInJurnal>> = {
   [`${A}olx.actions.ts`]: "OLX",
   [`${A}olx-cont.actions.ts`]: "OLX",
   [`${A}olx-mesaje.actions.ts`]: "OLX",
+  [`${A}optinmonster.actions.ts`]: "OptinMonster",
   [`${A}packeta.actions.ts`]: "Packeta",
   [`${A}pallex.actions.ts`]: "Pall-Ex",
   [`${A}payu.actions.ts`]: "PayU",

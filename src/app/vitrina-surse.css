@@ -39,10 +39,12 @@
 @source "../components/pages/blocks/HtmlBlockView.tsx";
 @source "../components/pages/blocks/IntegrariBlocks.tsx";
 @source "../components/pages/blocks/LegaturaProdus.tsx";
+@source "../components/pages/blocks/LocOptinMonster.tsx";
 @source "../components/pages/blocks/MapBlock.tsx";
 @source "../components/pages/blocks/NativeVideo.tsx";
 @source "../components/pages/blocks/NewsletterBlock.tsx";
 @source "../components/pages/blocks/Numaratoare.tsx";
+@source "../components/pages/blocks/OptinMonsterBlock.tsx";
 @source "../components/pages/blocks/PageProductCard.tsx";
 @source "../components/pages/blocks/ProductCarousel.tsx";
 @source "../components/pages/blocks/ProductsBlock.tsx";
@@ -63,6 +65,7 @@
 @source "../components/public/GoogleTag.tsx";
 @source "../components/public/TheMarketerTracking.tsx";
 @source "../components/public/TikTokPixel.tsx";
+@source "../components/public/VanzareOptinMonster.tsx";
 @source "../components/storefront/BannerRateTbi.tsx";
 @source "../components/storefront/CardTbi.tsx";
 @source "../components/storefront/ContinutLiber.tsx";
@@ -126,6 +129,9 @@
 @source "../components/storefront/cont/ui/clase.ts";
 @source "../components/storefront/cont/ui/meniu.ts";
 @source "../components/storefront/cont/ui/piese.tsx";
+@source "../components/storefront/optinmonster/DoarLaMagazinPornit.tsx";
+@source "../components/storefront/optinmonster/OptinMonster.tsx";
+@source "../components/storefront/optinmonster/OptinMonsterLaCerere.tsx";
 @source "../components/storefront/product/ProductCard.tsx";
 @source "../components/storefront/product/ProductCardJupiter.tsx";
 @source "../components/storefront/product/ProductCardMinimal.tsx";
@@ -498,6 +504,11 @@
 @source "../lib/olx/types.ts";
 @source "../lib/operatii/eroare-furnizor.ts";
 @source "../lib/operatii/registru.ts";
+@source "../lib/optinmonster/config.ts";
+@source "../lib/optinmonster/date-pagina.ts";
+@source "../lib/optinmonster/runtime.ts";
+@source "../lib/optinmonster/semnale.ts";
+@source "../lib/optinmonster/vitrina.ts";
 @source "../lib/order-progress.ts";
 @source "../lib/orders/adresa.ts";
 @source "../lib/orders/awb-propriu.ts";

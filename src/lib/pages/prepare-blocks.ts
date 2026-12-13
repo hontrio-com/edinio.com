@@ -5,6 +5,7 @@ import type { Block, BlockStyle } from "@/lib/pages/blocks.types";
 import { curataCulorile } from "@/lib/pages/culori";
 import { cereIzolare } from "@/lib/pages/cod-personalizat";
 import { CHEI_FONT_BLOC, esteFontPagina } from "@/lib/pages/fonturi";
+import { campanieValida } from "@/lib/optinmonster/config";
 
 /**
  * Server-only. Deep-sanitizes user HTML inside blocks before they reach the public
@@ -53,6 +54,8 @@ function curataComune(b: Block): Block {
   if (r.type === "hero") r.bgImage = doarWeb(r.bgImage);
   if (r.type === "trust") r.items = (r.items ?? []).map((it) => ({ ...it, image: doarWeb(it.image) }));
   if (r.type === "newsletter") r.image = doarWeb(r.image);
+  // Identificatorul campaniei ajunge intr-un id din pagina: numai forma lui (20 de litere si cifre).
+  if (r.type === "optinmonster") r.campanie = campanieValida(r.campanie) ? r.campanie.toLowerCase() : "";
   if (r.type === "bundles") {
     // Data de sfarsit numai in forma campului din editor; altfel numaratoarea nu apare.
     if (r.countdownEnd && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(r.countdownEnd)) r.countdownEnd = null;

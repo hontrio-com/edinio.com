@@ -634,11 +634,14 @@ export async function submitPageForm(input: {
   const admin = createAdminClient();
 
   // Light burst limit: cap submissions per business in the last minute.
+  // Abonatii veniti de la OptinMonster nu se numara aici: au plafoanele lor (ruta webhookului) si nu trimit
+  // emailuri; numarati, o campanie cu multe abonari ar fi oprit emailurile formularului de contact.
   const since = new Date(Date.now() - 60_000).toISOString();
   const { count } = await admin
     .from("page_form_submissions")
     .select("id", { count: "exact", head: true })
     .eq("business_id", input.businessId)
+    .is("data->>optinmonster", null)
     .gte("created_at", since);
   /*
    * Doua praguri, nu unul.

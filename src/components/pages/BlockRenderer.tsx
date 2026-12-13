@@ -15,6 +15,7 @@ import { BundlesBlockView } from "./blocks/BundlesBlock";
 import { NewsletterBlockView } from "./blocks/NewsletterBlock";
 import { CouriersBlockView, PaymentsBlockView } from "./blocks/IntegrariBlocks";
 import { AcasaBlockPreview } from "./blocks/AcasaBlockPreview";
+import { OptinMonsterBlockView } from "./blocks/OptinMonsterBlock";
 import type { PachetPagina } from "@/lib/pages/resolve-bundles";
 import type { MetodaAfisata } from "@/lib/pages/integrari-pagini";
 
@@ -51,6 +52,11 @@ export interface BlockRendererCtx {
   /** Metodele de plata si curierii activi, pentru blocurile de integrari. */
   plati?: MetodaAfisata[];
   curieri?: MetodaAfisata[];
+  /**
+   * Scriptul OptinMonster are voie pe cererea asta (`optinMonsterPeCerere`: domeniul propriu, magazin
+   * pornit). Fara el, blocul „Campanie OptinMonster” nu lasa nimic in pagina.
+   */
+  optinmonster?: boolean;
   /** Editor: pagina e cea aleasa ca pagina principala (blocurile „Din pagina principala" chiar apar). */
   estePaginaAcasa?: boolean;
   /**
@@ -111,6 +117,7 @@ function BlockOne({ block, ctx }: { block: Block; ctx: BlockRendererCtx }) {
       pagina nu au ce arata: n-au catalog, cos si produse in spate.
     */
     case "acasa":    return ctx.preview ? <AcasaBlockPreview block={block} estePaginaAcasa={ctx.estePaginaAcasa === true} /> : null;
+    case "optinmonster": return <OptinMonsterBlockView block={block} activ={ctx.optinmonster === true} preview={ctx.preview} />;
     default:         return null;
   }
 }

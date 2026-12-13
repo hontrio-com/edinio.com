@@ -97,6 +97,7 @@ const LOGOS: Record<string, { src: string; alt: string; filter?: string }> = {
   tawkto: { src: "/integrations/tawkto.png", alt: "tawk.to" },
   intercom: { src: "/integrations/intercom.svg", alt: "Intercom" },
   zendesk: { src: "/integrations/zendesk.svg", alt: "Zendesk" },
+  optinmonster: { src: "/integrations/optinmonster.png", alt: "OptinMonster" },
 };
 
 /** Sigla unei integrari, pentru antetul nou (`PaginaIntegrare`). Aceeasi lista ca antetul vechi. */

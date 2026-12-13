@@ -5,6 +5,7 @@ import { BlockRenderer } from "@/components/pages/BlockRenderer";
 import { resolveAllProductsBlocks } from "@/lib/pages/resolve-products";
 import { resolveAllBundlesBlocks } from "@/lib/pages/resolve-bundles";
 import { integrariPentruPagini } from "@/lib/pages/integrari-pagini";
+import { optinMonsterPeCerere } from "@/lib/optinmonster/vitrina";
 import { flattenBlocks } from "@/lib/pages/block-tree";
 import type { Block } from "@/lib/pages/blocks.types";
 import type { FormField, PublicForm } from "@/lib/pages/forms.types";
@@ -51,10 +52,15 @@ export async function BlocuriPagina({
    * contact (masurat: 4 blocuri de contact in 34 de pagini).
    */
   const formulareFolosite = [...new Set(toate.flatMap((b) => (b.type === "contact" && b.formId ? [b.formId] : [])))];
-  const [productsByBlock, bundlesByBlock, integrari, { data: formsRaw }] = await Promise.all([
+  const [productsByBlock, bundlesByBlock, integrari, om, { data: formsRaw }] = await Promise.all([
     resolveAllProductsBlocks(supabase, businessId, blocks, { hideNoImage, hideOutOfStock }),
     tipuri.has("bundles") ? resolveAllBundlesBlocks(supabase, businessId, blocks) : Promise.resolve(undefined),
     tipuri.has("payments") || tipuri.has("couriers") ? integrariPentruPagini(businessId) : Promise.resolve(null),
+    /*
+     * Blocul „Campanie OptinMonster”: locul campaniei se scrie numai unde scriptul lor are voie (domeniul
+     * propriu al magazinului, magazin pornit). Din antetul tinut minte pe randare, deci fara alt drum la baza.
+     */
+    tipuri.has("optinmonster") ? optinMonsterPeCerere(storeSlug) : Promise.resolve(null),
     // Formularele prin service role: nu se citesc anonim.
     formulareFolosite.length > 0
       ? createAdminClient().from("forms").select("id, name, fields, submit_label, success_message").eq("business_id", businessId).in("id", formulareFolosite)
@@ -74,7 +80,7 @@ export async function BlocuriPagina({
       blocks={blocks}
       ctx={{
         color, basePath, storeSlug, social, products: [], productsByBlock, forms, businessId, pageId, caleDesign, h1Id,
-        bundlesByBlock, plati: integrari?.plati, curieri: integrari?.curieri,
+        bundlesByBlock, plati: integrari?.plati, curieri: integrari?.curieri, optinmonster: om !== null,
       }}
     />
   );

@@ -223,7 +223,8 @@ test("numărătoarea de active și de anunțate e cea din panou", () => {
   /* ⚠ 06.12.2026: ING WebPay trece din „in curand” in „activa”: anuntatele scad 5 -> 4. */
   /* ⚠ 07.12.2026: UniCredit eGenius trece din „in curand” in „activa”: anuntatele scad 4 -> 3. */
   /* ⚠ 07.12.2026: BCR GP webpay trece din „in curand” in „activa”: anuntatele scad 3 -> 2. */
-  assert.equal(NUMAR_IN_CURAND, 2);
+  /* ⚠ 13.12.2026: OptinMonster trece din „in curand” in „activa”: anuntatele scad 2 -> 1 (ramane EuPlatesc). */
+  assert.equal(NUMAR_IN_CURAND, 1);
   /* ⚠ 07.10.2026: e-packet a intrat direct „activa": activele urca 42 -> 43. */
   /* ⚠ 13.10.2026: easySales a intrat direct „activa": activele urca 43 -> 44. */
   /* ⚠ 15.11.2026: tbi bank a trecut din „in curand" in „activa": activele urca 44 -> 45. */
@@ -241,7 +242,8 @@ test("numărătoarea de active și de anunțate e cea din panou", () => {
   /* ⚠ 06.12.2026: ING WebPay trece in „activa”: activele urca 61 -> 62. */
   /* ⚠ 07.12.2026: UniCredit eGenius trece in „activa”: activele urca 62 -> 63. */
   /* ⚠ 07.12.2026: BCR GP webpay trece in „activa”: activele urca 63 -> 64. */
-  assert.equal(NUMAR_ACTIVE, 64);
+  /* ⚠ 13.12.2026: OptinMonster trece in „activa”: activele urca 64 -> 65. */
+  assert.equal(NUMAR_ACTIVE, 65);
 });
 
 test("siglele intră în locașul cardului fără să iasă mâzgălituri", () => {

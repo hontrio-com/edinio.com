@@ -866,7 +866,13 @@ export async function pollPackages(
    */
   let cursorMs: number | undefined;
   let cursorInghetat = false;
-  const { startDate, endDate, taiat } = fereastraComenzi(sinceMs);
+  /*
+   * ⚠ Fereastra se socoteste pe ACELASI ceas ca termenul (13.12.2026). Pana atunci lua ceasul adevarat chiar
+   * si cand apelantul dadea unul: in productie e acelasi lucru (ceasul dat e `Date.now`), dar proba cu date
+   * fixe din `comanda-vazuta-tarziu.test.ts` a inceput sa cada la 30 de zile dupa ziua scrisa in ea, cand
+   * pachetele ei au iesit din orizontul de o luna.
+   */
+  const { startDate, endDate, taiat } = fereastraComenzi(sinceMs, acum());
   if (taiat) {
     /*
      * ⚠ NU E O EROARE A NOASTRA, si nici nu se poate repara: peste o luna ei nu mai au datele.

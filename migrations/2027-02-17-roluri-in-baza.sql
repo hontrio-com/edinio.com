@@ -488,6 +488,7 @@ as $g$
     when 'oblio_config' then array['integrari.administreaza']
     when 'okazii_config' then array['integrari.administreaza']
     when 'olx_config' then array['integrari.administreaza']
+    when 'optinmonster_config' then array['integrari.administreaza']
     when 'order_number_format' then array['setari.magazin.editeaza']
     when 'packeta_config' then array['integrari.administreaza']
     when 'page_content' then array['design.editeaza', 'pagini.editeaza', 'setari.magazin.editeaza', 'setari.vanzare.editeaza', 'setari.legal.editeaza', 'setari.clienti.editeaza', 'comenzi.editeaza', 'comenzi.exporta', 'integrari.administreaza']

@@ -222,10 +222,10 @@ test("⚠⚠ un membru nu primeste in baza nicio scriere pe care proprietarul nu
 test("⚠⚠ setarile magazinului: fiecare coloana e impartita, iar cheile integrarilor cer `integrari.administreaza`", () => {
   const text = citeste(BASELINE);
   const inceput = text.indexOf("create table if not exists privat.store_settings (");
-  /* Tabelul se incheie pe randul ultimei coloane (din 08.12.2026: `  gpwebpay_config jsonb);`). */
+  /* Tabelul se incheie pe randul ultimei coloane (din 14.12.2026: `  optinmonster_config jsonb);`). */
   const bloc = text.slice(inceput, text.indexOf(");\n", inceput));
   const coloane = [...bloc.matchAll(/^  ([a-z_0-9]+) /gm)].map((m) => m[1]).filter((c) => c !== "constraint");
-  assert.equal(coloane.length, 96, "coloanele tabelului de setari din schema de referinta");
+  assert.equal(coloane.length, 97, "coloanele tabelului de setari din schema de referinta");
 
   const impartite = new Set([...Object.keys(COLOANE_SETARI), ...COLOANE_SETARI_DE_SISTEM, ...COLOANE_SETARI_DOAR_PROPRIETAR]);
   assert.deepEqual(coloane.filter((c) => !impartite.has(c)), [], "coloana noua in setari, neimpartita: o poate schimba doar proprietarul pana e pusa in `COLOANE_SETARI`");
@@ -355,9 +355,11 @@ test("⚠⚠ amprentele rolurilor sunt cele ale bazei pe care s-a aplicat migrat
    * productie si pe demo, la fel amandoua.
    * 05.12.2026, dupa lansarea PayU si Viva (doua tabele de plati si doua coloane de setari noi, deschise chiar de
    * migratiile lor), socotite pe productie si pe demo, la fel amandoua.
-   * Ultima data: 08.12.2026, dupa lansarea unica (LibraPay, ING WebPay, UniCredit eGenius, BCR GP webpay: patru tabele
+   * 08.12.2026, dupa lansarea unica (LibraPay, ING WebPay, UniCredit eGenius, BCR GP webpay: patru tabele
    * de plati si patru coloane de setari noi, deschise chiar de migratiile lor), socotite pe productie si pe demo, la
    * fel amandoua.
+   * Ultima data: 14.12.2026, dupa lansarea OptinMonster (o coloana de setari noua, `optinmonster_config`, deschisa
+   * chiar de migratia ei; s-a schimbat numai amprenta coloanelor), socotite pe productie si pe demo, la fel amandoua.
    * Cand proba cade, matricea de roluri (sau harta tabelelor ori a coloanelor din setari) s-a schimbat. Atunci:
    *   1. `npm run roluri-baza -- --scrie`, apoi bucata tiparita de `npm run roluri-baza -- --sql` se ruleaza pe baza
    *      (se poate repeta: rolurile si regulile se aduc la zi, nu se dubleaza);
@@ -368,7 +370,7 @@ test("⚠⚠ amprentele rolurilor sunt cele ale bazei pe care s-a aplicat migrat
     permisiuni: "f4ccf13b1b9f1a08a89013e89c239e02",
     roluri: "1c7f07d0db843afeb9d9ee9a469bc9eb",
     reguli: "9532976f1d6773b39a5b33b1d77cd149",
-    coloane: "ada30e15dc092361c78f9d4c360b259f",
+    coloane: "8145ab932f80671abe7a006278d287a2",
   });
   /* Interogarea citeste regulile dupa numele lor si doar pe cele ale omului logat. */
   assert.match(INTEROGARE_AMPRENTE, /when 'select' then 'membri_citesc' when 'insert' then 'membri_adauga' when 'update' then 'membri_modifica' when 'delete' then 'membri_sterg'/);

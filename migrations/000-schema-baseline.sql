@@ -1034,6 +1034,7 @@ AS $function$
     when 'ingwebpay_config' then array['integrari.administreaza']
     when 'egenius_config' then array['integrari.administreaza']
     when 'gpwebpay_config' then array['integrari.administreaza']
+    when 'optinmonster_config' then array['integrari.administreaza']
     else '{}'::text[]
   end
 $function$
@@ -1073,7 +1074,7 @@ AS $function$
     begin
       j := privat.cripteaza_rand(to_jsonb(new));
       update privat.store_settings s
-         set (id, business_id, currency, shipping_enabled, free_shipping_threshold, default_shipping_cost, shipping_zones, payment_methods, min_order_amount, store_policies, created_at, updated_at, page_content, order_number_format, order_counter, vat_enabled, vat_rate, prices_include_vat, show_vat_breakdown, notifications_config, smso_config, smartbill_config, stripe_config, netopia_config, woot_config, colete_config, oblio_config, fgo_config, cargus_config, dpd_config, fan_courier_config, sameday_config, marketing_config, ipay_config, abandoned_cart_enabled, abandoned_cart_automation, google_merchant_config, card_discount_config, cookie_banner_config, notice_config, google_analytics_config, mailchimp_config, brevo_config, klaviyo_config, returns_config, klarna_config, revolut_config, olx_config, aboutyou_config, trendyol_config, email_config, cod_discount_config, shipping_classes, shipping_rules, storefront_design, storefront_design_draft, storefront_design_pub_at, cod_fee_config, show_vat_label, gls_config, pallex_config, ecolet_config, facebook_feeds, posta_config, innoship_config, packeta_config, smartship_config, shipo_config, fedex_config, ups_config, dhl_config, emag_config, gpsr_config, pepita_config, meta_capi_config, tiktok_capi_config, cont_client_config, curiera_config, epacket_config, easysales_config, tbi_config, facturis_config, factureaza_config, easybill_config, saga_config, themarketer_config, suport_config, okazii_config, altex_config, baselinker_config, payu_config, viva_config, librapay_config, ingwebpay_config, egenius_config, gpwebpay_config) = (select r.* from jsonb_populate_record(null::privat.store_settings, j) r)
+         set (id, business_id, currency, shipping_enabled, free_shipping_threshold, default_shipping_cost, shipping_zones, payment_methods, min_order_amount, store_policies, created_at, updated_at, page_content, order_number_format, order_counter, vat_enabled, vat_rate, prices_include_vat, show_vat_breakdown, notifications_config, smso_config, smartbill_config, stripe_config, netopia_config, woot_config, colete_config, oblio_config, fgo_config, cargus_config, dpd_config, fan_courier_config, sameday_config, marketing_config, ipay_config, abandoned_cart_enabled, abandoned_cart_automation, google_merchant_config, card_discount_config, cookie_banner_config, notice_config, google_analytics_config, mailchimp_config, brevo_config, klaviyo_config, returns_config, klarna_config, revolut_config, olx_config, aboutyou_config, trendyol_config, email_config, cod_discount_config, shipping_classes, shipping_rules, storefront_design, storefront_design_draft, storefront_design_pub_at, cod_fee_config, show_vat_label, gls_config, pallex_config, ecolet_config, facebook_feeds, posta_config, innoship_config, packeta_config, smartship_config, shipo_config, fedex_config, ups_config, dhl_config, emag_config, gpsr_config, pepita_config, meta_capi_config, tiktok_capi_config, cont_client_config, curiera_config, epacket_config, easysales_config, tbi_config, facturis_config, factureaza_config, easybill_config, saga_config, themarketer_config, suport_config, okazii_config, altex_config, baselinker_config, payu_config, viva_config, librapay_config, ingwebpay_config, egenius_config, gpwebpay_config, optinmonster_config) = (select r.* from jsonb_populate_record(null::privat.store_settings, j) r)
        where s.id = old.id;
       return new;
     end $function$
@@ -13679,7 +13680,8 @@ create table if not exists privat.store_settings (
   librapay_config jsonb,
   ingwebpay_config jsonb,
   egenius_config jsonb,
-  gpwebpay_config jsonb);
+  gpwebpay_config jsonb,
+  optinmonster_config jsonb);
 
 create table if not exists privat.suporti_numar_20261117_speckless_inainte (
   id uuid,
@@ -17239,6 +17241,7 @@ insert into privat.campuri_secrete (coloana, cale) values ('okazii_config', 'api
 insert into privat.campuri_secrete (coloana, cale) values ('okazii_config', 'feed_token') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('olx_config', 'access_token') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('olx_config', 'refresh_token') on conflict do nothing;
+insert into privat.campuri_secrete (coloana, cale) values ('optinmonster_config', 'webhook_secret') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('packeta_config', 'api_key') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('packeta_config', 'api_password') on conflict do nothing;
 insert into privat.campuri_secrete (coloana, cale) values ('pallex_config', 'password') on conflict do nothing;
@@ -17822,7 +17825,8 @@ create or replace view public.store_settings with (security_invoker = true) as
     privat.decripteaza_config(librapay_config, '{merchant_key}'::text[]) AS librapay_config,
     privat.decripteaza_config(ingwebpay_config, '{password}'::text[]) AS ingwebpay_config,
     privat.decripteaza_config(egenius_config, '{api_password,secret_notificari}'::text[]) AS egenius_config,
-    privat.decripteaza_config(gpwebpay_config, '{cheie_privata,parola_cheii}'::text[]) AS gpwebpay_config
+    privat.decripteaza_config(gpwebpay_config, '{cheie_privata,parola_cheii}'::text[]) AS gpwebpay_config,
+    privat.decripteaza_config(optinmonster_config, '{webhook_secret}'::text[]) AS optinmonster_config
    FROM privat.store_settings;
 
 -- ── VALORI IMPLICITE PE VEDERI ────────────────────────────

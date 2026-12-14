@@ -81,9 +81,8 @@ const IN_ASTEPTARE = [
   // (`users_profile.testarea_folosita_la`, `porneste_testarea`) au intrat in productie pe 08.12.2026, la lansarea
   // unica: mutate in `migrations/`, cuprinse de baseline.
   //
-  // OptinMonster (`optinmonster_config` pe setari, 13.12.2026): scrisa, NEAPLICATA in productie. Se aplica INAINTEA
-  // codului (coloana intra in selectul antetului vitrinei), apoi se muta in `migrations/` si iese de aici.
-  "docs/marketing/2027-03-08-optinmonster.sql",
+  // OptinMonster (`optinmonster_config` pe setari) a intrat in productie pe 14.12.2026, la lansarea lucrarii,
+  // inaintea codului care o citeste: mutata in `migrations/`, cuprinsa de baseline.
 ];
 
 /** `tabela.coloana` pentru fiecare `alter table ... add column` din migratiile in asteptare. */

@@ -435,14 +435,6 @@ const SCRIERI_REVAZUTE: Readonly<Record<string, string>> = {
   [`${A}epacket.actions.ts::disconnectEpacket|store_settings.update`]: "o singura coloana, `epacket_config`, numita printr-o constanta",
   [`${A}store.actions.ts::updateVatSettings|store_settings.update`]: "coloanele de TVA, adunate intr-un obiect: toate cer `setari.vanzare.editeaza`",
   [`${A}store.actions.ts::updateShippingConfig|store_settings.update`]: "coloanele de livrare, adunate intr-un obiect: toate cer `setari.vanzare.editeaza`",
-  /* OptinMonster (13.12.2026), IN ASTEPTARE: `optinmonster_config` nu e inca in schema de referinta, deci nici in
-     `COLOANE_SETARI`. O deschide pentru `integrari.administreaza` chiar migratia
-     `docs/marketing/2027-03-08-optinmonster.sql` (peticeste `setari_permisiunile_coloanei`); fara ea, declansatorul
-     `setari_pazeste_coloanele` arunca 42501, nu tace. La lansare coloana intra in harta, randurile astea raman
-     nefolosite si proba de mai jos cere scoaterea lor. */
-  [`${A}optinmonster.actions.ts::salveazaOptinMonster|store_settings.update`]: "`optinmonster_config`, deschisa membrilor cu `integrari.administreaza` de migratia OptinMonster in asteptare",
-  [`${A}optinmonster.actions.ts::schimbaAdresaOptinMonster|store_settings.update`]: "`optinmonster_config`, deschisa membrilor cu `integrari.administreaza` de migratia OptinMonster in asteptare",
-  [`${A}optinmonster.actions.ts::deconecteazaOptinMonster|store_settings.update`]: "`optinmonster_config`, deschisa membrilor cu `integrari.administreaza` de migratia OptinMonster in asteptare",
 };
 
 test("⚠⚠ poarta si baza spun acelasi lucru: o scriere cu drepturile omului e deschisa membrilor pentru aceeasi permisiune", () => {

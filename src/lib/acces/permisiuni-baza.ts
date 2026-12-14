@@ -269,8 +269,8 @@ export const COLOANE_SETARI: Readonly<Record<string, readonly Permisiune[]>> = {
   trendyol_config: CHEI,
   // integrari: marketing, mesaje, masurare
   brevo_config: CHEI, email_config: CHEI, google_analytics_config: CHEI, klaviyo_config: CHEI, mailchimp_config: CHEI,
-  marketing_config: CHEI, meta_capi_config: CHEI, notice_config: CHEI, smso_config: CHEI, suport_config: CHEI,
-  themarketer_config: CHEI, tiktok_capi_config: CHEI,
+  marketing_config: CHEI, meta_capi_config: CHEI, notice_config: CHEI, optinmonster_config: CHEI, smso_config: CHEI,
+  suport_config: CHEI, themarketer_config: CHEI, tiktok_capi_config: CHEI,
 };
 
 /** Coloanele pe care baza le schimba singura la orice scriere: nu cer nicio permisiune. */

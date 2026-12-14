@@ -5,14 +5,13 @@
 -- incarca in vitrina numai pe domeniul propriu al magazinului si numai dupa acordul pentru marketing.
 -- Abonatii adunati de campanii pot veni la noi printr-un webhook, in „Mesaje”. Fisa: `docs/marketing/OPTINMONSTER.md`.
 --
--- NEAPLICATA in productie. Sta in `docs/marketing/`, trecuta in `IN_ASTEPTARE` din
--- `scripts/verifica-tipuri-db.mjs`, pana la lansare; atunci se muta in `migrations/`, iar schema de
--- referinta se regenereaza in acelasi commit.
+-- Aplicata in productie pe 14.12.2026 (15:59 UTC), la cererea proprietarului, INAINTEA codului care o foloseste
+-- (vezi `docs/marketing/OPTINMONSTER.md`, „Lansarea”); schema de referinta s-a regenerat in acelasi comit.
 --
--- ⚠ SE APLICA INAINTE DE DEPLOY. `optinmonster_config` intra in selectul antetului vitrinei
+-- ⚠ S-A APLICAT INAINTE DE DEPLOY. `optinmonster_config` intra in selectul antetului vitrinei
 -- (`incarcaAntetMagazin`, caile `om_*`). PostgREST respinge INTREAGA interogare cand o coloana lipseste: cu
--- codul urcat inaintea migratiei, antetul ar cadea la fiecare vizita pe citirea de rezerva (fara chat,
--- fara theMarketer si fara setarile conturilor) si ar scrie cate un rand in `error_logs`.
+-- codul urcat inaintea migratiei, antetul ar fi cazut la fiecare vizita pe citirea de rezerva (fara chat,
+-- fara theMarketer si fara setarile conturilor) si ar fi scris cate un rand in `error_logs`.
 --
 -- Aditiva: o coloana de configurare, un camp criptat si un rand in harta coloanelor din setari. Codul vechi
 -- nu o atinge. Se poate rula de doua ori.

@@ -1,8 +1,9 @@
 # OptinMonster
 
 Integrarea OptinMonster (ferestre, bare, formulare în pagină, roți cu premii), scrisă și probată local pe
-13-14.12.2026, la urmă și cu sesiunea proprietarului în panou. **Nelansată:** migrația
-`docs/marketing/2027-03-08-optinmonster.sql` nu e aplicată în producție, iar codul nu e urcat. Pagina din panou:
+13-14.12.2026, la urmă și cu sesiunea proprietarului în panou. **Lansată pe 14.12.2026,** la cererea
+proprietarului: migrația `migrations/2027-03-08-optinmonster.sql` e în producție (aplicată înaintea codului), iar
+codul e pe `main`. Pagina din panou:
 **Integrări > OptinMonster** (`/dashboard/features/optinmonster`).
 
 ## Sursele
@@ -36,7 +37,9 @@ Integrarea OptinMonster (ferestre, bare, formulare în pagină, roți cu premii)
 - **Pagina din panou văzută de un membru al echipei** (manager, operator), în browser. Contul de probă e
   proprietarul magazinelor lui, iar crearea unui membru de probă în baza DEMO a fost oprită de paza uneltei și nu
   s-a făcut pe altă cale. Regula e păzită pe cod: poarta acțiunii, lista „funcție → permisiune” și scheletul
-  comun al paginilor de integrări, care blochează formularul celui care doar vede.
+  comun al paginilor de integrări, care blochează formularul celui care doar vede. La lansare s-a măsurat și în
+  bază, pe una goală ridicată din schema de referință, cu oameni de probă (vezi „Lansarea”); ecranul văzut de un
+  membru rămâne neprobat.
 
 ## Ce face
 
@@ -174,19 +177,36 @@ Integrarea OptinMonster (ferestre, bare, formulare în pagină, roți cu premii)
 - **Ce ajunge în browser:** numai cele două numere publice și comutatoarele, citite prin căi JSON (`om_*`).
 - **Identificatorul campaniei** din bloc trece printr-o formă strictă (`campanieValida`) înainte să devină `id`.
 
-## Livrarea
+## Lansarea (făcută pe 14.12.2026)
 
-1. **Migrația se aplică ÎNAINTEA codului,** numai la cuvântul proprietarului. `optinmonster_config` intră în
-   selectul antetului vitrinei; o coloană lipsă rupe toată interogarea, iar antetul ar cădea la fiecare vizită
-   pe citirea de rezervă. Aplicată deja pe DEMO.
+Pașii 1-3, făcuți; pasul 4 rămâne pentru primul magazin.
+
+1. **Migrația s-a aplicat ÎNAINTEA codului** (14.12.2026, 15:59 UTC), la cuvântul proprietarului.
+   `optinmonster_config` intră în selectul antetului vitrinei; o coloană lipsă rupe toată interogarea, iar
+   antetul ar fi căzut la fiecare vizită pe citirea de rezervă.
+   - **Înainte:** schema din Git egală cu producția; repetiție pe o bază goală ridicată din schema de referință
+     (28 de verificări: fișierul și textul trimis dau același inventar, a doua rulare nu schimbă nimic, secretul
+     face drumul dus-întors prin vedere); trimiterea într-un bloc care se execută numai dacă textul ajuns în
+     bază are amprenta fișierului (o literă schimbată e refuzată, fără urme).
+   - **După:** 27 din 28 de amprente ale obiectelor lucrării sunt aceleași în producție, pe DEMO și pe baza
+     goală (coloana, comentariul, câmpul criptat, harta coloanelor, scrierea prin vedere, drepturile). A 28-a,
+     textul brut al vederii, diferă numai prin ordinea căilor secrete ale unor coloane vechi, o deosebire
+     cunoscută și fără efect; cu căile ordonate e aceeași pe toate trei. Toate cele 550 de coloane cerute de
+     cod există în PostgREST.
 2. **În același commit cu mutarea ei în `migrations/`:**
    - scoasă din `IN_ASTEPTARE` (`scripts/verifica-tipuri-db.mjs`);
-   - `optinmonster_config: CHEI` adăugat în `COLOANE_SETARI` (`src/lib/acces/permisiuni-baza.ts`), apoi
-     `npm run roluri-baza -- --scrie` și `npm run roluri-amprente` (amprenta `coloane` devine
-     `8145ab932f80671abe7a006278d287a2`, 97 de coloane);
+   - `optinmonster_config: CHEI` adăugat în `COLOANE_SETARI` (`src/lib/acces/permisiuni-baza.ts`) și bucata
+     generată a rolurilor adusă la zi (`npm run roluri-baza -- --scrie`). Cele patru amprente ale rolurilor sunt
+     aceleași în cod, în producție și pe DEMO (`coloane`: `8145ab932f80671abe7a006278d287a2`, 97 de coloane);
+     pe bază nu a mai fost nimic de rulat, fiindcă harta o peticise chiar migrația;
    - scoase cele trei rânduri temporare din `SCRIERI_REVAZUTE` (`src/lib/acces/permisiuni-pe-functii.test.ts`);
-   - schema de referință regenerată.
-3. **După lansare, de verificat:** un membru al echipei cu rolul Administrator poate salva pagina. Până la
-   pasul 2, coloana nu e în harta rolurilor din bază, deci numai proprietarul poate scrie configurarea.
-4. **După lansare, de făcut de comerciant:** lipește codul de instalare, adaugă domeniul magazinului la
-   Websites în OptinMonster și verifică instalarea cu butonul din panou.
+   - schema de referință regenerată (șapte rânduri adăugate, trei scoase, toate ale coloanei noi).
+3. **Cine poate scrie configurarea, măsurat în bază.** Pe o bază goală ridicată din schema de după lansare, cu
+   bucata generată a rolurilor și cu oameni de probă (26 de verificări): proprietarul și un membru cu rolul
+   Administrator scriu; un membru care doar vede integrările (Manager) e refuzat cu 42501 și numele coloanei,
+   la fel ca la o integrare veche; un membru suspendat și un om din afara magazinului nu ating nimic. Cu rolul
+   omului, vederea întoarce secretul criptat, niciodată în clar: adresa webhookului o dă numai serverul, prin
+   acțiunea cu poarta ei. Rămâne neprobat ecranul din browser al unui membru (vezi „Ce nu s-a putut măsura”).
+4. **De făcut de comerciant:** lipește codul de instalare, adaugă domeniul magazinului la Websites în
+   OptinMonster și verifică instalarea cu butonul din panou. Primul magazin conectat merită urmărit: e prima
+   campanie adevărată desenată în vitrină.

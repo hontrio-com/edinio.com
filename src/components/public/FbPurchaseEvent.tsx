@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { fbTrack, ttqTrack, gtagEvent, gtagRaw, gtagDateleClientului } from "@/lib/marketing";
 import type { ContinutPixel } from "@/lib/facebook/pixel-continut";
 import type { ContinutTikTok } from "@/lib/tiktok/continut";
-import { conversieCumparare } from "@/lib/google-ads/conversie";
+import { conversieCumparare, type CosConversie } from "@/lib/google-ads/conversie";
 
 interface Props {
   orderId: string;
@@ -31,6 +31,11 @@ interface Props {
    * `sha256_phone_number`). Se pun cu `gtag('set', 'user_data', …)` INAINTEA conversiei.
    */
   utilizatorGoogle?: { sha256_email_address?: string; sha256_phone_number?: string };
+  /**
+   * Cosul pentru Google Ads (produsele, fara TVA, cu ID-ul ofertei din Merchant Center), socotit pe server. Cu
+   * el, conversia pleaca drept `purchase`; fara el, ca inainte. Vezi `cosPentruConversie`.
+   */
+  cosGoogle?: CosConversie | null;
 }
 
 /**
@@ -53,7 +58,7 @@ interface Props {
  */
 export function FbPurchaseEvent({
   orderId, total, googleTagId, googleAdsConversionId, googleAdsConversionLabel, utilizatorGoogle,
-  fbPixelId, ttPixelId, numItems, items, ga4, continutMeta, continutTikTok,
+  fbPixelId, ttPixelId, numItems, items, ga4, continutMeta, continutTikTok, cosGoogle,
 }: Props) {
   useEffect(() => {
     if (!orderId) return;
@@ -132,8 +137,13 @@ export function FbPurchaseEvent({
     const conversie = conversieCumparare(googleAdsConversionId ?? googleTagId, googleAdsConversionLabel, {
       orderId, valoare: value, moneda: "RON",
     });
-    if (conversie) gtagRaw("event", "conversion", conversie);
-  }, [orderId, total, googleTagId, googleAdsConversionId, googleAdsConversionLabel, utilizatorGoogle, fbPixelId, ttPixelId, numItems, items, ga4, continutMeta, continutTikTok]);
+    /*
+     * ⚠ Cu cosul, evenimentul e `purchase`: „Only "purchase" events will be processed for cart data”, iar exemplul
+     * lor e chiar `gtag('event', 'purchase', { send_to: 'AW-…/…', … })`. `send_to` il trimite tot numai la actiunea
+     * de conversie din Ads, deci Analytics nu-l numara a doua oara. Fara cos, ramane `conversion`, ca inainte.
+     */
+    if (conversie) gtagRaw("event", cosGoogle ? "purchase" : "conversion", cosGoogle ? { ...conversie, ...cosGoogle } : conversie);
+  }, [orderId, total, googleTagId, googleAdsConversionId, googleAdsConversionLabel, utilizatorGoogle, fbPixelId, ttPixelId, numItems, items, ga4, continutMeta, continutTikTok, cosGoogle]);
 
   return null;
 }

@@ -45,15 +45,26 @@ test("magazinul, cu ce are deja legat la Google", () => {
   assert.deepEqual(m.google_merchant, {
     conectat: true, cont_id: "123456", nume_cont: "Contul meu", tara: "RO", limba: "ro", eticheta_feed: "RO",
   });
-  assert.deepEqual(m.google_ads, { tag_id: "G-ABC123", conversie_id: "AW-111222333", conversie_eticheta: "AbC-xyz_1" });
+  assert.deepEqual(m.google_ads, { tag_id: "G-ABC123", conversie_id: "AW-111222333", conversie_eticheta: "AbC-xyz_1", cos: true });
   assert.deepEqual(m.google_analytics, { masurare_id: "G-MEAS123" });
 });
 
 test("⚠ conversia Ads e numai `AW-`: un tag GA4 nu e un cont de Ads, ca in vitrina", () => {
   const m = magazinPentruHontrio(BIZ, { ...SETARI, marketing_config: { google_tag_id: "G-ABC123" } });
-  assert.deepEqual(m.google_ads, { tag_id: "G-ABC123", conversie_id: null, conversie_eticheta: null });
+  assert.deepEqual(m.google_ads, { tag_id: "G-ABC123", conversie_id: null, conversie_eticheta: null, cos: false });
   const vechi = magazinPentruHontrio(BIZ, { ...SETARI, marketing_config: { google_tag_id: "AW-5550001", google_ads_conversion_label: "et-1" } });
   assert.equal(vechi.google_ads?.conversie_id, "AW-5550001", "magazinele configurate inainte de campul separat");
+  assert.equal(vechi.google_ads?.cos, true, "cu ID si eticheta, conversia pleaca, deci si cosul");
+  const faraEticheta = magazinPentruHontrio(BIZ, { ...SETARI, marketing_config: { google_ads_conversion_id: "AW-123456789" } });
+  assert.equal(faraEticheta.google_ads?.cos, false, "fara eticheta nu pleaca nicio conversie, deci nici cosul");
+});
+
+test("⚠ cosul se anunta numai cu Merchant Center legat: ID-urile din cos sunt cele trimise de Edinio in feed", () => {
+  for (const gmc of [undefined, null, {}, { connected: false, account_id: "123456" }]) {
+    const m = magazinPentruHontrio(BIZ, { ...SETARI, google_merchant_config: gmc });
+    assert.equal(m.google_merchant, null);
+    assert.deepEqual(m.google_ads, { tag_id: "G-ABC123", conversie_id: "AW-111222333", conversie_eticheta: "AbC-xyz_1", cos: false });
+  }
 });
 
 test("magazinul fara setari si fara Google: valorile Edinio, nimic inventat", () => {

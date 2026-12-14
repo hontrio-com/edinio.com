@@ -24,6 +24,9 @@ import { idOfertaDupaTitlu } from "@/lib/google-merchant/id-oferta";
 import { potrivireaPentruPixelTikTok, dateDinAdresaTikTok } from "@/lib/tiktok/date-client";
 import { continutTikTokComanda, type ContinutTikTok } from "@/lib/tiktok/continut";
 import { utilizatorulPentruGoogle, type UtilizatorGoogle } from "@/lib/google-ads/date-client";
+import { pleacaCosulAds, type CosConversie } from "@/lib/google-ads/conversie";
+import { cosulComenzii, type SetariMerchantBrute } from "@/lib/google-ads/cos-comanda";
+import type { ProdusVandut } from "@/lib/google-merchant/oferta-vanduta";
 import { randurileInstantaneului } from "@/lib/customization/comanda";
 import { ContulDupaComanda } from "@/components/storefront/cont/ContulDupaComanda";
 import { setareaPermalinkurilorMagazinului } from "@/lib/storefront/permalinkuri-server";
@@ -97,6 +100,8 @@ export default async function ConfirmPage({ params, searchParams }: Props) {
   let offerDiscountAmount = 0;
   let vatAmount = 0;
   let vatRate = 0;
+  /* Regimul de pret INGHETAT pe comanda (nu setarea de azi a magazinului): pentru cosul Google Ads. */
+  let regimPretComanda: boolean | null = null;
   let discountCode: string | null = null;
   let orderNumber: string | null = null;
   /* Felul platii, pentru operatorul de chat („Ramburs la livrare”). Fara legatura cu starea platii. */
@@ -160,6 +165,7 @@ export default async function ConfirmPage({ params, searchParams }: Props) {
       offerDiscountAmount = Number((order as { offer_discount_amount?: unknown }).offer_discount_amount ?? 0) || 0;
       vatAmount = Number(order.vat_amount ?? 0);
       vatRate = Number(order.vat_rate ?? 0);
+      regimPretComanda = order.prices_include_vat ?? null;
       discountCode = order.discount_code ?? null;
       orderNumber = order.order_number ?? null;
       metodaPlata = (order.payment_method as string | null) ?? null;
@@ -204,7 +210,7 @@ export default async function ConfirmPage({ params, searchParams }: Props) {
 
   const { data: storeSettings } = await createAdminClient()
     .from("store_settings")
-    .select("marketing_config, page_content, storefront_design, default_shipping_cost, free_shipping_threshold, min_order_amount, vat_enabled, vat_rate, prices_include_vat, show_vat_breakdown, tm_activ:themarketer_config->enabled, tm_cheie:themarketer_config->>tracking_key, tm_urmarire:themarketer_config->urmarire")
+    .select("marketing_config, page_content, storefront_design, default_shipping_cost, free_shipping_threshold, min_order_amount, vat_enabled, vat_rate, prices_include_vat, show_vat_breakdown, tm_activ:themarketer_config->enabled, tm_cheie:themarketer_config->>tracking_key, tm_urmarire:themarketer_config->urmarire, gmc_conectat:google_merchant_config->connected, gmc_cont:google_merchant_config->>account_id, gmc_eticheta:google_merchant_config->>feed_label, gmc_limba:google_merchant_config->>content_language")
     .eq("business_id", business.id)
     .single();
   const marketingConfig = (storeSettings?.marketing_config as MarketingConfig | null) ?? null;
@@ -258,8 +264,17 @@ export default async function ConfirmPage({ params, searchParams }: Props) {
   let utilizatorGoogle: UtilizatorGoogle | undefined;
   /* ⚠ Pe INDEX, nu pe o cheie compusa: titlul se poate reface doar cu `page_sections`, care se citesc mai jos. */
   let iduriOferta: (string | undefined)[] = [];
+  /* Cosul pentru Google Ads: produsele comenzii, fara TVA, cu ID-ul ofertei din feed. Vezi `cosulComenzii`. */
+  let cosGoogle: CosConversie | null = null;
+  /*
+   * ⚠ Din configurarea Merchant Center se citesc numai patru campuri, cu cale JSON in `select`: tokenul contului
+   * nu ajunge deloc in pagina. Numele lor stau in `CAMPURI_MERCHANT_PENTRU_COS`.
+   */
+  const setariMerchant = storeSettings as SetariMerchantBrute | null;
+  /* ⚠ Aceeasi regula ca in conectorul Hontrio (`google_ads.cos`): conversia pleaca SI Merchant Center e legat. */
+  const cuCosAds = pleacaCosulAds(marketingConfig, setariMerchant?.gmc_conectat);
   const arePixel = !!marketingConfig?.facebook_pixel_id || !!marketingConfig?.tiktok_pixel_id
-    || !!marketingConfig?.google_ads_conversion_id;
+    || !!marketingConfig?.google_ads_conversion_id || cuCosAds;
   if (orderId && vanzareConfirmata && arePixel && !clientDeMarketplace(sursaComenzii)) {
     /*
      * ⚠ Numai uuid-uri: o extraoptiune (`extra_<id>`, ambalajul cadou) in `.in()` rupe TOATA citirea (PostgREST
@@ -267,9 +282,14 @@ export default async function ConfirmPage({ params, searchParams }: Props) {
      */
     const idsProduse = [...new Set(orderItems.map((i) => i.product_id).filter(esteUuid))];
     const sectiuni = new Map<string, unknown>();
+    /* Randul produsului, cat ii trebuie portii feedului (`price` + `page_sections`): pentru cosul Google Ads. */
+    const produseCitite = new Map<string, ProdusVandut>();
     if (idsProduse.length) {
-      const { data: produse } = await createAdminClient().from("products").select("id, page_sections").in("id", idsProduse);
-      for (const p of (produse ?? []) as { id: string; page_sections: unknown }[]) sectiuni.set(p.id, p.page_sections);
+      const { data: produse } = await createAdminClient().from("products").select("id, price, page_sections").in("id", idsProduse);
+      for (const p of (produse ?? []) as ProdusVandut[]) {
+        sectiuni.set(p.id, p.page_sections);
+        produseCitite.set(p.id, p);
+      }
     }
     if (marketingConfig?.facebook_pixel_id) {
       potrivireMeta = potrivireaPentruPixel({
@@ -298,6 +318,25 @@ export default async function ConfirmPage({ params, searchParams }: Props) {
         email: customerEmail, telefon: customerPhone,
         tara: (dateDinAdresaTikTok(adresaLivrare).tara ?? undefined),
       }) ?? undefined;
+    }
+    /*
+     * ═══ ⚠ COSUL PENTRU GOOGLE ADS (25.10.2026, refacut 14.12.2026) ═══
+     *
+     * Produsele comenzii, cu ID-ul ofertei din Merchant Center, la pretul unei bucati fara TVA; reducerile pe
+     * comanda (cupon, card, ramburs) pleaca separat, tot fara TVA. Cu el Google vede ce produse vinde fiecare
+     * reclama si, cu costul din Merchant Center, profitul brut. Regulile: `cosulComenzii` si `cosPentruConversie`.
+     *
+     * ⚠ TVA-ul e cel INGHETAT pe comanda (cota si regimul), nu setarea de azi a magazinului.
+     */
+    if (cuCosAds) {
+      cosGoogle = cosulComenzii(
+        {
+          items: orderItems, vat_rate: vatRate, prices_include_vat: regimPretComanda,
+          discount_amount: discountAmount, card_discount_amount: cardDiscountAmount, cod_discount_amount: codDiscountAmount,
+        },
+        produseCitite,
+        setariMerchant,
+      );
     }
   }
 
@@ -532,6 +571,7 @@ export default async function ConfirmPage({ params, searchParams }: Props) {
               googleAdsConversionId={marketingConfig?.google_ads_conversion_id}
               googleAdsConversionLabel={marketingConfig?.google_ads_conversion_label}
               utilizatorGoogle={utilizatorGoogle}
+              cosGoogle={cosGoogle}
               fbPixelId={marketingConfig?.facebook_pixel_id}
               ttPixelId={marketingConfig?.tiktok_pixel_id}
               /*

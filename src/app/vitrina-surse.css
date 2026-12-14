@@ -443,11 +443,13 @@
 @source "../lib/gls/puncte.ts";
 @source "../lib/gls/rambursul-se-stinge-la-plata.ts";
 @source "../lib/google-ads/conversie.ts";
+@source "../lib/google-ads/cos-comanda.ts";
 @source "../lib/google-ads/date-client.ts";
 @source "../lib/google-analytics/comanda-ga4.ts";
 @source "../lib/google-analytics/mp.ts";
 @source "../lib/google-analytics/types.ts";
 @source "../lib/google-merchant/id-oferta.ts";
+@source "../lib/google-merchant/oferta-vanduta.ts";
 @source "../lib/google-merchant/queue.ts";
 @source "../lib/google-merchant/taxonomy.ts";
 @source "../lib/google-merchant/types.ts";

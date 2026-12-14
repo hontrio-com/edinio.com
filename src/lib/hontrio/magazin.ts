@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import { storeBaseUrl } from "@/lib/seo";
-import { parseEtichetaAds, parseIdConversieAds } from "@/lib/google-ads/conversie";
+import { parseEtichetaAds, parseIdConversieAds, pleacaCosulAds } from "@/lib/google-ads/conversie";
 import { parseGoogleTagId, type MarketingConfig } from "@/lib/marketing-config";
 import type { GoogleAnalyticsConfig } from "@/lib/google-analytics/types";
 import {
@@ -59,6 +59,12 @@ export interface MagazinHontrio {
     /** `AW-…`: unde pleaca acum conversia de cumparare din vitrina. */
     conversie_id: string | null;
     conversie_eticheta: string | null;
+    /**
+     * Conversia de cumparare trimite si cosul (produsele, cu ID-ul ofertei din Merchant Center, fara TVA): cu
+     * el si cu costul din Merchant Center, Google Ads arata profitul brut. Numai cand conversia pleaca SI
+     * Merchant Center e legat aici. Vezi `pleacaCosulAds`.
+     */
+    cos: boolean;
   } | null;
   google_analytics: { masurare_id: string } | null;
 }
@@ -119,7 +125,14 @@ export function magazinPentruHontrio(biz: RandMagazin, setari: SetariMagazin | n
           eticheta_feed: text(gmc.feed_label) ?? DEFAULT_FEED_LABEL,
         }
       : null,
-    google_ads: tagId || conversieId ? { tag_id: tagId, conversie_id: conversieId, conversie_eticheta: conversieEticheta } : null,
+    /*
+     * ⚠ Cosul pleaca doar odata cu conversia (ID `AW-` SI eticheta) si doar cu Merchant Center legat. Aceeasi
+     * regula o citeste si pagina de confirmare (`pleacaCosulAds`), ca raspunsul de aici sa nu anunte un cos
+     * care nu pleaca.
+     */
+    google_ads: tagId || conversieId
+      ? { tag_id: tagId, conversie_id: conversieId, conversie_eticheta: conversieEticheta, cos: pleacaCosulAds(mk, gmc?.connected) }
+      : null,
     google_analytics: masurareId ? { masurare_id: masurareId } : null,
   };
 }

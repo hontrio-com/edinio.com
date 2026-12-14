@@ -120,7 +120,7 @@ Erori comune (`{ "eroare": "<cod>", "mesaj": "…" }`):
   "id": "uuid", "nume": "Magazin Test", "url": "https://magazin.ro", "publicat": true,
   "moneda": "RON", "tara": "RO", "limba": "ro", "fus_orar": "Europe/Bucharest", "preturi_cu_tva": true,
   "google_merchant": { "conectat": true, "cont_id": "123", "nume_cont": "…", "tara": "RO", "limba": "ro", "eticheta_feed": "RO" },
-  "google_ads": { "tag_id": "G-…", "conversie_id": "AW-…", "conversie_eticheta": "…" },
+  "google_ads": { "tag_id": "G-…", "conversie_id": "AW-…", "conversie_eticheta": "…", "cos": true },
   "google_analytics": { "masurare_id": "G-…" }
 }
 ```
@@ -128,6 +128,19 @@ Erori comune (`{ "eroare": "<cod>", "mesaj": "…" }`):
 - Blocurile Google sunt `null` când nu există nimic legat.
 - `google_ads.conversie_id` e conversia de cumpărare trimisă **acum** din vitrină (aceeași alegere ca
   `FbPurchaseEvent`). Hontrio o folosește ca să **nu dubleze** conversia primară.
+- `google_ads.cos` (din 14.12.2026): conversia trimite și coșul, adică `gtag('event', 'purchase', …)` cu
+  `items[]` (ID-ul ofertei din Merchant Center, același ca `oferte[].id` din `/produse`; prețul unei bucăți
+  **fără TVA**; cantitatea), plus `discount` (reducerile pe comandă, tot fără TVA) și
+  `aw_merchant_id`/`aw_feed_country`/`aw_feed_language` (contul, eticheta feedului și limba cu care Edinio
+  trimite produsele). Cu costul trimis de Hontrio în Merchant Center (tot fără TVA), Google Ads arată
+  profitul brut.
+  - E `true` numai când conversia chiar pleacă (ID `AW-` **și** etichetă) **și** Merchant Center e legat în
+    Edinio (`google_merchant` nu e `null`). Fără Merchant Center legat, ID-urile din coș n-ar fi de găsit
+    la Google, deci conversia pleacă fără coș, ca înainte (`conversion`).
+  - Liniile fără ofertă în feed (extraopțiunile, produsele cu `fara_oferte`, varianta care nu se mai
+    găsește) nu intră în coș. O comandă fără nicio linie cu ofertă pleacă fără coș.
+  - Valoarea conversiei rămâne totalul comenzii (cu TVA și transport), ca până acum.
+  - Detalii: `docs/marketing/GOOGLE-ADS.md`, secțiunea din 14.12.2026.
 - Edinio n-are fus orar pe magazin: totul e în ora României.
 - Secretele din configurări (`refresh_token`, `api_secret`) și emailurile **nu pleacă niciodată**:
   răspunsul se scrie dintr-o listă albă.

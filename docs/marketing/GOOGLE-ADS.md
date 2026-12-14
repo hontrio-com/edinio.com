@@ -292,3 +292,118 @@ ID-ul `AW-`.
 8. Cine a refuzat marketingul intr-un magazin care avea si Facebook sau TikTok nu e intrebat din nou (i s-a
    aratat categoria), deci nu vede in banner fraza despre eticheta Google Ads. Modelul de politica de
    confidentialitate al magazinelor nu spune inca nimic despre ea.
+
+## 14.12.2026: cosul in conversie („conversions with cart data”)
+
+### De ce
+
+Pana acum conversia de cumparare spunea Google Ads doar cat a valorat comanda. Cu cosul, Google afla si CE
+s-a vandut: produsele, cu ID-ul ofertei din Merchant Center. De aici ies rapoartele pe produs vandut si, cu
+costul din Merchant Center (`cost_of_goods_sold`, pe care il trimite Hontrio), profitul brut pe campanie.
+
+Lucrarea e din 25.10.2026 (ramura locala `conector-hontrio`), cand niciun magazin nu trimitea conversii. A
+fost refacuta pe pagina de confirmare de azi si pe regulile de mai jos.
+
+### Expunerea masurata (productie, 14.12.2026)
+
+- 184 de magazine; **4 trimit conversii** (ID `AW-` si eticheta), toate patru cu Merchant Center legat. In
+  septembrie nu era niciunul.
+- Cele patru, pe 30 de zile: doua cu TVA 21% inclus in pret, unul neplatitor de TVA, unul cu TVA 21% ADAUGAT
+  peste pret. La doua dintre ele aproape toate comenzile vin din marketplace (559 din 576, 508 din 516), deci
+  nu trimit nimic din vitrina. 8 comenzi cu reducere pe comanda, o linie de extraoptiune, nicio cantitate
+  fractionara, nicio linie cu cota proprie de TVA.
+- 9 magazine au Merchant Center legat, toate cu tara `RO`, limba `ro` si cont numeric. Eticheta feedului n-a
+  fost numarata: e `RO` din oficiu si se poate schimba din panou (o eticheta care nu e un cod de tara nu se
+  trimite in `aw_feed_country`).
+
+### Ce cere Google (recitit in aceeasi zi)
+
+Sursa: support.google.com/google-ads, raspunsurile 14943675 (parametrii), 14944137 (exemplul de cod),
+16564103 (ce se socoteste din cos), 16300258 (diagnostice).
+
+- Evenimentul: *„Only "purchase" events will be processed for cart data.”* Exemplul lor este
+  `gtag('event', 'purchase', { "send_to": "AW-9999999999/abc123xyz", "transaction_id": …, "value": 53.50,
+  "currency": "USD", "discount": 1.50, "aw_merchant_id": 98765, "aw_feed_country": "US",
+  "aw_feed_language": "EN", "items": [{ "id": "P12345", "quantity": 2, "price": 12.50 }, …] })`.
+- `items.id`: *„It must match the item ID used in the Merchant Center.”*
+- `items.price`: *„Sales price of a single item, excluding tax, shipping, and any transaction level
+  discounts.”* `items.quantity`: intreg.
+- `discount`: reducerea pe toata comanda.
+- `aw_merchant_id`, `aw_feed_country`, `aw_feed_language`: optionale, *„especially important if you have
+  multiple Merchant Center accounts that use the same item IDs for different products”*.
+- Venitul din rapoarte: *„adding the prices of sold products reported in your cart data minus any
+  discounts”*. Profitul brut scade din el costul din feed.
+- Diagnostice: *„Only sales of items from a Google Merchant Center ID that is linked to the Google Ads
+  account are processed”*; ID-urile care nu se gasesc in feed duc actiunea de conversie in starea
+  *„Needs attention”*.
+
+### Ce trimitem
+
+Codul: `src/lib/google-ads/conversie.ts` (forma), `src/lib/google-ads/cos-comanda.ts` (citirea comenzii),
+`src/lib/google-merchant/oferta-vanduta.ts` (ID-ul ofertei), pagina de confirmare si `FbPurchaseEvent`.
+
+1. **Numai cu Merchant Center legat in Edinio** (`pleacaCosulAds`). ID-urile articolelor sunt ale noastre si
+   ajung la Google pe un singur drum: feedul trimis de Edinio. Fara el, niciun ID n-ar fi de gasit, iar
+   comerciantul ar vedea o semnalare pe care n-are cum s-o repare. Atunci conversia pleaca exact ca inainte,
+   drept `conversion`, fara cos. In octombrie cosul pleca oricand pleca o conversie; asta e singura regula
+   schimbata fata de atunci.
+2. **Evenimentul devine `purchase`** cand exista cos, cu acelasi `send_to`, aceeasi valoare si acelasi
+   `transaction_id`. `send_to` il duce tot numai la actiunea de conversie din Ads, deci Analytics nu-l numara
+   a doua oara. Fara cos ramane `conversion`.
+3. **Valoarea conversiei ramane totalul comenzii** (cu TVA si transport). Hotararea din 17.09.2026 nu se
+   schimba: licitarea pe valoare se sprijina pe ea.
+4. **ID-ul articolului e cel STRICT** (`idOferteiVandute`): aceeasi hotarare ca feedul, pas cu pas. Produsul
+   simplu are ID-ul lui; varianta activa are ID-ul combinatiei; produsul retras din feed (pret care minte),
+   varianta stinsa sau redenumita si extraoptiunea NU au oferta si nu intra in cos. La remarketingul dinamic
+   o varianta negasita cade pe ID-ul produsului (care e grupul); in cos, un ID despre care stim ca nu e
+   oferta ar fi doar o semnalare. Proba `cosul-are-id-urile-feedului.test.ts` tine cele doua legate: ce
+   intoarce cosul e exact ce trimite mapperul.
+5. **Pretul unei bucati, fara TVA**, rotunjit la ban: pretul de pe linia comenzii (cel chiar incasat, dupa
+   trepte si oferte), impartit la `1 + cota` numai cand preturile comenzii includ TVA. Cota si regimul sunt
+   cele INGHETATE pe comanda (`vat_rate`, `prices_include_vat`), nu setarea de azi a magazinului.
+6. **Reducerea**: cuponul, plata cu cardul si rambursul, fara TVA. Reducerea din oferte nu se mai scade: sta
+   deja in pretul liniilor. Cand o linie ramane in afara cosului, pleaca numai partea liniilor din cos, iar
+   fiecare reducere se imparte pe baza pe care a socotit-o comanda: cuponul intre produse (extraoptiunile nu
+   intra in baza lui), reducerea de plata intre produse si extraoptiuni. Reducerea nu poate trece de marfa
+   din cos.
+7. **Contul si feedul**: `aw_merchant_id` (numai daca e numar), `aw_feed_country` (eticheta feedului, numai
+   daca e un cod de tara) si `aw_feed_language`, cu aceleasi valori implicite ca feedul. O oferta se gaseste
+   la Google dupa cont, limba, eticheta si ID, deci astea sunt chiar coordonatele cu care o trimitem.
+8. Din configurarea Merchant Center pagina cere patru campuri, cu cale JSON in `select`: tokenul contului
+   nu ajunge in ea.
+9. Conectorul Hontrio anunta cosul in `google_ads.cos`, cu aceeasi functie (`pleacaCosulAds`).
+
+### Defectul gasit pe drum: extraoptiunea rupea citirea produselor
+
+O extraoptiune sta pe comanda ca linie cu `product_id = extra_<id>`. Pagina de confirmare, Conversions API
+(Meta) si Events API (TikTok) cereau produsele liniilor cu `.in("id", …)` pe o coloana `uuid`: PostgREST
+refuza tot raspunsul (400, `22P02`), iar variantele comenzii plecau la pixeli cu ID-ul produsului. Masurat:
+cererea cu `extra_ambalaj` in lista raspunde 400; in 90 de zile, 35 de comenzi de vitrina cu extraoptiuni, 12
+la un magazin cu pixel, niciuna cu un produs cu variante. Reparat separat (filtrul `esteUuid`), cu o proba
+care se poarta ca PostgREST.
+
+### Probele
+
+- `google-ads-conform-documentatiei.test.ts`: exemplul lor reprodus intocmai; pretul fara TVA in cele doua
+  regimuri; campurile optionale; cosul nu calca nicio cheie a conversiei; „pleaca o conversie?” raspunde ca
+  functia care o compune; cablarea din pagina, din eveniment si din conector.
+- `cosul-comenzii.test.ts`: drumul de la comanda la cos, pe cele patru feluri de magazine masurate, cu
+  extraoptiuni, linii fara oferta si impartirea reducerilor.
+- `cosul-are-id-urile-feedului.test.ts`: pe opt feluri de produs, ID-urile din cos sunt ofertele mapperului.
+- `hontrio/magazin.test.ts`: `cos` numai cu conversie si cu Merchant Center legat.
+
+### Ce ramane
+
+1. **Nevazut pe trafic real.** Dupa publicare, la primul magazin cu o comanda din vitrina: in Google Ads, la
+   actiunea de conversie, conversia sa apara ca pana acum, iar la diagnostice sa apara cosul (starea se
+   actualizeaza in pana la 48 de ore). In browser, cu Tag Assistant: un singur eveniment `purchase` catre
+   `AW-…/eticheta`, cu `items`.
+2. Cosul se raporteaza numai pentru o actiune de conversie din categoria Cumparare, pusa ca primara (*„Ensure
+   that the Purchase conversion's "Conversion goal and action optimization" is set to Primary”*). Tine de
+   contul comerciantului.
+3. Contul Merchant Center legat in Edinio trebuie sa fie cel legat de contul Google Ads. Nu se poate
+   verifica de aici.
+4. Cuponul restrans la o categorie se imparte tot intre toate produsele comenzii. Conteaza numai cand un
+   produs ramane in afara cosului, si atunci cu cativa bani, pe o cifra de raportare.
+5. Extraoptiunea pleaca in continuare la Meta si TikTok ca articol (`extra_<id>`), pe care catalogul nu-l
+   are. Dinainte; neatins aici.

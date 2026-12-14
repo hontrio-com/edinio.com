@@ -705,6 +705,7 @@
     "src/lib/actions/operatii.actions.ts::deblocheazaOperatieAction": "comenzi.awb|comenzi.facturi",
     "src/lib/actions/operatii.actions.ts::operatiiAtarnateAction": "comenzi.vede",
     "src/lib/actions/operatii.actions.ts::refuzuriPeComandaAction": "comenzi.vede",
+    "src/lib/actions/optinmonster.actions.ts::adresaWebhookOptinMonster": "integrari.administreaza",
     "src/lib/actions/optinmonster.actions.ts::deconecteazaOptinMonster": "integrari.administreaza",
     "src/lib/actions/optinmonster.actions.ts::salveazaOptinMonster": "integrari.administreaza",
     "src/lib/actions/optinmonster.actions.ts::schimbaAdresaOptinMonster": "integrari.administreaza",
@@ -968,28 +969,28 @@
   },
   "roluri": {
     "administrator": {
-      "are": 961,
+      "are": 962,
       "refuzat": 3,
       "depinde": 1
     },
     "manager": {
       "are": 642,
-      "refuzat": 320,
+      "refuzat": 321,
       "depinde": 3
     },
     "agent-vanzari": {
       "are": 318,
-      "refuzat": 644,
+      "refuzat": 645,
       "depinde": 3
     },
     "responsabil-produse": {
       "are": 181,
-      "refuzat": 781,
+      "refuzat": 782,
       "depinde": 3
     },
     "operator-comenzi": {
       "are": 290,
-      "refuzat": 673,
+      "refuzat": 674,
       "depinde": 2
     }
   }

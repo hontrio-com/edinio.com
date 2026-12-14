@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   ABONATI_IMPLICITI, OPTINMONSTER_GOL, caleaWebhookului, campaniaDin, campanieValida, citesteCodul, citesteOptinMonster,
-  curata, idValid, numeleGlobal, optinMonsterGata, optinMonsterLegat, optinMonsterPeGazda, paragrafPolitica,
-  secretWebhookValid, vitrinaOptinMonster,
+  curata, idValid, numeleGlobal, optinMonsterGata, optinMonsterLegat, optinMonsterPeGazda, optinMonsterPrimeste,
+  paragrafPolitica, secretWebhookValid, vitrinaOptinMonster,
 } from "./config";
 
 /*
@@ -158,6 +158,24 @@ test("legat inseamna ambele numere; gata inseamna si pornit", () => {
   assert.equal(optinMonsterGata({ cont: "654321", utilizator: "123456", activ: false }), false);
   assert.equal(optinMonsterGata({ cont: "654321", utilizator: "123456", activ: "true" }), false);
   assert.equal(optinMonsterGata({ activ: true }), false);
+});
+
+/*
+ * ⚠ Primirea abonatilor are comutatorul ei si NU tine de „Campaniile in magazin”. Un magazin cu campaniile
+ * oprite, sau fara domeniu propriu (unde nu se pot porni), primeste in continuare la adresa din panou.
+ */
+test("primirea abonatilor cere contul legat si comutatorul ei, nu si campaniile pornite", () => {
+  const legat = { cont: "654321", utilizator: "123456" };
+  const pornita = { activ: true, newsletter: false, cere_acord: true };
+  assert.equal(optinMonsterPrimeste({ ...legat, activ: true, abonati: pornita }), true);
+  assert.equal(optinMonsterPrimeste({ ...legat, activ: false, abonati: pornita }), true);
+  assert.equal(optinMonsterPrimeste({ ...legat, abonati: pornita }), true);
+  assert.equal(optinMonsterPrimeste({ ...legat, activ: true, abonati: { ...pornita, activ: false } }), false);
+  assert.equal(optinMonsterPrimeste({ ...legat, activ: true }), false);
+  assert.equal(optinMonsterPrimeste({ ...legat, activ: true, abonati: { activ: "true" } }), false);
+  assert.equal(optinMonsterPrimeste({ cont: "", utilizator: "123456", activ: true, abonati: pornita }), false);
+  assert.equal(optinMonsterPrimeste({ activ: true, abonati: pornita }), false);
+  assert.equal(optinMonsterPrimeste(null), false);
 });
 
 /* ── vitrina ─────────────────────────────────────────────────────────────── */

@@ -1,8 +1,9 @@
 # OptinMonster
 
 Integrarea OptinMonster (ferestre, bare, formulare în pagină, roți cu premii), scrisă și probată local pe
-13-14.12.2026. **Nelansată:** migrația `docs/marketing/2027-03-08-optinmonster.sql` nu e aplicată în producție,
-iar codul nu e urcat. Pagina din panou: **Integrări > OptinMonster** (`/dashboard/features/optinmonster`).
+13-14.12.2026, la urmă și cu sesiunea proprietarului în panou. **Nelansată:** migrația
+`docs/marketing/2027-03-08-optinmonster.sql` nu e aplicată în producție, iar codul nu e urcat. Pagina din panou:
+**Integrări > OptinMonster** (`/dashboard/features/optinmonster`).
 
 ## Sursele
 
@@ -32,8 +33,10 @@ iar codul nu e urcat. Pagina din panou: **Integrări > OptinMonster** (`/dashboa
   de la legare. Nu sunt scrise în documentație. Ruta răspunde corect în ambele feluri (vezi „Securitate”).
 - **O campanie care cere numai telefonul.** Forma corpului e dedusă din cea documentată; abonatul se păstrează
   și fără email, cu telefonul.
-- **Pagina din panou cu o sesiune adevărată** (salvare, adresă nouă, deconectare prin interfață). Chrome nu avea
-  sesiune pe localhost, iar parola nu se introduce de aici. Rămâne de făcut după ce se autentifică proprietarul.
+- **Pagina din panou văzută de un membru al echipei** (manager, operator), în browser. Contul de probă e
+  proprietarul magazinelor lui, iar crearea unui membru de probă în baza DEMO a fost oprită de paza uneltei și nu
+  s-a făcut pe altă cale. Regula e păzită pe cod: poarta acțiunii, lista „funcție → permisiune” și scheletul
+  comun al paginilor de integrări, care blochează formularul celui care doar vede.
 
 ## Ce face
 
@@ -60,7 +63,8 @@ iar codul nu e urcat. Pagina din panou: **Integrări > OptinMonster** (`/dashboa
 - **Abonații, în Edinio:** adresa `/api/optinmonster/webhook/<id magazin>/<secret>` se lipește în integrarea
   „Webhook” a campaniei. Fiecare abonat apare în **Mesaje**, cu sursa „OptinMonster · <campania>”. La cerere
   pleacă și la furnizorii de newsletter conectați (Mailchimp, Brevo, Klaviyo, theMarketer); implicit, numai cei
-  care au bifat căsuța de acord din campanie.
+  care au bifat căsuța de acord din campanie. Primirea are comutatorul ei (`optinMonsterPrimeste`): merge și cu
+  campaniile oprite, și fără domeniu propriu, de exemplu pentru campaniile arătate pe alt site.
 - **Bannerul de cookie-uri** numește OptinMonster la Marketing, iar panoul dă textul de pus în politica de
   confidențialitate.
 - **În rest:** cardul din Integrări, ghidul din centrul de ajutor, intrarea din biblioteca de integrări a
@@ -68,17 +72,45 @@ iar codul nu e urcat. Pagina din panou: **Integrări > OptinMonster** (`/dashboa
 
 ## Probat (local, pe baza DEMO, 13-14.12.2026)
 
-- **Probe automate:** 134 în 7 fișiere (`src/lib/optinmonster/*.test.ts`,
+- **Probe automate:** 151 în 7 fișiere (`src/lib/optinmonster/*.test.ts`,
   `src/app/api/optinmonster/webhook/ruta.test.ts`): citirea codului lipit, forma configurării, datele paginii,
   rularea în browser pe un DOM de probă, citirea abonatului, primirea, ruta întreagă cu un PostgREST de probă,
   legăturile dintre fișiere.
-- **Proba mutațiilor:** 17 reguli de securitate stricate pe rând (secretul necomparat, limita scoasă, scriptul pe
-  adresa platformei, magazinul oprit lăsat să treacă, newsletterul fără pornire, secretul nedecriptat scris
-  înapoi și altele). Toate 17 au fost prinse de probe; fișierele au revenit octet cu octet.
+- **Proba mutațiilor:** 44 de reguli stricate pe rând. Cele 17 din prima rundă (secretul necomparat, limita
+  scoasă, scriptul pe adresa platformei, magazinul oprit lăsat să treacă, newsletterul fără pornire, secretul
+  nedecriptat scris înapoi și altele), plus 27 pentru regulile aduse de proba cu sesiune: primirea legată iar
+  de comutatorul campaniilor, adresa dată și celui care doar vede, recitirea scoasă, fiecare plafon scos ori
+  mărit, starea goală recitită, duratele memoriei schimbate. Toate 44 au fost prinse. Una a scăpat la prima
+  rulare (cât se ține minte o stare care nu primește) și a primit o probă cu ceasul oprit. Fișierele au revenit
+  octet cu octet; ultimele patru au rulat în memorie, fără nicio scriere în depozit.
 - **Webhookul, cu serverul local:** 10 cereri de refuz și de probă a conexiunii, apoi 7 trimiteri de abonați.
   Au rămas 6 rânduri în Mesaje: reluarea aceleiași trimiteri a fost recunoscută. Cu primirea oprită din panou:
   `200 {"ok":true,"pastrat":false}`. După schimbarea adresei, cea veche a mai mers cât ține memoria instanței,
   iar la 66 de secunde răspundea `404`.
+- **Panoul, cu sesiunea proprietarului, în Chrome (14.12.2026):**
+  - **Drumul întreg:** conectarea cu codul lipit, salvarea, pornirea primirii, adresa arătată, „Generează o
+    adresă nouă”, primirea oprită și repornită, deconectarea (fereastra de confirmare, cu „Anulează” și cu
+    confirmare). După fiecare apăsare s-au citit mesajul de pe ecran, starea din antet și rândul din bază.
+  - **Magazin fără domeniu propriu:** avertismentul apare, comutatorul campaniilor e blocat, contul se leagă,
+    primirea se pornește, iar abonatul trimis la adresa din panou se păstrează.
+  - **Refuzul serverului:** pornirea campaniilor dintr-o filă rămasă deschisă după ce domeniul a fost scos e
+    refuzată cu mesaj, iar în bază nu se schimbă nimic.
+  - **Jurnalul magazinului:** salvarea, adresa nouă și deconectarea apar cu numele „OptinMonster”; deschiderea
+    paginii nu lasă urmă.
+  - **Curățenia:** ambele magazine de probă deconectate; cei 12 abonați de probă și cele 2 rânduri de limită
+    șterse. Au rămas rândurile din jurnalul magazinului (218-229) și `updated_at` pe două rânduri de setări.
+- **Trei defecte găsite de proba cu sesiune, reparate:**
+  - **Primirea ținea de comutatorul campaniilor.** Cu campaniile oprite (ori fără domeniu propriu, unde nici nu
+    se pot porni), panoul arăta adresa webhookului și bifa „Abonații ajung în Mesaje”, iar serverul răspundea
+    `pastrat: false` și arunca abonatul. Acum primirea are regula ei (`optinMonsterPrimeste`), aceeași în
+    server, în antetul paginii și în cardul din Integrări.
+  - **Adresa webhookului pleca spre oricine putea deschide pagina.** Pagina se deschide cu `integrari.vede`,
+    pe care o are și managerul; formularul îi era blocat, dar adresa, care ține loc de parolă, era în datele
+    paginii. Acum o dă numai `adresaWebhookOptinMonster`, celui care administrează integrările. Găsit citind
+    drumul rolurilor pe cod, fiindcă proba lor în browser n-a putut fi făcută.
+  - **Adresa nouă răspundea `404` până la un minut.** Starea se ține minte pe magazin, deci instanța caldă
+    compara adresa abia arătată de panou cu amprenta celei vechi. Acum un refuz dat din memorie se verifică
+    întâi cu baza (`stareaPentruCheie`). Măsurat după reparație: adresa nouă `200` pe loc, cea veche `404`.
 - **Vitrina, în Chromium:** 61 de verificări în șase scenarii.
   - **Magazin oprit de abonament (7):** nici scriptul, nici locul campaniei, nici vânzarea.
   - **Domeniul propriu, cu acord (33):** nimic înainte de acord; scriptul o singură dată, în `<head>`; datele
@@ -118,9 +150,19 @@ iar codul nu e urcat. Pagina din panou: **Integrări > OptinMonster** (`/dashboa
 
 ## Securitate
 
-- **Secretul webhookului:** îl face numai serverul, stă criptat (`privat.campuri_secrete`) și se arată numai în
-  panou. E în ADRESĂ, fiindcă OptinMonster nu are altă autentificare, deci apare în jurnalele de cereri.
-  Se schimbă din panou („Generează o adresă nouă”); cea veche se oprește în cel mult un minut.
+- **Secretul webhookului:** îl face numai serverul și stă criptat (`privat.campuri_secrete`). E în ADRESĂ,
+  fiindcă OptinMonster nu are altă autentificare, deci apare în jurnalele de cereri. Se schimbă din panou
+  („Generează o adresă nouă”): cea nouă merge pe loc, cea veche se oprește în cel mult un minut.
+- **Cine vede adresa:** numai proprietarul magazinului și cine administrează integrările. Adresa e o
+  capabilitate (cine o are poate scrie abonați în Mesaje), deci o dă o funcție cu poarta ei,
+  `adresaWebhookOptinMonster`, nu pagina. Cine doar vede integrările află că primirea e pornită, fără adresă.
+- **Ce se ține minte pe instanță:** starea webhookului, un minut pentru un magazin care primește și zece
+  secunde pentru unul care nu primește ori n-are secret. Un „da” se dă din memorie. **Un refuz dat din memorie
+  se verifică întâi cu baza,** de cel mult 6 ori pe minut pentru un magazin și de 60 de ori pe minut pe
+  instanță; peste plafon răspunde memoria. Starea goală (magazin necunoscut, fără configurare, fără secret) nu
+  se recitește, ca id-urile trimise la întâmplare să nu consume plafonul. Urmarea: adresa nouă și primirea
+  repornită se văd pe loc; adresa veche, primirea oprită și deconectarea, în cel mult un minut pe instanțele
+  calde (măsurat: doi abonați păstrați la 0 și la 8 secunde după oprire, refuzați de la 16 secunde).
 - **Răspunsurile rutei:**
   - `404` identic pentru adresă stricată, magazin necunoscut sau secret greșit (comparat în timp constant);
   - `200` cu secretul bun: probă de conexiune, primire oprită, trimitere repetată sau abonat păstrat;
@@ -144,5 +186,7 @@ iar codul nu e urcat. Pagina din panou: **Integrări > OptinMonster** (`/dashboa
      `8145ab932f80671abe7a006278d287a2`, 97 de coloane);
    - scoase cele trei rânduri temporare din `SCRIERI_REVAZUTE` (`src/lib/acces/permisiuni-pe-functii.test.ts`);
    - schema de referință regenerată.
-3. **După lansare, de făcut de comerciant:** lipește codul de instalare, adaugă domeniul magazinului la
+3. **După lansare, de verificat:** un membru al echipei cu rolul Administrator poate salva pagina. Până la
+   pasul 2, coloana nu e în harta rolurilor din bază, deci numai proprietarul poate scrie configurarea.
+4. **După lansare, de făcut de comerciant:** lipește codul de instalare, adaugă domeniul magazinului la
    Websites în OptinMonster și verifică instalarea cu butonul din panou.

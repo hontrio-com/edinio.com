@@ -6,12 +6,13 @@ import { MemorieScurta } from "@/lib/intrari/memorie-scurta";
 import { jurnalRar } from "@/lib/intrari/locuri";
 import { logError } from "@/lib/error-logger";
 import { consumaLimita } from "@/lib/utils/limita-durabila";
+import { rateLimit } from "@/lib/utils/rate-limit";
 import { dupaRaspuns } from "@/lib/marketplace/dupa-raspuns";
 import { maybeSyncMailchimpSubscriber } from "@/lib/mailchimp-sync";
 import { maybeSyncBrevoSubscriber } from "@/lib/brevo-sync";
 import { maybeSyncKlaviyoSubscriber } from "@/lib/klaviyo-sync";
 import { maybeSyncTheMarketerSubscriber } from "@/lib/themarketer/sync";
-import { citesteOptinMonster, optinMonsterGata, secretWebhookValid, type AbonatiOptinMonster } from "./config";
+import { citesteOptinMonster, optinMonsterPrimeste, secretWebhookValid, type AbonatiOptinMonster } from "./config";
 import { campuriMesaj, cheiaTrimiterii, eticheteAbonat, pleacaLaNewsletter, type AbonatOM } from "./abonat";
 
 /**
@@ -27,7 +28,7 @@ type Admin = SupabaseClient<Database>;
 export type StareWebhook = {
   /** SHA-256 al secretului, in hex: secretul insusi nu sta in memoria instantei mai mult decat cererea. */
   semn: string;
-  /** OptinMonster e pornit si legat, iar primirea abonatilor e pornita. */
+  /** Contul e legat si primirea abonatilor e pornita (`optinMonsterPrimeste`); nu tine de comutatorul campaniilor. */
   primeste: boolean;
   abonati: AbonatiOptinMonster;
 };
@@ -35,9 +36,9 @@ export type StareWebhook = {
 const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 
 /*
- * Un minut pentru un magazin care primeste; zece secunde pentru unul care nu primeste sau n-are secret, ca
- * pornirea din panou sa se vada repede. ⚠ Dupa schimbarea adresei, cea veche mai merge cel mult un minut pe
- * instantele calde: scris si in panou.
+ * Un minut pentru un magazin care primeste; zece secunde pentru unul care nu primeste sau n-are secret.
+ * ⚠ Dupa schimbarea adresei, cea veche mai merge cel mult un minut pe instantele calde: scris si in panou.
+ * ⚠ Ce se tine minte ajunge numai pentru un „da”. Un REFUZ se verifica intai cu baza: vezi `stareaPentruCheie`.
  */
 const stari = new MemorieScurta<StareWebhook | null>({
   ttlMs: 60_000,
@@ -61,7 +62,7 @@ export function stareaWebhookului(admin: Admin, businessId: string): Promise<Sta
     if (!secretWebhookValid(config.webhook_secret)) return null;
     return {
       semn: sha256(config.webhook_secret),
-      primeste: optinMonsterGata(config) && config.abonati.activ,
+      primeste: optinMonsterPrimeste(config),
       abonati: config.abonati,
     };
   });
@@ -72,6 +73,49 @@ export function secretulSePotriveste(stare: StareWebhook, cheie: string): boolea
   const a = Buffer.from(sha256(cheie), "hex");
   const b = Buffer.from(stare.semn, "hex");
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Recitiri ale starii pe minut, cerute de un refuz dat din memorie: pentru un magazin, respectiv pe instanta. */
+export const RECITIRI_PE_MAGAZIN = 6;
+export const RECITIRI_PE_INSTANTA = 60;
+
+/**
+ * Starea webhookului pentru cererea venita cu `cheie`, sau `null` cand cheia nu e a magazinului.
+ *
+ * ⚠⚠ UN REFUZ NU SE DA DIN MEMORIE FARA O RECITIRE. Starea se tine minte pe MAGAZIN (magazinul vine in adresa),
+ * nu pe secret, ca in `magazinulSecretului`. De aceea, dupa „Genereaza o adresa noua”, instanta calda compara
+ * adresa NOUA cu amprenta celei vechi inca un minut si raspundea „negasit” tocmai cat comerciantul o lipeste in
+ * OptinMonster si o incearca: masurat la proba cu sesiune din 14.12.2026 (adresa abia aratata de panou, 404).
+ * La fel, mai scurt, dupa repornirea primirii din panou („nu primeste”, tinut zece secunde): fara recitire,
+ * abonatii veniti in acele secunde se pierdeau. Regula: cu o stare TINUTA MINTE, cheia nepotrivita ori primirea
+ * oprita se verifica o data cu baza.
+ *
+ * ⚠ RECITIRILE AU PLAFON. Id-ul magazinului nu e un secret, iar chei gresite trimise la gramada n-au voie sa
+ * ajunga fiecare in baza: pentru asta exista memoria scurta (vezi `src/lib/intrari/memorie-scurta.ts`). Cel
+ * mult `RECITIRI_PE_MAGAZIN` pe minut pentru un magazin (intai, ca un magazin batut sa nu le manance pe ale
+ * celorlalte) si `RECITIRI_PE_INSTANTA` in total. Peste plafon raspunde ce se tine minte, ca inainte.
+ * O stare abia citita nu se mai reciteste: refuzul ei e adevarat.
+ *
+ * ⚠ STAREA GOALA NU SE RECITESTE (magazin necunoscut, fara configurare ori fara secret). Altfel, id-uri trimise
+ * la intamplare ar fi golit plafonul instantei pentru magazinele adevarate si ar fi umplut limitatorul cu cate
+ * o cheie de fiecare id. Nu se pierde nimic: fara secret nu exista o adresa pe care OptinMonster s-o stie, iar
+ * starea goala traieste oricum numai zece secunde.
+ *
+ * O cadere a bazei ARUNCA, ca la `stareaWebhookului`, si la recitire.
+ */
+export async function stareaPentruCheie(admin: Admin, businessId: string, cheie: string): Promise<StareWebhook | null> {
+  const tinutaMinte = stari.are(businessId);
+  let stare = await stareaWebhookului(admin, businessId);
+  const refuzDinMemorie = tinutaMinte && stare !== null && (!secretulSePotriveste(stare, cheie) || !stare.primeste);
+  if (
+    refuzDinMemorie
+    && rateLimit(`optinmonster:recitire:${businessId}`, RECITIRI_PE_MAGAZIN, 60_000)
+    && rateLimit("optinmonster:recitire", RECITIRI_PE_INSTANTA, 60_000)
+  ) {
+    stari.uita(businessId);
+    stare = await stareaWebhookului(admin, businessId);
+  }
+  return stare && secretulSePotriveste(stare, cheie) ? stare : null;
 }
 
 /* ── aceeasi trimitere, venita a doua oara ───────────────────────────────── */

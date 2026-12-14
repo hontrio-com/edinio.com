@@ -342,11 +342,15 @@ test("fiecare actiune a paginii incepe cu verificarea proprietarului", () => {
   const s = viu(ACTIUNI);
   assert.ok(citeste(ACTIUNI).startsWith('"use server";'));
   const exporturi = [...s.matchAll(/export async function (\w+)\(/g)].map((m) => m[1]);
-  assert.deepEqual(exporturi.sort(), ["deconecteazaOptinMonster", "salveazaOptinMonster", "schimbaAdresaOptinMonster"]);
+  assert.deepEqual(exporturi.sort(), ["adresaWebhookOptinMonster", "deconecteazaOptinMonster", "salveazaOptinMonster", "schimbaAdresaOptinMonster"]);
   for (const nume of exporturi) {
     const corp = s.slice(s.indexOf(`export async function ${nume}(`));
     const prima = corp.slice(corp.indexOf("{") + 1, corp.indexOf("\n  if (\"error\" in owned)"));
-    assert.match(prima, /^\s+const owned = await requireOwned\("integrari\.administreaza", businessId\);$/, nume);
+    /* Cele care scriu trec ca fapta si raman in jurnal; adresa webhookului e o citire, cu aceeasi permisiune. */
+    const poarta = nume === "adresaWebhookOptinMonster"
+      ? /^\s+const owned = await requireOwned\(citire\("integrari\.administreaza"\), businessId\);$/
+      : /^\s+const owned = await requireOwned\("integrari\.administreaza", businessId\);$/;
+    assert.match(prima, poarta, nume);
   }
   /* "use server" expune orice export: nimic altceva in afara de actiuni si de tipuri. */
   assert.deepEqual([...s.matchAll(/^export (?!async function|type)/gm)].length, 0);
@@ -369,15 +373,72 @@ test("⚠ salvarea: nu porneste fara domeniu propriu si nu scrie peste o configu
   assert.match(viu("src/lib/optinmonster/server.ts"), /return randomBytes\(24\)\.toString\("base64url"\);/);
 });
 
-test("pagina din panou: aceeasi cerinta la citire, adresa webhookului numai cu secret bun", () => {
+test("pagina din panou: aceeasi cerinta la citire, adresa webhookului numai prin poarta ei", () => {
   const p = viu("src/app/(dashboard)/dashboard/features/optinmonster/page.tsx");
   assert.match(p, /getCachedBusinessWithSettings\(user\.id, "integrari\.vede"\)/);
-  assert.match(p, /secretWebhookValid\(c\.webhook_secret\)/);
-  assert.ok(p.includes("caleaWebhookului(business.id,"));
+  /* Pagina afla doar DACA exista o adresa; adresa insasi o cere prin poarta celui care administreaza. */
+  assert.match(p, /const primireConfigurata = secretWebhookValid\(c\.webhook_secret\);/);
+  assert.match(p, /adresaWebhookOptinMonster\(business\.id\)\.catch\(\(\) => null\),/);
+  assert.match(p, /const adresaWebhook = adresa && "adresa" in adresa \? adresa\.adresa : null;/);
+  assert.ok(!/caleaWebhookului|adresaPublica/.test(p), "pagina compune singura adresa webhookului, pentru oricine o poate deschide");
   assert.equal(caleaWebhookului("abc", "xyz"), "/api/optinmonster/webhook/abc/xyz");
   /* Numarul de abonati se citeste pe semnul pus de webhook, nu pe alt camp. */
   assert.equal(viu("src/lib/optinmonster/panou.ts").split('.eq("data->>optinmonster", "true")').length - 1, 2);
   assert.match(viu("src/lib/optinmonster/primire.ts"), /optinmonster: true,/);
+});
+
+/*
+ * ⚠ Gasit la proba din 14.12.2026, pe drumul unui membru care doar VEDE integrarile (managerul): pagina compunea
+ * adresa webhookului pentru oricine o putea deschide. Adresa tine loc de parola (OptinMonster nu semneaza nimic),
+ * deci e o capabilitate: o primeste numai cine administreaza integrarile, ca la SMSO (`getSmsoWebhookUrl`).
+ */
+test("⚠ adresa webhookului pleaca numai catre cine administreaza integrarile", () => {
+  const s = viu(ACTIUNI);
+  const actiune = s.slice(s.indexOf("export async function adresaWebhookOptinMonster("), s.indexOf("export async function deconecteazaOptinMonster("));
+  /* Poarta e prima; abia dupa ea se citeste secretul si se compune adresa. */
+  const poarta = actiune.indexOf('requireOwned(citire("integrari.administreaza"), businessId)');
+  const citirea = actiune.indexOf("citesteSigur(businessId)");
+  const compunerea = actiune.indexOf("caleaWebhookului(businessId, secret)");
+  assert.ok(poarta > 0 && poarta < citirea && citirea < compunerea, "adresa se compune inainte de poarta");
+  assert.match(actiune, /return \{ adresa: secretWebhookValid\(secret\) \? `\$\{adresaPublica\(\)\}\$\{caleaWebhookului\(businessId, secret\)\}` : null \};/);
+  /* Niciun alt loc nu compune adresa: celelalte actiuni raspund doar `{ ok: true }`. */
+  assert.equal(s.split("caleaWebhookului(").length - 1, 1);
+  assert.ok(!/caleaWebhookului\(/.test(viu("src/app/(dashboard)/dashboard/features/optinmonster/page.tsx")));
+  for (const f of [PANOU, "src/lib/optinmonster/panou.ts"]) {
+    assert.ok(!/caleaWebhookului\(|webhook_secret/.test(viu(f)), `${f} atinge secretul webhookului`);
+  }
+  /* E o citire stiuta: nu lasa urma in jurnal la deschiderea paginii, iar lista citirilor o are. */
+  assert.ok(citeste("src/lib/acces/citirile-nu-lasa-urma.test.ts").includes('"src/lib/actions/optinmonster.actions.ts::adresaWebhookOptinMonster",'));
+
+  /* Panoul: starea primirii vine din semnul ei, nu din adresa; adresa se arata numai cand a venit. */
+  const panou = viu(PANOU);
+  assert.match(panou, /const primireSalvata = conectat && initial\.abonati\.activ && primireConfigurata;/);
+  assert.match(panou, /\{primireSalvata && f\.abonati\.activ && adresaWebhook && \(/);
+  assert.match(panou, /\{primireSalvata && f\.abonati\.activ && !adresaWebhook && \(/);
+  assert.ok(!panou.includes("adresaWebhook!"), "panoul presupune ca adresa exista");
+  assert.match(panou, /const administreaza = useAreVoie\("integrari\.administreaza"\);/);
+  assert.ok(citeste(PANOU).includes("o vede numai proprietarul magazinului și cine administrează integrările."));
+});
+
+/*
+ * ⚠ Gasit la proba cu sesiune din 14.12.2026, in browser: dupa „Genereaza o adresa noua”, adresa abia aratata
+ * de panou raspundea 404 pe instanta calda. Starea se tine minte pe magazin, cu amprenta secretului vechi.
+ */
+test("⚠ ruta cere starea cu cheia cererii: un refuz din memorie se verifica intai cu baza", () => {
+  const r = viu(RUTA);
+  assert.match(r, /stare = await stareaPentruCheie\(clientPentruIntrari\(\), idMagazin, cheie\);/);
+  assert.match(r, /if \(!stare\) return negasit\(\);/);
+  assert.ok(!/stareaWebhookului|secretulSePotriveste/.test(r), "ruta compara din nou cheia cu starea tinuta minte");
+  const p = viu("src/lib/optinmonster/primire.ts");
+  assert.match(p, /const tinutaMinte = stari\.are\(businessId\);/);
+  /* Se reciteste numai o stare tinuta minte si nevida: id-urile la intamplare nu ajung la plafon. */
+  assert.match(p, /const refuzDinMemorie = tinutaMinte && stare !== null && \(!secretulSePotriveste\(stare, cheie\) \|\| !stare\.primeste\);/);
+  assert.ok(p.indexOf("refuzDinMemorie\n    && rateLimit(") > 0, "plafonul se consuma si fara un refuz din memorie");
+  /* Plafonul magazinului se consuma inaintea celui de pe instanta: un magazin batut nu le mananca pe ale celorlalte. */
+  const peMagazin = p.indexOf("rateLimit(`optinmonster:recitire:${businessId}`, RECITIRI_PE_MAGAZIN, 60_000)");
+  const peInstanta = p.indexOf('rateLimit("optinmonster:recitire", RECITIRI_PE_INSTANTA, 60_000)');
+  assert.ok(peMagazin > 0 && peMagazin < peInstanta);
+  assert.match(p, /return stare && secretulSePotriveste\(stare, cheie\) \? stare : null;/);
 });
 
 test("⚠ ce promite panoul, pagina chiar publica: variabilele pentru reguli si pentru texte", () => {
@@ -393,13 +454,38 @@ test("⚠ ce promite panoul, pagina chiar publica: variabilele pentru reguli si 
   assert.match(r, /w\.edinio = tinta;/);
 });
 
+/*
+ * ⚠ Gasit la proba cu sesiune din 14.12.2026: cu „Campaniile in magazin” oprite, panoul arata adresa
+ * webhookului si bifa „Abonatii ajung in Mesaje”, iar serverul raspundea `pastrat: false`. Primirea are
+ * comutatorul ei; serverul, panoul si lista trebuie sa spuna acelasi lucru.
+ */
+test("⚠ primirea abonatilor nu tine de comutatorul campaniilor: serverul si panoul spun acelasi lucru", () => {
+  const primire = viu("src/lib/optinmonster/primire.ts");
+  assert.match(primire, /primeste: optinMonsterPrimeste\(config\),/);
+  assert.ok(!primire.includes("optinMonsterGata"), "primirea a fost legata din nou de comutatorul campaniilor");
+  assert.match(viu("src/lib/optinmonster/config.ts"),
+    /export function optinMonsterPrimeste\(c: unknown\): boolean \{\s+return optinMonsterLegat\(c\) && abonatiDin\(\(c as Partial<OptinMonsterConfig>\)\.abonati\)\.activ;\s+\}/);
+  const panou = viu(PANOU);
+  /* Bifa din lista tine de aceeasi conditie ca serverul: legat, primirea pornita, adresa facuta. */
+  assert.match(panou, /const primireSalvata = conectat && initial\.abonati\.activ && primireConfigurata;/);
+  assert.match(panou, /\{ text: "Abonații ajung în Mesaje", facut: primireSalvata \},/);
+  /* Antetul nu mai spune un „oprit” singur cat timp abonatii intra. */
+  assert.ok(!panou.includes('"Conectat, oprit"'));
+  assert.match(panou, /\? \{ ton: "neutru", text: "Conectat, campanii oprite" \}/);
+  assert.match(panou, /\.\.\.\(primireSalvata \? \[\{ ton: "bun" as const, text: "Primește abonați" \}\] : \[\]\),/);
+});
+
 test("pagina e legata de lista integrarilor, de ghid, de catalog si de sigla ei", () => {
   const lista = viu("src/app/(dashboard)/dashboard/features/page.tsx");
   assert.match(lista, /\{ name: "OptinMonster",\s+logo: "\/integrations\/optinmonster\.png", id: "optinmonster" \}/);
   assert.ok(lista.includes('integration.id === "optinmonster" ? "/dashboard/features/optinmonster"'));
   assert.ok(lista.includes('integration.id === "optinmonster" ? optinMonsterActive'));
-  /* „Activ” cere si domeniu propriu: altfel cartonasul ar promite ceva ce nu se vede nicaieri. */
-  assert.match(lista, /if \(business && optinMonsterGata\(preloadedSettings\?\.optinmonster_config\)\) \{/);
+  /*
+   * „Activ” cand face ceva pentru magazin: primeste abonati (nu cere domeniu) sau are campaniile pornite pe
+   * domeniul propriu. Numai „pornit”, fara domeniu, ar promite ceva ce nu se vede nicaieri.
+   */
+  assert.match(lista, /let optinMonsterActive = !!business && optinMonsterPrimeste\(preloadedSettings\?\.optinmonster_config\);/);
+  assert.match(lista, /if \(business && !optinMonsterActive && optinMonsterGata\(preloadedSettings\?\.optinmonster_config\)\) \{/);
   assert.match(lista, /optinMonsterActive = !!\(\(cuDomeniu as \{ custom_domain\?: string \| null \} \| null\)\?\.custom_domain \?\? ""\)\.trim\(\);/);
   assert.ok(existsSync("public/integrations/optinmonster.png"));
   assert.match(viu("src/components/dashboard/IntegrationHeader.tsx"), /optinmonster: \{ src: "\/integrations\/optinmonster\.png", alt: "OptinMonster" \},/);
@@ -422,9 +508,10 @@ test("webhookul: fara cookie, cu durata marginita, cu locuri pe instanta si cu l
   assert.match(r, /export const maxDuration = 15;/);
   assert.match(r, /return cuLoc\("optinmonster-webhook", 20, async \(\) => \{/);
   /* Forma adresei se judeca inainte de orice drum la baza. */
-  assert.ok(r.indexOf("if (!UUID.test(magazin) || !secretWebhookValid(cheie)) return negasit();") < r.indexOf("stareaWebhookului("));
+  assert.ok(r.indexOf("if (!UUID.test(magazin) || !secretWebhookValid(cheie)) return negasit();") < r.indexOf("stareaPentruCheie("));
   /* ⚠ Limita se numara numai dupa ce secretul s-a potrivit: id-ul magazinului nu e un secret. */
-  assert.ok(r.indexOf("if (!stare || !secretulSePotriveste(stare, cheie)) return negasit();") < r.indexOf("return lucru(idMagazin, stare);"));
+  const refuz = r.indexOf("if (!stare) return negasit();");
+  assert.ok(refuz > 0 && refuz < r.indexOf("return lucru(idMagazin, stare);"));
   const post = r.slice(r.indexOf("export async function POST("));
   assert.ok(post.indexOf("rateLimit(`optinmonster-webhook:${magazin}`, PE_MINUT, 60_000)") < post.indexOf("citesteCorpul(req)"));
   /* Nicio citire filtrata pe un camp al coloanei care se decripteaza (ar decripta toate randurile). */

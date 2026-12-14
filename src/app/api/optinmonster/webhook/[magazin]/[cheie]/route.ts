@@ -4,7 +4,7 @@ import { cuLoc, jurnalRar } from "@/lib/intrari/locuri";
 import { rateLimit } from "@/lib/utils/rate-limit";
 import { secretWebhookValid } from "@/lib/optinmonster/config";
 import { citesteAbonatul } from "@/lib/optinmonster/abonat";
-import { asazaAbonatul, secretulSePotriveste, stareaWebhookului, type StareWebhook } from "@/lib/optinmonster/primire";
+import { asazaAbonatul, stareaPentruCheie, type StareWebhook } from "@/lib/optinmonster/primire";
 
 /**
  * WEBHOOKUL OPTINMONSTER: abonatii adunati de campanii ajung in „Mesaje” si, la cerere, la furnizorii de
@@ -67,6 +67,9 @@ const ocupat = () => refuzVazut(503, NU_ACUM, { "retry-after": "30" });
 
 /**
  * Poarta comuna: forma adresei, un loc pe instanta, apoi secretul. `lucru` porneste numai cu secretul potrivit.
+ *
+ * ⚠ Starea se cere cu cheia cererii (`stareaPentruCheie`): un refuz dat din memorie se verifica intai cu baza,
+ * ca adresa abia schimbata din panou sa mearga pe loc, nu dupa un minut.
  */
 async function cuSecretulPotrivit(
   { params }: Parametri,
@@ -79,12 +82,12 @@ async function cuSecretulPotrivit(
   return cuLoc("optinmonster-webhook", 20, async () => {
     let stare: StareWebhook | null;
     try {
-      stare = await stareaWebhookului(clientPentruIntrari(), idMagazin);
+      stare = await stareaPentruCheie(clientPentruIntrari(), idMagazin, cheie);
     } catch (e) {
       jurnalRar("optinmonster-webhook:citire", "[optinmonster/webhook] configurarea nu s-a putut citi; raspuns 503", e instanceof Error ? e.message : e);
       return ocupat();
     }
-    if (!stare || !secretulSePotriveste(stare, cheie)) return negasit();
+    if (!stare) return negasit();
     return lucru(idMagazin, stare);
   }, { plin: ocupat });
 }

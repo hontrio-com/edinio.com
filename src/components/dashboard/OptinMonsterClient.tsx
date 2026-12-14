@@ -23,6 +23,7 @@ import { Callout } from "@/components/ui/callout";
 import { Panel } from "@/components/ui/panel";
 import { ExplicatieCard } from "@/components/dashboard/ExplicatieCard";
 import { ButonDeconectare } from "@/components/dashboard/ButonDeconectare";
+import { useAreVoie } from "@/components/dashboard/CalitateaMea";
 import {
   BaraSalvare, CardCifre, ComutatorPrincipal, CumFunctioneaza, ListaConfigurare, PaginaIntegrare, RandComutator, Sectiune,
   ZonaDeconectare, useFormularIntegrare, type StareAntet,
@@ -118,6 +119,7 @@ export function OptinMonsterClient({
   businessId,
   initial,
   adresaWebhook,
+  primireConfigurata,
   domeniu,
   date,
   furnizoriNewsletter,
@@ -125,8 +127,14 @@ export function OptinMonsterClient({
 }: {
   businessId: string;
   initial: FormularOptinMonster;
-  /** Adresa de lipit in integrarea „Webhook” din OptinMonster; `null` cat timp primirea n-a fost pornita niciodata. */
+  /**
+   * Adresa de lipit in integrarea „Webhook” din OptinMonster. `null` cat timp primirea n-a fost pornita
+   * niciodata SI pentru cine doar vede integrarile: adresa tine loc de parola, deci serverul o da numai cui
+   * le administreaza (`adresaWebhookOptinMonster`).
+   */
   adresaWebhook: string | null;
+  /** Primirea a fost pornita macar o data (exista adresa), fie ca omul are voie s-o vada, fie ca nu. */
+  primireConfigurata: boolean;
   /** Domeniul propriu al magazinului (fara `www`), sau `null`. */
   domeniu: string | null;
   date: DatePanouOM;
@@ -135,6 +143,8 @@ export function OptinMonsterClient({
   eroareCitire: boolean;
 }) {
   const router = useRouter();
+  /* Numai pentru textul de sub comutatorul primirii: adevarul despre adresa il tine serverul. */
+  const administreaza = useAreVoie("integrari.administreaza");
   const [saving, setSaving] = useState(false);
   const [rotesc, setRotesc] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
@@ -216,17 +226,24 @@ export function OptinMonsterClient({
     }
   }
 
-  const stari: StareAntet[] = !conectat
-    ? [{ ton: "neutru", text: "Neconectat" }]
-    : !initial.activ
-      ? [{ ton: "neutru", text: "Conectat, oprit" }]
-      : domeniu
-        ? [{ ton: "bun", text: `Activ pe ${domeniu}` }]
-        : [{ ton: "asteptare", text: "Fără domeniu propriu" }];
-  const legatura = "inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline";
   /* Scriptul lor ajunge in magazin numai cu integrarea salvata pornita, pe domeniul propriu. */
   const inMagazin = conectat && initial.activ && !!domeniu;
-  const primireSalvata = conectat && initial.abonati.activ && !!adresaWebhook;
+  /*
+   * Primirea abonatilor nu tine de comutatorul campaniilor (vezi `optinMonsterPrimeste`), deci are starea ei
+   * in antet: cu un singur „oprit” acolo, pagina ar fi spus ca nu se intampla nimic in timp ce abonatii intra.
+   */
+  const primireSalvata = conectat && initial.abonati.activ && primireConfigurata;
+  const stari: StareAntet[] = !conectat
+    ? [{ ton: "neutru", text: "Neconectat" }]
+    : [
+      !initial.activ
+        ? { ton: "neutru", text: "Conectat, campanii oprite" }
+        : domeniu
+          ? { ton: "bun", text: `Activ pe ${domeniu}` }
+          : { ton: "asteptare", text: "Fără domeniu propriu" },
+      ...(primireSalvata ? [{ ton: "bun" as const, text: "Primește abonați" }] : []),
+    ];
+  const legatura = "inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline";
 
   return (
     <PaginaIntegrare
@@ -283,7 +300,7 @@ export function OptinMonsterClient({
         <Callout variant="warning" icon={Globe} title="OptinMonster cere domeniul propriu al magazinului">
           Campaniile apar numai pe domeniul tău, nu și pe adresa www.edinio.com.{" "}
           <Link href="/dashboard/settings?sectiune=domeniu" className="font-medium underline underline-offset-2">Conectează un domeniu</Link>,
-          apoi pornește campaniile de aici. Contul îl poți lega de pe acum.
+          apoi pornește campaniile de aici. Contul îl poți lega de pe acum, iar abonații trimiși prin webhook îi primești și fără domeniu.
         </Callout>
       )}
 
@@ -433,9 +450,16 @@ export function OptinMonsterClient({
             activ={f.abonati.activ}
             onChange={(v) => puneAbonati({ activ: v })}
           />
-          {primireSalvata && f.abonati.activ && (
+          {primireSalvata && f.abonati.activ && !adresaWebhook && (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {administreaza
+                ? "Adresa webhookului nu s-a putut citi acum. Reîncarcă pagina."
+                : "Primirea e pornită. Adresa webhookului ține loc de parolă, așa că o vede numai proprietarul magazinului și cine administrează integrările."}
+            </p>
+          )}
+          {primireSalvata && f.abonati.activ && adresaWebhook && (
             <div className="space-y-3 rounded-lg border border-border p-3">
-              <CampAdresa eticheta="Adresa webhookului" adresa={adresaWebhook!}
+              <CampAdresa eticheta="Adresa webhookului" adresa={adresaWebhook}
                 nota="În OptinMonster, la campanie: Integrations, Add New Integration, Webhook. Lipește adresa la Webhook URL și salvează campania. O faci la fiecare campanie de la care vrei abonații." />
               <div className="flex flex-wrap items-center gap-3">
                 <Button type="button" variant="outline" size="sm" onClick={handleRotire} disabled={rotesc}>

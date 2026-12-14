@@ -202,6 +202,18 @@ export function optinMonsterGata(c: unknown): boolean {
   return optinMonsterLegat(c) && (c as Partial<OptinMonsterConfig>).activ === true;
 }
 
+/**
+ * Abonatii trimisi prin webhook se primesc: contul e legat si primirea e pornita.
+ *
+ * ⚠ NU TINE de comutatorul „Campaniile in magazin” (`activ`). Acela scoate scriptul din vitrina; primirea are
+ * comutatorul ei. Cat au fost legate, un magazin cu campaniile oprite (sau fara domeniu propriu, unde nici nu
+ * se pot porni) arata in panou adresa webhookului si bifa „Abonatii ajung in Mesaje”, iar serverul arunca in
+ * tacere abonatii trimisi la ea: masurat la proba cu sesiune din 14.12.2026.
+ */
+export function optinMonsterPrimeste(c: unknown): boolean {
+  return optinMonsterLegat(c) && abonatiDin((c as Partial<OptinMonsterConfig>).abonati).activ;
+}
+
 /* ═══ Ce stie vitrina ═══ */
 
 /** Campurile aduse in antetul magazinului, prin cale JSON (`om_*` in `incarcaAntetMagazin`). */

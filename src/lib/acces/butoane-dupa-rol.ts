@@ -52,6 +52,9 @@ export const IN_AFARA_ROLURILOR: Readonly<Record<string, string>> = {
   "src/app/(dashboard)/dashboard/features/smso/page.tsx":
     "nu e un buton: pagina cere pe server adresa de webhook SMSO (compusa cu un secret, deci data doar celui care "
     + "administreaza integrarile); la refuz adresa pur si simplu nu se arata, iar formularul sta in scheletul blocat",
+  "src/app/(dashboard)/dashboard/features/optinmonster/page.tsx":
+    "nu e un buton: pagina cere pe server adresa webhookului OptinMonster (tine loc de parola, deci data doar celui "
+    + "care administreaza integrarile); la refuz adresa nu se arata, iar formularul sta in scheletul blocat",
 };
 
 const LISTARI = "integrari.administreaza|produse.editeaza";

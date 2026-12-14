@@ -123,6 +123,8 @@ const CITIRI: readonly string[] = [
   // citiri chemate la deschiderea unei pagini (gasite in browser)
   "src/lib/actions/store-design.actions.ts::areDesignDeDinainteDeTema",
   "src/lib/actions/sms.actions.ts::getSmsoWebhookUrl",
+  /* OptinMonster (14.12.2026): adresa webhookului, data numai cui administreaza integrarile. Nu schimba nimic. */
+  "src/lib/actions/optinmonster.actions.ts::adresaWebhookOptinMonster",
   // editorul: istoricul si datele unei pagini
   "src/lib/actions/store-design.actions.ts::getDesignVersion",
   "src/lib/actions/store-design.actions.ts::listDesignVersions",

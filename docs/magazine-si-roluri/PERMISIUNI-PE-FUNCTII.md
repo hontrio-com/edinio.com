@@ -10,7 +10,7 @@ si, pe macar un drum, le cere pe toate.
 
 ## Pe scurt
 
-- trec prin poarta: **825 actiuni**, **38 rute** si **102 pagini** (965 in total);
+- trec prin poarta: **826 actiuni**, **38 rute** si **102 pagini** (966 in total);
 - nu trec prin poarta, cu motivul scris in `src/lib/acces/exceptii-poarta.ts`: 89 actiuni, 215 rute, 6 pagini
   (vitrina, contul omului, panoul platformei, cronuri, webhookuri, contul cumparatorului).
 
@@ -18,12 +18,12 @@ si, pe macar un drum, le cere pe toate.
 
 | Rol | Are voie | Refuzat | Depinde de ce cere |
 |---|---:|---:|---:|
-| Proprietar | 965 | 0 | 0 |
-| Administrator | 961 | 3 | 1 |
-| Manager | 642 | 320 | 3 |
-| Agent de vanzari | 318 | 644 | 3 |
-| Responsabil produse | 181 | 781 | 3 |
-| Operator comenzi | 290 | 673 | 2 |
+| Proprietar | 966 | 0 | 0 |
+| Administrator | 962 | 3 | 1 |
+| Manager | 642 | 321 | 3 |
+| Agent de vanzari | 318 | 645 | 3 |
+| Responsabil produse | 181 | 782 | 3 |
+| Operator comenzi | 290 | 674 | 2 |
 
 „Depinde” = functiile cu cerinta socotita la rulare (jos): omul are voie la o parte din ce face functia.
 
@@ -71,7 +71,7 @@ si, pe macar un drum, le cere pe toate.
 | integrari | `integrari.administreaza` sau `produse.editeaza` (`SCHIMBA_LISTARI`) | 57 |  |  |
 | integrari | `integrari.vede` sau `comenzi.vede` (`VEDE_COMENZI_DIN_AFARA`) | 24 | 2 |  |
 | integrari | `integrari.vede` sau `produse.vede` (`VEDE_LISTARI`) | 41 |  |  |
-| integrari | `integrari.administreaza` | 263 | 7 | 1 |
+| integrari | `integrari.administreaza` | 264 | 7 | 1 |
 | integrari | `integrari.administreaza` sau `comenzi.editeaza` | 4 |  |  |
 | integrari | `integrari.administreaza` sau `mesaje.raspunde` | 2 |  |  |
 | integrari | `integrari.administreaza` sau `sms.trimite` |  | 1 |  |
@@ -444,7 +444,7 @@ si, pe macar un drum, le cere pe toate.
 - **pepita**: listaProdusePepita, verificaProdusePepita
 - **trendyol**: getTrendyolAttributeValues, getTrendyolCategoryAttributes, getTrendyolListingEditor, getTrendyolListings, getTrendyolProductIds, getTrendyolProductPage, searchTrendyolBrands, searchTrendyolCategories, suggestTrendyolAttributes, suggestTrendyolCategoryMap
 
-### `integrari.administreaza` (271)
+### `integrari.administreaza` (272)
 
 - dashboard/features/hontrio/autorizare
 - /api/google-analytics/oauth/callback GET
@@ -496,7 +496,7 @@ si, pe macar un drum, le cere pe toate.
 - **okazii**: conecteazaOkazii, deconecteazaOkazii, dezvaluieAdresaFeeduluiOkazii, pornesteFeedulOkazii, rotesteCheiaFeeduluiOkazii, salveazaAdresaRidicareOkazii, salveazaSetariOkazii
 - **olx-cont**: inlocuiesteOlxImagineFirma, puneOlxBannerFirma, puneOlxLogoFirma, salveazaOlxProfilFirma, stergeOlxImagineFirma
 - **olx**: buyOlxAdvertPacket, buyOlxCategoryPacket, buyOlxPaidFeature, disconnectOlx, lamuresteOlxPlata, renuntaLaOlxPlata, saveOlxSettings, startOlxOAuth
-- **optinmonster**: deconecteazaOptinMonster, salveazaOptinMonster, schimbaAdresaOptinMonster
+- **optinmonster**: adresaWebhookOptinMonster, deconecteazaOptinMonster, salveazaOptinMonster, schimbaAdresaOptinMonster
 - **packeta**: disconnectPacketa, savePacketaConfig, testPacketaConnectionAction
 - **pallex**: disconnectPallex, savePallexConfig, testPallexConnectionAction
 - **payu**: deconecteazaPayu, salveazaConfigPayu, verificaLegaturaPayu

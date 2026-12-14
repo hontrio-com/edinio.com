@@ -5,12 +5,13 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logError } from "@/lib/error-logger";
 import {
-  OPTINMONSTER_GOL, abonatiDin, curata, idValid, secretWebhookValid,
+  OPTINMONSTER_GOL, abonatiDin, caleaWebhookului, curata, idValid, secretWebhookValid,
   type OptinMonsterConfig,
 } from "@/lib/optinmonster/config";
 import { citesteOptinMonsterDinBaza, secretNou } from "@/lib/optinmonster/server";
+import { adresaPublica } from "@/lib/adresa-publica";
 import { poartaIntegrarii } from "@/lib/acces/magazin";
-import type { Cerinta } from "@/lib/acces/cerinte";
+import { citire, type Cerinta } from "@/lib/acces/cerinte";
 
 /* Faptele de aici ajung in jurnalul magazinului cu numele integrarii alaturi (`poartaIntegrarii`, in lib/acces/magazin). */
 const { magazinulMeuSauNimic } = poartaIntegrarii("OptinMonster");
@@ -20,6 +21,9 @@ const { magazinulMeuSauNimic } = poartaIntegrarii("OptinMonster");
 
   ⚠ "use server": FIECARE export de aici e o actiune care se poate chema din browser. Nimic altceva nu se
   exporta (vezi „use server expune fiecare export”). Fiecare incepe cu `requireOwned`.
+
+  ⚠ ADRESA WEBHOOKULUI O DA NUMAI `adresaWebhookOptinMonster`, cui administreaza integrarile. Actiunile care
+  scriu raspund doar `{ ok: true }`: pagina se reincarca si isi cere adresa din nou, prin aceeasi poarta.
 
   ⚠ CITIREA CU CHEIA DE SERVICIU, SCRIEREA CU CLIENTUL OMULUI. Citita cu clientul lui, configurarea vine
   cu secretul webhookului cifrat (`enc.v1.…`), iar scrisa inapoi asa ar fi fost cifrata a doua oara.
@@ -86,6 +90,9 @@ export type CampOptinMonster = "cont" | "utilizator" | null;
 export type RaspunsOptinMonster =
   | { ok: true }
   | { error: string; camp?: CampOptinMonster };
+
+/** Raspunsul la cererea adresei webhookului: adresa (sau `null`, cat timp nu exista una), ori refuzul portii. */
+export type AdresaWebhookOptinMonster = { adresa: string | null } | { error: string };
 
 export type IntrareOptinMonster = {
   /** Account ID, din codul de instalare la nivel de cont. */
@@ -169,6 +176,27 @@ export async function schimbaAdresaOptinMonster(businessId: string): Promise<Ras
   if (!(await scrie(owned.supabase, businessId, next))) return { error: "Eroare la salvare. Încearcă din nou." };
   revalideaza();
   return { ok: true };
+}
+
+/**
+ * Adresa webhookului, de lipit in integrarea „Webhook” din OptinMonster. `null` cat timp primirea abonatilor
+ * n-a fost pornita niciodata (nu exista inca un secret).
+ *
+ * ⚠ SE INTOARCE NUMAI CUI ADMINISTREAZA INTEGRARILE: adresa e o CAPABILITATE, nu o informatie. OptinMonster nu
+ * semneaza nimic, deci cine o are poate scrie abonati in „Mesaje” si, cu „Trimite-i si la newsletter” pornit,
+ * la furnizorul de newsletter al magazinului. Cine doar VEDE integrarile (managerul) afla din pagina ca
+ * primirea e pornita, fara adresa. Aceeasi regula ca la adresa SMSO (`getSmsoWebhookUrl`).
+ * Gasit la proba din 14.12.2026: pagina compunea adresa pentru oricine o putea deschide.
+ *
+ * E o citire: cerinta e invelita in `citire(...)`, deci deschiderea paginii nu lasa urma in jurnal.
+ */
+export async function adresaWebhookOptinMonster(businessId: string): Promise<AdresaWebhookOptinMonster> {
+  const owned = await requireOwned(citire("integrari.administreaza"), businessId);
+  if ("error" in owned) return owned;
+  const citit = await citesteSigur(businessId);
+  if ("error" in citit) return citit;
+  const secret = citit.config?.webhook_secret;
+  return { adresa: secretWebhookValid(secret) ? `${adresaPublica()}${caleaWebhookului(businessId, secret)}` : null };
 }
 
 /**

@@ -44,7 +44,7 @@ import type { MailchimpConfig } from "@/lib/mailchimp";
 import type { BrevoConfig } from "@/lib/brevo";
 import type { KlaviyoConfig } from "@/lib/klaviyo";
 import { theMarketerGata } from "@/lib/themarketer/config";
-import { optinMonsterGata } from "@/lib/optinmonster/config";
+import { optinMonsterGata, optinMonsterPrimeste } from "@/lib/optinmonster/config";
 import { aboutyouGloballyEnabled } from "@/lib/aboutyou/auth";
 import { trendyolGloballyEnabled } from "@/lib/trendyol/auth";
 import { easysalesPermisPentru } from "@/lib/easysales/constante";
@@ -610,12 +610,14 @@ export default async function IntegrationsPage() {
   const hontrioVizibil = HONTRIO_LIVE || hontrioActive;
 
   /*
-   * OptinMonster: „Activ” numai cu domeniu propriu, fiindca scriptul lor se incarca numai acolo (vezi
-   * `optinMonsterPeGazda`). Domeniul se citeste doar cand integrarea e pornita si legata: magazinele fara
-   * OptinMonster nu platesc drumul la baza (vezi nota de mai sus despre interogarile facute degeaba).
+   * OptinMonster: „Activ” cand face ceva pentru magazin. Ori primeste abonati prin webhook (nu cere domeniu),
+   * ori are campaniile pornite pe domeniul propriu, fiindca scriptul lor se incarca numai acolo (vezi
+   * `optinMonsterPeGazda`). Domeniul se citeste doar cand campaniile sunt pornite si primirea nu a hotarat
+   * deja: magazinele fara OptinMonster nu platesc drumul la baza (vezi nota de mai sus despre interogarile
+   * facute degeaba).
    */
-  let optinMonsterActive = false;
-  if (business && optinMonsterGata(preloadedSettings?.optinmonster_config)) {
+  let optinMonsterActive = !!business && optinMonsterPrimeste(preloadedSettings?.optinmonster_config);
+  if (business && !optinMonsterActive && optinMonsterGata(preloadedSettings?.optinmonster_config)) {
     const { data: cuDomeniu } = await createAdminClient().from("businesses").select("custom_domain").eq("id", business.id).maybeSingle();
     optinMonsterActive = !!((cuDomeniu as { custom_domain?: string | null } | null)?.custom_domain ?? "").trim();
   }

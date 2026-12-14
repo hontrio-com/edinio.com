@@ -218,6 +218,38 @@ test("secretul unui magazin nu deschide webhookul altuia", async () => {
   assert.equal(scrise[0]?.business_id, ALT);
 });
 
+/*
+ * ⚠ Gasit la proba cu sesiune din 14.12.2026, in browser: adresa abia aratata de panou dupa „Genereaza o
+ * adresa noua” raspundea 404 pe instanta calda, fiindca starea tinuta minte purta inca un minut amprenta
+ * secretului vechi. Un refuz dat din memorie se verifica acum intai cu baza (`stareaPentruCheie`).
+ */
+test("⚠ dupa „Genereaza o adresa noua”, adresa noua primeste pe loc pe aceeasi instanta, iar cea veche nu", async () => {
+  const ROTIT = "66666666-6666-4666-8666-666666666666";
+  configuri.set(ROTIT, configBuna());
+  assert.deepEqual((await trimite(abonat({ moment: 11 }), ctx(ROTIT))).corp, { ok: true, pastrat: true });
+  /* Comerciantul schimba adresa din panou; instanta tine inca minte starea veche. */
+  configuri.set(ROTIT, configBuna({ webhook_secret: ALT_SECRET }));
+  const laNoua = await trimite(abonat({ moment: 12 }), ctx(ROTIT, ALT_SECRET));
+  assert.equal(laNoua.status, 200);
+  assert.deepEqual(laNoua.corp, { ok: true, pastrat: true });
+  assert.equal(scrise.length, 2);
+  const laVeche = await trimite(abonat({ moment: 13 }), ctx(ROTIT, SECRET));
+  assert.equal(laVeche.status, 404);
+  assert.deepEqual(laVeche.corp, { error: "negasit" });
+  assert.equal(scrise.length, 2);
+});
+
+test("⚠ dupa repornirea primirii din panou, urmatorul abonat se pastreaza", async () => {
+  const REPORNIT = "77777777-7777-4777-8777-777777777777";
+  configuri.set(REPORNIT, configBuna({ abonati: { activ: false, newsletter: false, cere_acord: true } }));
+  assert.deepEqual((await trimite(abonat({ moment: 21 }), ctx(REPORNIT))).corp, { ok: true, pastrat: false });
+  assert.equal(scrise.length, 0);
+  configuri.set(REPORNIT, configBuna());
+  assert.deepEqual((await trimite(abonat({ moment: 22 }), ctx(REPORNIT))).corp, { ok: true, pastrat: true });
+  assert.equal(scrise.length, 1);
+  assert.equal(scrise[0]?.business_id, REPORNIT);
+});
+
 /* ═══ Ce se pastreaza ═══ */
 
 test("abonatul bun se pastreaza in Mesaje inainte de raspuns, fara adresa IP", async () => {
@@ -263,10 +295,10 @@ test("GET cu secretul bun raspunde 200; cu unul gresit, 404", async () => {
   assert.equal(scrise.length, 0);
 });
 
-test("cu primirea oprita sau cu integrarea oprita, abonatul nu se pastreaza si vizitatorul nu vede o eroare", async () => {
+test("cu primirea oprita sau cu contul nelegat, abonatul nu se pastreaza si vizitatorul nu vede o eroare", async () => {
   const opriri: Partial<Config>[] = [
     { abonati: { activ: false, newsletter: true, cere_acord: false } },
-    { activ: false },
+    { activ: false, abonati: { activ: false, newsletter: false, cere_acord: true } },
     { cont: "" },
   ];
   for (const oprire of opriri) {
@@ -279,6 +311,21 @@ test("cu primirea oprita sau cu integrarea oprita, abonatul nu se pastreaza si v
   await rasuflare();
   assert.equal(scrise.length, 0);
   assert.deepEqual(citiriNewsletter(), []);
+});
+
+/*
+ * ⚠ „Campaniile in magazin” oprite NU inseamna primirea oprita. Comutatorul acela scoate scriptul din vitrina;
+ * adresa webhookului ramane afisata in panou si trebuie sa primeasca. Un magazin fara domeniu propriu e mereu
+ * in starea asta (acolo campaniile nu se pot porni), deci altfel n-ar fi primit niciodata niciun abonat.
+ */
+test("cu campaniile oprite in magazin, abonatul trimis la adresa din panou se pastreaza", async () => {
+  configuri.set(MAGAZIN, configBuna({ activ: false }));
+  uitaPrimirea();
+  const r = await trimite(abonat());
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.corp, { ok: true, pastrat: true });
+  assert.equal(scrise.length, 1);
+  assert.equal((scrise[0].data as Record<string, unknown>).optinmonster, true);
 });
 
 /* ═══ Aceeasi trimitere, venita a doua oara ═══ */

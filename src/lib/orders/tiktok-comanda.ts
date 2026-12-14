@@ -9,6 +9,7 @@ import { utilizatorulPentruTikTok, dateDinAdresaTikTok } from "@/lib/tiktok/date
 import { continutTikTokComanda } from "@/lib/tiktok/continut";
 import { clientDeMarketplace } from "./client-de-marketplace";
 import { vanzareaEConfirmata, asteaptaIncasareOnline } from "./vanzare-confirmata";
+import { esteUuid } from "@/lib/supabase/ids";
 
 /*
   ═══════════════════════════════════════════════════════════════════════════════
@@ -160,7 +161,8 @@ export async function raporteazaCumparareaTikTok(orderId: string, admin: Admin =
     const { data: deja } = await admin.from("tiktok_comenzi_raportate").select("order_id").eq("order_id", orderId).maybeSingle();
     if (deja) return "deja-raportata";
 
-    const ids = [...new Set(((Array.isArray(comanda.items) ? comanda.items : []) as LinieComanda[]).map((l) => l.product_id).filter((x): x is string => !!x))];
+    /* ⚠ Numai uuid-uri: o extraoptiune (`extra_<id>`) in `.in()` rupe toata citirea. Vezi `meta-comanda.ts`. */
+    const ids = [...new Set(((Array.isArray(comanda.items) ? comanda.items : []) as LinieComanda[]).map((l) => l.product_id).filter(esteUuid))];
     const paginiSectiuni = new Map<string, unknown>();
     if (ids.length) {
       const { data: produse } = await admin.from("products").select("id, page_sections").in("id", ids);

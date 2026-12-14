@@ -9,6 +9,7 @@ import { normalizeazaPentruMeta, hashuieste, dateDinAdresa } from "@/lib/faceboo
 import { continutComanda } from "@/lib/facebook/pixel-continut";
 import { clientDeMarketplace } from "./client-de-marketplace";
 import { vanzareaEConfirmata, asteaptaIncasareOnline } from "./vanzare-confirmata";
+import { esteUuid } from "@/lib/supabase/ids";
 
 /*
   ═══════════════════════════════════════════════════════════════════════════════
@@ -166,7 +167,13 @@ export async function raporteazaCumparareaMeta(orderId: string, admin: Admin = c
     const { data: deja } = await admin.from("meta_comenzi_raportate").select("order_id").eq("order_id", orderId).maybeSingle();
     if (deja) return "deja-raportata";
 
-    const ids = [...new Set(((Array.isArray(comanda.items) ? comanda.items : []) as LinieComanda[]).map((l) => l.product_id).filter((x): x is string => !!x))];
+    /*
+     * ⚠ NUMAI UUID-URI in `.in()` (14.12.2026). Extraoptiunile stau in `items` cu `product_id` de forma
+     * `extra_<id>`, iar PostgREST refuza TOT raspunsul cand o valoare nu e uuid (22P02): `produse` venea
+     * `null`, iar la o comanda cu ambalaj cadou variantele plecau cu ID-ul produsului in loc de al lor.
+     * Vezi `lib/supabase/ids.ts`.
+     */
+    const ids = [...new Set(((Array.isArray(comanda.items) ? comanda.items : []) as LinieComanda[]).map((l) => l.product_id).filter(esteUuid))];
     const paginiSectiuni = new Map<string, unknown>();
     if (ids.length) {
       const { data: produse } = await admin.from("products").select("id, page_sections").in("id", ids);

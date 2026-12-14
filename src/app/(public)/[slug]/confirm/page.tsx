@@ -41,6 +41,7 @@ import { VanzareOptinMonster } from "@/components/public/VanzareOptinMonster";
 import { parseCookieBannerConfig } from "@/lib/cookie-consent";
 import { RUTA_PORNIRE_PLATA, type PaymentProcessorType } from "@/lib/payment-methods";
 import { ReincearcaPlata } from "@/components/storefront/ReincearcaPlata";
+import { esteUuid } from "@/lib/supabase/ids";
 
 /** Procesatorii care trimit aici la esec SI isi apara incercarile. Vezi nota de la `reincercare`. */
 const PROCESATORI_CU_REINCERCARE: ReadonlySet<string> = new Set<PaymentProcessorType>(["stripe", "ipay", "klarna", "revolut", "payu", "viva", "librapay", "ingwebpay", "egenius", "gpwebpay"]);
@@ -260,7 +261,11 @@ export default async function ConfirmPage({ params, searchParams }: Props) {
   const arePixel = !!marketingConfig?.facebook_pixel_id || !!marketingConfig?.tiktok_pixel_id
     || !!marketingConfig?.google_ads_conversion_id;
   if (orderId && vanzareConfirmata && arePixel && !clientDeMarketplace(sursaComenzii)) {
-    const idsProduse = [...new Set(orderItems.map((i) => i.product_id).filter((x): x is string => !!x))];
+    /*
+     * ⚠ Numai uuid-uri: o extraoptiune (`extra_<id>`, ambalajul cadou) in `.in()` rupe TOATA citirea (PostgREST
+     * raspunde 400, iar `produse` vine `null`), si atunci variantele pleaca la pixeli cu ID-ul produsului.
+     */
+    const idsProduse = [...new Set(orderItems.map((i) => i.product_id).filter(esteUuid))];
     const sectiuni = new Map<string, unknown>();
     if (idsProduse.length) {
       const { data: produse } = await createAdminClient().from("products").select("id, page_sections").in("id", idsProduse);

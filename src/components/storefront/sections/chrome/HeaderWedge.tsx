@@ -57,6 +57,12 @@ export function HeaderWedge({ settings }: { settings: Record<string, unknown> })
 
   const { actiuni, are, meniuCls, meniuStyle } = useHeaderSettings(settings, HEADER_VARIANT_ACTIONS.wedge);
   const meniuStanga = settings.menuAlign === "stanga";
+  /*
+   * Placa alba sub sigla (`placaSigla` din registru). ⚠ Fondul si spatiul stau pe IMAGINE, nu pe un invelis: cu
+   * `box-sizing: border-box` inaltimea ramane cea aleasa la „Mărimea logo-ului”, deci randul de 56 px de pe telefon
+   * (taiat de `overflow-hidden`, din cauza benzii) nu poate fi depasit. Sigla se micsoreaza in placa, nu placa in rand.
+   */
+  const placaSigla = settings.placaSigla === true;
 
   const [cautareDeschisa, setCautareDeschisa] = useState(false);
 
@@ -79,7 +85,7 @@ export function HeaderWedge({ settings }: { settings: Record<string, unknown> })
         <div className="relative mx-auto px-4" style={{ maxWidth: "var(--st-container)" }}>
           <div className="h-14 lg:h-[88px] st-rand-sigla flex items-center gap-3 lg:gap-8">
             <div className="lg:hidden flex items-center gap-1 shrink-0">
-              <StoreNavHamburger items={menu} basePath={basePath} color="var(--st-primary)" logoUrl={business.logo_url} storeName={nume} currentSlug={currentPageSlug} tema="inchisa" panaLa="lg" stil="simplu" />
+              <StoreNavHamburger items={menu} basePath={basePath} color="var(--st-primary)" logoUrl={business.logo_url} storeName={nume} currentSlug={currentPageSlug} tema="inchisa" panaLa="lg" stil="simplu" placaSigla={placaSigla} />
               {are("cautare") && (
                 <button type="button" onClick={() => setCautareDeschisa((v) => !v)} aria-label="Cauta produse"
                   className="w-11 h-11 -m-1.5 flex items-center justify-center hover:opacity-70 transition-opacity">
@@ -93,7 +99,7 @@ export function HeaderWedge({ settings }: { settings: Record<string, unknown> })
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img src={cdnImage(business.logo_url, 480)} alt={nume}
                   style={stilSiglaAntet(logoSize)}
-                  className="w-auto object-contain st-sigla" />
+                  className={`w-auto object-contain st-sigla${placaSigla ? " box-border rounded-md bg-white px-2.5 py-1.5" : ""}`} />
               ) : (
                 /*
                   `pr-1 -mr-1`: numele e ITALIC, deci ultima litera se apleaca in

@@ -136,7 +136,7 @@ export function ColoanaSubsol({ coloana, idSubsol, stil }: { coloana: BlockInsta
       return (
         <div className="min-w-0">
           {s.arataLogo !== false && (
-            <div className={`flex items-center gap-3 min-w-0 ${stil.placaSigla && business.logo_url ? "w-fit max-w-full rounded-md bg-white px-4 py-3" : ""}`}>
+            <div className={`flex items-center gap-3 min-w-0 ${(stil.placaSigla || s.placaSigla === true) && business.logo_url ? "w-fit max-w-full rounded-md bg-white px-4 py-3" : ""}`}>
               {business.logo_url ? (
                 /*
                   Aceeasi adresa ca in antet (480 pe scara comuna), ca browserul sa foloseasca fisierul deja adus, si

@@ -592,6 +592,16 @@ export const SECTION_REGISTRY: Partial<Record<SectionKind, SectionMeta>> = {
               { value: "stanga", label: "Lângă logo" },
             ],
           },
+          /*
+           * ⚠ Banda e INCHISA: o sigla desenata pe alb (print247, 16.12.2026) iesea un dreptunghi alb lipit pe ea, iar
+           * una inchisa la culoare nu se vedea deloc. Placa e aceeasi ca la subsolul temei Jupiter (`placaSigla`).
+           */
+          {
+            key: "placaSigla",
+            type: "toggle",
+            label: "Logo-ul pe placă albă",
+            help: "Pentru un logo cu fundal alb sau închis la culoare: îl așază pe o placă albă rotunjită, ca să se vadă curat pe banda închisă.",
+          },
         ],
         defaults: { ...HEADER_DEFAULTS, menuAlign: "centru" },
       },

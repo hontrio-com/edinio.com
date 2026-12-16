@@ -131,12 +131,14 @@ const STIL_BUTON = {
   simplu: "w-11 h-11 -m-1.5 flex items-center justify-center text-current hover:opacity-70 transition-opacity shrink-0",
 } as const;
 
-export function StoreNavHamburger({ items, basePath, color, currentSlug, logoUrl, storeName, panaLa = "md", stil = "incadrat", tema = "clasic" }: {
+export function StoreNavHamburger({ items, basePath, color, currentSlug, logoUrl, storeName, panaLa = "md", stil = "incadrat", tema = "clasic", placaSigla = false }: {
   items: MenuItem[]; basePath: string; color: string; currentSlug?: string | null;
   logoUrl?: string | null; storeName: string; panaLa?: keyof typeof PANA_LA;
   stil?: keyof typeof STIL_BUTON;
   /** Cum arata panoul. Vezi `TEME_PANOU`. */
   tema?: keyof typeof TEME_PANOU;
+  /** Sigla pe placa alba, ca in antetul care deschide panoul (`placaSigla` din antetul „wedge”). */
+  placaSigla?: boolean;
 }) {
   const t = TEME_PANOU[tema];
   const bp = PANA_LA[panaLa];
@@ -230,7 +232,10 @@ export function StoreNavHamburger({ items, basePath, color, currentSlug, logoUrl
               <div className="flex items-center gap-2 min-w-0">
                 {logoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={cdnImage(logoUrl, 480)} alt={storeName} className="h-8 w-auto max-w-[140px] object-contain" />
+                  <img src={cdnImage(logoUrl, 480)} alt={storeName}
+                    className={placaSigla
+                      ? "h-10 w-auto max-w-[150px] object-contain box-border rounded-md bg-white px-2 py-1.5"
+                      : "h-8 w-auto max-w-[140px] object-contain"} />
                 ) : (
                   // Fara logo, panoul arata NUMELE, ca header-ul de deasupra lui.
                   // Patratul cu initiala era a doua cadere de rezerva pentru

@@ -208,6 +208,12 @@ const COLOANE_SUBSOL: Record<string, BlocMeta> = {
       unica: true,
       campuri: [
         { key: "arataLogo", type: "toggle", label: "Logo-ul" },
+        {
+          key: "placaSigla",
+          type: "toggle",
+          label: "Logo-ul pe placă albă",
+          help: "Pentru un logo cu fundal alb sau închis la culoare, pe un subsol închis.",
+        },
         { key: "arataSloganul", type: "toggle", label: "Sloganul magazinului" },
         { key: "text", type: "textarea", label: "Text", maxLength: 300 },
         { key: "arataRetelele", type: "toggle", label: "Rețelele sociale" },

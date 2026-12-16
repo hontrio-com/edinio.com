@@ -98,8 +98,7 @@ function termsTemplate(
 <p>Orice neînțelegere apărută între Vânzător și Cumpărător va fi soluționată, în primă instanță, pe cale amiabilă. În cazul în care nu se ajunge la o soluție amiabilă, litigiile vor fi supuse instanțelor judecătorești competente de pe raza județului în care Vânzătorul își are sediul social, aplicându-se legislația română.</p>
 <p>Consumatorii pot apela și la soluționarea alternativă a litigiilor (SAL) prin:</p>
 <ul>
-<li><strong>ANPC</strong> (Autoritatea Națională pentru Protecția Consumatorilor): <em>www.anpc.ro</em>, Centrul SAL: <em>https://reclamatii.anpc.ro</em></li>
-<li><strong>Platforma ODR</strong> a Comisiei Europene (pentru litigii online): <em>https://ec.europa.eu/consumers/odr</em></li>
+<li><strong>ANPC</strong> (Autoritatea Națională pentru Protecția Consumatorilor): <em>www.anpc.ro</em>, platforma SAL: <em>https://reclamatiisal.anpc.ro</em></li>
 </ul>
 
 <h3>13. Legea Aplicabilă</h3>

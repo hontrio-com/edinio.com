@@ -19,7 +19,7 @@ import { raportContrast } from "@/lib/storefront/design/css-vars";
  *  - datele de identificare ale firmei (CUI, Reg. Com., sedii)
  *  - functia de retragere din contract, ceruta de OUG 18/2026
  *  - cele sase pagini de politici
- *  - insignele ANPC SAL si SOL
+ *  - insigna ANPC SAL, cu legatura catre platforma SAL (Ordinul ANPC 449/2022, art. 2)
  *  - insigna Netopia, obligatorie cand plata cu cardul e activa
  *
  * Fiecare varianta de footer trebuie sa compuna aceasta componenta. Motivul e
@@ -117,14 +117,18 @@ function InsigneProprii({ ton }: { ton: TonFooter }) {
 }
 
 /**
- * Insigna ANPC (SAL / SOL), obligatorie in subsolul oricarui magazin.
+ * Insigna ANPC SAL, obligatorie in subsolul oricarui magazin.
+ *
+ * ⚠ 16.12.2026: SAL duce la platforma SAL (https://reclamatiisal.anpc.ro), cum cere art. 2 alin. (2) din Ordinul ANPC
+ * 449/2022, in forma modificata prin Ordinul ANPC 270/2026. Vechea adresa (anpc.ro/ce-este-sal) dadea 404. Insigna SOL
+ * a iesit: platforma europeana ODR s-a inchis la 20.07.2025 (Regulamentul UE 2024/3228), iar ordinul a scos-o din anexa.
  *
  * Fisierul e AVIF, dar cu rezerva WebP (19.11.2026, auditul temelor): AVIF lipseste din Edge pana la versiunea 121 si
  * din WebKit-ul fara codec (proba pe WebKit o arata rupta pe fiecare pagina), iar o insigna ceruta de lege nu are voie
  * sa depinda de asta. Browserul care stie AVIF il ia pe el (3-6 KB); restul primesc WebP-ul.
  * `height` e cel adevarat (500 x 124 la 98 px latime), ca locul pozei sa fie rezervat corect inainte sa soseasca.
  */
-function InsignaAnpc({ fisier, alt }: { fisier: "anpc-sal" | "anpc-sol"; alt: string }) {
+function InsignaAnpc({ fisier, alt }: { fisier: "anpc-sal"; alt: string }) {
   return (
     <picture>
       <source srcSet={`/${fisier}.avif`} type="image/avif" />
@@ -195,13 +199,9 @@ export function FooterLegal({ ton = "inchis", cuPagini = true }: {
       <div className="shrink-0">
         <p className={t.titlu}>Protectia consumatorilor</p>
         <div className="flex items-center gap-3">
-          <a href="https://anpc.ro/ce-este-sal/" target="_blank" rel="noopener noreferrer"
+          <a href="https://reclamatiisal.anpc.ro" target="_blank" rel="noopener noreferrer"
             className="hover:opacity-80 transition-opacity" title="SAL - Solutionarea Alternativa a Litigiilor">
             <InsignaAnpc fisier="anpc-sal" alt="ANPC SAL - Solutionarea Alternativa a Litigiilor" />
-          </a>
-          <a href="https://ec.europa.eu/consumers/odr" target="_blank" rel="noopener noreferrer"
-            className="hover:opacity-80 transition-opacity" title="SOL - Solutionarea Online a Litigiilor">
-            <InsignaAnpc fisier="anpc-sol" alt="ANPC SOL - Solutionarea Online a Litigiilor" />
           </a>
         </div>
       </div>

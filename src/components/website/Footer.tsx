@@ -128,7 +128,7 @@ export function Footer() {
           </p>
 
           {/*
-            Insignele ANPC. Pe fundal alb nu mai au nevoie de opacitate
+            Insigna ANPC SAL. Pe fundal alb nu mai are nevoie de opacitate
             coborâtă: pe cel închis stăteau la 0,6 tocmai ca să nu strige.
 
             ⚠ AVIF cu rezervă WebP (20.11.2026), ca în subsolul magazinelor
@@ -137,11 +137,8 @@ export function Footer() {
             doar AVIF, deci acolo se vedeau rupte. Vezi `InsignaAnpc`, mai jos.
           */}
           <div className="flex items-center gap-3">
-            <a href="https://anpc.ro/ce-este-sal/" target="_blank" rel="noopener noreferrer">
+            <a href="https://reclamatiisal.anpc.ro" target="_blank" rel="noopener noreferrer">
               <InsignaAnpc fisier="anpc-sal" alt="ANPC: Soluționarea Alternativă a Litigiilor" />
-            </a>
-            <a href="https://ec.europa.eu/consumers/odr" target="_blank" rel="noopener noreferrer">
-              <InsignaAnpc fisier="anpc-sol" alt="ANPC: Soluționarea Online a Litigiilor" />
             </a>
           </div>
         </div>
@@ -151,14 +148,19 @@ export function Footer() {
 }
 
 /**
- * Insigna ANPC (SAL / SOL): AVIF, cu rezervă WebP pentru browserele fără AVIF.
+ * Insigna ANPC SAL: AVIF, cu rezervă WebP pentru browserele fără AVIF.
+ *
+ * ⚠ 16.12.2026: duce la platforma SAL (https://reclamatiisal.anpc.ro), cum cere
+ * art. 2 alin. (2) din Ordinul ANPC 449/2022, modificat prin Ordinul 270/2026.
+ * Vechea adresă (anpc.ro/ce-este-sal) dădea 404. Insigna SOL a ieșit: platforma
+ * europeană ODR s-a închis la 20.07.2025 (Regulamentul UE 2024/3228).
  *
  * Browserul care știe AVIF îl ia pe el (3-6 KB); restul primesc WebP-ul. `<img>`
  * simplu, nu `next/image`: fișierele sunt locale și deja la mărimea lor, iar
  * `<picture>` e singurul fel de a oferi două formate. Mărimile sunt cele adevărate
  * (500 x 124 la 40 px înălțime), ca locul să fie rezervat înainte să sosească poza.
  */
-function InsignaAnpc({ fisier, alt }: { fisier: "anpc-sal" | "anpc-sol"; alt: string }) {
+function InsignaAnpc({ fisier, alt }: { fisier: "anpc-sal"; alt: string }) {
   return (
     <picture>
       <source srcSet={`/${fisier}.avif`} type="image/avif" />

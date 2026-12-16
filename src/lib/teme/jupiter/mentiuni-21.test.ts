@@ -183,5 +183,8 @@ test("4. culorile alese de el bat fundalul variantei, iar sigla sta pe placa doa
   assert.match(f, /const tonLegal = culori \? "deschis" : "inchis";/);
   assert.match(f, /placaSigla: true,/);
   // Fara sigla, numele magazinului e scris cu culoarea subsolului: pe o placa alba n-ar mai fi citit.
-  assert.match(cod("src/components/storefront/sections/chrome/FooterColumns.tsx"), /stil\.placaSigla && business\.logo_url \? "w-fit max-w-full rounded-md bg-white px-4 py-3" : ""/);
+  // Din 16.12.2026 placa se poate alege si in coloana („Logo-ul pe placă albă”); conditia siglei ramane aceeasi.
+  const coloane = cod("src/components/storefront/sections/chrome/FooterColumns.tsx");
+  assert.match(coloane, /const placa = stil\.placaSigla \|\| s\.placaSigla === true;/);
+  assert.match(coloane, /placa && business\.logo_url \? "w-fit max-w-full rounded-md bg-white px-4 py-3" : ""/);
 });

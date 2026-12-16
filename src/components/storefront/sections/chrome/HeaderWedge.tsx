@@ -61,6 +61,8 @@ export function HeaderWedge({ settings }: { settings: Record<string, unknown> })
    * Placa alba sub sigla (`placaSigla` din registru). ⚠ Fondul si spatiul stau pe IMAGINE, nu pe un invelis: cu
    * `box-sizing: border-box` inaltimea ramane cea aleasa la „Mărimea logo-ului”, deci randul de 56 px de pe telefon
    * (taiat de `overflow-hidden`, din cauza benzii) nu poate fi depasit. Sigla se micsoreaza in placa, nu placa in rand.
+   * Placa e regula `[data-placa-sigla]` din `stil-comun.css`: clasele imaginii raman un sir, cum cere
+   * `sigla-se-stramta.test.ts` pentru fiecare antet.
    */
   const placaSigla = settings.placaSigla === true;
 
@@ -99,7 +101,8 @@ export function HeaderWedge({ settings }: { settings: Record<string, unknown> })
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img src={cdnImage(business.logo_url, 480)} alt={nume}
                   style={stilSiglaAntet(logoSize)}
-                  className={`w-auto object-contain st-sigla${placaSigla ? " box-border rounded-md bg-white px-2.5 py-1.5" : ""}`} />
+                  data-placa-sigla={placaSigla ? "" : undefined}
+                  className="w-auto object-contain st-sigla" />
               ) : (
                 /*
                   `pr-1 -mr-1`: numele e ITALIC, deci ultima litera se apleaca in

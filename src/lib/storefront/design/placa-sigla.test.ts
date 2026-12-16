@@ -53,12 +53,19 @@ test("randarea citeste campul: antetul, meniul de pe telefon si subsolul", () =>
   const antet = sursa("src/components/storefront/sections/chrome/HeaderWedge.tsx");
   assert.ok(antet.includes("settings.placaSigla === true"), "antetul nu citeste campul");
   assert.ok(antet.includes("placaSigla={placaSigla}"), "meniul de pe telefon nu primeste placa");
-  /* Fondul sta pe imagine, ca inaltimea aleasa sa ramana inaltimea placii (randul de 56 px de pe telefon e taiat). */
-  assert.match(antet, /st-sigla\$\{placaSigla \? " box-border rounded-md bg-white/);
+  /*
+   * Fondul sta pe imagine, ca inaltimea aleasa sa ramana inaltimea placii (randul de 56 px de pe telefon e taiat).
+   * Prin atribut, nu prin clase: `sigla-se-stramta.test.ts` cere ca imaginea siglei sa aiba clasele scrise ca sir.
+   */
+  assert.ok(antet.includes('data-placa-sigla={placaSigla ? "" : undefined}'), "antetul nu pune atributul placii pe sigla");
+  const foaie = sursa("src/app/stil-comun.css");
+  const regula = foaie.match(/\[data-placa-sigla\] \{([^}]*)\}/)?.[1] ?? "";
+  assert.match(regula, /box-sizing: border-box;/, "fara border-box, placa ar creste randul antetului");
+  assert.match(regula, /background: #fff;/);
 
   const meniu = sursa("src/components/ministore/StoreNav.tsx");
   assert.match(meniu, /placaSigla\s*\?\s*"h-10[^"]*bg-white/);
 
   const subsol = sursa("src/components/storefront/sections/chrome/FooterColumns.tsx");
-  assert.ok(subsol.includes("(stil.placaSigla || s.placaSigla === true)"), "subsolul nu citeste campul coloanei");
+  assert.ok(subsol.includes("const placa = stil.placaSigla || s.placaSigla === true;"), "subsolul nu citeste campul coloanei");
 });

@@ -133,10 +133,12 @@ export function ColoanaSubsol({ coloana, idSubsol, stil }: { coloana: BlockInsta
     case "identitate": {
       const logoSize = pageContent.footer_logo_size ?? 36;
       const text = sir(s.text);
+      /* Placa alba: a variantei (Jupiter) sau aleasa de el in coloana („Logo-ul pe placă albă”, 16.12.2026). */
+      const placa = stil.placaSigla || s.placaSigla === true;
       return (
         <div className="min-w-0">
           {s.arataLogo !== false && (
-            <div className={`flex items-center gap-3 min-w-0 ${(stil.placaSigla || s.placaSigla === true) && business.logo_url ? "w-fit max-w-full rounded-md bg-white px-4 py-3" : ""}`}>
+            <div className={`flex items-center gap-3 min-w-0 ${placa && business.logo_url ? "w-fit max-w-full rounded-md bg-white px-4 py-3" : ""}`}>
               {business.logo_url ? (
                 /*
                   Aceeasi adresa ca in antet (480 pe scara comuna), ca browserul sa foloseasca fisierul deja adus, si

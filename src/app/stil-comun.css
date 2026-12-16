@@ -781,6 +781,16 @@
   height: var(--sigla-tel, 36px);
   max-width: calc(var(--sigla-tel, 36px) * 4.2);
 }
+/* Sigla pe placa alba (`placaSigla`, antetul cu banda inchisa, 16.12.2026). ⚠ `border-box`: inaltimea data de
+   `.st-sigla` ramane a placii, cu tot cu spatiu, deci randul antetului nu creste; sigla se micsoreaza inauntru.
+   Selectorul e atributul, nu `.st-sigla`: regulile siglei sunt numarate in `sigla-se-stramta.test.ts`, iar
+   aceasta nu atinge nici inaltimea, nici latimea. */
+[data-placa-sigla] {
+  box-sizing: border-box;
+  border-radius: 0.375rem;
+  background: #fff;
+  padding: 0.375rem 0.625rem;
+}
 @media (min-width: 64rem) {
   .st-sigla {
     height: var(--sigla, 36px);

@@ -24,7 +24,7 @@ const SIZES_IMAGINE = "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px"
 export function ProductCardMinimal(props: ProductCardProps) {
   const { product, onAddToCart, isAdded, priority = false, showCategoryBadge = true } = props;
   const {
-    imageUrl, isNew, priceRange, showPriceRange, hasDiscount, isOutOfStock, isVariable, cerePersonalizare, dePornire,
+    imageUrl, isNew, priceRange, showPriceRange, hasDiscount, isOutOfStock, isVariable, cerePersonalizare, dePornire, peM2,
     fireSelect, productHref,
   } = useDateCardProdus(props);
   const reducere = hasDiscount ? procentReducere(priceRange.min, Number(product.compare_at_price)) : null;
@@ -79,6 +79,7 @@ export function ProductCardMinimal(props: ProductCardProps) {
           <span className="text-[15.5px] font-semibold text-[var(--st-text)]">
             {dePornire && <span className="text-[12.5px] font-normal text-[var(--st-muted)] mr-1">de la</span>}
             {formatPrice(priceRange.min)}
+            {peM2 && <span className="text-[12.5px] font-normal text-[var(--st-muted)] ml-1">/ m²</span>}
           </span>
         )}
         {hasDiscount && (

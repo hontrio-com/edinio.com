@@ -41,6 +41,10 @@ export function PageProductCard({ p, color, basePath, storeSlug, addToCart, clas
             {p.price_range.dePornire && !p.price_range.hasRange
               ? `de la ${formatPrice(p.price_range.min)}`
               : formatPriceRange(p.price_range.min, p.price_range.max)}
+            {/* „/ m²” cand numarul e pretul unui metru patrat (vezi `pretulEstePeMetruPatrat`). */}
+            {p.price_range.peM2 && !p.price_range.hasRange && (
+              <span className="ml-1 text-xs pg-sm:text-sm font-semibold text-gray-500">/ m²</span>
+            )}
           </span>
           {hasDiscount && <span className="text-xs pg-sm:text-sm text-gray-400 line-through">{formatPrice(p.compare_at_price!)}</span>}
         </div>

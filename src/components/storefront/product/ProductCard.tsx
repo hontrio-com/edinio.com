@@ -113,6 +113,8 @@ export function useDateCardProdus({
    * la", numarul e corect ca cifra si mincinos ca promisiune.
    */
   const dePornire = priceRange.dePornire === true && !showPriceRange;
+  /* „/ m²” cand numarul e pretul unui metru patrat (vezi `pretulEstePeMetruPatrat`). */
+  const peM2 = priceRange.peM2 === true && !showPriceRange;
 
   const fireSelect = () => gtagEvent("select_item", { items: [{ item_id: product.id, item_name: product.name, price: priceRange.min, quantity: 1 }] });
   // Slug-ul poate lipsi (coloana e nullable, iar importurile o lasa goala). Ruta
@@ -120,7 +122,7 @@ export function useDateCardProdus({
   // in loc sa duca la /product/null.
   const productHref = hrefProdus(basePath, product.slug ?? product.id, prefixProdus);
 
-  return { imageUrl, isNew, priceRange, showPriceRange, hasDiscount, discountPct, isOutOfStock, isVariable, cerePersonalizare, dePornire, fireSelect, productHref };
+  return { imageUrl, isNew, priceRange, showPriceRange, hasDiscount, discountPct, isOutOfStock, isVariable, cerePersonalizare, dePornire, peM2, fireSelect, productHref };
 }
 
 export function ProductCard({
@@ -135,7 +137,7 @@ export function ProductCard({
   priority = false,
   priceLowestOnly = false,
 }: ProductCardProps) {
-  const { imageUrl, isNew, priceRange, showPriceRange, hasDiscount, discountPct, isOutOfStock, isVariable, cerePersonalizare, dePornire, fireSelect, productHref } =
+  const { imageUrl, isNew, priceRange, showPriceRange, hasDiscount, discountPct, isOutOfStock, isVariable, cerePersonalizare, dePornire, peM2, fireSelect, productHref } =
     useDateCardProdus({ product, basePath, newBadgeDays, outOfStock, priceLowestOnly });
 
   return (
@@ -215,6 +217,7 @@ export function ProductCard({
                   ? `de la ${formatPrice(priceRange.min)}`
                   : formatPrice(priceRange.min)}
             </span>
+            {peM2 && <span className="-ml-1 text-sm font-semibold text-muted-foreground">/ m²</span>}
             {hasDiscount && (
               <span className="text-sm text-muted-foreground line-through">{formatPrice(Number(product.compare_at_price))}</span>
             )}

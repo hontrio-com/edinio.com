@@ -113,6 +113,11 @@ export function dinProiectie(r: RandProiectie): StorefrontProduct {
         ?.customization?.dePornire === true
         ? { dePornire: true }
         : {}),
+      /* La fel „/ m²” (vezi `slimPageSections`): tot din `optiuni`, fara coloana proprie. */
+      ...((r.optiuni as { customization?: { peM2?: unknown } } | null)
+        ?.customization?.peM2 === true
+        ? { peM2: true }
+        : {}),
     },
     fara_stoc: r.fara_stoc,
     /*

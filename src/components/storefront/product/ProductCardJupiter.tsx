@@ -29,7 +29,7 @@ const SIZES_IMAGINE ="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px";
 export function ProductCardJupiter(props: ProductCardProps) {
   const { product, onAddToCart, isAdded, priority = false, showCategoryBadge = true } = props;
   const {
-    imageUrl, isNew, priceRange, showPriceRange, hasDiscount, isOutOfStock, isVariable, cerePersonalizare, dePornire,
+    imageUrl, isNew, priceRange, showPriceRange, hasDiscount, isOutOfStock, isVariable, cerePersonalizare, dePornire, peM2,
     fireSelect, productHref,
   } = useDateCardProdus(props);
   const reducere = hasDiscount ? procentReducere(priceRange.min, Number(product.compare_at_price)) : null;
@@ -84,7 +84,7 @@ export function ProductCardJupiter(props: ProductCardProps) {
         {showPriceRange ? (
           <p className="text-[17px] font-bold text-[var(--st-text)] tabular-nums">{formatPriceRange(priceRange.min, priceRange.max)}</p>
         ) : (
-          <PretMare valoare={priceRange.min} dePornire={dePornire} culoare={hasDiscount ? ROSU : "var(--st-text)"} />
+          <PretMare valoare={priceRange.min} dePornire={dePornire} peM2={peM2} culoare={hasDiscount ? ROSU : "var(--st-text)"} />
         )}
       </div>
 
@@ -102,7 +102,7 @@ export function ProductCardJupiter(props: ProductCardProps) {
 }
 
 /** Pretul mare: partea intreaga mare, zecimalele si „lei” mai mici. */
-function PretMare({ valoare, dePornire, culoare }: { valoare: number; dePornire: boolean; culoare: string }) {
+function PretMare({ valoare, dePornire, peM2, culoare }: { valoare: number; dePornire: boolean; peM2: boolean; culoare: string }) {
   const [intreg, zecimale] = formatPriceValue(valoare).split(",");
   return (
     <p className="font-extrabold leading-none tabular-nums tracking-tight" style={{ color: culoare, fontFamily: "var(--st-font-heading)" }}>
@@ -110,6 +110,7 @@ function PretMare({ valoare, dePornire, culoare }: { valoare: number; dePornire:
       <span className="text-[23px]">{intreg}</span>
       {zecimale && <span className="text-[14px]">,{zecimale}</span>}
       <span className="text-[14px] font-semibold"> lei</span>
+      {peM2 && <span className="text-[13px] font-semibold"> / m²</span>}
     </p>
   );
 }

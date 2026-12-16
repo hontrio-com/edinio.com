@@ -1,5 +1,5 @@
 import { cerePersonalizarea, normalizeazaDefinitia } from "@/lib/customization/definitie";
-import { pretulPoateCreste } from "@/lib/customization/pret";
+import { pretulEstePeMetruPatrat, pretulPoateCreste } from "@/lib/customization/pret";
 import { getProductPriceRange, type PriceRange } from "@/lib/utils/product-price";
 
 /**
@@ -119,9 +119,21 @@ export function slimPageSections(
       definitie !== null
       && pretDeBaza !== undefined
       && pretulPoateCreste(definitie, pretDeBaza);
+    /*
+     * ⚠ AL TREILEA STEAG: numarul e pretul unui metru patrat, deci cardul scrie „/ m²”. Tot doar
+     * cand e adevarat (vezi `pretulEstePeMetruPatrat`), ca restul produselor sa-si pastreze forma.
+     *
+     * ⚠ `catalog_produs.optiuni` e MATERIALIZAT: dupa livrare, produsele pe suprafata se repun in
+     * `catalog_murdar`, altfel cardurile lor raman fara eticheta pana la urmatoarea lor salvare.
+     */
+    const peM2 = definitie !== null && pretulEstePeMetruPatrat(definitie);
     slim = {
       ...(slim ?? {}),
-      customization: { cere: true, ...(dePornire ? { dePornire: true } : {}) },
+      customization: {
+        cere: true,
+        ...(dePornire ? { dePornire: true } : {}),
+        ...(peM2 ? { peM2: true } : {}),
+      },
     };
   }
   return slim;

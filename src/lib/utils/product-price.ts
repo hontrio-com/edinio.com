@@ -1,6 +1,6 @@
 import { combinatiiActiveUnice, comboUnitPrice, parseVariants } from "@/lib/storefront/variants";
 import { normalizeazaDefinitia } from "@/lib/customization/definitie";
-import { podeaPersonalizarii, pretulPoateCreste } from "@/lib/customization/pret";
+import { podeaPersonalizarii, pretulEstePeMetruPatrat, pretulPoateCreste } from "@/lib/customization/pret";
 
 export interface PriceRange {
   min: number;
@@ -24,6 +24,13 @@ export interface PriceRange {
    * construiesc `PriceRange` de mana; lipsa inseamna „nu, e pretul exact".
    */
   dePornire?: boolean;
+  /**
+   * Numarul afisat e pretul UNUI metru patrat, deci cardul scrie „/ m²” langa el.
+   *
+   * ⚠ Nu orice produs pe suprafata: vezi `pretulEstePeMetruPatrat`. Optional, din acelasi motiv
+   * ca `dePornire`; lipsa inseamna „nu”.
+   */
+  peM2?: boolean;
 }
 
 /**
@@ -99,7 +106,15 @@ export function getProductPriceRange(basePrice: number, pageSections: unknown): 
    * cardul isi pierdea tacut „de la". Pe un produs care se vinde pana la 1557 de lei.
    */
   const dePornire = definitie ? pretulPoateCreste(definitie, base) : steagSlim;
-  const cuSteag = (r: PriceRange): PriceRange => (dePornire ? { ...r, dePornire: true } : r);
+  /* ⚠ Tot doua intrari, ca la `dePornire`: definitia intreaga, altfel steagul lasat de slim. */
+  const peM2 = definitie
+    ? pretulEstePeMetruPatrat(definitie)
+    : (ps?.customization as { peM2?: unknown } | undefined)?.peM2 === true;
+  const cuSteag = (r: PriceRange): PriceRange => ({
+    ...r,
+    ...(dePornire ? { dePornire: true } : {}),
+    ...(peM2 ? { peM2: true } : {}),
+  });
 
   const variants = parseVariants(pageSections);
   if (!variants) {

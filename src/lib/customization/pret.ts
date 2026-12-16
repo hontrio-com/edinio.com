@@ -518,3 +518,40 @@ export function pretulDepindeDeAlegeri(
   if (podea === null) return true;
   return round2(podea) !== round2(Number(bazaPeBucata) || 0);
 }
+
+/**
+ * Numarul de pe card e pretul UNUI metru patrat? Atunci cardul scrie „/ m²” langa el.
+ *
+ * ═══ ⚠ DE CE NU E DE AJUNS „modul e suprafata” ═══
+ *
+ * Cardul arata PODEAUA (`podeaPersonalizarii`), adica pretul celei mai ieftine alegeri la suprafata
+ * cea mai mica facturata. Ea e pretul unui metru patrat doar cand se intampla trei lucruri odata:
+ *
+ *  - pretul de catalog NU se aduna (`includePretulProdusului` stins). Adunat, numarul e „catalog +
+ *    un metru”, iar al doilea metru nu-l dubleaza;
+ *  - suprafata facturata a podelei e EXACT 1 m². Un fototapet fara minim, cu laturile de jos
+ *    100 x 70 cm, are podeaua 0,7 m² x 69 = 48,30: scris „48,30 lei / m²”, ar fi o minciuna cu
+ *    69 - 48,30 = 20,70 lei pe fiecare metru;
+ *  - niciun camp OBLIGATORIU nu poate adauga o suma FIXA. Una fixa se plateste o data pe bucata,
+ *    nu pe metru, deci „/ m²” ar promite ca se dubleaza. Se cere pe TOATE optiunile campului, nu
+ *    doar pe cea aleasa de podea: la alta suprafata, alta optiune poate iesi cea mai ieftina.
+ *
+ * ⚠ Campurile OPTIONALE nu conteaza: podeaua nu le alege, iar „de la” ramane adevarat cu ele.
+ * ⚠ Campul-sursa de tarif nu conteaza nici el: optiunea lui INLOCUIESTE tariful, pe metru.
+ */
+export function pretulEstePeMetruPatrat(definitie: DefinitiePersonalizare): boolean {
+  const mod = definitie.pret;
+  if (mod?.fel !== "suprafata" || mod.includePretulProdusului) return false;
+
+  const campDim = campulDeSuprafata(definitie);
+  for (const camp of definitie.fields) {
+    if (!camp.required || camp.id === campDim?.id || camp.id === mod.campTarif) continue;
+    const impacturi = camp.type === "butoane" ? (camp.optiuni ?? []).map((o) => o.impact) : [camp.impact];
+    if (impacturi.some((i) => i?.fel === "fix" && i.suma > 0)) return false;
+  }
+
+  const valori = valoriDePodea(definitie);
+  if (!valori) return false;
+  const aria = pretulPersonalizarii(definitie, valori).ariaFacturata;
+  return aria !== undefined && Math.abs(aria - 1) < 1e-9;
+}

@@ -30,6 +30,18 @@ function luminanta(hex: string): number {
 const LUM_INCHIS = luminanta("111827");
 const LUM_DESCHIS = 1;
 
+/**
+ * Pragul sub care o suprafata sau un fond se socoteste INCHIS (luminanta relativa). Acelasi peste tot: tokenii
+ * aplicatiei pe suprafata inchisa, marcajul temei inchise de pe radacina vitrinei, fondul formularului de contact.
+ */
+const PRAG_FOND_INCHIS = 0.18;
+
+/** Hex-ul de 6 cifre, fara diez, al unei culori `#rgb` / `#rrggbb`; `null` pentru orice altceva (`var(...)`, rgb, nume). */
+function hexSase(culoare: string | undefined | null): string | null {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec((culoare ?? "").trim());
+  return m ? (m[1].length === 3 ? m[1].replace(/./g, (ch) => ch + ch) : m[1]) : null;
+}
+
 /** Raportul de contrast WCAG dintre doua luminante relative. */
 function contrast(a: number, b: number): number {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
@@ -186,7 +198,117 @@ export function styleToCssVars(style: ResolvedStyle): Record<string, string> {
     "--st-card-border": style.cardStyle === "bordered" ? "1px solid var(--st-border)" : "1px solid transparent",
     "--st-card-ratio": CARD_RATIO[style.cardRatio],
     ...tokeniPeCulorileMagazinului(c.surface),
+    ...culoareaLegaturilor(c.primary, c.background, c.surface),
+    // Formularul de contact pe tema inchisa (`[data-tema-inchisa] [data-fond="tema"]` in `stil-comun.css`).
+    ...(esteInchisa(c.surface) === true ? paletaFormularuluiInchis(c.text, [c.surface, c.background]) : {}),
   };
+}
+
+/* ═══ Formularul de contact pe fond inchis (18.12.2026) ═══════════════════════════════════════════════════════════ */
+
+/** Cat din culoarea textului pastreaza textele stinse ale formularului (restul e fondul), cand trec pragul asa. */
+const PONDERE_ETICHETA = 0.88;
+const PONDERE_AJUTOR = 0.68;
+const PONDERE_LOC = 0.55;
+/**
+ * Fondurile si conturul campurilor, cat din tenta / din text peste fond. Culori PLINE, nu `color-mix` in CSS: pentru
+ * browserele fara `color-mix`, Tailwind ar fi pus culoarea plina a tentei, adica fondul campului = culoarea textului.
+ */
+const TENTA_CAMP = 0.06;
+const TENTA_CAMP_PLIN = 0.09;
+const TENTA_CAMP_SLAB = 0.04;
+const CONTUR_FIN = 0.12;
+const CONTUR = 0.26;
+const CONTUR_FOCUS = 0.5;
+/** Rosul greselilor pe fond inchis (rosu-400). Rosu-500, al fondului deschis, abia trecea pe Saturn (4,70:1). */
+const ROSU_PE_INCHIS = "#F87171";
+
+/**
+ * Culoarea `text` stinsa spre primul fond (ca `color-mix(in srgb, text p%, fond)`), de la ponderea `pondere` in sus:
+ * cea mai stinsa care trece inca 4,5:1 pe FIECARE fond. Textul plin cand nicio pondere nu trece. Culorile, hex;
+ * altfel textul neschimbat.
+ */
+export function culoareStinsa(text: string, fonduri: string[], pondere: number): string {
+  const t = hexSase(text);
+  const f = fonduri.map(hexSase);
+  if (!t || !f.length || f.some((x) => !x)) return text;
+  const trece = (c: string) => f.every((x) => contrast(luminanta(c.slice(1)), luminanta(x!)) >= PRAG_AA);
+  for (let p = Math.round(pondere * 100); p < 100; p++) {
+    const c = amestecHex(`#${t}`, `#${f[0]}`, p / 100).toUpperCase();
+    if (trece(c)) return c;
+  }
+  return `#${t}`.toUpperCase();
+}
+
+/**
+ * Culorile formularului de contact pe fond INCHIS, ca variabile `--pgf-*` (citite de `stil-comun.css`). Fiecare text
+ * trece 4,5:1 pe fiecare fond inchis dat (cele deschise se lasa deoparte), iar textul ajutator din camp si pe campul
+ * cel mai deschis: pe culorile colorate (rosu, bleumarin), procentele fixe lasau nota sub prag.
+ *
+ * Le pun doua locuri: radacina temei inchise (`styleToCssVars`, cu textul si fondurile temei) si formularul asezat pe
+ * o culoare inchisa aleasa de om (`variabileleFormularului`, cu alb). `{}` cand niciun fond nu e un hex inchis.
+ */
+export function paletaFormularuluiInchis(text: string, fonduri: string[]): Record<string, string> {
+  const f = fonduri.filter((x) => esteInchisa(x) === true).map((x) => `#${hexSase(x)}`.toUpperCase());
+  if (!f.length) return {};
+  /* Textul temei; alb cand nu e hex (fondul e inchis, deci albul trece pe el). */
+  const t = hexSase(text);
+  const baza = t ? `#${t}`.toUpperCase() : TEXT_ALB;
+  /* Campurile: mai deschise decat fondul (tenta spre text), ca pe teme, cand textul scris in ele trece inca pragul pe
+     campul cel mai plin; altfel (fondurile de mijloc) mai inchise, spre negru, unde textul castiga contrast. Textul
+     ajutator din camp se socoteste si pe ele. */
+  const tinta = raportContrast(baza, amestecHex(baza, f[0], TENTA_CAMP_PLIN))! >= PRAG_AA ? baza : "#000000";
+  const camp = (p: number) => amestecHex(tinta, f[0], p).toUpperCase();
+  const contur = (p: number) => amestecHex(baza, f[0], p).toUpperCase();
+  const campuri = [camp(TENTA_CAMP), camp(TENTA_CAMP_PLIN), camp(TENTA_CAMP_SLAB)];
+  let gres = baza;
+  for (let p = 0; p <= 100; p++) {
+    const c = amestecHex(baza, ROSU_PE_INCHIS, p / 100).toUpperCase();
+    if (f.every((x) => raportContrast(c, x)! >= PRAG_AA)) { gres = c; break; }
+  }
+  return {
+    "--pgf-text": baza,
+    "--pgf-fond": f[0],
+    "--pgf-eticheta": culoareStinsa(baza, f, PONDERE_ETICHETA),
+    "--pgf-ajutor": culoareStinsa(baza, f, PONDERE_AJUTOR),
+    "--pgf-loc": culoareStinsa(baza, [...f, ...campuri], PONDERE_LOC),
+    "--pgf-gres": gres,
+    "--pgf-camp": campuri[0],
+    "--pgf-camp-plin": campuri[1],
+    "--pgf-camp-slab": campuri[2],
+    "--pgf-contur-fin": contur(CONTUR_FIN),
+    "--pgf-contur": contur(CONTUR),
+    "--pgf-contur-focus": contur(CONTUR_FOCUS),
+  };
+}
+
+/**
+ * Culoarea legaturilor din text (`.policy-content a`: blocurile de text, intrebarile, descrierile, politicile), pe o
+ * tema INCHISA: culoarea magazinului, deschisa cu alb exact cat trebuie ca sa treaca pragul AA pe fundal si pe suprafata.
+ *
+ * ⚠ Gasit pe print247 (17.12.2026, tema Saturn): magenta #E6007E pe #0E0E10 da 4,28:1, pe #17171A 3,97:1, sub 4,5:1.
+ * Iese #EB2E95 (18% alb): 4,92 / 4,56, aceeasi nuanta.
+ *
+ * ⚠ NUMAI pe suprafata inchisa, si numai cand culoarea pica: altfel nu se emite nimic, iar regula din `stil-comun.css`
+ * cade pe `--st-primary`, ca pana acum. Masurat pe 18.12.2026: niciun magazin publicat nu se schimba (cele patru teme
+ * inchise publicate au culori care trec). Pe temele DESCHISE nu se atinge nimic, desi doua magazine publicate au
+ * legaturi sub prag pe alb (portocaliu #fe862b 2,43:1, verdele #07c527 2,33:1): acolo e alegerea comerciantului, de
+ * hotarat separat.
+ */
+export function culoareaLegaturilor(primara: string, fundal: string, suprafata: string): Record<string, string> {
+  if (esteInchisa(suprafata) !== true) return {};
+  const p = hexSase(primara);
+  if (!p) return {};
+  /* Fundalul conteaza doar cand e si el inchis: pe un fundal deschis sub o suprafata inchisa, o culoare nu le poate
+     multumi pe amandoua, iar legaturile din text stau pe suprafata temei. */
+  const fonduri = [suprafata, fundal].filter((f) => esteInchisa(f) === true).map((f) => luminanta(hexSase(f)!));
+  const trece = (hex: string) => fonduri.every((l) => contrast(luminanta(hex), l) >= PRAG_AA);
+  if (trece(p)) return {};
+  for (let alb = 1; alb <= 100; alb++) {
+    const c = amestecHex("#FFFFFF", `#${p}`, alb / 100).toUpperCase();
+    if (trece(c.slice(1))) return { "--st-link": c };
+  }
+  return { "--st-link": "#FFFFFF" };
 }
 
 /**
@@ -222,6 +344,16 @@ export function esteDeschisa(culoare: string | undefined | null): boolean | null
 }
 
 /**
+ * Daca o culoare hex e INCHISA (luminanta sub `PRAG_FOND_INCHIS`, ca suprafata temelor Marte, Saturn, Canopus,
+ * Aldebaran). `null` pentru orice nu e hex (`var(...)`, rgb, nume): nu se stie, deci nu se schimba nimic.
+ * O citesc tokenii aplicatiei, marcajul temei inchise (`data-tema-inchisa`) si formularul de contact.
+ */
+export function esteInchisa(culoare: string | undefined | null): boolean | null {
+  const hex = hexSase(culoare);
+  return hex ? luminanta(hex) < PRAG_FOND_INCHIS : null;
+}
+
+/**
  * Pe un magazin cu SUPRAFATA din design (o tema, etapa 24 din `docs/editor-magazin/PLAN.md`), tokenii aplicatiei pe
  * care ii folosesc paginile comune (pagina de produs, cosul, rândul clasic: `text-foreground`, `bg-muted`,
  * `border-border`, `bg-surface`) trec pe culorile magazinului. Altfel titlul si pretul produsului ramaneau inchise pe
@@ -234,10 +366,8 @@ export function esteDeschisa(culoare: string | undefined | null): boolean | null
  * Un magazin cu fond inchis ales din „Stil” (unul singur azi) ramane cum e.
  */
 export function tokeniPeCulorileMagazinului(suprafata: string): Record<string, string> {
-  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(suprafata.trim());
-  if (!m) return {};
-  const hex = m[1].length === 3 ? m[1].replace(/./g, (ch) => ch + ch) : m[1];
-  const inchisa = luminanta(hex) < 0.18;
+  const inchisa = esteInchisa(suprafata);
+  if (inchisa === null) return {};
   const nuanta = "color-mix(in srgb, var(--st-text) 8%, var(--st-surface))";
   return {
     ...tokeniAplicatiei(nuanta),

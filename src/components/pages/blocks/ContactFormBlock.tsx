@@ -5,6 +5,7 @@ import { Loader2, Check } from "lucide-react";
 import { BlockShell } from "../BlockShell";
 import { submitPageForm } from "@/lib/actions/page.actions";
 import { cuTransparenta } from "@/lib/pages/culori";
+import { fondulFormularului, variabileleFormularului } from "@/lib/pages/fond-formular";
 import { resolveHref } from "@/lib/pages/href";
 import type { ContactBlock } from "@/lib/pages/blocks.types";
 import type { FormField, PublicForm } from "@/lib/pages/forms.types";
@@ -24,6 +25,27 @@ import { campuriFormularSimplu } from "@/lib/pages/validare-formular";
 */
 
 type Varianta = NonNullable<ContactBlock["variant"]>;
+
+/*
+  ═══════════════════════════════════════════════════════════════════════════
+  PE FOND INCHIS                                                   (18.12.2026)
+  ═══════════════════════════════════════════════════════════════════════════
+
+  Etichetele (gri-700), campurile (alb / gri-100) si textul lor (gri-800) sunt
+  ale fondului DESCHIS si raman scrise aici, neschimbate. Pe fond inchis nu se
+  citeau (gasit pe print247, tema Saturn): culorile de acolo le pun regulile
+  din `stil-comun.css` („Formularul de contact pe fond inchis”), prin clasele
+  `pgf-*` de mai jos si doua marcaje:
+
+    - `data-tema-inchisa`, pe radacina vitrinei (`StorefrontThemeScope`);
+    - `data-fond`, aici (`fondulFormularului`): „inchis” / „deschis” cand
+      formularul sta pe o culoare aleasa de om (cardul, cutia sau sectiunea,
+      hex), „tema” cand sta pe suprafata sau pe fundalul temei.
+
+  Pe o tema deschisa, fara culoare inchisa aleasa, nicio regula nu se potriveste:
+  formularul arata exact ca pana acum. Un card alb pe tema inchisa ramane alb,
+  iar titlul si subtitlul de pe el se intorc pe inchis (erau alb pe alb).
+*/
 
 const CAMP: Record<Varianta, string> = {
   classic: "rounded-lg border border-gray-200 bg-white focus:border-gray-400",
@@ -48,18 +70,19 @@ function FieldInput({ field, value, error, onChange, variant, labels, size, acce
   pref: string;
 }) {
   const idCamp = `${pref}-${field.id}`;
-  const req = field.required ? <span className="text-red-500"> *</span> : null;
-  const inputCls = `w-full px-3.5 text-gray-800 placeholder:text-gray-400 outline-none transition-colors ${CAMP[variant]} ${MARIME[size] ?? MARIME.md}`;
+  const req = field.required ? <span className="pgf-gres text-red-500"> *</span> : null;
+  // `pgf-*`: culorile de pe fond inchis (`stil-comun.css`). Clasele de culoare de langa ele sunt ale fondului deschis.
+  const inputCls = `pgf-camp pgf-${variant} w-full px-3.5 text-gray-800 placeholder:text-gray-400 outline-none transition-colors ${CAMP[variant]} ${MARIME[size] ?? MARIME.md}`;
   const eticheta = labels === "above"
-    ? <label htmlFor={idCamp} className="mb-1 block text-sm font-medium text-gray-700">{field.label}{req}</label>
+    ? <label htmlFor={idCamp} className="pgf-eticheta mb-1 block text-sm font-medium text-gray-700">{field.label}{req}</label>
     : <label htmlFor={idCamp} className="sr-only">{field.label}</label>;
   /* Cu eticheta „in camp”, numele campului devine textul ajutator din camp. */
   const placeholder = labels === "above" ? field.placeholder : `${field.label}${field.required ? " *" : ""}`;
   // Nota campului (26.09.2026): sub orice fel de camp, cu legatura `aria-describedby`.
-  const ajutor = field.helpText && <p id={`${idCamp}-nota`} className="mt-1 text-xs text-gray-500">{field.helpText}</p>;
+  const ajutor = field.helpText && <p id={`${idCamp}-nota`} className="pgf-ajutor mt-1 text-xs text-gray-500">{field.helpText}</p>;
   // Nota si greseala, amandoua citite de cititorul de ecran odata cu campul.
   const descris = [field.helpText ? `${idCamp}-nota` : "", error ? `${idCamp}-gres` : ""].filter(Boolean).join(" ") || undefined;
-  const greseala = error && <p id={`${idCamp}-gres`} className="mt-1 text-xs text-red-500">{error}</p>;
+  const greseala = error && <p id={`${idCamp}-gres`} className="pgf-gres mt-1 text-xs text-red-500">{error}</p>;
   const aria = { "aria-describedby": descris, "aria-required": field.required || undefined, "aria-invalid": error ? true : undefined };
   const stilAccent = { accentColor: accent } as CSSProperties;
 
@@ -69,7 +92,7 @@ function FieldInput({ field, value, error, onChange, variant, labels, size, acce
         <label className="flex cursor-pointer items-start gap-2.5">
           <input type="checkbox" checked={value === "da"} onChange={(e) => onChange(e.target.checked ? "da" : "")}
             className="mt-0.5 h-4 w-4 rounded" style={stilAccent} {...aria} />
-          <span className="text-sm text-gray-700">{field.label}{req}</span>
+          <span className="pgf-eticheta text-sm text-gray-700">{field.label}{req}</span>
         </label>
         {ajutor}{greseala}
       </div>
@@ -79,10 +102,10 @@ function FieldInput({ field, value, error, onChange, variant, labels, size, acce
     const alese = new Set(value ? value.split("\u0000") : []);
     return (
       <fieldset aria-describedby={descris} aria-invalid={error ? true : undefined}>
-        <legend className={labels === "hidden" ? "sr-only" : "mb-1.5 block text-sm font-medium text-gray-700"}>{field.label}{req}</legend>
+        <legend className={labels === "hidden" ? "sr-only" : "pgf-eticheta mb-1.5 block text-sm font-medium text-gray-700"}>{field.label}{req}</legend>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           {(field.options ?? []).map((o) => (
-            <label key={o} className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+            <label key={o} className="pgf-eticheta flex cursor-pointer items-center gap-2 text-sm text-gray-700">
               <input
                 type={field.type === "radio" ? "radio" : "checkbox"}
                 name={idCamp}
@@ -165,6 +188,12 @@ export function ContactFormBlockView({ block, form, businessId, pageId, caleDesi
   const accent = block.accent || color;
   const culoareButon = block.buttonColor || color;
   const doua = !!block.twoColumns;
+  const fond = fondulFormularului(block);
+  const stilCutie: Record<string, string> = {
+    ...(block.card ? { backgroundColor: block.cardBg ?? "var(--color-surface)" } : {}),
+    // Culorile socotite pe culoarea aleasa de om (`--pgf-*`), citite de `stil-comun.css`.
+    ...variabileleFormularului(fond),
+  };
 
   function validate() {
     const e: Record<string, string> = {};
@@ -251,7 +280,7 @@ export function ContactFormBlockView({ block, form, businessId, pageId, caleDesi
           </div>
         ))
       )}
-      {serverError && <p className={`text-center text-sm text-red-500 ${doua ? "pg-sm:col-span-2" : ""}`}>{serverError}</p>}
+      {serverError && <p className={`pgf-gres text-center text-sm text-red-500 ${doua ? "pg-sm:col-span-2" : ""}`}>{serverError}</p>}
       <div className={`${doua ? "pg-sm:col-span-2" : ""} ${block.buttonFull === false ? `flex ${aliniereButon}` : ""}`}>
         <button type="submit" disabled={isPending || disabled || fields.length === 0}
           className={`flex items-center justify-center gap-2 px-8 font-bold transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60 ${block.buttonFull === false ? "" : "w-full"} ${size === "lg" ? "py-4 text-base" : "py-3.5 text-sm"} ${RAZA_BUTON[block.buttonRadius ?? (variant === "rounded" ? "full" : "lg")]}`}
@@ -266,7 +295,8 @@ export function ContactFormBlockView({ block, form, businessId, pageId, caleDesi
   return (
     <BlockShell style={{ width: "narrow", ...block.style }}>
       <div className={block.card ? "rounded-3xl border border-border p-6 shadow-[0_18px_40px_-28px_rgba(0,0,0,0.35)] pg-sm:p-10" : ""}
-        style={block.card ? { backgroundColor: block.cardBg ?? "var(--color-surface)" } : undefined}>
+        data-pg-formular="" data-fond={fond.fel}
+        style={Object.keys(stilCutie).length ? (stilCutie as CSSProperties) : undefined}>
         {block.title && (
           <h2 className={`pg-titlu text-center text-2xl font-black tracking-tight text-foreground pg-sm:text-3xl ${block.subtitle ? "mb-2" : "mb-6"}`}>{block.title}</h2>
         )}

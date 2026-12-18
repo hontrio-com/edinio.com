@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { styleToCssVars } from "@/lib/storefront/design/css-vars";
+import { esteInchisa, styleToCssVars } from "@/lib/storefront/design/css-vars";
 import { fontSetup } from "@/components/pages/fonturi-incarcate";
 import type { ResolvedStyle } from "@/lib/storefront/design/types";
 
@@ -49,9 +49,17 @@ export function StorefrontThemeScope({
     backgroundColor: "var(--st-bg)",
   };
 
+  /*
+    ⚠ Marcajul temei INCHISE (18.12.2026): suprafata e un hex inchis, deci textul temei e deschis. CSS-ul nu poate
+    intreba o variabila cat de inchisa e, asa ca regulile care se schimba pe fond inchis (formularul de contact, in
+    `stil-comun.css`) il citesc pe el. Pe o tema deschisa sau fara culori in design lipseste: nimic nu se schimba.
+  */
+  const temaInchisa = esteInchisa(style.colors.surface) === true;
+
   return (
     <div
       data-store-theme=""
+      data-tema-inchisa={temaInchisa ? "" : undefined}
       className={[fonts.className, className].filter(Boolean).join(" ")}
       style={vars as CSSProperties}
     >
